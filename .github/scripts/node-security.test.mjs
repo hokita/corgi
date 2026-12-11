@@ -133,3 +133,13 @@ test("cli reports a Node 26 deployment as up to date", () => {
   assert.equal(result.status, 0);
   assert.equal(result.stdout, "up to date: production runs v26.13.1\n");
 });
+
+test("the December 2026 release flags a 26.13.1 deployment", () => {
+  assert.equal(newerSecurityRelease("v26.13.1", [release("v26.15.0", true), release("v26.14.1", true)]), "v26.15.0");
+});
+
+test("cli reports a 26.15.0 deployment as up to date after the December release", () => {
+  const result = run("v26.15.0", JSON.stringify([release("v26.15.0", true), release("v26.13.1", true)]));
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout, "up to date: production runs v26.15.0\n");
+});
