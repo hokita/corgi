@@ -33,3 +33,82 @@ describe('MarkdownMessage', () => {
     expect(screen.getByText('banana')).toBeInTheDocument()
   })
 })
+
+describe('raw HTML from model output is sanitized', () => {
+  it('removes elements outside the allowlist', () => {
+    const { container } = render(
+      <MarkdownMessage
+        content={
+          'before <iframe srcdoc="<p>x</p>"></iframe> <script>void 0</script> <form><input type="text" /></form> after'
+        }
+      />
+    )
+    expect(container.querySelector('iframe, script, form, input[type=text]')).toBeNull()
+    expect(container.textContent).toContain('before')
+    expect(container.textContent).toContain('after')
+  })
+
+  it('removes style and class attributes from raw HTML', () => {
+    const { container } = render(
+      <MarkdownMessage content={'<div style="position: fixed" class="overlay">text</div>'} />
+    )
+    expect(container.querySelector('[style]')).toBeNull()
+    expect(screen.getByText('text').getAttribute('class')).toBeNull()
+  })
+
+  it('removes event handler attributes', () => {
+    const { container } = render(
+      <MarkdownMessage content={'<img src="https://example.com/a.png" onerror="void 0" />'} />
+    )
+    const handlers = Array.from(container.querySelectorAll('*')).flatMap((el) =>
+      el.getAttributeNames().filter((name) => name.startsWith('on'))
+    )
+    expect(handlers).toEqual([])
+  })
+
+  it('removes javascript: links', () => {
+    const { container } = render(
+      <MarkdownMessage content={'[md](javascript:void(0)) <a href="javascript:void(0)">raw</a>'} />
+    )
+    expect(container.querySelector('a[href^="javascript"]')).toBeNull()
+  })
+})
+
+describe('still renders model Markdown', () => {
+  it('renders headings', () => {
+    render(<MarkdownMessage content={'# Title\n\n## Section'} />)
+    expect(screen.getByText('Title').tagName).toBe('H1')
+    expect(screen.getByText('Section').tagName).toBe('H2')
+    expect(screen.getByText('Section').className).toContain('font-bold')
+  })
+
+  it('renders a GFM table with a line break in a cell', () => {
+    const { container } = render(
+      <MarkdownMessage content={'| a | b |\n| --- | --- |\n| one<br>two | three |'} />
+    )
+    expect(container.querySelector('table')).not.toBeNull()
+    expect(container.querySelector('td br')).not.toBeNull()
+  })
+
+  it('renders a fenced code block with a language tag', () => {
+    render(<MarkdownMessage content={'```ts\nconst x = 1\n```'} />)
+    expect(screen.getByText('const x = 1')).toBeInTheDocument()
+    expect(document.querySelector('pre')?.className).toContain('bg-gray-900')
+  })
+
+  it('renders links that open in a new tab', () => {
+    render(<MarkdownMessage content={'[site](https://example.com)'} />)
+    const link = screen.getByRole('link', { name: 'site' })
+    expect(link.getAttribute('href')).toBe('https://example.com')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noreferrer')
+  })
+
+  it('renders details and kbd', () => {
+    const { container } = render(
+      <MarkdownMessage content={'<details><summary>s</summary>b</details>\n\nPress <kbd>K</kbd>'} />
+    )
+    expect(container.querySelector('details summary')).not.toBeNull()
+    expect(screen.getByText('K').tagName).toBe('KBD')
+  })
+})
