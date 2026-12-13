@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>corgi Generative UI</title>
+<meta name="description" content="Revised, vendor-neutral design for corgi's generative UI: typed parts, a provider-neutral agent loop and model adapter, a portable UI catalog, and a separate Gemini adapter.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&display=swap">
+<style>
+:root{
+  --bg:#f6f7f4; --surface:#ffffff; --sunk:#eceee8; --fg:#1d221f; --muted:#5d665f; --line:#d5d9d2;
+  --accent:#1f6f5c; --accent-soft:#dcefe8; --warn:#9a5b00; --warn-soft:#fbecd3; --risk:#a33a2b; --risk-soft:#f8e0dc;
+  --s1:#1f6f5c; --s2:#c0662b;
+  --f-display:"Bricolage Grotesque", "Space Grotesk", system-ui, sans-serif;
+  --f-body:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141816; --surface:#1b201d; --sunk:#232925; --fg:#e4e8e3; --muted:#9aa49c; --line:#323a35;
+  --accent:#6cc7ab; --accent-soft:#1f3a31; --warn:#e8b25a; --warn-soft:#3a2d17; --risk:#f08b7a; --risk-soft:#3d221d;
+  --s1:#6cc7ab; --s2:#f0a066; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141816; --surface:#1b201d; --sunk:#232925; --fg:#e4e8e3; --muted:#9aa49c; --line:#323a35;
+  --accent:#6cc7ab; --accent-soft:#1f3a31; --warn:#e8b25a; --warn-soft:#3a2d17; --risk:#f08b7a; --risk-soft:#3d221d;
+  --s1:#6cc7ab; --s2:#f0a066; color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:max(64px,env(safe-area-inset-bottom,0px))}
+img{max-width:100%}
+[hidden]{display:none!important}
+a{color:var(--accent)} a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+code,pre,.mono{font-family:var(--f-mono);font-size:.86em}
+code{background:var(--sunk);padding:.08em .35em;border-radius:4px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;line-height:1.2;margin:0}
+h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.02em}
+h2{font-size:1.55rem;margin-top:8px}
+h3{font-size:1.1rem;margin-top:24px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:220px minmax(0,1fr);gap:48px}
+@media (max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)} nav.toc{display:none}}
+nav.toc{position:sticky;top:max(24px,env(safe-area-inset-top,0px));align-self:start;padding-top:40px;font-size:.88rem}
+nav.toc ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+nav.toc a{color:var(--muted);text-decoration:none} nav.toc a:hover{color:var(--fg)}
+.eyebrow{font-family:var(--f-mono);font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+header.top{padding-top:40px;padding-bottom:24px;border-bottom:1px solid var(--line);display:grid;gap:12px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;font-size:.85rem}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;background:var(--sunk);color:var(--muted);font-family:var(--f-mono);font-size:.78rem;vertical-align:middle;letter-spacing:0;text-transform:none}
+.pill.ok{background:var(--accent-soft);color:var(--accent)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.risk{background:var(--risk-soft);color:var(--risk)}
+.pill.rev{background:var(--accent);color:var(--surface);font-weight:500}
+.pill.must{background:var(--risk-soft);color:var(--risk);font-weight:500} .pill.should{background:var(--warn-soft);color:var(--warn);font-weight:500}
+h2 .pill,h3 .pill{font-family:var(--f-mono);font-size:.72rem;margin-left:6px}
+section{padding-top:40px;display:grid;gap:4px;scroll-margin-top:16px}
+.lede{font-size:1.1rem;color:var(--fg)}
+.pipeline{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 16px;font-size:.85rem}
+.pipeline span.step{padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.pipeline span.arr{color:var(--muted)}
+.callout{border:1px solid var(--line);border-left:4px solid var(--accent);background:var(--surface);padding:14px 16px;border-radius:6px;margin:8px 0 12px}
+.callout.risk{border-left-color:var(--risk)} .callout.warn{border-left-color:var(--warn)}
+.callout p:last-child{margin-bottom:0}
+.tbl{overflow-x:auto;margin:8px 0 16px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;background:var(--sunk);font-size:.82rem;color:var(--muted)}
+tr:last-child td{border-bottom:none}
+td.v{white-space:nowrap;font-weight:600}
+td.id{white-space:nowrap;font-family:var(--f-mono);font-size:.82rem}
+pre{background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;line-height:1.5;margin:8px 0 16px}
+ul,ol.list{margin:0 0 12px;padding-left:1.25em;max-width:70ch} li{margin-bottom:4px}
+.approaches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:8px 0 16px}
+@media (max-width:760px){.approaches{grid-template-columns:minmax(0,1fr)}}
+.ap{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:grid;gap:8px;align-content:start}
+.ap.rec{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.ap h3{margin:0;font-size:1.02rem}
+.ap ul{margin:0;padding-left:1.1em;font-size:.9rem}
+.plus{color:var(--accent)} .minus{color:var(--risk)}
+.mock{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:12px;max-width:640px;margin:8px 0 16px}
+.mock details summary{cursor:pointer;color:var(--muted);font-size:.9rem;list-style:none}
+.mock details summary::-webkit-details-marker{display:none}
+.mock details[open] summary{margin-bottom:6px}
+.mock .think{font-size:.88rem;color:var(--muted);border-left:2px solid var(--line);padding-left:10px}
+.bubble{background:var(--sunk);border-radius:10px;padding:10px 14px;max-width:60ch}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:.82rem;background:var(--bg);color:var(--fg)}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px;background:var(--bg)}
+.card .ct{font-weight:600;font-size:.9rem}
+.card svg{width:100%;height:auto;max-width:100%;display:block}
+.card button{justify-self:start;font:inherit;font-size:.82rem;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:6px;padding:3px 10px;cursor:pointer}
+.legend{display:flex;gap:14px;font-size:.8rem;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.note{font-size:.8rem;color:var(--muted)}
+.steps{display:grid;gap:10px;margin:8px 0 16px}
+.st{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.st.revd{border-color:var(--accent)}
+.st .n{font-family:var(--f-display);font-size:1.5rem;font-weight:700;color:var(--accent);line-height:1}
+.st h3{margin:0 0 4px;font-size:1rem}
+.st p{margin:0 0 4px;font-size:.92rem}
+.st .tags{display:flex;flex-wrap:wrap;gap:6px}
+.qs{display:grid;gap:10px;margin:8px 0}
+.q{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px}
+.q.revd{border-color:var(--accent)}
+.q .qn{font-family:var(--f-mono);color:var(--muted);font-size:.85rem;padding-top:2px}
+.q b{display:block;margin-bottom:2px}
+.q .rec{font-size:.88rem;color:var(--accent)}
+.q p{margin:0;font-size:.92rem}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.split{grid-template-columns:minmax(0,1fr)}}
+.src li{font-size:.88rem;word-break:break-word}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0}
+.filters button{font:inherit;font-family:var(--f-mono);font-size:.78rem;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:3px 12px;cursor:pointer}
+.filters button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <p class="eyebrow">Contents</p>
+  <ol>
+    <li><a href="#changes">What changed</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#current">1 · Current state</a></li>
+    <li><a href="#facts">2 · External facts</a></li>
+    <li><a href="#approaches">3 · Approaches</a></li>
+    <li><a href="#parts">4 · Part model</a></li>
+    <li><a href="#ui">5 · How it looks</a></li>
+    <li><a href="#loop">6 · Agent loop</a></li>
+    <li><a href="#components">7 · UI components</a></li>
+    <li><a href="#persistence">8 · Persistence</a></li>
+    <li><a href="#migration">9 · Migration</a></li>
+    <li><a href="#risks">10 · Risks</a></li>
+    <li><a href="#questions">11 · Open questions</a></li>
+    <li><a href="#gemini">12 · Gemini adapter</a></li>
+    <li><a href="#contract">13 · Contract check</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="top">
+  <span class="eyebrow">corgi · design proposal · 2026-12-12 · revised 2026-12-13</span>
+  <h1>Generative UI and interleaved replies</h1>
+  <div class="meta">
+    <span class="pill warn">Proposal: for review</span>
+    <span class="pill rev">Revision 2: vendor-neutral</span>
+    <span class="pill">No code changed</span>
+    <span class="pill">Branch docs/genui-design · based on origin/main 1dc11af</span>
+  </div>
+</header>
+
+<section id="changes">
+  <p class="eyebrow">What changed in this revision</p>
+  <h2>Gemini moves behind an adapter</h2>
+  <p class="lede">A vendor-neutrality review found Gemini assumptions in the protocol, the stored schema, the loop and the catalog. The design is now a <b>provider-neutral core</b> (sections 4–9) plus a <b>Gemini adapter</b> (section 12). Swapping or adding a provider means writing an adapter, not changing the protocol, Firestore documents, the frontend or the catalog.</p>
+  <p>The review found 10 <span class="pill must">MUST</span> issues (they leak into the protocol, stored data, UI or core contracts) and 9 <span class="pill should">SHOULD</span> issues (wording, adapter detail, observability, tests). Sections and items that changed are marked <span class="pill rev">revised</span> or <span class="pill rev">new</span>. <b>No visible UI changes</b> for today's Gemini output, so the mock in section 5 is unchanged.</p>
+  <div class="filters" role="group" aria-label="Filter findings">
+    <button type="button" data-f="all" aria-pressed="true">All 19</button>
+    <button type="button" data-f="must" aria-pressed="false">MUST 10</button>
+    <button type="button" data-f="should" aria-pressed="false">SHOULD 9</button>
+  </div>
+  <div class="tbl"><table id="findings">
+    <thead><tr><th>#</th><th>Finding</th><th>Where (v1)</th><th>Change</th></tr></thead>
+    <tbody>
+      <tr data-s="must"><td class="id">M1</td><td>Agent loop lived in <code>GeminiProvider</code>, written in Gemini terms</td><td>§6, §9 step 1</td><td>Neutral <code>AgentLoop</code> + <code>ModelAdapter</code> (<a href="#loop">§6</a>); new step 0.5</td></tr>
+      <tr data-s="must"><td class="id">M2</td><td>Current-turn replay was raw Gemini <code>Content</code> with signatures, in the core</td><td>§6, §8.4, §10</td><td>Opaque, adapter-owned <code>ProviderState</code>, memory only, never stored or sent</td></tr>
+      <tr data-s="must"><td class="id">M3</td><td><code>searchEntryPointHtml</code> (Google HTML) in the part model</td><td>§4.1</td><td>Removed; optional attribution only if question 5 decides it</td></tr>
+      <tr data-s="must"><td class="id">M4</td><td><code>finishReason</code> (<code>STOP</code>, <code>MAX_TOKENS</code>) in <code>message.end</code></td><td>§4.2, §4.3</td><td>Neutral <code>reason</code> enum; raw value to Langfuse only</td></tr>
+      <tr data-s="must"><td class="id">M5</td><td>Tool id <code>google_search</code> streamed and stored</td><td>§4.2, §8.1</td><td><code>web_search</code>; <code>activity.tool</code> is a corgi tool id</td></tr>
+      <tr data-s="must"><td class="id">M6</td><td>Sources defined by <code>groundingMetadata</code>; <code>queries</code> required</td><td>§4.1, §4.3, §8.2</td><td>Citations from any search or tool; <code>queries?</code> optional</td></tr>
+      <tr data-s="must"><td class="id">M7</td><td>Tool registry and catalog typed by the Gemini SDK (<code>parametersJsonSchema</code>, <code>SchemaType</code>)</td><td>§7.2, <code>registry.ts</code></td><td>Neutral registry, JSON Schema from Zod; adapter converts (<a href="#loop">§6.3</a>)</td></tr>
+      <tr data-s="must"><td class="id">M8</td><td>Catalog uses keyed records and optional fields: not portable to OpenAI strict mode</td><td>§7.1</td><td>Column-aligned arrays, nullable fields; stored props normalised (question 14)</td></tr>
+      <tr data-s="must"><td class="id">M9</td><td>Reasoning tied to <code>thought: true</code> parts and Gemini's <code>**Heading**</code> format</td><td>§4.3, §5, §8.2</td><td>Reasoning = optional provider summary; heading rule has fallbacks</td></tr>
+      <tr data-s="must"><td class="id">M10</td><td>Render emission defined as Gemini function calling only</td><td>§3, §7.2</td><td>Neutral render request; tools or fenced-block fallback; one result per call id</td></tr>
+      <tr data-s="should"><td class="id">S1</td><td>Approach A described as "on <code>@google/genai</code>"</td><td>§3</td><td>A = neutral core; Gemini is the first adapter</td></tr>
+      <tr data-s="should"><td class="id">S2</td><td>B's comparison omitted that the AI SDK is multi-provider</td><td>§3, Q1</td><td>Added as B's main argument; C can be a Gemini adapter</td></tr>
+      <tr data-s="should"><td class="id">S3</td><td>Suggestions and titles generated inside the Gemini provider</td><td>§3, code</td><td>Core services on <code>adapter.generateStructured</code></td></tr>
+      <tr data-s="should"><td class="id">S4</td><td>Flag <code>GENUI_THOUGHTS</code> uses Gemini's term</td><td>§9 step 4</td><td><code>GENUI_REASONING</code></td></tr>
+      <tr data-s="should"><td class="id">S5</td><td>Langfuse usage type and span names are Gemini-shaped</td><td>§1.1, code</td><td>Adapter maps usage; neutral core spans (question 17)</td></tr>
+      <tr data-s="should"><td class="id">S6</td><td>Loop tests and e2e stub at the provider layer</td><td>§9</td><td>Core tests on a fake adapter; <code>StubModelAdapter</code> for e2e</td></tr>
+      <tr data-s="should"><td class="id">S7</td><td>Cost note assumes implicit caching and <code>includeThoughts</code></td><td>§6</td><td>Neutral wording; Gemini detail in §12.5</td></tr>
+      <tr data-s="should"><td class="id">S8</td><td>Gemini facts mixed into neutral sections</td><td>§2, §4.3, §6, §10</td><td>Cross-provider facts in §2; Gemini moved to <a href="#gemini">§12</a>; <a href="#contract">§13</a> contract check</td></tr>
+      <tr data-s="should"><td class="id">S9</td><td>UI copy / "never shown" list names Gemini or Google</td><td>§5, Q3</td><td>"web search"; provider names only where terms require</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Full report: <code>docs/superpowers/specs/2026-12-13-generative-ui-vendor-neutral-review.md</code>. Kept as is: the event names (<code>part.start</code> / <code>part.delta</code> / <code>part.end</code>), parts with ids and indexes, <code>content</code>, one document per message, the whitelist catalog, cancellation, limits, the frontend and the UI layout, and all 12 earlier open questions.</p>
+</section>
+
+<section id="summary">
+  <p class="eyebrow">Summary</p>
+  <h2>One reply, many typed parts, in the order they happen</h2>
+  <p class="lede">Today a corgi reply is one markdown string. The goal is ChatGPT-style replies where the model can think, use tools, write some prose, drop in a table or chart, and keep writing, with each piece shown in sequence.</p>
+  <div class="pipeline" aria-label="Target sequence of a reply">
+    <span class="step">research / sources</span><span class="arr">→</span>
+    <span class="step">thinking summary</span><span class="arr">→</span>
+    <span class="step">reply text</span><span class="arr">→</span>
+    <span class="step">table / chart</span><span class="arr">→</span>
+    <span class="step">more reply text</span><span class="arr">→</span>
+    <span class="step">suggestions</span>
+  </div>
+  <div class="callout">
+    <p><b>Recommendation <span class="pill rev">revised</span>:</b> approach A. corgi gets its own small, versioned "typed parts" SSE protocol (<code>part.start</code> / <code>delta</code> / <code>end</code>) and a bounded multi-step agent loop in a <b>provider-neutral core</b>. The core talks to the model only through a <code>ModelAdapter</code>, and the first and only adapter built is Gemini on <code>@google/genai</code>. Table and chart components come from a whitelist validated with Zod on both sides, and each message is one Firestore document with a <code>parts</code> array. It ships in 9 small, reversible steps, with no data migration.</p>
+  </div>
+  <p><b>In scope:</b> streaming protocol, agent loop, model adapter contract, UI component catalog, persistence, migration. <b>Out of scope:</b> the task-by-task implementation plan (written after approval), a visual redesign beyond the new part renderers, interactive widgets that call back into the agent, image generation, file upload, and building a second provider adapter (section 13 only checks that the contract would fit one).</p>
+  <p>17 decisions are yours; they are listed in <a href="#questions">section 11</a>.</p>
+</section>
+
+<section id="current">
+  <p class="eyebrow">Section 1</p>
+  <h2>Current state, checked against the code</h2>
+  <h3>The description, point by point</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Claim</th><th>Verdict</th><th>What the code actually does</th></tr></thead>
+    <tbody>
+      <tr><td>Single-pass Gemini stream over SSE</td><td class="v"><span class="pill risk">Partly wrong</span></td><td>Up to <b>two</b> chat calls per turn (primary stream + optional follow-up), then a <b>separate</b> <code>gemini-2.5-flash-lite</code> call for suggestions (JSON schema, 5 s timeout). New conversations also make a title call before the SSE starts.</td></tr>
+      <tr><td>Events meta / progress / chunk / suggestions / done / error</td><td class="v"><span class="pill ok">Correct</span></td><td>Only <code>data:</code> lines, no <code>event:</code> or <code>id:</code>. A fixed "Analyzing your message..." progress comes first; tools send their own progress strings. <code>error</code> always says "Internal server error".</td></tr>
+      <tr><td>Thought parts are discarded</td><td class="v"><span class="pill ok">Correct</span> <span class="pill warn">nuance</span></td><td>No <code>thinkingConfig</code> is set, so <code>includeThoughts</code> is off and no thought summaries come back; the filter is only a safeguard. Thinking itself runs (model default). <b>Thought signatures are kept</b> and replayed in the follow-up.</td></tr>
+      <tr><td>Tool follow-up only when pass 1 had no text</td><td class="v"><span class="pill risk">Worse than described</span></td><td>(a) If pass 1 wrote text and called a tool, the tool runs but its result is <b>thrown away</b>. (b) Tool calls in the follow-up are <b>silently dropped</b>, so at most one tool round per turn. (c) Tools run one after another inside the stream loop.</td></tr>
+      <tr><td>Frontend renders markdown only</td><td class="v"><span class="pill ok">Mostly</span></td><td><code>react-markdown</code> + <code>remark-gfm</code> (tables work) <b>+ <code>rehype-raw</code> with no sanitizer</b>, so raw HTML from the model is rendered. Plus the progress line, copy button and suggestion buttons.</td></tr>
+      <tr><td>Messages stored as plain text</td><td class="v"><span class="pill ok">Correct</span></td><td><code>{ role, content, createdAt, suggestions? }</code>. The user message is written before streaming, the assistant message only after a fully successful stream. On error the user message is left with no reply. Tool calls, results and grounding data are not stored.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Also found</h3>
+  <ul>
+    <li><b>The SDK is the retired <code>@google/generative-ai</code> 0.24.x.</b> Support ended 2025-08-31; the replacement is <code>@google/genai</code>. The code already needs type casts for features the old SDK doesn't know.</li>
+    <li><b>Google Search grounding is on in production</b>, but its sources and search queries are ignored; users never see them.</li>
+    <li><b>History replay is text only:</b> later turns can't see earlier tool results.</li>
+    <li><b>No cancellation:</b> the client never aborts, and the server keeps generating and billing after the user leaves.</li>
+    <li><b>Firestore rules deny all client access</b>; everything goes through the backend, so a schema change needs no rules change.</li>
+    <li><b>Model id:</b> <code>gemini-3.5-flash</code>. Google's docs disagree on whether it is GA or deprecated and forwarded to a newer Flash; verify before building.</li>
+  </ul>
+  <h3>Where Gemini leaks out of the provider today <span class="pill rev">new</span></h3>
+  <ul>
+    <li><code>backend/src/tools/registry.ts</code> builds tool declarations with <code>SchemaType</code> / <code>FunctionDeclaration</code> from <code>@google/generative-ai</code>.</li>
+    <li>Suggestions are generated inside <code>GeminiProvider</code> (Gemini <code>responseSchema</code> call) and yielded through the chat stream.</li>
+    <li><code>config/langfuse.ts</code> exports <code>GeminiUsageMetadata</code>; span names are <code>gemini-chat</code>, <code>gemini-chat-followup</code>, <code>gemini-suggestions</code>.</li>
+    <li><code>app.ts</code> builds <code>GeminiProvider</code> from <code>GEMINI_API_KEY</code>. That is the composition root, the right place, and it should be the only one outside the adapter.</li>
+    <li>The frontend has no Gemini references.</li>
+  </ul>
+  <div class="callout risk">
+    <p><b>Live issue, separate from this design:</b> <code>MarkdownMessage</code> renders model HTML through <code>rehype-raw</code> without sanitizing it. Richer output makes this more relevant. The fix (add <code>rehype-sanitize</code> or drop <code>rehype-raw</code>) is a separate decision and has not been started.</p>
+  </div>
+  <h3>A turn today</h3>
+<pre>┌──────────────────────────────────────────┐
+│ Analyzing your message...                │  ← progress (one line, replaced)
+└──────────────────────────────────────────┘
+┌──────────────────────────────────────────┐
+│ markdown text, streamed as `chunk`s ...  │  ← one balloon, one string
+│ | a | b |   (GFM table, if the model     │
+│ |---|---|    happened to write one)      │
+└──────────────────────────────────────────┘
+ [ Suggestion 1 ] [ Suggestion 2 ]</pre>
+  <details>
+    <summary class="eyebrow" style="cursor:pointer">Files that matter and tests that pin today's contracts</summary>
+    <div class="tbl"><table>
+      <thead><tr><th>Area</th><th>File</th></tr></thead>
+      <tbody>
+        <tr><td>Streaming routes, SSE writer, persistence</td><td><code>backend/src/routes/conversations.ts</code></td></tr>
+        <tr><td>SSE and REST types</td><td><code>backend/src/models/api.ts</code></td></tr>
+        <tr><td>Provider interface</td><td><code>backend/src/providers/AIProvider.ts</code></td></tr>
+        <tr><td>Gemini client, tool round trip, suggestions</td><td><code>backend/src/providers/GeminiProvider.ts</code></td></tr>
+        <tr><td>Model ids</td><td><code>backend/src/config/gemini.ts</code></td></tr>
+        <tr><td>Function declarations and executors</td><td><code>backend/src/tools/registry.ts</code></td></tr>
+        <tr><td>Prompts</td><td><code>backend/src/prompts/chat.ts</code>, <code>suggestions.ts</code></td></tr>
+        <tr><td>Firestore access, rules</td><td><code>backend/src/services/firestore.ts</code>, <code>firestore.rules</code></td></tr>
+        <tr><td>Langfuse spans and usage</td><td><code>backend/src/config/langfuse.ts</code></td></tr>
+        <tr><td>e2e stub provider</td><td><code>backend/src/providers/StubAIProvider.ts</code></td></tr>
+        <tr><td>Frontend SSE parser, stream state</td><td><code>frontend/src/api.ts</code>, <code>hooks/useChatStream.ts</code></td></tr>
+        <tr><td>Rendering</td><td><code>MessageList.tsx</code>, <code>MarkdownMessage.tsx</code>, <code>ThinkingProgress.tsx</code>, <code>SuggestionButtons.tsx</code></td></tr>
+      </tbody>
+    </table></div>
+    <p>Tests: <code>GeminiProvider.test.ts</code> (39 cases), <code>conversations.test.ts</code> and the tracing tests, <code>frontend/src/api.test.ts</code>, <code>MessageList.test.tsx</code>, <code>ChatPage.test.tsx</code>, and e2e <code>chat.spec.ts</code> / <code>history.spec.ts</code>.</p>
+  </details>
+</section>
+
+<section id="facts">
+  <p class="eyebrow">Section 2</p>
+  <h2>Current external facts (checked 2026-12-12 / 13) <span class="pill rev">revised</span></h2>
+  <h3>What the major model APIs have in common <span class="pill rev">new</span></h3>
+  <p>The neutral core is built on what these APIs share, not on any one of them.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Concept</th><th>Gemini <code>generateContent</code></th><th>Anthropic Messages</th><th>OpenAI Responses</th></tr></thead>
+    <tbody>
+      <tr><td>Ordered output items</td><td><code>parts[]</code></td><td>content blocks</td><td>output items</td></tr>
+      <tr><td>Text, then tool calls, in one response</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>Tool calls end the step</td><td>yes</td><td>yes (<code>tool_use</code>)</td><td>yes</td></tr>
+      <tr><td>Parallel tool calls</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>Tool-call id</td><td><code>functionCall.id</code> (may be absent)</td><td><code>tool_use.id</code></td><td><code>call_id</code></td></tr>
+      <tr><td>Tool input schema</td><td>JSON Schema</td><td>JSON Schema</td><td>JSON Schema (<code>strict</code> restricts it)</td></tr>
+      <tr><td>Error result to the model</td><td><code>functionResponse</code></td><td><code>tool_result</code> (<code>is_error</code>)</td><td><code>function_call_output</code></td></tr>
+      <tr><td>Reasoning shown to users</td><td>thought summaries</td><td>summarized thinking</td><td>reasoning summaries</td></tr>
+      <tr><td>Opaque data replayed within a turn</td><td>thought signatures</td><td>thinking <code>signature</code></td><td><code>encrypted_content</code></td></tr>
+      <tr><td>Citations</td><td><code>groundingMetadata</code> per step</td><td><code>citations</code> on text</td><td><code>url_citation</code> on text</td></tr>
+      <tr><td>Stop reasons</td><td><code>finishReason</code></td><td><code>stop_reason</code></td><td><code>status</code> / <code>incomplete_details</code></td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout"><p><b>So:</b> render tools work on all three; every provider has some opaque per-turn replay data, so the core needs an adapter-owned slot for it; citations arrive in different places, so the core collects a flat list; stop reasons need a neutral enum.</p></div>
+  <div class="split">
+    <div>
+      <h3>Gemini on <code>@google/genai</code> (used by §12)</h3>
+      <ul>
+        <li><code>includeThoughts: true</code> returns <b>thought summaries</b>, not raw reasoning. Thinking can't be turned off on Gemini 3+; it uses <code>thinkingLevel</code>.</li>
+        <li><b>Thought signatures</b> are mandatory for Gemini 3 function calling in the current turn (missing ones give HTTP 400). In streaming, a signature can arrive on an empty-text part. <span class="pill warn">verify</span> that old, completed turns don't need them.</li>
+        <li>Google Search and custom functions can be combined; server-side tool parts must be sent back unchanged within the turn.</li>
+        <li>Structured output forces the whole reply to be JSON and reportedly empties grounding data (OpenAI reports the same for citations), so it doesn't fit interleaved prose.</li>
+        <li>The newer <b>Interactions API</b> streams typed steps and keeps state at Google; <code>generateContent</code> stays supported.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Prior art for typed parts</h3>
+      <ul>
+        <li><b>Vercel AI SDK <code>UIMessage.parts</code>:</b> text, reasoning, tool parts with states, sources, custom data parts; start/delta/end stream with a version header. Provider-neutral by design.</li>
+        <li><b>OpenAI Responses API:</b> a list of output items (message, reasoning, function call) streamed as added → deltas → done, with indexes. Only reasoning summaries are shown.</li>
+        <li><b>Google A2UI:</b> declarative JSON rendered by the client's own component catalog, never agent code. A good model for a whitelist, too large to adopt for one table and two charts.</li>
+      </ul>
+      <div class="callout"><p>The shared pattern: ordered items with stable ids, start/delta/end events, a fixed catalog of types, and summaries (never raw reasoning) for thinking.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="approaches">
+  <p class="eyebrow">Section 3</p>
+  <h2>Three approaches <span class="pill rev">revised</span></h2>
+  <div class="approaches">
+    <div class="ap rec">
+      <span class="pill ok">Recommended</span>
+      <h3>A · Own typed-parts protocol and loop, neutral core</h3>
+      <p style="font-size:.9rem;margin:0">Keep Express, SSE and corgi's React components; replace the string stream with a small versioned parts protocol; write our own loop in a provider-neutral core that talks to a <code>ModelAdapter</code>. The first adapter is Gemini on <code>@google/genai</code>.</p>
+      <ul>
+        <li class="plus">Smallest new surface; keeps the test style, Langfuse spans, repetition guard, suggestions call and an e2e stub.</li>
+        <li class="plus">Full control over what is shown and stored.</li>
+        <li class="plus">Stateless model API: nothing kept at the provider beyond the request.</li>
+        <li class="plus">Protocol, storage, catalog and frontend don't depend on the provider; a second provider is one adapter.</li>
+        <li class="minus">We write and maintain the loop, the adapter contract, the part reducer and the protocol (a few hundred lines per side).</li>
+      </ul>
+    </div>
+    <div class="ap">
+      <h3>B · Vercel AI SDK</h3>
+      <p style="font-size:.9rem;margin:0"><code>streamText</code> with tools and a step limit on the backend; <code>useChat</code> rendering <code>message.parts</code> on the frontend.</p>
+      <ul>
+        <li class="plus">Parts, loop, tool states and reasoning out of the box.</li>
+        <li class="plus">Already multi-provider: the neutrality goal is B's strongest argument.</li>
+        <li class="minus">Replaces <code>useChatStream</code> and its tested abandon/refetch handling.</li>
+        <li class="minus">Provider specifics (Gemini signatures, server-side tool parts, grounding widget) depend on the adapter keeping up; corgi already had a 400 bug exactly there.</li>
+        <li class="minus">Large dependency; stored format tied to SDK major versions.</li>
+      </ul>
+    </div>
+    <div class="ap">
+      <h3>C · Gemini Interactions API</h3>
+      <p style="font-size:.9rem;margin:0">Use Google's step stream directly and map steps to parts; history kept server-side.</p>
+      <ul>
+        <li class="plus">Steps already ordered and typed; less history plumbing.</li>
+        <li class="minus">Conversation state stored at Google by default.</li>
+        <li class="minus">Ties the UI protocol to one vendor, against the neutrality goal. Under A it could still become the Gemini adapter's internals later.</li>
+      </ul>
+    </div>
+  </div>
+  <p>A keeps its part shapes close to the AI SDK so B stays possible later. C is worth revisiting, as an adapter, if Google deprecates <code>generateContent</code> for new models.</p>
+  <h3>How the model emits a table or chart <span class="pill rev">revised</span></h3>
+  <p>The core defines one neutral contract, the <b>render request</b> <code>{ component, args, callId }</code>, and doesn't care how the model produced it. It validates <code>args</code>, emits a <code>ui</code> part or returns errors, and keeps the order.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Option</th><th>How</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr><td><b>Render tools</b> <code>render_table</code>, <code>render_chart</code></td><td>Declared as ordinary tools with a JSON schema; each adapter translates to its provider's tool format. The model calls them mid-turn; the core validates and answers <code>{ok:true}</code> or <code>{ok:false, errors}</code> as the tool result, so the model can fix it once.</td><td class="v"><span class="pill ok">Recommended</span></td></tr>
+      <tr><td>Structured output</td><td>The whole reply is a JSON document of parts.</td><td>No streaming prose; breaks citations; JSON every turn.</td></tr>
+      <tr><td>Fenced JSON in markdown</td><td>The server parses code fences when a text part closes.</td><td>No schema at generation time. Kept as a <b>fallback emitter</b> of the same render request for models without tool support; not used with Gemini.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="parts">
+  <p class="eyebrow">Section 4</p>
+  <h2>Part model and stream protocol v2 <span class="pill rev">revised</span></h2>
+  <h3>Types</h3>
+<pre>type PartBase = { id: string; index: number }
+
+type Part =
+  | PartBase &amp; { type: 'text'; text: string }
+  | PartBase &amp; { type: 'reasoning'; summary: string; durationMs?: number }
+  | PartBase &amp; { type: 'activity'; tool: string; label: string;
+                 status: 'running' | 'done' | 'error'; durationMs?: number }
+  | PartBase &amp; { type: 'sources'; queries?: string[];            // revised: optional
+                 sources: { title: string; url: string }[] }     // revised: no provider HTML
+  | PartBase &amp; { type: 'ui'; component: 'table' | 'bar_chart' | 'line_chart';
+                 version: 1; props: unknown; fallbackText: string }
+  | PartBase &amp; { type: 'notice'; kind: 'truncated' | 'repetition' | 'interrupted' | 'error';
+                 text: string }
+
+interface AssistantMessage {
+  schemaVersion: 2
+  role: 'assistant'
+  parts: Part[]
+  content: string          // text parts + ui fallbacks, keeps copy and old clients working
+  suggestions?: string[]   // stays a message field, always rendered last
+  status: 'complete' | 'interrupted' | 'error'
+  createdAt: string
+}</pre>
+  <h3>Neutral definitions <span class="pill rev">new</span></h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Part</th><th>Meaning, for any provider</th></tr></thead>
+    <tbody>
+      <tr><td><code>text</code></td><td>user-visible reply prose (markdown)</td></tr>
+      <tr><td><code>reasoning</code></td><td>a <b>provider-supplied summary</b>, optional per provider. <code>summary</code> may be empty when the provider reasoned but gave no text: the UI shows only "Thought for Ns". No reasoning output → no part. Raw chain-of-thought is never requested, accepted or stored.</td></tr>
+      <tr><td><code>activity</code></td><td>one unit of work: a corgi tool call or a provider built-in tool. <code>tool</code> is a <b>corgi tool id</b>, never a provider name; web search is always <code>web_search</code>.</td></tr>
+      <tr><td><code>sources</code></td><td>deduplicated citations from <b>any</b> source: a provider's search or a corgi tool that returns URLs. <code>queries</code> optional. No HTML, no provider widget data.</td></tr>
+      <tr><td><code>ui</code></td><td>a validated catalog component; <code>props</code> is corgi's schema, not a provider tool-argument format</td></tr>
+      <tr><td><code>notice</code></td><td>a corgi status line; provider stop reasons are mapped to neutral values first</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><code>id</code> is <code>p0</code>, <code>p1</code>…; <code>index</code> is assigned by the server in emission order and never reordered. Array order is render order.</li>
+    <li><code>activity</code> replaces today's single progress line. Each tool declares a visibility in the registry: <code>save_english_mistake</code> is hidden; <code>web_search</code>, briefings and <code>get_english_mistakes</code> are compact.</li>
+    <li>Nothing provider-specific is ever a part field: no signatures, no raw provider parts, no provider finish reasons, no provider HTML.</li>
+  </ul>
+  <h3>Events</h3>
+  <p>The client opts in with <code>{ message, protocol: 2 }</code>; without it the server keeps today's v1 events, so frontend and backend can deploy in any order.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Event</th><th>Payload</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>meta</code></td><td><code>{ v: 2, conversationId, title }</code></td><td>as today (new conversations)</td></tr>
+      <tr><td><code>message.start</code></td><td><code>{ messageId }</code></td><td>assistant message id reserved</td></tr>
+      <tr><td><code>part.start</code></td><td><code>{ index, part }</code></td><td>a new part with whatever is known so far</td></tr>
+      <tr><td><code>part.delta</code></td><td><code>{ index, delta: { text } }</code></td><td>append to text or reasoning summary</td></tr>
+      <tr><td><code>part.end</code></td><td><code>{ index, part }</code></td><td>the complete part; the client replaces its copy</td></tr>
+      <tr><td><code>suggestions</code></td><td><code>{ items }</code></td><td>as today</td></tr>
+      <tr><td><code>message.end</code> <span class="pill rev">revised</span></td><td><code>{ status, reason? }</code></td><td>persisted; the stream closes. <code>reason</code>: <code>max_tokens</code> · <code>step_limit</code> · <code>deadline</code> · <code>cancelled</code> · <code>content_filter</code> · <code>error</code>; absent on a normal finish. Never a provider value.</td></tr>
+      <tr><td><code>error</code></td><td><code>{ message }</code></td><td>as today, preceded by a notice part if text was already shown</td></tr>
+    </tbody>
+  </table></div>
+  <p><code>ui</code> and <code>sources</code> arrive complete (no deltas). <code>activity</code> gets a running start and a done/error end with its duration.</p>
+  <details>
+    <summary class="eyebrow" style="cursor:pointer">Example stream: "Compare Tokyo and Osaka rent over 5 years, with a chart"</summary>
+<pre>data: {"type":"message.start","messageId":"m_8f2"}
+data: {"type":"part.start","index":0,"part":{"id":"p0","type":"reasoning","summary":""}}
+data: {"type":"part.delta","index":0,"delta":{"text":"**Planning the comparison** I'll look up recent rent indices..."}}
+data: {"type":"part.end","index":0,"part":{"id":"p0","index":0,"type":"reasoning","summary":"...","durationMs":3400}}
+data: {"type":"part.start","index":1,"part":{"id":"p1","type":"activity","tool":"web_search","label":"Searching the web","status":"running"}}
+data: {"type":"part.end","index":1,"part":{"id":"p1","index":1,"type":"activity","tool":"web_search","label":"Searched 3 queries","status":"done","durationMs":2100}}
+data: {"type":"part.start","index":2,"part":{"id":"p2","index":2,"type":"sources","queries":["Tokyo rent index 2021-2026"],"sources":[{"title":"...","url":"https://..."}]}}
+data: {"type":"part.end","index":2,"part":{...same...}}
+data: {"type":"part.start","index":3,"part":{"id":"p3","type":"text","text":""}}
+data: {"type":"part.delta","index":3,"delta":{"text":"Rents in both cities rose, but Tokyo"}}
+data: {"type":"part.end","index":3,"part":{"id":"p3","index":3,"type":"text","text":"Rents in both cities rose, but Tokyo ..."}}
+data: {"type":"part.start","index":4,"part":{"id":"p4","index":4,"type":"ui","component":"line_chart","version":1,"props":{...},"fallbackText":"| Year | Tokyo | Osaka |..."}}
+data: {"type":"part.end","index":4,"part":{...same...}}
+data: {"type":"part.start","index":5,"part":{"id":"p5","type":"text","text":""}}
+data: {"type":"part.delta","index":5,"delta":{"text":"The gap widened after 2023 ..."}}
+data: {"type":"part.end","index":5,"part":{"id":"p5","index":5,"type":"text","text":"..."}}
+data: {"type":"suggestions","items":["Add Nagoya","Show as a table"]}
+data: {"type":"message.end","status":"complete"}</pre>
+  </details>
+  <h3>Step events → parts (core) <span class="pill rev">revised</span></h3>
+  <p>Adapters don't emit protocol parts. They emit neutral <b>step events</b> (§6.2), and the core maps them. How a provider's stream becomes step events is adapter detail; the Gemini mapping is in <a href="#gemini">§12</a>.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Step event (from any adapter)</th><th>Core action</th></tr></thead>
+    <tbody>
+      <tr><td><code>reasoning.delta</code></td><td>open or append <code>reasoning</code>; start the timer</td></tr>
+      <tr><td><code>text.delta</code></td><td>close reasoning (set duration), open or append <code>text</code></td></tr>
+      <tr><td><code>tool_call</code> for a render tool</td><td>close the open part; validate; emit <code>ui</code> or queue an error result</td></tr>
+      <tr><td><code>tool_call</code> for another corgi tool</td><td>close the open part; <code>activity</code> running (unless hidden); execute; end done/error</td></tr>
+      <tr><td><code>builtin_tool</code> start / end</td><td><code>activity</code> running / done for that tool id (e.g. <code>web_search</code>)</td></tr>
+      <tr><td><code>citations</code></td><td>accumulate per step, dedupe by URL; one <code>sources</code> part (placement: question 6)</td></tr>
+      <tr><td><code>step.end</code> with <code>max_tokens</code></td><td><code>notice</code> truncated</td></tr>
+      <tr><td>repetition guard (core, on text)</td><td><code>notice</code> repetition, instead of today's inline warning text</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Cancellation, resume, versioning</h3>
+  <ul>
+    <li><b>Stop button:</b> the client aborts the fetch; the server sees the disconnect and aborts the turn's signal, which the core passes to the adapter and to running tools, then stores what was produced with <code>status: 'interrupted'</code> and a notice part.</li>
+    <li><b>No resume</b> of a broken stream. After reload the client refetches messages and shows the stored (maybe interrupted) one, as <code>useChatStream</code> already does. Real resume isn't worth it for a single-user app on Cloud Run.</li>
+    <li><b>Versions:</b> <code>protocol</code> in the request and <code>v</code> in the stream; v1 is removed once the v2 frontend has been live for one release. Stored messages without <code>schemaVersion</code> are read as one text part. Unknown components or versions render their <code>fallbackText</code>. Changing the model provider never changes either version.</li>
+  </ul>
+</section>
+
+<section id="ui">
+  <p class="eyebrow">Section 5</p>
+  <h2>How a reply looks</h2>
+  <p>An interactive mock of the recommended rendering, unchanged by this revision. Data in the chart is illustrative, not real rent figures.</p>
+  <div class="mock" aria-label="Mock assistant reply">
+    <details>
+      <summary>▸ Thought for 3s</summary>
+      <div class="think"><b>Planning the comparison.</b> I'll look up recent rent indices for both cities, then chart the five-year trend and point out where they diverge.</div>
+    </details>
+    <details>
+      <summary>✓ Searched the web · 3 sources ▸</summary>
+      <div class="chips"><span class="chip">Rent index report</span><span class="chip">City housing statistics</span><span class="chip">Market survey 2026</span></div>
+    </details>
+    <div class="bubble">Rents in both cities rose, but Tokyo rose faster from 2023 on.</div>
+    <div class="card">
+      <div class="ct">Rent index, 2021–2026 <span class="note">(illustrative)</span></div>
+      <div class="legend"><span><i style="background:var(--s1)"></i>Tokyo</span><span><i style="background:var(--s2)"></i>Osaka</span></div>
+      <svg id="chart" viewBox="0 0 520 220" role="img" aria-label="Line chart: rent index 2021 to 2026, Tokyo from 100 to 124, Osaka from 100 to 111 (illustrative)"></svg>
+      <div id="chartTable" class="tbl" hidden><table>
+        <thead><tr><th scope="col">Year</th><th scope="col" style="text-align:right">Tokyo</th><th scope="col" style="text-align:right">Osaka</th></tr></thead>
+        <tbody id="chartRows"></tbody>
+      </table></div>
+      <button type="button" id="toggleTable" aria-expanded="false">Show table</button>
+    </div>
+    <div class="bubble">The gap widened after 2023, mostly in central wards.</div>
+    <div class="chips"><span class="chip">Add Nagoya</span><span class="chip">Show as a table</span></div>
+  </div>
+  <p class="note">While streaming, an open reasoning part shows "◌ Thinking… 2s" with the latest summary heading, and a running tool shows "◌ Fetching Hacker News front page…".</p>
+  <ul>
+    <li><b>Reasoning <span class="pill rev">revised</span>:</b> collapsed by default as "Thought for Ns"; expanding shows the summary as markdown. While open, show the latest bold <code>**Heading**</code> if there is one (Gemini's style today), otherwise the first line of the latest paragraph, otherwise just "Thinking… Ns". An empty summary is not expandable.</li>
+    <li><b>Activity:</b> one line per tool call; consecutive ones group as "Used 2 tools". Hidden tools produce no part.</li>
+    <li>The "Analyzing your message…" line stays only for the moment before the first part.</li>
+    <li><b>Layout:</b> one assistant container. Text parts keep the grey balloon; tables and charts are full-width cards so they get room on mobile.</li>
+    <li><b>Copy</b> copies <code>content</code> (text plus table fallbacks), as today.</li>
+    <li><b>Copy text <span class="pill rev">new</span>:</b> never names a provider ("Searched the web", not "Searched Google"), except where terms require attribution (question 5).</li>
+  </ul>
+  <div class="callout warn"><p><b>Never shown or stored <span class="pill rev">revised</span>:</b> raw chain-of-thought (never requested or accepted), provider replay data (thought signatures, encrypted reasoning, raw provider parts), raw tool arguments and results (they can contain saved mistakes, full HN payloads, format instructions). A provider attribution widget (Google's search widget) only if required (question 5). Reasoning summaries are shown and stored, capped.</p></div>
+</section>
+
+<section id="loop">
+  <p class="eyebrow">Section 6</p>
+  <h2>A bounded multi-step agent loop, provider-neutral <span class="pill rev">revised</span></h2>
+  <h3>6.1 Loop</h3>
+  <p>Replaces "follow-up only if pass 1 had no text". It lives in a new <code>AgentLoop</code> (<code>backend/src/agent/</code>), not inside <code>GeminiProvider</code>:</p>
+<pre>transcript = neutral history (text + ui stand-ins) + user message
+providerState = undefined
+for step in 1..MAX_STEPS:
+    stream adapter.streamStep({ system, transcript, tools, providerState, signal, options })
+      → map step events to protocol parts as they arrive
+      → collect this step's tool calls (callId, name, args) in emission order
+    providerState = step.end.providerState        // opaque, adapter-owned
+    if no tool_call in this step: break
+    run the step's corgi tool calls in parallel, each with a timeout;
+      render calls are validated, not executed
+    transcript += [assistant step (text + tool calls), one tool result per callId]
+if step limit hit with pending calls: notice "Stopped after N tool steps", reason step_limit</pre>
+  <p>Every tool call gets exactly one result in the next step, in emission order. Anthropic and OpenAI require this, and it is harmless for Gemini.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Limit</th><th>Proposed</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td><code>MAX_STEPS</code></td><td class="v">5</td><td>briefings need 2; table/chart plus search about 3–4</td></tr>
+      <tr><td>Per-tool timeout</td><td class="v">15 s</td><td>HN/Anthropic fetches are cached; Firestore is fast</td></tr>
+      <tr><td>Turn deadline</td><td class="v">90 s</td><td>headroom under the Cloud Run request timeout</td></tr>
+      <tr><td>Render calls per turn</td><td class="v">4</td><td>keeps messages small</td></tr>
+      <tr><td>Max output tokens</td><td class="v">15 000 / step</td><td>today's value, passed to the adapter</td></tr>
+      <tr><td>Repetition guard</td><td class="v">per text part</td><td>as today; moves into the core</td></tr>
+    </tbody>
+  </table></div>
+  <p>This also fixes today's bugs: tool results are no longer dropped when text came first, calls in later steps run, and replay handling becomes one rule owned by the adapter: pass each step's <code>providerState</code> back unchanged.</p>
+  <p><b>Cost and latency:</b> each extra step re-sends the context (input tokens billed again; provider prompt caching helps: automatic on Gemini and OpenAI, opt-in on Anthropic, <span class="pill warn">verify</span> for the chosen model). A chart is usually one extra step. Reasoning summaries add output tokens; reasoning itself is already billed.</p>
+  <h3>6.2 Model adapter contract <span class="pill rev">new</span></h3>
+<pre>interface ModelAdapter {
+  readonly id: string                      // 'gemini', 'stub', ...
+  readonly capabilities: { tools: boolean; parallelToolCalls: boolean;
+                           reasoningSummaries: boolean; builtinWebSearch: boolean }
+  streamStep(req: StepRequest): AsyncIterable&lt;StepEvent&gt;
+  generateStructured&lt;T&gt;(req: { system: string; prompt: string; schema: JsonSchema;
+                               signal: AbortSignal }): Promise&lt;T&gt;   // suggestions, titles
+}
+
+interface StepRequest {
+  system: string
+  transcript: TranscriptItem[]       // neutral: user/assistant text, tool calls, tool results
+  tools: ToolSpec[]                  // neutral: name, description, inputSchema (JSON Schema)
+  builtinTools: ('web_search')[]
+  providerState?: ProviderState      // from the previous step of this turn
+  reasoning: { summaries: boolean; effort?: 'low' | 'medium' | 'high' }
+  maxOutputTokens: number
+  signal: AbortSignal
+}
+
+type StepEvent =
+  | { type: 'reasoning.delta'; text: string }
+  | { type: 'reasoning.marker' }      // reasoning happened, no summary text
+  | { type: 'text.delta'; text: string }
+  | { type: 'tool_call'; callId: string; name: string; args: unknown }
+  | { type: 'builtin_tool'; tool: 'web_search'; phase: 'start' | 'end'; queries?: string[] }
+  | { type: 'citations'; sources: { title: string; url: string }[]; queries?: string[] }
+  | { type: 'step.end'; reason: 'complete' | 'tool_calls' | 'max_tokens' | 'content_filter' | 'other';
+      usage?: { input?: number; output?: number; reasoning?: number; cachedInput?: number };
+      providerState: ProviderState; raw?: { stopReason?: string } }
+
+type ProviderState = { readonly adapter: string; readonly data: unknown }   // opaque</pre>
+  <ul>
+    <li><code>callId</code> is always set; if the provider gives none, the adapter synthesises one and maps it back.</li>
+    <li><code>ProviderState</code> holds whatever the provider needs replayed within the turn (Gemini: raw <code>Content</code> with signatures; Anthropic: thinking blocks; OpenAI: encrypted reasoning). Held in memory for the running turn only; <b>never stored, sent to the client, or put into a part</b>.</li>
+    <li>The adapter maps its native stop reason and usage to the neutral fields; the raw value goes to Langfuse only.</li>
+    <li>The adapter converts each <code>ToolSpec.inputSchema</code> to the provider's tool format and is the only code that imports a provider SDK.</li>
+    <li><code>AIProvider</code> (<code>chatStream → string | suggestions</code>) is replaced; titles and suggestions become core services on <code>generateStructured</code>.</li>
+  </ul>
+  <h3>6.3 Neutral tool registry <span class="pill rev">new</span></h3>
+  <p><code>tools/registry.ts</code> stops importing provider SDK types. Each tool is <code>{ name, description, inputSchema, visibility, label, execute }</code>, with <code>inputSchema</code> generated from Zod. Render tools register the same way with <code>kind: 'render'</code>. Built-in provider tools are requested by neutral id (<code>web_search</code>) and only enabled when the adapter reports the capability.</p>
+</section>
+
+<section id="components">
+  <p class="eyebrow">Section 7</p>
+  <h2>Structured UI components</h2>
+  <h3>Catalog v1: a fixed whitelist <span class="pill rev">revised</span></h3>
+  <p>No HTML, no JavaScript, no URLs and no styling from the model. Argument shapes stay inside a <b>portable JSON Schema subset</b> that every major provider accepts, including OpenAI strict mode: fixed-key objects only (no free-form maps), optional fields as nullable, <code>enum</code> for closed sets, and lengths checked by the server. So data is <b>column-aligned arrays</b>, not key/value records:</p>
+<pre>render_table {
+  title: string | null                 // ≤ 120 chars
+  columns: { label: string; align: 'left'|'right' | null;
+             format: 'text'|'number'|'percent'|'currency' | null }[]   // 1–12
+  rows: (string | number | null)[][]   // 1–200 rows, each columns.length cells
+  caption: string | null               // ≤ 300 chars, also the accessible summary
+}
+
+render_chart {
+  kind: 'bar' | 'line'
+  title: string
+  x: { label: string; type: 'category' | 'time'; values: (string | number)[] }   // 2–500 points
+  series: { label: string; values: (number | null)[] }[]                          // 1–6
+  yLabel: string | null
+  unit: string | null                  // ≤ 12 chars
+  stacked: boolean | null              // bar only
+}</pre>
+  <p>The stored <code>ui.props</code> is corgi's component schema, normalised by the server from the validated args, so stored props don't change if a provider needs a different argument encoding later (question 14).</p>
+  <p class="note">Possible later, needs a decision: metric cards (2–4 tiles), pie.</p>
+  <h3>Validation and limits <span class="pill rev">revised</span></h3>
+  <ul>
+    <li><b>Server is the source of truth:</b> Zod schemas in <code>backend/src/ui/catalog.ts</code>, exported as JSON Schema (<code>z.toJSONSchema</code>) in <code>ToolSpec.inputSchema</code>; each adapter maps that to its provider's field (Gemini: §12.4). Extra checks: each row has <code>columns.length</code> cells, each series has <code>x.values.length</code> values, numbers are finite, props ≤ 64 KB, cell text is plain text.</li>
+    <li><b>Invalid:</b> the model gets the first 5 errors as a tool result and one retry; a second failure means no <code>ui</code> part, and the model is told to write a markdown table instead. Only the generic tool-result mechanism is used.</li>
+    <li><b>Client:</b> the same schemas run again before rendering; failures, unknown components or newer versions render <code>fallbackText</code>.</li>
+    <li><code>fallbackText</code> is built <b>by the server</b> from validated props, never taken from the model.</li>
+    <li><b>Per message:</b> ≤ 4 <code>ui</code> parts, reasoning summary ≤ 8 000 chars, ≤ 20 sources, whole document ≤ 256 KB (Firestore allows 1 MiB). Over the limit, <code>ui</code> parts are dropped from the end and their fallbacks kept.</li>
+  </ul>
+  <h3>Rendering, accessibility, mobile</h3>
+  <ul>
+    <li><b>Tables:</b> real <code>&lt;table&gt;</code> with caption and column headers, numbers right-aligned, horizontal scroll, sticky first column on narrow screens, "show all N rows" after 20.</li>
+    <li><b>Charts:</b> the frontend has no chart library. Recommended: two small hand-written SVG components (bar, line), no dependency; the alternative is lazy-loaded Recharts (question 7). Each chart has an accessible name, a "Show table" toggle, colors with ≥ 3:1 contrast, and series told apart by dash/marker too.</li>
+    <li><b>Mobile:</b> full message width, 16:10 aspect, tap tooltips.</li>
+  </ul>
+</section>
+
+<section id="persistence">
+  <p class="eyebrow">Section 8</p>
+  <h2>Persistence in Firestore <span class="pill rev">revised</span></h2>
+  <p><b>One message document with a <code>parts</code> array</b> (recommended), not a subcollection. A message is always read and written as a unit, parts are small after the caps, array order is render order, and the existing <code>orderBy('createdAt')</code> query and conversation delete keep working. It is written once at the end of the turn (or on interrupt/error), so still 2 writes per turn. No field names the provider or model (question 16).</p>
+<pre>{
+  "role": "assistant",
+  "schemaVersion": 2,
+  "status": "complete",
+  "createdAt": "&lt;Timestamp&gt;",
+  "content": "Rents in both cities rose, but Tokyo ...\n\n| Year | Tokyo | Osaka |\n...",
+  "suggestions": ["Add Nagoya", "Show as a table"],
+  "parts": [
+    { "id": "p0", "index": 0, "type": "reasoning", "summary": "...", "durationMs": 3400 },
+    { "id": "p1", "index": 1, "type": "activity", "tool": "web_search", "label": "Searched 3 queries", "status": "done", "durationMs": 2100 },
+    { "id": "p2", "index": 2, "type": "sources", "queries": ["..."], "sources": [{ "title": "...", "url": "https://..." }] },
+    { "id": "p3", "index": 3, "type": "text", "text": "Rents in both cities rose, but Tokyo ..." },
+    { "id": "p4", "index": 4, "type": "ui", "component": "line_chart", "version": 1, "props": { }, "fallbackText": "| Year | Tokyo | Osaka |\n..." },
+    { "id": "p5", "index": 5, "type": "text", "text": "The gap widened after 2023 ..." }
+  ]
+}</pre>
+  <div class="split">
+    <div>
+      <h3>What is stored</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Data</th><th>Stored?</th></tr></thead>
+        <tbody>
+          <tr><td>Reasoning summary</td><td>yes, capped (question 2)</td></tr>
+          <tr><td>Raw reasoning</td><td>never requested or accepted</td></tr>
+          <tr><td>Provider replay state (signatures, encrypted reasoning, raw provider parts)</td><td><b>no</b> (only within the turn)</td></tr>
+          <tr><td>Tool name, label, status, duration</td><td>yes</td></tr>
+          <tr><td>Tool arguments and results</td><td><b>no</b> (stay in Langfuse)</td></tr>
+          <tr><td>Search queries, source title/url</td><td>yes</td></tr>
+          <tr><td>Validated, normalised <code>ui</code> props</td><td>yes</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div>
+      <h3>Compatibility</h3>
+      <ul>
+        <li><b>Read old, write new.</b> Old documents are returned as one text part. <b>No backfill</b>, nothing to migrate or roll back.</li>
+        <li><code>content</code> is still written, so an older frontend still shows text and table fallbacks.</li>
+        <li>Firestore rules stay deny-all for clients; no new rules.</li>
+        <li><code>english_mistakes</code> unchanged.</li>
+      </ul>
+      <h3>History sent back to the model</h3>
+      <ul>
+        <li>Earlier turns: the core builds a neutral transcript (text parts plus a short stand-in per <code>ui</code> part) and the adapter converts it. Reasoning, activity and sources aren't replayed. Text-only history works for any provider, even when switching mid-conversation.</li>
+        <li>Current turn: the neutral items of each step plus the previous step's opaque <code>providerState</code>, from which the adapter rebuilds the exact native request.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="migration">
+  <p class="eyebrow">Section 9</p>
+  <h2>Migration in 9 shippable steps <span class="pill rev">revised</span></h2>
+  <p>Each step ships on its own, keeps unit and e2e tests green, and is reversible by redeploying the previous revision. No step migrates data.</p>
+  <div class="steps">
+    <div class="st"><div class="n">0</div><div><h3>SDK swap</h3><p><code>@google/generative-ai</code> → <code>@google/genai</code>, same behaviour (two passes, text only). Re-check model ids. SDK types stay inside the Gemini provider file.</p><div class="tags"><span class="pill">pure refactor</span><span class="pill">provider test mocks rewritten, cases kept 1:1</span></div></div></div>
+    <div class="st revd"><div class="n">0.5</div><div><h3>Neutral seams <span class="pill rev">new</span></h3><p><code>ModelAdapter</code> + <code>AgentLoop</code> (still the two-pass rule); <code>GeminiAdapter</code> from <code>GeminiProvider</code>; neutral tool registry; suggestions and titles via <code>generateStructured</code>; repetition guard into the core; Langfuse usage mapping into the adapter.</p><div class="tags"><span class="pill">pure refactor</span><span class="pill">core tests on a fake adapter; Gemini-specific cases stay in adapter tests</span></div></div></div>
+    <div class="st"><div class="n">1</div><div><h3>Parts envelope, text only, plus Stop</h3><p>The core yields typed parts; v2 stream when the client asks, v1 otherwise; Firestore writes <code>parts</code> + <code>content</code> + <code>schemaVersion: 2</code>; old documents normalised. Frontend renders text parts and looks the same. Client and server cancellation.</p><div class="tags"><span class="pill">v2 opt-in</span><span class="pill">new v2 route and parser tests; e2e unchanged</span></div></div></div>
+    <div class="st"><div class="n">2</div><div><h3>Activity and notices</h3><p>Tool progress becomes <code>activity</code> parts; truncation and repetition become <code>notice</code> parts.</p><div class="tags"><span class="pill">GENUI_ACTIVITY</span><span class="pill">core tests assert part order</span></div></div></div>
+    <div class="st revd"><div class="n">3</div><div><h3>Multi-step loop <span class="pill rev">revised</span></h3><p>Section 6 replaces the no-text rule.</p><div class="tags"><span class="pill">AGENT_MAX_STEPS</span><span class="pill">core: text + tool, tool in step 2, step limit, parallel calls, timeout, one result per call id</span><span class="pill">adapter: providerState round trip with a signature on an empty-text part</span></div></div></div>
+    <div class="st revd"><div class="n">4</div><div><h3>Reasoning summaries and sources <span class="pill rev">revised</span></h3><p>Gemini: <code>includeThoughts: true</code>; sources from citations (Gemini: grounding).</p><div class="tags"><span class="pill">GENUI_REASONING</span><span class="pill">GENUI_SOURCES</span></div></div></div>
+    <div class="st"><div class="n">5</div><div><h3>Tables</h3><p><code>render_table</code>, the catalog, server and client validation, fallback.</p><div class="tags"><span class="pill">GENUI_UI_COMPONENTS=table</span><span class="pill">catalog tests incl. portable-schema check; scripted stub-adapter table turn in e2e</span></div></div></div>
+    <div class="st"><div class="n">6</div><div><h3>Charts</h3><p><code>render_chart</code> bar and line, with "Show table".</p><div class="tags"><span class="pill">GENUI_UI_COMPONENTS=table,chart</span><span class="pill">a11y assertions</span></div></div></div>
+    <div class="st"><div class="n">7</div><div><h3>Remove v1</h3><p>Delete the v1 protocol and flags once stable.</p><div class="tags"><span class="pill">delete v1 tests</span></div></div></div>
+  </div>
+  <p><b>Rollback:</b> turn a flag off (backend env var, no frontend redeploy) or redeploy the previous Cloud Run revision. Messages written by a later step still render on earlier frontends through <code>content</code>.</p>
+  <p><b>e2e stub <span class="pill rev">revised</span>:</b> becomes a <code>StubModelAdapter</code> that yields scripted step events, so e2e runs the real loop, render validation and part mapping. It keeps a plain-text script so today's e2e expectations stay valid, and it is the second implementation that keeps the adapter contract honest.</p>
+</section>
+
+<section id="risks">
+  <p class="eyebrow">Section 10</p>
+  <h2>Risks <span class="pill rev">revised</span></h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Risk</th><th>Mitigation</th></tr></thead>
+    <tbody>
+      <tr><td><b>Model compliance:</b> writes markdown tables instead of calling <code>render_table</code>, or charts trivial data</td><td>Prompt thresholds (e.g. ≥ 4 rows or a numeric comparison); markdown tables still render fine. Re-check when the model or provider changes.</td></tr>
+      <tr><td><b>Invented numbers in charts</b> look more authoritative than prose</td><td>Maybe allow charts only from data fetched in the same turn (question 4).</td></tr>
+      <tr><td><b>Replay-state errors</b> if provider replay data is dropped while looping (Gemini: HTTP 400 on missing signatures, the bug corgi already had)</td><td>Only the adapter owns <code>providerState</code> and passes it back untouched; regression test with a signature on an empty-text part.</td></tr>
+      <tr><td><b>Leaky abstraction</b> <span class="pill rev">new</span>: a contract designed with one real adapter can still hide Gemini assumptions</td><td>The stub adapter, the contract check in §13, and question 15.</td></tr>
+      <tr><td><b>Latency</b></td><td>First visible output comes earlier (reasoning opens at once); total time goes up for tool turns.</td></tr>
+      <tr><td><b>Cost</b></td><td>Extra steps re-bill input; summaries add output. Add a per-turn total to the Langfuse traces.</td></tr>
+      <tr><td><b>Unsanitized HTML</b> via <code>rehype-raw</code> (already live)</td><td>Separate change: <code>rehype-sanitize</code> or drop <code>rehype-raw</code>. Decision pending.</td></tr>
+      <tr><td><b>Provider display rules:</b> Google's grounding terms may require the Search Suggestions widget; other providers may have citation rules</td><td>Check the terms (question 5); applies even without this project.</td></tr>
+      <tr><td><b>Model id drift</b></td><td>Re-check <code>gemini-3.5-flash</code> before step 4 (adapter config, §12.1).</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="questions">
+  <p class="eyebrow">Section 11</p>
+  <h2>Open questions for you <span class="pill rev">revised</span></h2>
+  <p>Each needs your call before the implementation plan is written. The proposal's leaning is shown where it has one. 13–17 are new in this revision.</p>
+  <div class="qs">
+    <div class="q revd"><span class="qn">01</span><div><b>Approach</b><p>A (own protocol + neutral core), B (Vercel AI SDK) or C (Interactions API)? The neutrality goal is B's strongest argument, since the AI SDK is already multi-provider; A gets the same through <code>ModelAdapter</code>.</p><span class="rec">Leaning: A</span></div></div>
+    <div class="q"><span class="qn">02</span><div><b>Thinking summaries</b><p>Show them at all? Store them in Firestore, or show them only live and keep just "Thought for Ns"?</p></div></div>
+    <div class="q revd"><span class="qn">03</span><div><b>Tool visibility</b><p>Keep <code>save_english_mistake</code> fully hidden? Show web search as an activity line every time it's used?</p></div></div>
+    <div class="q"><span class="qn">04</span><div><b>When the model may draw charts</b><p>Any time, or only from data a tool or search fetched in the same turn (no charts from model memory)?</p></div></div>
+    <div class="q revd"><span class="qn">05</span><div><b>Sources and Google's grounding display terms</b><p>Show source chips plus Google's search widget (Google-provided HTML that needs sandboxing), or check the terms first and then decide? If required, it would be the only provider-specific UI: an optional <code>attribution { provider, html }</code> on the <code>sources</code> part, set only by an adapter and rendered in a sandboxed iframe. It is not in the core model until decided.</p></div></div>
+    <div class="q revd"><span class="qn">06</span><div><b>Where sources go</b><p>One sources part at the top of the reply (like ChatGPT), or where the search happened in the sequence? Providers report citations at different times, so "where it happened" means "after the step that searched".</p></div></div>
+    <div class="q"><span class="qn">07</span><div><b>Chart rendering</b><p>Hand-written SVG with no dependency, or a library such as Recharts, lazy-loaded?</p><span class="rec">Leaning: hand-written SVG</span></div></div>
+    <div class="q"><span class="qn">08</span><div><b>Schema sharing</b><p>Copy the Zod catalog into both frontend and backend, or add a small shared package (the repo has none today)?</p></div></div>
+    <div class="q"><span class="qn">09</span><div><b>Catalog v1</b><p>Table, bar and line only, or also metric cards and pie?</p><span class="rec">Leaning: table, bar, line</span></div></div>
+    <div class="q"><span class="qn">10</span><div><b>Limits</b><p>OK with 5 steps, a 90 s turn deadline and at most 4 components per message?</p></div></div>
+    <div class="q"><span class="qn">11</span><div><b>Model</b><p>Stay on the <code>gemini-3.5-flash</code> id, or move to the current Flash model before step 4? Also re-check <code>gemini-2.5-flash-lite</code> for titles and suggestions.</p></div></div>
+    <div class="q"><span class="qn">12</span><div><b>Order of work</b><p>Do step 0 (SDK swap) as its own PR first, or fold it into step 1?</p></div></div>
+    <div class="q revd"><span class="qn">13</span><div><b>Neutral seams timing <span class="pill rev">new</span></b><p>Do step 0.5 (<code>ModelAdapter</code>, <code>AgentLoop</code>, neutral registry) as its own refactor PR before parts, or merge it into step 0 or step 1?</p><span class="rec">Leaning: own PR</span></div></div>
+    <div class="q revd"><span class="qn">14</span><div><b>Catalog argument shape <span class="pill rev">new</span></b><p>Column-aligned arrays (<code>rows: cell[][]</code>, <code>series[].values</code>), portable to OpenAI strict mode, or keyed records (<code>Record&lt;string, …&gt;</code>), which read more naturally but only work in non-strict tool calling?</p><span class="rec">Leaning: column-aligned arrays</span></div></div>
+    <div class="q revd"><span class="qn">15</span><div><b>Proof of neutrality <span class="pill rev">new</span></b><p>Rely on the stub adapter and the §13 mapping, or also spike a second real adapter (Anthropic or OpenAI) behind a flag before step 3?</p></div></div>
+    <div class="q revd"><span class="qn">16</span><div><b>Store the model <span class="pill rev">new</span></b><p>Add a neutral <code>model?: string</code> to stored assistant messages for debugging, or keep model information in Langfuse only?</p></div></div>
+    <div class="q revd"><span class="qn">17</span><div><b>Langfuse naming <span class="pill rev">new</span></b><p>Rename spans to neutral names (<code>model-step</code>, <code>suggestions</code>, with provider and model as attributes) now, breaking continuity with existing <code>gemini-*</code> dashboards, or keep the old names?</p></div></div>
+  </div>
+  <div class="callout warn">
+    <p><b>Verify before building:</b> whether thought signatures from earlier, completed turns are needed; the <code>parametersJsonSchema</code> field in <code>@google/genai</code>; the current status of the model ids; and caching behaviour of the chosen model.</p>
+  </div>
+</section>
+
+<section id="gemini">
+  <p class="eyebrow">Section 12</p>
+  <h2>Gemini adapter <span class="pill rev">new</span></h2>
+  <p>Everything here is internal to the Gemini adapter (<code>backend/src/providers/gemini/</code>, or <code>GeminiProvider.ts</code> renamed <code>GeminiAdapter.ts</code>). None of it is visible to the core, the protocol, Firestore or the frontend.</p>
+  <h3>12.1 Configuration</h3>
+  <ul>
+    <li>SDK: <code>@google/genai</code> (step 0). Only this adapter imports it.</li>
+    <li>Model ids from <code>config/gemini.ts</code>: chat <code>gemini-3.5-flash</code> (question 11); suggestions and titles <code>gemini-2.5-flash-lite</code> via <code>generateStructured</code>.</li>
+    <li><code>GEMINI_API_KEY</code> is read in <code>app.ts</code> and passed in.</li>
+    <li><code>reasoning.summaries</code> → <code>thinkingConfig.includeThoughts</code>; <code>reasoning.effort</code> → <code>thinkingLevel</code> (Gemini 3+; never together with <code>thinkingBudget</code>). Thinking can't be turned off on Gemini 3+.</li>
+    <li><code>builtinTools: ['web_search']</code> → <code>{ googleSearch: {} }</code> plus <code>toolConfig.includeServerSideToolInvocations</code> when combined with functions.</li>
+    <li><code>generateStructured</code> → <code>responseMimeType: 'application/json'</code> + <code>responseJsonSchema</code>.</li>
+  </ul>
+  <h3>12.2 Thought signatures and replay state</h3>
+  <ul>
+    <li><code>ProviderState.data</code> = the raw model <code>Content</code> of each step so far, with all parts: empty-text parts that carry a <code>thoughtSignature</code> and server-side <code>toolCall</code> / <code>toolResponse</code> parts included. It also holds the synthesised-id map.</li>
+    <li>The next request is the text history, the user message, then for each previous step: raw model <code>Content</code> unchanged, followed by a user <code>Content</code> with that step's <code>functionResponse</code> parts.</li>
+    <li>Signatures never become step events, are never stored and never reach the client. <span class="pill warn">verify</span> earlier, completed turns don't need them.</li>
+  </ul>
+  <h3>12.3 Stream mapping</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Gemini stream part</th><th>Step event</th></tr></thead>
+    <tbody>
+      <tr><td><code>thought: true</code>, text</td><td><code>reasoning.delta</code></td></tr>
+      <tr><td><code>thought: true</code>, empty text (signature only)</td><td>none; kept in <code>ProviderState</code></td></tr>
+      <tr><td>text (not thought)</td><td><code>text.delta</code></td></tr>
+      <tr><td><code>functionCall</code></td><td><code>tool_call</code> (<code>callId</code> = <code>functionCall.id</code> or synthesised)</td></tr>
+      <tr><td><code>toolCall</code> / <code>toolResponse</code> (Google Search)</td><td><code>builtin_tool</code> <code>web_search</code> start / end; raw parts kept in <code>ProviderState</code></td></tr>
+      <tr><td><code>groundingMetadata</code></td><td>accumulate; <code>citations</code> before <code>step.end</code>: <code>webSearchQueries</code> → <code>queries</code>, <code>groundingChunks[].web</code> → <code>{ title, url }</code>; <code>groundingSupports</code> offsets ignored in v1</td></tr>
+      <tr><td><code>searchEntryPoint.renderedContent</code></td><td>dropped unless question 5 decides to show it</td></tr>
+      <tr><td><code>finishReason</code></td><td><code>STOP</code> → <code>complete</code> (or <code>tool_calls</code> if the step had calls); <code>MAX_TOKENS</code> → <code>max_tokens</code>; <code>SAFETY</code> / <code>RECITATION</code> / <code>PROHIBITED_CONTENT</code> / <code>BLOCKLIST</code> / <code>SPII</code> → <code>content_filter</code>; others → <code>other</code>; raw value in <code>raw.stopReason</code></td></tr>
+      <tr><td><code>usageMetadata</code></td><td><code>promptTokenCount</code> → <code>input</code>, <code>candidatesTokenCount</code> → <code>output</code>, <code>thoughtsTokenCount</code> → <code>reasoning</code>, <code>cachedContentTokenCount</code> → <code>cachedInput</code></td></tr>
+    </tbody>
+  </table></div>
+  <h3>12.4 Function declarations and results</h3>
+  <ul>
+    <li><code>ToolSpec.inputSchema</code> → <code>functionDeclarations[]</code> with <code>parametersJsonSchema</code> (<span class="pill warn">verify</span> the field name in <code>@google/genai</code>).</li>
+    <li>Results → <code>functionResponse { id, name, response }</code>, matched to <code>functionCall.id</code> when Gemini sent one, otherwise by the adapter's own mapping.</li>
+    <li>Parallel calls are reported in emission order; the signature sits on the first call and stays in <code>ProviderState</code>.</li>
+  </ul>
+  <h3>12.5 Caching, cost, observability</h3>
+  <ul>
+    <li>Implicit caching applies to repeated prefixes (<span class="pill warn">verify</span> for 3.x Flash); no explicit cache objects.</li>
+    <li>The adapter owns the Langfuse generation span per step (model id, raw input/output, raw <code>finishReason</code>, usage); core spans stay neutral.</li>
+  </ul>
+  <h3>12.6 Not used</h3>
+  <ul>
+    <li><b>Interactions API:</b> could replace <code>generateContent</code> inside this adapter later without changing the core.</li>
+    <li>Structured output for chat turns (section 3).</li>
+  </ul>
+</section>
+
+<section id="contract">
+  <p class="eyebrow">Section 13</p>
+  <h2>Contract check against other APIs <span class="pill rev">new</span></h2>
+  <p>A paper check, as of 2026-12-13, that the neutral contract fits two other APIs. Nothing is built; it only shows sections 4–9 would not have to change.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Step event</th><th>Anthropic Messages</th><th>OpenAI Responses</th></tr></thead>
+    <tbody>
+      <tr><td><code>reasoning.delta</code> / <code>.marker</code></td><td><code>thinking</code> deltas (summarized) / <code>redacted_thinking</code></td><td><code>reasoning_summary_text.delta</code> / reasoning item without summary</td></tr>
+      <tr><td><code>text.delta</code></td><td><code>text</code> deltas</td><td><code>output_text.delta</code></td></tr>
+      <tr><td><code>tool_call</code></td><td><code>tool_use</code> (<code>id</code>, <code>input</code>)</td><td><code>function_call</code> (<code>call_id</code>, <code>arguments</code>)</td></tr>
+      <tr><td><code>builtin_tool</code></td><td><code>server_tool_use</code> + <code>web_search_tool_result</code></td><td><code>web_search_call</code></td></tr>
+      <tr><td><code>citations</code></td><td><code>citations</code> on text blocks</td><td><code>url_citation</code> annotations</td></tr>
+      <tr><td><code>step.end.reason</code></td><td><code>end_turn</code> → complete, <code>tool_use</code> → tool_calls, <code>max_tokens</code>, <code>refusal</code> → content_filter; <code>pause_turn</code> handled inside the adapter</td><td><code>completed</code> → complete / tool_calls; <code>incomplete</code> → max_tokens or content_filter</td></tr>
+      <tr><td><code>ProviderState</code></td><td>assistant blocks incl. thinking <code>signature</code></td><td>reasoning items with <code>encrypted_content</code> (<code>store: false</code>)</td></tr>
+      <tr><td>Tool results</td><td><code>tool_result</code> (<code>is_error</code>) per <code>tool_use_id</code></td><td><code>function_call_output</code> per <code>call_id</code></td></tr>
+      <tr><td>Render schema</td><td><code>input_schema</code></td><td><code>parameters</code> with <code>strict: true</code> (needs the portable subset, §7)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="sources">
+  <p class="eyebrow">Sources</p>
+  <h2>Sources</h2>
+  <ul class="src">
+    <li>Gemini thinking: <a href="https://ai.google.dev/gemini-api/docs/generate-content/thinking">ai.google.dev/gemini-api/docs/generate-content/thinking</a></li>
+    <li>Thought signatures: <a href="https://ai.google.dev/gemini-api/docs/thought-signatures">ai.google.dev/gemini-api/docs/thought-signatures</a>, <a href="https://docs.cloud.google.com/vertex-ai/generative-ai/docs/thought-signatures">Vertex AI docs</a></li>
+    <li>Combining built-in tools and function calling: <a href="https://ai.google.dev/gemini-api/docs/tool-combination">ai.google.dev/gemini-api/docs/tool-combination</a></li>
+    <li>Gemini 3 guide and tools: <a href="https://ai.google.dev/gemini-api/docs/gemini-3">gemini-3</a>, <a href="https://ai.google.dev/gemini-api/docs/tools">tools</a></li>
+    <li>Gemini 3.5 Flash: <a href="https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/gemini/3-5-flash">Vertex model page</a>, <a href="https://ai.google.dev/gemini-api/docs/whats-new-gemini-3.5">what's new in 3.5</a></li>
+    <li>Structured output and grounding report: <a href="https://discuss.ai.google.dev/t/grounding-metadata-grounding-chunks-grounding-supports-empty-when-using-structured-output-with-google-search-tool/113240">Google AI forum thread</a></li>
+    <li>Interactions API: <a href="https://ai.google.dev/gemini-api/docs/migrate-to-interactions">migration guide</a>, <a href="https://ai.google.dev/gemini-api/docs/interactions/streaming">streaming</a></li>
+    <li><code>@google/generative-ai</code> retirement: <a href="https://npmjs.com/package/@google/generative-ai">npm</a>, <a href="https://github.com/google-gemini/deprecated-generative-ai-js">GitHub</a></li>
+    <li>Vercel AI SDK stream protocol: <a href="https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol">ai-sdk.dev</a></li>
+    <li>OpenAI Responses streaming events: <a href="https://developers.openai.com/api/reference/resources/responses/streaming-events">developers.openai.com</a></li>
+    <li>OpenAI Responses create (reasoning <code>encrypted_content</code>, <code>url_citation</code>): <a href="https://developers.openai.com/api/reference/resources/responses/methods/create">reference</a>, <a href="https://community.openai.com/t/how-to-use-reasoning-encrypted-content-with-store-false-stateless/1286934">stateless reasoning thread</a>, <a href="https://community.openai.com/t/structured-output-breaks-annotation/1365140">structured output and annotations</a></li>
+    <li>Anthropic thinking and preserved thinking: <a href="https://platform.claude.com/docs/en/build-with-claude/thinking">thinking</a>, <a href="https://platform.claude.com/docs/en/build-with-claude/preserved-thinking">preserved thinking</a></li>
+    <li>Anthropic web search tool: <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool">platform.claude.com</a></li>
+    <li>A2UI: <a href="https://github.com/google/A2UI">github.com/google/A2UI</a>, <a href="https://developers.googleblog.com/en/introducing-a2ui-an-open-project-for-agent-driven-interfaces/">Google Developers Blog</a></li>
+  </ul>
+</section>
+
+<footer>Source documents: <code>docs/superpowers/specs/2026-12-12-generative-ui-design.md</code> (revised) and <code>docs/superpowers/specs/2026-12-13-generative-ui-vendor-neutral-review.md</code> on branch <code>docs/genui-design</code> (local, not pushed). Design only; no code has changed.</footer>
+</main>
+</div>
+
+<script>
+(function(){
+  var years=[2021,2022,2023,2024,2025,2026], tokyo=[100,102,105,112,118,124], osaka=[100,101,103,106,108,111];
+  var svg=document.getElementById('chart'), ns='http://www.w3.org/2000/svg';
+  var W=520,H=220,L=44,R=16,T=12,B=30, y0=95,y1=130;
+  function x(i){return L+i*(W-L-R)/(years.length-1)}
+  function y(v){return T+(y1-v)*(H-T-B)/(y1-y0)}
+  function el(n,a,t){var e=document.createElementNS(ns,n);for(var k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;svg.appendChild(e);return e}
+  [100,110,120,130].forEach(function(v){
+    el('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:'var(--line)','stroke-width':1});
+    el('text',{x:L-8,y:y(v)+4,'text-anchor':'end','font-size':11,fill:'var(--muted)','font-family':'IBM Plex Mono, monospace'},v);
+  });
+  years.forEach(function(yr,i){el('text',{x:x(i),y:H-10,'text-anchor':'middle','font-size':11,fill:'var(--muted)','font-family':'IBM Plex Mono, monospace'},yr)});
+  function series(d,c,dash){
+    el('polyline',{points:d.map(function(v,i){return x(i)+','+y(v)}).join(' '),fill:'none',stroke:c,'stroke-width':2.5,'stroke-dasharray':dash||'none','stroke-linejoin':'round'});
+    d.forEach(function(v,i){el('circle',{cx:x(i),cy:y(v),r:3,fill:c})});
+  }
+  series(tokyo,'var(--s1)'); series(osaka,'var(--s2)','6 4');
+  var rows=document.getElementById('chartRows');
+  years.forEach(function(yr,i){
+    var tr=document.createElement('tr');
+    [String(yr),String(tokyo[i]),String(osaka[i])].forEach(function(t,j){var td=document.createElement('td');td.textContent=t;if(j>0)td.style.textAlign='right';tr.appendChild(td)});
+    rows.appendChild(tr);
+  });
+  var btn=document.getElementById('toggleTable'), tbl=document.getElementById('chartTable');
+  btn.addEventListener('click',function(){var show=tbl.hidden;tbl.hidden=!show;svg.style.display=show?'none':'';btn.textContent=show?'Show chart':'Show table';btn.setAttribute('aria-expanded',String(show))});
+
+  var fb=document.querySelectorAll('.filters button'), frows=document.querySelectorAll('#findings tbody tr');
+  Array.prototype.forEach.call(fb,function(b){
+    b.addEventListener('click',function(){
+      var f=b.getAttribute('data-f');
+      Array.prototype.forEach.call(fb,function(o){o.setAttribute('aria-pressed',String(o===b))});
+      Array.prototype.forEach.call(frows,function(r){r.hidden=!(f==='all'||r.getAttribute('data-s')===f)});
+    });
+  });
+})();
+</script>
+</body>
+</html>
