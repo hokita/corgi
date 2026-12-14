@@ -43,3 +43,33 @@ describe('textOf', () => {
     ).toBe('Hello world')
   })
 })
+
+describe('applyPartEvent and textOf with activity and notice parts', () => {
+  const activity: Part = {
+    id: 'p0',
+    index: 0,
+    type: 'activity',
+    tool: 'web_search',
+    label: 'Searching the web',
+    status: 'running',
+  }
+
+  it('ignores text deltas aimed at an activity part', () => {
+    const parts = applyPartEvent([activity], {
+      type: 'part.delta',
+      index: 0,
+      delta: { text: 'x' },
+    })
+    expect(parts).toEqual([activity])
+  })
+
+  it('joins only text parts', () => {
+    expect(
+      textOf([
+        activity,
+        { id: 'p1', index: 1, type: 'text', text: 'Answer' },
+        { id: 'p2', index: 2, type: 'notice', kind: 'truncated', text: 'Truncated' },
+      ])
+    ).toBe('Answer')
+  })
+})

@@ -139,3 +139,61 @@ describe('MessageList empty stored replies', () => {
     expect(screen.getAllByTestId('message-balloon-user')).toHaveLength(2)
   })
 })
+
+describe('MessageList with activity parts', () => {
+  it('uses the parts view when a message has non-text parts', () => {
+    render(
+      <MessageList
+        messages={[
+          {
+            role: 'assistant',
+            content: 'Answer',
+            createdAt: '',
+            parts: [
+              {
+                id: 'p0',
+                index: 0,
+                type: 'activity',
+                tool: 'web_search',
+                label: 'Searched the web',
+                status: 'done',
+              },
+              { id: 'p1', index: 1, type: 'text', text: 'Answer' },
+            ],
+          },
+        ]}
+      />
+    )
+    expect(screen.getByTestId('activity-row')).toHaveTextContent('Searched the web')
+    expect(screen.getByTestId('message-balloon-assistant')).toHaveTextContent('Answer')
+    expect(screen.getByTitle('Copy answer')).toBeInTheDocument()
+  })
+
+  it('hides the analysing line once the streaming message has a part', () => {
+    render(
+      <MessageList
+        currentStep="Analyzing your message..."
+        messages={[
+          { role: 'user', content: 'Hi', createdAt: '' },
+          {
+            role: 'assistant',
+            content: '',
+            createdAt: '',
+            parts: [
+              {
+                id: 'p0',
+                index: 0,
+                type: 'activity',
+                tool: 'web_search',
+                label: 'Searching the web',
+                status: 'running',
+              },
+            ],
+          },
+        ]}
+      />
+    )
+    expect(screen.queryByText('Analyzing your message...')).not.toBeInTheDocument()
+    expect(screen.getByTestId('activity-row')).toHaveTextContent('Searching the web…')
+  })
+})

@@ -9,7 +9,7 @@ export function applyPartEvent(parts: Part[], event: PartEvent): Part[] {
     }
     case 'part.delta':
       return parts.map((p) =>
-        p.index === event.index ? { ...p, text: p.text + event.delta.text } : p
+        p.index === event.index && p.type === 'text' ? { ...p, text: p.text + event.delta.text } : p
       )
   }
 }
@@ -17,6 +17,6 @@ export function applyPartEvent(parts: Part[], event: PartEvent): Part[] {
 export function textOf(parts: Part[]): string {
   return [...parts]
     .sort((a, b) => a.index - b.index)
-    .map((p) => p.text)
+    .map((p) => (p.type === 'text' ? p.text : ''))
     .join('')
 }
