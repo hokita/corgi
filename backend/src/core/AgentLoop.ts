@@ -7,6 +7,7 @@ import { chatToolSpecs } from '../tools/registry'
 import { ModelBlockedError } from './model'
 import type { CompletedStep, ModelAdapter, StepRequest, ToolCall, ToolResult } from './model'
 import { RepetitionGuard } from './repetitionGuard'
+import { cleanSources } from './sources'
 import { DEFAULT_TOOL_TIMEOUT_MS, DEFAULT_TURN_DEADLINE_MS } from './limits'
 import { ActivityTracker } from './activities'
 import { NOTICE_TEXT, deadlineNotice, inlineNotice, stepLimitNotice } from './notices'
@@ -22,6 +23,7 @@ const MAX_OUTPUT_TOKENS = 15000
 
 export interface AgentLoopOptions {
   webSearch: boolean
+  reasoning?: boolean
   maxSteps?: number
   turnDeadlineMs?: number
   toolTimeoutMs?: number
@@ -88,6 +90,7 @@ export class AgentLoop implements AIProvider {
       tools: chatToolSpecs,
       builtinTools: this.options.webSearch ? ['web_search'] : [],
       maxOutputTokens: MAX_OUTPUT_TOKENS,
+      reasoning: { summaries: this.options.reasoning ?? false },
       signal: abort.signal,
     }
 
@@ -281,8 +284,18 @@ export class AgentLoop implements AIProvider {
         results.push(result)
         const ended = tools.end(event.call.callId, 'error' in result.result ? 'error' : 'done')
         if (ended) yield ended
-      } else if (event.type === 'reasoning.delta' || event.type === 'citations') {
-        continue
+      } else if (event.type === 'reasoning.delta') {
+        if (event.text) yield { type: 'reasoning', text: event.text }
+      } else if (event.type === 'citations') {
+        const sources = cleanSources(event.sources)
+        const queries = event.queries ?? []
+        if (sources.length === 0 && queries.length === 0) continue
+        yield {
+          type: 'sources',
+          ...(queries.length > 0 && { queries }),
+          sources,
+          ...(event.attribution && { attribution: event.attribution }),
+        }
       } else if (event.type === 'builtin_tool') {
         const item =
           event.phase === 'start'

@@ -4,6 +4,7 @@ export interface Message {
 }
 
 import type { NoticeKind } from '../core/notices'
+import type { Attribution, Citation } from '../core/model'
 
 export interface ActivityStart {
   type: 'activity'
@@ -27,6 +28,8 @@ export type StreamItem =
   | string
   | { type: 'suggestions'; items: string[] }
   | { type: 'notice'; kind: NoticeKind; text: string }
+  | { type: 'reasoning'; text: string }
+  | { type: 'sources'; queries?: string[]; sources: Citation[]; attribution?: Attribution }
   | ActivityStart
   | ActivityEnd
 
