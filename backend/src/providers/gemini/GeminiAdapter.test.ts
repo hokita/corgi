@@ -91,7 +91,7 @@ describe('GeminiAdapter.streamStep request', () => {
     const signal = new AbortController().signal
     await events(new GeminiAdapter('k'), request({ signal }))
     const call = streamCall()
-    expect(call.model).toBe('gemini-3.5-flash')
+    expect(call.model).toBe('gemini-3.6-flash')
     expect(call.config.systemInstruction).toBe('SYSTEM')
     expect(call.config.maxOutputTokens).toBe(15000)
     expect(call.config.abortSignal).toBe(signal)
