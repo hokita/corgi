@@ -7,6 +7,7 @@ import { chatToolSpecs } from '../tools/registry'
 import { ModelBlockedError } from './model'
 import type { CompletedStep, ModelAdapter, StepRequest, ToolCall, ToolResult } from './model'
 import { RepetitionGuard } from './repetitionGuard'
+import { DEFAULT_TOOL_TIMEOUT_MS, DEFAULT_TURN_DEADLINE_MS } from './limits'
 import { ActivityTracker } from './activities'
 import { NOTICE_TEXT, deadlineNotice, inlineNotice, stepLimitNotice } from './notices'
 import type { NoticeKind } from './notices'
@@ -26,8 +27,6 @@ export interface AgentLoopOptions {
   toolTimeoutMs?: number
 }
 
-export const DEFAULT_TURN_DEADLINE_MS = 90_000
-export const DEFAULT_TOOL_TIMEOUT_MS = 15_000
 const TOOL_TIMEOUT_RESULT = { error: 'Tool timed out' }
 
 interface TurnState {

@@ -1158,3 +1158,55 @@ describe('activities of an unfinished turn', () => {
     )
   })
 })
+
+describe('message.end reason from notices', () => {
+  it.each([
+    ['truncated', '⚠️ Response truncated — output token limit reached.', 'max_tokens'],
+    ['step_limit', '⚠️ Stopped after 5 tool steps.', 'step_limit'],
+    ['deadline', '⚠️ Stopped after 90 s.', 'deadline'],
+  ] as const)('ends a v2 stream with a %s notice with its reason', async (kind, text, reason) => {
+    replyStream('Text', { type: 'notice', kind, text })
+    const res = await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const events = parseSSE(res.text)
+    expect(events[events.length - 1]).toEqual({ type: 'message.end', status: 'complete', reason })
+  })
+
+  it('shows a step limit notice as inline text when activity parts are off', async () => {
+    replyStream('Text', {
+      type: 'notice',
+      kind: 'step_limit',
+      text: '⚠️ Stopped after 5 tool steps.',
+    })
+    const res = await request(app).post('/api/conversations').send({ message: 'Hi' }).buffer(true)
+    expect(parseSSE(res.text)).toContainEqual({
+      type: 'chunk',
+      text: '\n\n*⚠️ Stopped after 5 tool steps.*',
+    })
+  })
+
+  it('sends a step limit notice part when activity parts are on', async () => {
+    replyStream('Text', {
+      type: 'notice',
+      kind: 'step_limit',
+      text: '⚠️ Stopped after 5 tool steps.',
+    })
+    const res = await request(appActivity)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(parseSSE(res.text)).toContainEqual({
+      type: 'part.end',
+      index: 1,
+      part: {
+        id: 'p1',
+        index: 1,
+        type: 'notice',
+        kind: 'step_limit',
+        text: '⚠️ Stopped after 5 tool steps.',
+      },
+    })
+  })
+})

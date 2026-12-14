@@ -331,3 +331,36 @@ describe('getMessages with activity and notice parts', () => {
     expect(msg.parts).toEqual([{ id: 'p0', index: 0, type: 'text', text: 'Answer' }])
   })
 })
+
+describe('getMessages with limit notices', () => {
+  it('accepts stored step limit and deadline notice parts', async () => {
+    const parts = [
+      { id: 'p0', index: 0, type: 'text', text: 'A' },
+      {
+        id: 'p1',
+        index: 1,
+        type: 'notice',
+        kind: 'step_limit',
+        text: '⚠️ Stopped after 5 tool steps.',
+      },
+      { id: 'p2', index: 2, type: 'notice', kind: 'deadline', text: '⚠️ Stopped after 90 s.' },
+    ]
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [
+          {
+            data: () => ({
+              role: 'assistant',
+              content: 'A',
+              schemaVersion: 2,
+              parts,
+              createdAt: { toDate: () => new Date('2026-12-14T00:00:00Z') },
+            }),
+          },
+        ],
+      }),
+    })
+    const [msg] = await getMessages('conv1')
+    expect(msg.parts).toEqual(parts)
+  })
+})

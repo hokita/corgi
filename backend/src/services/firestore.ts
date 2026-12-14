@@ -35,7 +35,7 @@ function isMessageStatus(value: unknown): value is MessageStatus {
 }
 
 const ACTIVITY_STATUSES: readonly unknown[] = ['running', 'done', 'error']
-const NOTICE_KINDS: readonly unknown[] = ['truncated', 'repetition']
+const NOTICE_KINDS: readonly unknown[] = ['truncated', 'repetition', 'step_limit', 'deadline']
 
 function isPart(value: unknown): value is Part {
   if (typeof value !== 'object' || value === null) return false
