@@ -172,7 +172,7 @@ export class GeminiAdapter implements ModelAdapter {
           callCount++
           yield { type: 'tool_call', call: { callId, name, args: call.args ?? {} } }
         }
-        if (calls.length > 0) continue
+        if (calls.length > 0 && stepIndex === 0) continue
         const text = visibleText(parts)
         if (text) {
           output += text

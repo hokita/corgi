@@ -131,6 +131,19 @@ describe('AgentLoop', () => {
     ])
   })
 
+  it('streams follow-up text and ignores follow-up tool calls like the two-pass flow', async () => {
+    const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ stories: [] })
+    const adapter = new ScriptedAdapter([
+      [toolCall('get_hacker_news_briefing'), stepEnd('tool_calls')],
+      [toolCall('get_english_mistakes'), text('The answer'), stepEnd('tool_calls')],
+    ])
+    const items = await collect(loopWith(adapter).chatStream([], 'Brief me', executeFn))
+    expect(items).toEqual(['The answer'])
+    expect(executeFn).toHaveBeenCalledTimes(1)
+    expect(executeFn).toHaveBeenCalledWith('get_hacker_news_briefing', {})
+    expect(adapter.requests).toHaveLength(2)
+  })
+
   it('still runs the follow-up when the tool step hit max_tokens', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const adapter = new ScriptedAdapter([

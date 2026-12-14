@@ -167,6 +167,22 @@ describe('GeminiAdapter.streamStep events', () => {
     ])
   })
 
+  it('keeps text from a chunk with a function call in a follow-up step', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(chunk([{ functionCall: { name: 'get_hacker_news_briefing' } }]))
+    )
+    const adapter = new GeminiAdapter('k')
+    const first = endOf(await events(adapter, request()))
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(chunk([{ text: 'The answer' }, { functionCall: { name: 'get_english_mistakes' } }]))
+    )
+    const list = await events(
+      adapter,
+      request({ previousSteps: [{ providerState: first.providerState, results: [] }] })
+    )
+    expect(nonEnd(list)).toContainEqual({ type: 'text.delta', text: 'The answer' })
+  })
+
   it('uses the function call id from Gemini when present', async () => {
     mockGenerateContentStream.mockResolvedValueOnce(
       streamOf(chunk([{ functionCall: { id: 'fc-1', name: 'x', args: { a: 1 } } }]))

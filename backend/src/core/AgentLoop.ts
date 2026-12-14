@@ -67,7 +67,7 @@ export class AgentLoop implements AIProvider {
     if (first?.hadToolCalls && !state.hasText && !state.stopped) {
       yield* this.runStep(
         { ...baseRequest, previousSteps: [first.completed] },
-        executeFn,
+        undefined,
         state,
         abort
       )
@@ -85,7 +85,7 @@ export class AgentLoop implements AIProvider {
 
   private async *runStep(
     request: StepRequest,
-    executeFn: FunctionExecutor,
+    executeFn: FunctionExecutor | undefined,
     state: TurnState,
     abort: AbortController
   ): AsyncGenerator<string, StepOutcome | undefined> {
@@ -106,7 +106,7 @@ export class AgentLoop implements AIProvider {
         state.reply += event.text
         yield event.text
       } else if (event.type === 'tool_call') {
-        results.push(await this.executeTool(event.call, executeFn))
+        if (executeFn) results.push(await this.executeTool(event.call, executeFn))
       } else {
         if (event.reason === 'content_filter') {
           throw new ModelBlockedError(event.raw?.stopReason ?? 'content_filter')
