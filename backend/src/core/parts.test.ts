@@ -191,3 +191,83 @@ describe('PartAssembler close status', () => {
     expect(parts.parts[0]).toMatchObject({ status: 'error' })
   })
 })
+
+describe('PartAssembler reasoning parts', () => {
+  it('opens a reasoning part, streams the summary and ends it with a duration when text starts', () => {
+    const parts = new PartAssembler()
+    expect(parts.reasoning('**Plan** ')).toEqual([
+      {
+        type: 'part.start',
+        index: 0,
+        part: { id: 'p0', index: 0, type: 'reasoning', summary: '' },
+      },
+      { type: 'part.delta', index: 0, delta: { text: '**Plan** ' } },
+    ])
+    expect(parts.reasoning('first')).toEqual([
+      { type: 'part.delta', index: 0, delta: { text: 'first' } },
+    ])
+    const events = parts.text('Answer')
+    expect(events[0]).toEqual({
+      type: 'part.end',
+      index: 0,
+      part: {
+        id: 'p0',
+        index: 0,
+        type: 'reasoning',
+        summary: '**Plan** first',
+        durationMs: expect.any(Number),
+      },
+    })
+    expect(events[1]).toMatchObject({ type: 'part.start', index: 1, part: { type: 'text' } })
+    expect(parts.content).toBe('Answer')
+  })
+
+  it('caps the summary at 8000 characters with an ellipsis', () => {
+    const parts = new PartAssembler()
+    parts.reasoning('a'.repeat(7990))
+    const over = parts.reasoning('b'.repeat(50))
+    expect(over).toEqual([{ type: 'part.delta', index: 0, delta: { text: 'b'.repeat(10) } }])
+    expect(parts.reasoning('more')).toEqual([])
+    const [end] = parts.close()
+    expect(end.type === 'part.end' && end.part.type === 'reasoning' && end.part.summary).toBe(
+      'a'.repeat(7990) + 'b'.repeat(10) + '…'
+    )
+  })
+})
+
+describe('PartAssembler sources parts', () => {
+  const item = {
+    type: 'sources' as const,
+    queries: ['q'],
+    sources: [{ title: 'example.com', url: 'https://example.com/a', domain: 'example.com' }],
+    attribution: { provider: 'google', html: '<div>s</div>' },
+  }
+
+  it('closes the open text and emits a complete sources part', () => {
+    const parts = new PartAssembler()
+    parts.text('Grounded answer')
+    const events = parts.sources(item)
+    const sourcesPart = {
+      id: 'p1',
+      index: 1,
+      type: 'sources',
+      queries: ['q'],
+      sources: item.sources,
+      attribution: item.attribution,
+    }
+    expect(events).toEqual([
+      expect.objectContaining({ type: 'part.end', index: 0 }),
+      { type: 'part.start', index: 1, part: sourcesPart },
+      { type: 'part.end', index: 1, part: sourcesPart },
+    ])
+  })
+
+  it('never stores the attribution', () => {
+    const parts = new PartAssembler()
+    parts.sources(item)
+    expect(parts.storedParts).toEqual([
+      { id: 'p0', index: 0, type: 'sources', queries: ['q'], sources: item.sources },
+    ])
+    expect(parts.parts[0]).toHaveProperty('attribution')
+  })
+})
