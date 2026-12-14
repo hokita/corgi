@@ -6,6 +6,17 @@ const TRUNCATE_PREFIX = '/truncate'
 const MULTI_PREFIX = '/multi'
 const LOOP_PREFIX = '/loop'
 const STALL_PREFIX = '/stall'
+const THINK_PREFIX = '/think'
+const GROUNDED_PREFIX = '/grounded'
+const STUB_SEARCH_SUGGESTIONS =
+  '<style>body{margin:0;font-family:Arial,sans-serif}' +
+  '.w{display:flex;gap:8px;align-items:center;overflow-x:auto;padding:8px 2px}' +
+  '.g{font-weight:bold;color:#4285f4}' +
+  '.c{border:1px solid #dadce0;border-radius:16px;padding:6px 12px;font-size:13px;' +
+  'color:#3c4043;text-decoration:none;white-space:nowrap}</style>' +
+  '<div class="w"><span class="g">Google</span>' +
+  '<a class="c" href="https://www.google.com/search?q=tokyo+rent+2026">tokyo rent 2026</a>' +
+  '<a class="c" href="https://www.google.com/search?q=osaka+rent+2026">osaka rent 2026</a></div>'
 const SEARCH_DELAY_MS = 600
 const SLOW_CHUNKS = 50
 const SLOW_CHUNK_DELAY_MS = 200
@@ -44,6 +55,31 @@ export class StubModelAdapter implements ModelAdapter {
       await new Promise<void>((resolve) =>
         req.signal.addEventListener('abort', () => resolve(), { once: true })
       )
+      return
+    }
+    if (req.userMessage.startsWith(THINK_PREFIX)) {
+      if (req.reasoning?.summaries) {
+        yield { type: 'reasoning.delta', text: '**Weighing the question** I compare the options ' }
+        yield { type: 'reasoning.delta', text: 'and pick the clearest explanation.' }
+      }
+      yield { type: 'text.delta', text: 'Here is my considered answer.' }
+      yield this.end()
+      return
+    }
+    if (req.userMessage.startsWith(GROUNDED_PREFIX)) {
+      yield { type: 'builtin_tool', tool: 'web_search', phase: 'start', callId: 'stub-grounded' }
+      yield { type: 'builtin_tool', tool: 'web_search', phase: 'end', callId: 'stub-grounded' }
+      yield { type: 'text.delta', text: 'Rents rose in both cities, faster in Tokyo.' }
+      yield {
+        type: 'citations',
+        queries: ['tokyo rent 2026', 'osaka rent 2026'],
+        sources: [
+          { title: 'Rent report 2026', url: 'https://example.com/rent', domain: 'example.com' },
+          { title: 'news.example', url: 'https://news.example/osaka' },
+        ],
+        attribution: { provider: 'google', html: STUB_SEARCH_SUGGESTIONS },
+      }
+      yield this.end()
       return
     }
     if (req.userMessage.startsWith(TRUNCATE_PREFIX)) {
