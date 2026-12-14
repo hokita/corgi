@@ -1210,3 +1210,32 @@ describe('message.end reason from notices', () => {
     })
   })
 })
+
+describe('activities left running when a turn hits the deadline', () => {
+  it('stores them as error', async () => {
+    replyStream(
+      {
+        type: 'activity',
+        phase: 'start',
+        id: 's1',
+        tool: 'web_search',
+        label: 'Searching the web',
+      },
+      { type: 'notice', kind: 'deadline', text: '⚠️ Stopped after 90 s.' }
+    )
+    await request(appActivity)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.objectContaining({
+        parts: [
+          expect.objectContaining({ type: 'activity', status: 'error' }),
+          expect.objectContaining({ type: 'notice', kind: 'deadline' }),
+        ],
+      })
+    )
+  })
+})

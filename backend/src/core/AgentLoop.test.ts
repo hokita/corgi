@@ -735,3 +735,57 @@ describe('AgentLoop step limit activities', () => {
     )
   })
 })
+
+describe('AgentLoop deadline activities', () => {
+  function multi(adapter: ModelAdapterLike): AgentLoop {
+    return new AgentLoop(adapter, { webSearch: false, maxSteps: 5, turnDeadlineMs: 30 })
+  }
+
+  function endOf(items: StreamItem[], id: string) {
+    return items.find(
+      (i) => typeof i !== 'string' && i.type === 'activity' && i.phase === 'end' && i.id === id
+    )
+  }
+
+  it('ends tools still running at the deadline as error before the notice', async () => {
+    const executeFn: FunctionExecutor = vi.fn().mockReturnValue(new Promise(() => {}))
+    const adapter = new ScriptedAdapter([
+      [toolCall('get_english_mistakes', {}, 'c1'), stepEnd('tool_calls')],
+    ])
+    const items = await collect(multi(adapter).chatStream([], 'Hi', executeFn))
+    expect(endOf(items, 'c1')).toMatchObject({ status: 'error' })
+    expect(items.indexOf(endOf(items, 'c1')!)).toBeLessThan(items.length - 1)
+    expect(items[items.length - 1]).toMatchObject({ type: 'notice', kind: 'deadline' })
+  })
+
+  it('ends calls collected in a step the deadline interrupted as error', async () => {
+    const waits: ModelAdapterLike = {
+      name: 'waits',
+      generateStructured: async () => ({}),
+      async *streamStep(req) {
+        yield toolCall('get_english_mistakes', {}, 'c1')
+        await new Promise<void>((resolve) =>
+          req.signal.addEventListener('abort', () => resolve(), { once: true })
+        )
+        throw new Error('This operation was aborted')
+      },
+    }
+    const items = await collect(multi(waits).chatStream([], 'Hi', noopExecutor))
+    expect(endOf(items, 'c1')).toMatchObject({ status: 'error' })
+  })
+
+  it('ends a web search the deadline interrupted as error', async () => {
+    const waits: ModelAdapterLike = {
+      name: 'waits',
+      generateStructured: async () => ({}),
+      async *streamStep(req) {
+        yield { type: 'builtin_tool', tool: 'web_search', phase: 'start', callId: 's1' }
+        await new Promise<void>((resolve) =>
+          req.signal.addEventListener('abort', () => resolve(), { once: true })
+        )
+      },
+    }
+    const items = await collect(multi(waits).chatStream([], 'Hi', noopExecutor))
+    expect(endOf(items, 's1')).toMatchObject({ status: 'error' })
+  })
+})

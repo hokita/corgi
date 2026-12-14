@@ -190,7 +190,8 @@ async function streamV2(
     })
     throw err
   }
-  for (const event of parts.close(signal.aborted ? 'error' : 'done')) sse.send(event)
+  const unfinished = signal.aborted || endReason === 'deadline' ? 'error' : 'done'
+  for (const event of parts.close(unfinished)) sse.send(event)
   const status = signal.aborted ? 'interrupted' : 'complete'
   await db.addAssistantMessage(turn.conversationId, messageId, {
     content: parts.content,

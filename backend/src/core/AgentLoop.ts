@@ -114,7 +114,15 @@ export class AgentLoop implements AIProvider {
     abort: AbortController
   ): AsyncGenerator<StreamItem> {
     const tools = new ActivityTracker()
-    const first = yield* this.runStep(baseRequest, 'inline', executeFn, state, abort, tools)
+    const first = yield* this.runStep(
+      baseRequest,
+      'inline',
+      executeFn,
+      state,
+      abort,
+      tools,
+      new ActivityTracker()
+    )
     if (first?.hadToolCalls && !state.hasText && !state.stopped) {
       yield* this.runStep(
         { ...baseRequest, previousSteps: [first.completed] },
@@ -122,7 +130,8 @@ export class AgentLoop implements AIProvider {
         executeFn,
         state,
         abort,
-        tools
+        tools,
+        new ActivityTracker()
       )
     }
   }
@@ -140,9 +149,12 @@ export class AgentLoop implements AIProvider {
       abort.abort()
     }, deadlineMs)
     const previousSteps: CompletedStep[] = []
+    let tools = new ActivityTracker()
+    let builtins = new ActivityTracker()
     try {
       for (let step = 1; step <= maxSteps; step++) {
-        const tools = new ActivityTracker()
+        tools = new ActivityTracker()
+        builtins = new ActivityTracker()
         let outcome: StepOutcome | undefined
         try {
           outcome = yield* this.runStep(
@@ -151,7 +163,8 @@ export class AgentLoop implements AIProvider {
             executeFn,
             state,
             abort,
-            tools
+            tools,
+            builtins
           )
         } catch (err) {
           if (!abort.signal.aborted) throw err
@@ -175,6 +188,10 @@ export class AgentLoop implements AIProvider {
       }
     } finally {
       clearTimeout(deadline)
+    }
+    if (abort.signal.aborted) {
+      yield* tools.endAll('error')
+      yield* builtins.endAll('error')
     }
     if (state.deadlineHit) yield this.notice(state, 'deadline', deadlineNotice(deadlineMs))
   }
@@ -230,12 +247,12 @@ export class AgentLoop implements AIProvider {
     executeFn: FunctionExecutor,
     state: TurnState,
     abort: AbortController,
-    tools: ActivityTracker
+    tools: ActivityTracker,
+    builtins: ActivityTracker
   ): AsyncGenerator<StreamItem, StepOutcome | undefined> {
     const guard = new RepetitionGuard()
     const results: ToolResult[] = []
     const calls: ToolCall[] = []
-    const builtins = new ActivityTracker()
     const notice = (kind: 'truncated' | 'repetition'): StreamItem =>
       this.notice(state, kind, NOTICE_TEXT[kind])
     for await (const event of this.adapter.streamStep(request)) {
