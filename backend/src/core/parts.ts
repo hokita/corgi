@@ -4,6 +4,10 @@ import type { NoticeKind } from './notices'
 
 export const MAX_REASONING_SUMMARY = 8000
 
+export function uiFallbackText(fallbackText: string): string {
+  return `\n\n${fallbackText}\n\n`
+}
+
 export interface TextPart {
   id: string
   index: number
