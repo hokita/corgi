@@ -39,7 +39,35 @@ export interface NoticePart {
   text: string
 }
 
-export type Part = TextPart | ActivityPart | NoticePart
+export interface ReasoningPart {
+  id: string
+  index: number
+  type: 'reasoning'
+  summary: string
+  durationMs?: number
+}
+
+export interface Citation {
+  title: string
+  url: string
+  domain?: string
+}
+
+export interface Attribution {
+  provider: string
+  html: string
+}
+
+export interface SourcesPart {
+  id: string
+  index: number
+  type: 'sources'
+  queries?: string[]
+  sources: Citation[]
+  attribution?: Attribution
+}
+
+export type Part = TextPart | ActivityPart | NoticePart | ReasoningPart | SourcesPart
 
 export type MessageStatus = 'complete' | 'interrupted' | 'error'
 

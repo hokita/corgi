@@ -121,3 +121,97 @@ describe('AssistantParts limit notices', () => {
     ])
   })
 })
+
+describe('AssistantParts reasoning', () => {
+  it('shows a collapsed "Thought for Ns" that expands to the summary', () => {
+    render(
+      <AssistantParts
+        parts={[
+          {
+            id: 'p0',
+            index: 0,
+            type: 'reasoning',
+            summary: '**Comparing cities** I looked at rents.',
+            durationMs: 3400,
+          },
+          { id: 'p1', index: 1, type: 'text', text: 'Answer' },
+        ]}
+      />
+    )
+    const toggle = screen.getByRole('button', { name: 'Thought for 3s' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText(/I looked at rents/)).not.toBeInTheDocument()
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText(/I looked at rents/)).toBeInTheDocument()
+    expect(screen.getByText('Comparing cities').tagName).toBe('STRONG')
+  })
+
+  it('shows "Thinking…" with the latest heading while the summary streams', () => {
+    render(
+      <AssistantParts
+        parts={[
+          {
+            id: 'p0',
+            index: 0,
+            type: 'reasoning',
+            summary: '**Planning** first. **Checking sources** then more',
+          },
+        ]}
+      />
+    )
+    const row = screen.getByTestId('reasoning-row')
+    expect(row).toHaveTextContent('Thinking… Checking sources')
+    expect(row).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('is not expandable when the summary is empty', () => {
+    render(
+      <AssistantParts
+        parts={[{ id: 'p0', index: 0, type: 'reasoning', summary: '', durationMs: 1500 }]}
+      />
+    )
+    expect(screen.getByTestId('reasoning-row')).toHaveTextContent('Thought for 2s')
+    expect(screen.queryByRole('button', { name: /Thought for/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('AssistantParts sources', () => {
+  const sources = {
+    id: 'p1',
+    index: 1,
+    type: 'sources' as const,
+    queries: ['tokyo rent'],
+    sources: [
+      { title: 'Rent report 2026', url: 'https://example.com/a', domain: 'example.com' },
+      { title: 'news.example', url: 'https://news.example/b' },
+    ],
+  }
+
+  it('shows source chips with title and domain that open in a new tab', () => {
+    render(<AssistantParts parts={[sources]} />)
+    const links = screen.getAllByRole('link')
+    expect(links).toHaveLength(2)
+    expect(links[0]).toHaveAttribute('href', 'https://example.com/a')
+    expect(links[0]).toHaveAttribute('target', '_blank')
+    expect(links[0]).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(links[0]).toHaveTextContent('Rent report 2026')
+    expect(links[0]).toHaveTextContent('example.com')
+    expect(links[1]).toHaveTextContent('news.example')
+    expect(screen.queryByTitle('Google Search Suggestions')).not.toBeInTheDocument()
+  })
+
+  it('renders the Search Suggestions in a sandboxed iframe without scripts', () => {
+    render(
+      <AssistantParts
+        parts={[
+          { ...sources, attribution: { provider: 'google', html: '<div class="chip">Rent</div>' } },
+        ]}
+      />
+    )
+    const frame = screen.getByTitle('Google Search Suggestions')
+    expect(frame.tagName).toBe('IFRAME')
+    expect(frame.getAttribute('sandbox')).toBe('allow-popups allow-popups-to-escape-sandbox')
+    expect(frame.getAttribute('srcdoc')).toBe('<base target="_blank"><div class="chip">Rent</div>')
+  })
+})
