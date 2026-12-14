@@ -18,6 +18,7 @@ export interface FirestoreMessage {
   suggestions?: string[]
   parts?: Part[]
   status?: MessageStatus
+  replyId?: string
 }
 
 export interface AssistantMessageData {
@@ -109,6 +110,19 @@ export function newMessageId(conversationId: string): string {
   return messagesRef(conversationId).doc().id
 }
 
+export async function addUserMessage(
+  conversationId: string,
+  content: string,
+  replyId: string
+): Promise<void> {
+  await messagesRef(conversationId).add({
+    role: 'user',
+    content,
+    replyId,
+    createdAt: Timestamp.now(),
+  })
+}
+
 export async function addAssistantMessage(
   conversationId: string,
   messageId: string,
@@ -138,6 +152,7 @@ export async function getMessages(conversationId: string): Promise<FirestoreMess
       schemaVersion?: unknown
       parts?: unknown
       status?: unknown
+      replyId?: unknown
     }
     const msg: FirestoreMessage = {
       role: data.role,
@@ -145,6 +160,7 @@ export async function getMessages(conversationId: string): Promise<FirestoreMess
       createdAt: data.createdAt.toDate().toISOString(),
     }
     if (Array.isArray(data.suggestions)) msg.suggestions = data.suggestions as string[]
+    if (data.role === 'user' && typeof data.replyId === 'string') msg.replyId = data.replyId
     if (data.role === 'assistant') {
       msg.parts = (data.schemaVersion === 2 && storedParts(data.parts)) || legacyParts(data.content)
       if (isMessageStatus(data.status)) msg.status = data.status

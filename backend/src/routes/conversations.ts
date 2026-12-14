@@ -16,8 +16,52 @@ import { startActiveObservation, propagateAttributes } from '@langfuse/tracing'
 import { flushLangfuse, errorMessage, toTraceValue } from '../config/langfuse'
 import { PartAssembler } from '../core/parts'
 
+export interface PendingReplyWait {
+  timeoutMs: number
+  pollMs: number
+}
+
 export interface ConversationsRouterOptions {
   protocolV2: boolean
+  pendingReply?: PendingReplyWait
+}
+
+const DEFAULT_PENDING_REPLY_WAIT: PendingReplyWait = { timeoutMs: 10_000, pollMs: 250 }
+const PENDING_REPLY_MAX_AGE_MS = 2 * 60_000
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function awaitsReply(last: db.FirestoreMessage | undefined): boolean {
+  if (last?.role !== 'user' || !last.replyId) return false
+  return Date.now() - Date.parse(last.createdAt) < PENDING_REPLY_MAX_AGE_MS
+}
+
+async function settledHistory(
+  conversationId: string,
+  wait: PendingReplyWait
+): Promise<db.FirestoreMessage[]> {
+  const deadline = Date.now() + wait.timeoutMs
+  for (;;) {
+    const history = await db.getMessages(conversationId)
+    if (!awaitsReply(history[history.length - 1]) || Date.now() >= deadline) return history
+    await sleep(wait.pollMs)
+  }
+}
+
+async function addUserTurn(
+  conversationId: string,
+  message: string,
+  v2: boolean
+): Promise<string | undefined> {
+  if (!v2) {
+    await db.addMessage(conversationId, 'user', message)
+    return undefined
+  }
+  const replyId = db.newMessageId(conversationId)
+  await db.addUserMessage(conversationId, message, replyId)
+  return replyId
 }
 
 interface SSEStream {
@@ -83,21 +127,30 @@ async function streamV2(
   sse: SSEStream,
   ai: AIProvider,
   res: Response,
+  messageId: string,
   turn: { conversationId: string; history: Message[]; message: string; executeFn: FunctionExecutor }
 ): Promise<TurnResult> {
-  const messageId = db.newMessageId(turn.conversationId)
   sse.send({ type: 'message.start', messageId })
   const signal = clientDisconnectSignal(res)
   const parts = new PartAssembler()
   let suggestions: string[] | undefined
-  for await (const item of ai.chatStream(turn.history, turn.message, turn.executeFn, signal)) {
-    if (typeof item === 'string') {
-      for (const event of parts.text(item)) sse.send(event)
-    } else if (item.type === 'suggestions') {
-      for (const event of parts.close()) sse.send(event)
-      suggestions = item.items
-      sse.send({ type: 'suggestions', items: item.items })
+  try {
+    for await (const item of ai.chatStream(turn.history, turn.message, turn.executeFn, signal)) {
+      if (typeof item === 'string') {
+        for (const event of parts.text(item)) sse.send(event)
+      } else if (item.type === 'suggestions') {
+        for (const event of parts.close()) sse.send(event)
+        suggestions = item.items
+        sse.send({ type: 'suggestions', items: item.items })
+      }
     }
+  } catch (err) {
+    await db.addAssistantMessage(turn.conversationId, messageId, {
+      content: parts.content,
+      parts: parts.parts,
+      status: 'error',
+    })
+    throw err
   }
   for (const event of parts.close()) sse.send(event)
   const status = signal.aborted ? 'interrupted' : 'complete'
@@ -126,8 +179,9 @@ async function streamAndPersist(opts: {
   conversationId: string
   history: Message[]
   message: string
+  replyId: string | undefined
 }): Promise<void> {
-  const { res, sse, ai, uid, conversationId, history, message } = opts
+  const { res, sse, ai, uid, conversationId, history, message, replyId } = opts
   sse.send({ type: 'progress', message: 'Analyzing your message...' })
 
   const executeFn = makeExecutor(uid, conversationId, sse)
@@ -138,8 +192,8 @@ async function streamAndPersist(opts: {
       span.setTraceIO({ input: toTraceValue(message) })
       span.update({ input: toTraceValue(message) })
       try {
-        const { content } = sse.v2
-          ? await streamV2(sse, ai, res, turn)
+        const { content } = replyId
+          ? await streamV2(sse, ai, res, replyId, turn)
           : await streamV1(sse, ai, turn)
         span.setTraceIO({ output: toTraceValue(content) })
         span.update({ output: toTraceValue(content) })
@@ -198,6 +252,7 @@ export function createConversationsRouter(
 ): Router {
   const router = Router()
   const wantsV2 = (protocol: number | undefined) => options.protocolV2 && protocol === 2
+  const pendingReply = options.pendingReply ?? DEFAULT_PENDING_REPLY_WAIT
 
   router.post<Record<string, never>, unknown, CreateConversationRequest>('/', async (req, res) => {
     const { message, protocol } = req.body
@@ -210,12 +265,21 @@ export function createConversationsRouter(
     await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
       const conversationId = await db.createConversation(uid, title)
-      await db.addMessage(conversationId, 'user', message)
+      const replyId = await addUserTurn(conversationId, message, sse.v2)
 
       beginSSE(res)
       sse.send({ type: 'meta', ...(sse.v2 && { v: 2 }), conversationId, title })
 
-      await streamAndPersist({ res, sse, ai, uid, conversationId, history: [], message })
+      await streamAndPersist({
+        res,
+        sse,
+        ai,
+        uid,
+        conversationId,
+        history: [],
+        message,
+        replyId,
+      })
     })
   })
 
@@ -234,9 +298,9 @@ export function createConversationsRouter(
         res.status(404).json({ error: 'Conversation not found' } as ErrorResponse)
         return
       }
-      const history = await db.getMessages(id)
+      const history = await settledHistory(id, pendingReply)
       const aiHistory = history.map(({ role, content }) => ({ role, content }))
-      await db.addMessage(id, 'user', message)
+      const replyId = await addUserTurn(id, message, sse.v2)
 
       beginSSE(res)
 
@@ -248,6 +312,7 @@ export function createConversationsRouter(
         conversationId: id,
         history: aiHistory,
         message,
+        replyId,
       })
     })
   })

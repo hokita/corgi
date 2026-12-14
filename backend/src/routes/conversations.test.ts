@@ -26,6 +26,7 @@ vi.mock('../services/firestore', () => ({
   ]),
   addMessage: vi.fn().mockResolvedValue(undefined),
   newMessageId: vi.fn().mockReturnValue('m1'),
+  addUserMessage: vi.fn().mockResolvedValue(undefined),
   addAssistantMessage: vi.fn().mockResolvedValue(undefined),
   getMessages: vi
     .fn()
@@ -84,9 +85,21 @@ appV2.use(
   createConversationsRouter(mockAI, mockTitleGen, { protocolV2: true })
 )
 
+const appV2Fast = express()
+appV2Fast.use(express.json())
+appV2Fast.use(
+  '/api/conversations',
+  mockAuth,
+  createConversationsRouter(mockAI, mockTitleGen, {
+    protocolV2: true,
+    pendingReply: { timeoutMs: 60, pollMs: 10 },
+  })
+)
+
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(firestoreService.newMessageId).mockReturnValue('m1')
+  vi.mocked(firestoreService.getMessages).mockResolvedValue([])
   capturedExecuteFn = undefined
   vi.mocked(mockAI.chatStream).mockImplementation((_history, _msg, executeFn: FunctionExecutor) => {
     capturedExecuteFn = executeFn
@@ -658,5 +671,104 @@ describe('protocol v2 (GENUI_PROTOCOL_V2)', () => {
       parts: [{ id: 'p0', index: 0, type: 'text', text: 'Partial' }],
       status: 'interrupted',
     })
+  })
+})
+
+describe('protocol v2 turn ordering', () => {
+  const now = () => new Date().toISOString()
+
+  it('stores the v2 user message with the id reserved for its reply', async () => {
+    replyStream('Hello')
+    await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(firestoreService.addUserMessage).toHaveBeenCalledWith('conv123', 'Hi', 'm1')
+    expect(firestoreService.addMessage).not.toHaveBeenCalled()
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.anything()
+    )
+  })
+
+  it('waits for a pending reply to be stored before reading history and writing the follow-up', async () => {
+    const pendingUser = { role: 'user' as const, content: 'First', createdAt: now(), replyId: 'm0' }
+    const stored = { role: 'assistant' as const, content: 'Partial', createdAt: now() }
+    vi.mocked(firestoreService.getMessages)
+      .mockResolvedValueOnce([pendingUser])
+      .mockResolvedValueOnce([pendingUser])
+      .mockResolvedValueOnce([pendingUser, stored])
+    replyStream('Answer')
+    await request(appV2Fast)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Second', protocol: 2 })
+      .buffer(true)
+    expect(firestoreService.getMessages).toHaveBeenCalledTimes(3)
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][0]).toEqual([
+      { role: 'user', content: 'First' },
+      { role: 'assistant', content: 'Partial' },
+    ])
+    const lastRead = vi.mocked(firestoreService.getMessages).mock.invocationCallOrder[2]
+    const userWrite = vi.mocked(firestoreService.addUserMessage).mock.invocationCallOrder[0]
+    expect(userWrite).toBeGreaterThan(lastRead)
+  })
+
+  it('stops waiting for a pending reply after the timeout', async () => {
+    const pendingUser = { role: 'user' as const, content: 'First', createdAt: now(), replyId: 'm0' }
+    vi.mocked(firestoreService.getMessages).mockResolvedValue([pendingUser])
+    replyStream('Answer')
+    const res = await request(appV2Fast)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Second', protocol: 2 })
+      .buffer(true)
+    expect(res.status).toBe(200)
+    expect(vi.mocked(firestoreService.getMessages).mock.calls.length).toBeGreaterThan(1)
+    expect(mockAI.chatStream).toHaveBeenCalled()
+  })
+
+  it('does not wait for a pending reply older than two minutes', async () => {
+    const old = new Date(Date.now() - 3 * 60_000).toISOString()
+    vi.mocked(firestoreService.getMessages).mockResolvedValue([
+      { role: 'user', content: 'First', createdAt: old, replyId: 'm0' },
+    ])
+    replyStream('Answer')
+    await request(appV2Fast)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Second', protocol: 2 })
+      .buffer(true)
+    expect(firestoreService.getMessages).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not wait after a user message without a reply id', async () => {
+    vi.mocked(firestoreService.getMessages).mockResolvedValue([
+      { role: 'user', content: 'First', createdAt: now() },
+    ])
+    replyStream('Answer')
+    await request(appV2Fast)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Second', protocol: 2 })
+      .buffer(true)
+    expect(firestoreService.getMessages).toHaveBeenCalledTimes(1)
+  })
+
+  it('stores the shown text with status error when a v2 turn fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(mockAI.chatStream).mockImplementation(() =>
+      (async function* () {
+        yield 'Partial'
+        throw new Error('model down')
+      })()
+    )
+    const res = await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith('conv123', 'm1', {
+      content: 'Partial',
+      parts: [{ id: 'p0', index: 0, type: 'text', text: 'Partial' }],
+      status: 'error',
+    })
+    expect(parseSSE(res.text)).toContainEqual({ type: 'error', message: 'Internal server error' })
   })
 })

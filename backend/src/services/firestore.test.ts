@@ -21,7 +21,13 @@ vi.mock('firebase-admin/firestore', () => ({
   },
 }))
 
-import { listEnglishMistakes, newMessageId, addAssistantMessage, getMessages } from './firestore'
+import {
+  listEnglishMistakes,
+  newMessageId,
+  addAssistantMessage,
+  addUserMessage,
+  getMessages,
+} from './firestore'
 
 function makeDoc(id: string, category: string) {
   return {
@@ -229,5 +235,35 @@ describe('getMessages', () => {
     })
     const [msg] = await getMessages('conv1')
     expect(msg.parts).toEqual([])
+  })
+})
+
+describe('addUserMessage', () => {
+  it('stores the user message with the id reserved for its reply', async () => {
+    const add = vi.fn().mockResolvedValue(undefined)
+    messagesCollection({ add })
+    await addUserMessage('conv1', 'Hi', 'm7')
+    expect(add.mock.calls[0][0]).toMatchObject({ role: 'user', content: 'Hi', replyId: 'm7' })
+  })
+})
+
+describe('getMessages replyId', () => {
+  it('returns the reply id of a user message', async () => {
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [
+          {
+            data: () => ({
+              role: 'user',
+              content: 'Hi',
+              replyId: 'm7',
+              createdAt: { toDate: () => new Date('2026-12-14T00:00:00Z') },
+            }),
+          },
+        ],
+      }),
+    })
+    const [msg] = await getMessages('conv1')
+    expect(msg.replyId).toBe('m7')
   })
 })
