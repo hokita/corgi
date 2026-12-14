@@ -96,6 +96,14 @@ appV2Fast.use(
   })
 )
 
+const appActivity = express()
+appActivity.use(express.json())
+appActivity.use(
+  '/api/conversations',
+  mockAuth,
+  createConversationsRouter(mockAI, mockTitleGen, { protocolV2: true, activity: true })
+)
+
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(firestoreService.newMessageId).mockReturnValue('m1')
@@ -934,5 +942,126 @@ describe('notice and activity items without GENUI_ACTIVITY', () => {
       'm1',
       expect.objectContaining({ content: 'Text' + truncated })
     )
+  })
+})
+
+describe('activity and notice parts (GENUI_ACTIVITY)', () => {
+  const start: StreamItem = {
+    type: 'activity',
+    phase: 'start',
+    id: 'c1',
+    tool: 'web_search',
+    label: 'Searching the web',
+  }
+  const end: StreamItem = {
+    type: 'activity',
+    phase: 'end',
+    id: 'c1',
+    tool: 'web_search',
+    label: 'Searched the web',
+    status: 'done',
+    durationMs: 900,
+  }
+  const activityDone = {
+    id: 'p0',
+    index: 0,
+    type: 'activity',
+    tool: 'web_search',
+    label: 'Searched the web',
+    status: 'done',
+    durationMs: 900,
+  }
+  const notice = {
+    id: 'p2',
+    index: 2,
+    type: 'notice',
+    kind: 'truncated',
+    text: '⚠️ Response truncated — output token limit reached.',
+  }
+
+  it('streams activity, text and notice parts in order', async () => {
+    replyStream(start, end, 'Answer', { type: 'notice', kind: 'truncated' })
+    const res = await request(appActivity)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const events = parseSSE(res.text).filter((e) => e.type.startsWith('part.'))
+    expect(events).toEqual([
+      {
+        type: 'part.start',
+        index: 0,
+        part: {
+          ...activityDone,
+          label: 'Searching the web',
+          status: 'running',
+          durationMs: undefined,
+        },
+      },
+      { type: 'part.end', index: 0, part: activityDone },
+      { type: 'part.start', index: 1, part: { id: 'p1', index: 1, type: 'text', text: '' } },
+      { type: 'part.delta', index: 1, delta: { text: 'Answer' } },
+      { type: 'part.end', index: 1, part: { id: 'p1', index: 1, type: 'text', text: 'Answer' } },
+      { type: 'part.start', index: 2, part: notice },
+      { type: 'part.end', index: 2, part: notice },
+    ])
+  })
+
+  it('stores the activity and notice parts with text-only content', async () => {
+    replyStream(start, end, 'Answer', { type: 'notice', kind: 'truncated' })
+    await request(appActivity)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith('conv123', 'm1', {
+      content: 'Answer',
+      parts: [activityDone, { id: 'p1', index: 1, type: 'text', text: 'Answer' }, notice],
+      status: 'complete',
+    })
+  })
+
+  it('does not send tool progress events when activity parts are on', async () => {
+    vi.mocked(mockAI.chatStream).mockImplementation((_h, _m, executeFn) =>
+      (async function* () {
+        await executeFn('get_hacker_news_briefing', {})
+        yield 'Briefing'
+      })()
+    )
+    const res = await request(appActivity)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const progress = parseSSE(res.text).filter((e) => e.type === 'progress')
+    expect(progress).toEqual([{ type: 'progress', message: 'Analyzing your message...' }])
+  })
+
+  it('keeps tool progress events on v2 streams without the activity flag', async () => {
+    vi.mocked(mockAI.chatStream).mockImplementation((_h, _m, executeFn) =>
+      (async function* () {
+        await executeFn('get_hacker_news_briefing', {})
+        yield 'Briefing'
+      })()
+    )
+    const res = await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(parseSSE(res.text)).toContainEqual({
+      type: 'progress',
+      message: 'Fetching Hacker News front page...',
+    })
+  })
+
+  it('uses v1 output when the activity flag is on but the client asks for v1', async () => {
+    replyStream(start, end, 'Answer', { type: 'notice', kind: 'truncated' })
+    const res = await request(appActivity)
+      .post('/api/conversations')
+      .send({ message: 'Hi' })
+      .buffer(true)
+    const types = parseSSE(res.text).map((e) => e.type)
+    expect(types).not.toContain('part.start')
+    expect(parseSSE(res.text)).toContainEqual({
+      type: 'chunk',
+      text: '\n\n*⚠️ Response truncated — output token limit reached.*',
+    })
   })
 })

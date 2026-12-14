@@ -267,3 +267,67 @@ describe('getMessages replyId', () => {
     expect(msg.replyId).toBe('m7')
   })
 })
+
+describe('getMessages with activity and notice parts', () => {
+  it('returns stored activity and notice parts unchanged', async () => {
+    const parts = [
+      {
+        id: 'p0',
+        index: 0,
+        type: 'activity',
+        tool: 'web_search',
+        label: 'Searched the web',
+        status: 'done',
+        durationMs: 1200,
+      },
+      { id: 'p1', index: 1, type: 'text', text: 'Answer' },
+      {
+        id: 'p2',
+        index: 2,
+        type: 'notice',
+        kind: 'truncated',
+        text: '⚠️ Response truncated — output token limit reached.',
+      },
+    ]
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [
+          {
+            data: () => ({
+              role: 'assistant',
+              content: 'Answer',
+              schemaVersion: 2,
+              parts,
+              status: 'complete',
+              createdAt: { toDate: () => new Date('2026-12-14T00:00:00Z') },
+            }),
+          },
+        ],
+      }),
+    })
+    const [msg] = await getMessages('conv1')
+    expect(msg.parts).toEqual(parts)
+  })
+
+  it('falls back to a text part when an activity part has an unknown status', async () => {
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [
+          {
+            data: () => ({
+              role: 'assistant',
+              content: 'Answer',
+              schemaVersion: 2,
+              parts: [
+                { id: 'p0', index: 0, type: 'activity', tool: 'x', label: 'y', status: 'weird' },
+              ],
+              createdAt: { toDate: () => new Date('2026-12-14T00:00:00Z') },
+            }),
+          },
+        ],
+      }),
+    })
+    const [msg] = await getMessages('conv1')
+    expect(msg.parts).toEqual([{ id: 'p0', index: 0, type: 'text', text: 'Answer' }])
+  })
+})

@@ -15,6 +15,7 @@ import { requireUid } from '../middleware/auth'
 import { startActiveObservation, propagateAttributes } from '@langfuse/tracing'
 import { flushLangfuse, errorMessage, toTraceValue } from '../config/langfuse'
 import { PartAssembler } from '../core/parts'
+import type { PartEvent } from '../core/parts'
 import { inlineNotice } from '../core/notices'
 import type { StreamItem } from '../providers/AIProvider'
 
@@ -25,6 +26,7 @@ export interface PendingReplyWait {
 
 export interface ConversationsRouterOptions {
   protocolV2: boolean
+  activity?: boolean
   pendingReply?: PendingReplyWait
 }
 
@@ -68,13 +70,15 @@ async function addUserTurn(
 
 interface SSEStream {
   readonly v2: boolean
+  readonly activity: boolean
   send(event: SSEEvent): void
 }
 
-function openSSE(res: Response, v2: boolean): SSEStream {
+function openSSE(res: Response, v2: boolean, activity: boolean): SSEStream {
   let seq = 0
   return {
     v2,
+    activity: v2 && activity,
     send(event) {
       if (res.writableEnded || res.destroyed) return
       const id = v2 ? `id: ${++seq}\n` : ''
@@ -87,7 +91,9 @@ function makeExecutor(uid: string, conversationId: string, sse: SSEStream): Func
   return createFunctionExecutor({
     uid,
     conversationId,
-    emitProgress: (message) => sse.send({ type: 'progress', message }),
+    emitProgress: (message) => {
+      if (!sse.activity) sse.send({ type: 'progress', message })
+    },
   })
 }
 
@@ -104,6 +110,15 @@ function inlineText(item: StreamItem): string | undefined {
   if (typeof item === 'string') return item
   if (item.type === 'notice') return inlineNotice(item.kind)
   return undefined
+}
+
+function partEvents(parts: PartAssembler, item: StreamItem, activity: boolean): PartEvent[] {
+  if (activity && typeof item !== 'string') {
+    if (item.type === 'activity') return parts.activity(item)
+    if (item.type === 'notice') return parts.notice(item.kind)
+  }
+  const text = inlineText(item)
+  return text ? parts.text(text) : []
 }
 
 interface TurnResult {
@@ -153,8 +168,7 @@ async function streamV2(
         sse.send({ type: 'suggestions', items: item.items })
         continue
       }
-      const text = inlineText(item)
-      if (text) for (const event of parts.text(text)) sse.send(event)
+      for (const event of partEvents(parts, item, sse.activity)) sse.send(event)
     }
   } catch (err) {
     await db.addAssistantMessage(turn.conversationId, messageId, {
@@ -274,7 +288,7 @@ export function createConversationsRouter(
       return
     }
     const title = await titleGen.generateTitle(message)
-    const sse = openSSE(res, wantsV2(protocol))
+    const sse = openSSE(res, wantsV2(protocol), options.activity ?? false)
     await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
       const conversationId = await db.createConversation(uid, title)
@@ -304,7 +318,7 @@ export function createConversationsRouter(
       res.status(400).json({ error: 'message is required' } as ErrorResponse)
       return
     }
-    const sse = openSSE(res, wantsV2(protocol))
+    const sse = openSSE(res, wantsV2(protocol), options.activity ?? false)
     await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
       const conversation = await db.getConversation(id, uid)

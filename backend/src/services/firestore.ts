@@ -34,23 +34,41 @@ function isMessageStatus(value: unknown): value is MessageStatus {
   return typeof value === 'string' && MESSAGE_STATUSES.includes(value)
 }
 
-function isTextPart(value: unknown): value is Part {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'type' in value &&
-    value.type === 'text' &&
-    'id' in value &&
-    typeof value.id === 'string' &&
-    'index' in value &&
-    typeof value.index === 'number' &&
-    'text' in value &&
-    typeof value.text === 'string'
-  )
+const ACTIVITY_STATUSES: readonly unknown[] = ['running', 'done', 'error']
+const NOTICE_KINDS: readonly unknown[] = ['truncated', 'repetition']
+
+function isPart(value: unknown): value is Part {
+  if (typeof value !== 'object' || value === null) return false
+  if (!('id' in value) || typeof value.id !== 'string') return false
+  if (!('index' in value) || typeof value.index !== 'number') return false
+  if (!('type' in value)) return false
+  switch (value.type) {
+    case 'text':
+      return 'text' in value && typeof value.text === 'string'
+    case 'activity':
+      return (
+        'tool' in value &&
+        typeof value.tool === 'string' &&
+        'label' in value &&
+        typeof value.label === 'string' &&
+        'status' in value &&
+        ACTIVITY_STATUSES.includes(value.status) &&
+        (!('durationMs' in value) || typeof value.durationMs === 'number')
+      )
+    case 'notice':
+      return (
+        'kind' in value &&
+        NOTICE_KINDS.includes(value.kind) &&
+        'text' in value &&
+        typeof value.text === 'string'
+      )
+    default:
+      return false
+  }
 }
 
 function storedParts(value: unknown): Part[] | undefined {
-  if (!Array.isArray(value) || !value.every(isTextPart)) return undefined
+  if (!Array.isArray(value) || !value.every(isPart)) return undefined
   return value
 }
 
