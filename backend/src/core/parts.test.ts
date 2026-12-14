@@ -168,3 +168,24 @@ describe('PartAssembler activity and notice parts', () => {
     ])
   })
 })
+
+describe('PartAssembler close status', () => {
+  it('ends activities still running with the given status', () => {
+    const parts = new PartAssembler()
+    parts.activity({
+      type: 'activity',
+      phase: 'start',
+      id: 's1',
+      tool: 'web_search',
+      label: 'Searching the web',
+    })
+    expect(parts.close('error')).toEqual([
+      {
+        type: 'part.end',
+        index: 0,
+        part: expect.objectContaining({ type: 'activity', status: 'error' }),
+      },
+    ])
+    expect(parts.parts[0]).toMatchObject({ status: 'error' })
+  })
+})

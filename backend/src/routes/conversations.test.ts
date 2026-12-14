@@ -1065,3 +1065,76 @@ describe('activity and notice parts (GENUI_ACTIVITY)', () => {
     })
   })
 })
+
+describe('activities of an unfinished turn', () => {
+  const searching: StreamItem = {
+    type: 'activity',
+    phase: 'start',
+    id: 's1',
+    tool: 'web_search',
+    label: 'Searching the web',
+  }
+
+  it('stores a running activity as error when the turn fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(mockAI.chatStream).mockImplementation(() =>
+      (async function* () {
+        yield searching
+        throw new Error('model down')
+      })()
+    )
+    await request(appActivity)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.objectContaining({
+        status: 'error',
+        parts: [expect.objectContaining({ type: 'activity', status: 'error' })],
+      })
+    )
+  })
+
+  it('stores a running activity as error when the client disconnects', async () => {
+    vi.mocked(mockAI.chatStream).mockImplementation((_h, _m, _e, signal) =>
+      (async function* () {
+        yield searching
+        yield 'Partial'
+        await new Promise<void>((resolve) => signal?.addEventListener('abort', () => resolve()))
+      })()
+    )
+    const server = appActivity.listen(0)
+    const address = server.address()
+    const port = typeof address === 'object' && address ? address.port : 0
+    const client = new AbortController()
+    const res = await fetch(`http://127.0.0.1:${port}/api/conversations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Hi', protocol: 2 }),
+      signal: client.signal,
+    })
+    const reader = res.body!.getReader()
+    const decoder = new TextDecoder()
+    let seen = ''
+    while (!seen.includes('"Partial"')) {
+      const { value } = await reader.read()
+      seen += decoder.decode(value)
+    }
+    client.abort()
+    await vi.waitFor(() => expect(firestoreService.addAssistantMessage).toHaveBeenCalledTimes(1))
+    server.close()
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.objectContaining({
+        status: 'interrupted',
+        parts: [
+          expect.objectContaining({ type: 'activity', status: 'error' }),
+          expect.objectContaining({ type: 'text', text: 'Partial' }),
+        ],
+      })
+    )
+  })
+})

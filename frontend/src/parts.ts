@@ -14,6 +14,12 @@ export function applyPartEvent(parts: Part[], event: PartEvent): Part[] {
   }
 }
 
+export function endRunningActivities(parts: Part[]): Part[] {
+  return parts.map((p) =>
+    p.type === 'activity' && p.status === 'running' ? { ...p, status: 'error' } : p
+  )
+}
+
 export function textOf(parts: Part[]): string {
   return [...parts]
     .sort((a, b) => a.index - b.index)

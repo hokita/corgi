@@ -95,10 +95,10 @@ export class PartAssembler {
     return events
   }
 
-  close(): PartEvent[] {
+  close(unfinishedActivity: 'done' | 'error' = 'done'): PartEvent[] {
     const events = this.closeText()
     for (const part of this.runningActivities.values()) {
-      part.status = 'done'
+      part.status = unfinishedActivity
       events.push({ type: 'part.end', index: part.index, part: { ...part } })
     }
     this.runningActivities.clear()
