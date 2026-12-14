@@ -1,4 +1,4 @@
-import type { FunctionDeclaration } from '@google/genai'
+import type { ToolSpec } from '../core/model'
 import type { FunctionExecutor } from '../providers/AIProvider'
 import type { EnglishMistakeData, GetMistakesParams } from '../models/api'
 import * as db from '../services/firestore'
@@ -14,17 +14,17 @@ export interface ToolContext {
 }
 
 interface ToolDefinition {
-  declaration: FunctionDeclaration
+  spec: ToolSpec
   execute: (ctx: ToolContext, args: unknown) => Promise<Record<string, unknown>>
 }
 
 const toolDefinitions: ToolDefinition[] = [
   {
-    declaration: {
+    spec: {
       name: 'save_english_mistake',
       description:
         "Save an English learning point when the user's message contains a grammar mistake, unnatural phrasing, wrong preposition, article error, or word choice issue worth reviewing later — OR when the message is grammatically correct but a native speaker would naturally phrase it differently. Only call for genuinely valuable learning points — skip trivial typos or very minor issues.",
-      parametersJsonSchema: {
+      inputSchema: {
         type: 'object',
         properties: {
           originalText: {
@@ -63,11 +63,11 @@ const toolDefinitions: ToolDefinition[] = [
     },
   },
   {
-    declaration: {
+    spec: {
       name: 'get_english_mistakes',
       description:
         'Fetch the user\'s saved English learning points from the database. Call this when the user asks to review their mistakes, e.g. "show me today\'s mistakes" or "review my grammar errors this week".',
-      parametersJsonSchema: {
+      inputSchema: {
         type: 'object',
         properties: {
           startDate: {
@@ -94,11 +94,11 @@ const toolDefinitions: ToolDefinition[] = [
     },
   },
   {
-    declaration: {
+    spec: {
       name: 'get_hacker_news_briefing',
       description:
         'Fetch the current Hacker News front page and render a "Morning Coffee Briefing". Call when the user asks for HN news, a morning briefing, or a tech news digest.',
-      parametersJsonSchema: {
+      inputSchema: {
         type: 'object',
         properties: {},
         required: [],
@@ -111,11 +111,11 @@ const toolDefinitions: ToolDefinition[] = [
     },
   },
   {
-    declaration: {
+    spec: {
       name: 'get_anthropic_news_briefing',
       description:
         "Fetch the latest posts from Anthropic's official news page and render a briefing. Call when the user asks for Claude Code updates, Anthropic news, or what's new from Anthropic/Claude.",
-      parametersJsonSchema: {
+      inputSchema: {
         type: 'object',
         properties: {},
         required: [],
@@ -129,13 +129,11 @@ const toolDefinitions: ToolDefinition[] = [
   },
 ]
 
-export const chatFunctionDeclarations: FunctionDeclaration[] = toolDefinitions.map(
-  (t) => t.declaration
-)
+export const chatToolSpecs: ToolSpec[] = toolDefinitions.map((t) => t.spec)
 
 export function createFunctionExecutor(ctx: ToolContext): FunctionExecutor {
   return async (name, args) => {
-    const tool = toolDefinitions.find((t) => t.declaration.name === name)
+    const tool = toolDefinitions.find((t) => t.spec.name === name)
     if (!tool) return { error: 'unknown function' }
     try {
       return await tool.execute(ctx, args)

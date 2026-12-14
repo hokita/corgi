@@ -1,8 +1,9 @@
 import express from 'express'
 import cors from 'cors'
 import { authMiddleware } from './middleware/auth'
-import { GeminiProvider } from './providers/GeminiProvider'
-import { GeminiTitleGenerator } from './providers/GeminiTitleGenerator'
+import { GeminiAdapter } from './providers/gemini/GeminiAdapter'
+import { AgentLoop } from './core/AgentLoop'
+import { ModelTitleGenerator } from './core/ModelTitleGenerator'
 import type { AIProvider, TitleGenerator } from './providers/AIProvider'
 import { createConversationsRouter } from './routes/conversations'
 
@@ -16,8 +17,10 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use(cors({ origin: process.env.FRONTEND_URL }))
   app.use(express.json())
   app.get('/health', (_req, res) => res.json({ ok: true }))
-  const ai = options.ai ?? new GeminiProvider(process.env.GEMINI_API_KEY!, { googleSearch: true })
-  const titleGen = options.titleGen ?? new GeminiTitleGenerator(process.env.GEMINI_API_KEY!)
+  let adapter: GeminiAdapter | undefined
+  const model = () => (adapter ??= new GeminiAdapter(process.env.GEMINI_API_KEY!))
+  const ai = options.ai ?? new AgentLoop(model(), { webSearch: true })
+  const titleGen = options.titleGen ?? new ModelTitleGenerator(model())
   app.use('/api/conversations', authMiddleware, createConversationsRouter(ai, titleGen))
   return app
 }

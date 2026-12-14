@@ -15,7 +15,7 @@
 - Red/green TDD for every task: failing test first, minimal code, refactor green.
 - No code comments; no `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `as unknown as`, or rules turned off.
 - Only `backend/src/providers/gemini/**` imports `@google/genai` (from step 0.5; in step 0 only the two Gemini provider files).
-- No field, event, part type, flag or UI string names a provider, except inside the Gemini adapter and the Q5 `attribution` (if approved).
+- No field, event, part type, flag or UI string names a provider, except inside the Gemini adapter and the Q5 `attribution` (required by Google's grounding terms).
 - Part types: `reasoning | activity | sources | text | ui | notice`; events `message.start`, `part.start`, `part.delta`, `part.end`, `suggestions`, `message.end {status, reason?}`; `reason ∈ max_tokens | step_limit | deadline | cancelled | content_filter | error`.
 - `activity.tool` value for search is `"web_search"`; `sources.queries?` optional; no `searchEntryPointHtml`.
 - Never stored or sent to the client: raw chain-of-thought, `ProviderState` (thought signatures, raw provider parts), raw tool args/results.
@@ -27,9 +27,9 @@
 
 ## Decisions in force (from DECISIONS.md)
 
-Q1 A · Q2 show+store summary (YES) · Q3 hide `save_english_mistake`, show other tools incl. web search (YES) · Q4 charts only from tool/search data or user numbers (YES) · Q5 source chips + Search Suggestions in sandboxed iframe (YES) · Q6 sources in sequence; no ui inside grounded text (YES) · Q7 hand-written SVG · Q8 copied schema + equality test · Q9 table+bar+line · Q10 5 steps/90 s/4 ui (YES) · Q11 pin `gemini-3.6-flash` before step 4 (YES) · Q12 step 0 own PR · Q13 step 0.5 own PR · Q14 column-aligned · Q15 stub + mapping · Q16 model id in Langfuse only · Q17 neutral span names now.
+Q1 A · Q2 show collapsed "Thought for Ns" with expandable summary, stored capped at 8 000 chars · Q3 hide `save_english_mistake`, show web search / HN / Anthropic-news activity rows every time · Q4 charts only from tool/search data in the same turn or user-written numbers, never model memory · Q5 source chips + Google Search Suggestions widget in a sandboxed iframe · Q6 sources after the step that searched; ui parts never interspersed inside grounded text · Q7 hand-written SVG · Q8 copied schema + equality test · Q9 table+bar+line · Q10 5 steps, 90 s, ≤ 4 ui parts, with a visible notice · Q11 pin `gemini-3.6-flash` (titles/suggestions stay `gemini-2.5-flash-lite`) · Q12 step 0 own PR · Q13 step 0.5 own PR · Q14 column-aligned · Q15 stub + mapping · Q16 model id in Langfuse only · Q17 neutral span names now.
 
-**Blocked on user answer:** step 2 (Q3), step 3 (Q10), step 4 (Q2, Q5, Q6, Q11), step 6 (Q4, Q6). Steps 0, 0.5, 1, 5 are not blocked (step 5's "no ui inside grounded text" rule is added in step 6 once Q6 is answered).
+**All YES questions answered by the user on 2026-12-14, all as recommended. No step is blocked.** Every step from 1 on ships behind its own flag, default off in production; flags are only turned on by the user (never by the implementer).
 
 ## Review Focus
 
@@ -165,7 +165,7 @@ export class ModelBlockedError extends Error {}
 
 # Step 1 — Parts envelope, text only, PR 3
 
-Flag: protocol v2 only when the client sends `protocol: 2` (no new env var; the new frontend always asks for v2, older frontends keep getting v1). Rollback: redeploy the previous frontend (backend keeps serving v1 to it), or redeploy previous revisions of both. No data migration (old docs normalised on read).
+Flag: `GENUI_PROTOCOL_V2` (backend env, default off ⇒ the server answers v1 even when the client sends `protocol: 2`). The new frontend always asks for v2 and renders whichever version `meta`/`message.start` reports; the Stop button appears only on v2 streams. Firestore writes `parts` + `schemaVersion: 2` only when the flag is on. Rollback: flag off; or redeploy previous revisions. No data migration (old docs normalised on read).
 
 ### Task 1.1: Core yields parts
 **Files:** Create `backend/src/core/parts.ts` (`Part`, `PartEvent`, `PartAssembler`); modify `AgentLoop.ts` to expose `run(req): AsyncIterable<PartEvent>` and keep `chatStream` as a v1 view over it. **Test:** `parts.test.ts`: `opens one text part per contiguous text run`, `part.end carries the final text`, `message.end {status:'complete'}`, `max_tokens → message.end {status:'complete', reason:'max_tokens'}` plus truncation notice text in v1 view only.
@@ -194,7 +194,7 @@ Flag: protocol v2 only when the client sends `protocol: 2` (no new env var; the 
 
 ---
 
-# Step 2 — Activity + notices, PR 4 — **blocked on user answer (Q3)**
+# Step 2 — Activity + notices, PR 4 (Q3 answered)
 
 Flag: `GENUI_ACTIVITY` (backend env, default off ⇒ no activity parts, v1 notices). Needs the env var set in production to turn on: **stop and ask before any env change**. Rollback: unset the flag.
 
@@ -212,7 +212,7 @@ Flag: `GENUI_ACTIVITY` (backend env, default off ⇒ no activity parts, v1 notic
 
 ---
 
-# Step 3 — Multi-step loop, PR 5 — **blocked on user answer (Q10)**
+# Step 3 — Multi-step loop, PR 5 (Q10 answered)
 
 Flag: `AGENT_MAX_STEPS` (default `2` ⇒ today's two-pass behaviour; Q10 sets 5 in production), deadline `AGENT_TURN_DEADLINE_MS` default 90000. Rollback: set `AGENT_MAX_STEPS=2`.
 
@@ -222,16 +222,16 @@ Flag: `AGENT_MAX_STEPS` (default `2` ⇒ today's two-pass behaviour; Q10 sets 5 
 
 ---
 
-# Step 4 — Reasoning summaries + sources, PR 6 — **blocked on user answer (Q2, Q5, Q6, Q11)**
+# Step 4 — Reasoning summaries + sources, PR 6 (Q2, Q5, Q6, Q11 answered)
 
-Flags: `GENUI_REASONING`, `GENUI_SOURCES` (backend env, default off). Q11 model change lands as its own commit (`gemini-3.6-flash`) inside this PR only if approved. Rollback: flags off.
+Flags: `GENUI_REASONING`, `GENUI_SOURCES` (backend env, default off). Q11 model pin (`gemini-3.6-flash`, the model `gemini-3.5-flash` already routes to) lands as its own commit in this PR. Rollback: flags off.
 
 ### Task 4.1: Reasoning parts
 **Files:** `core/parts.ts` (`ReasoningPart {type:'reasoning'; summary: string; durationMs: number}`), `AgentLoop.ts`, Gemini adapter (`thinkingConfig.includeThoughts` when `reasoning.summaries`). **Test:** core `maps reasoning events to a reasoning part, never to text`, `caps summary at 8000 chars with …`; adapter `thought parts become reasoning.delta`, `signature-only thought parts emit nothing`.
 - [ ] failing → implement → pass → commit.
 
 ### Task 4.2: Sources parts
-**Files:** `core/parts.ts` (`SourcesPart {type:'sources'; queries?: string[]; sources: {title:string; url:string}[]; attribution?: {provider:string; html:string}}` — `attribution` only if Q5 approves), adapter grounding → `citations`. **Test:** core `citations after the searching step become one sources part in sequence`, `≤ 20 sources, http(s) urls only`; adapter `groundingChunks.web → sources`, `webSearchQueries → queries`, `searchEntryPoint.renderedContent → attribution only when enabled`.
+**Files:** `core/parts.ts` (`SourcesPart {type:'sources'; queries?: string[]; sources: {title:string; url:string}[]; attribution?: {provider:string; html:string}}` — set only by the Gemini adapter, required by Google's grounding terms), adapter grounding → `citations`. **Test:** core `citations after the searching step become one sources part in sequence`, `≤ 20 sources, http(s) urls only`; adapter `groundingChunks.web → sources`, `webSearchQueries → queries`, `searchEntryPoint.renderedContent → attribution only when enabled`.
 - [ ] failing → implement → pass → commit.
 
 ### Task 4.3: Frontend reasoning row + source chips (+ sandboxed attribution)
@@ -258,7 +258,7 @@ Flag: `GENUI_UI_COMPONENTS=table` (backend env, default empty ⇒ no render tool
 
 ---
 
-# Step 6 — Charts, PR 8 — **blocked on user answer (Q4, Q6)**
+# Step 6 — Charts, PR 8 (Q4, Q6 answered)
 
 Flag: `GENUI_UI_COMPONENTS=table,chart`. Rollback: back to `table`.
 
@@ -271,6 +271,16 @@ Flag: `GENUI_UI_COMPONENTS=table,chart`. Rollback: back to `table`.
 - [ ] failing → implement → full verification → PR 8 with as-is/to-be images.
 
 ---
+
+## As built: step 0.5 (PR 2) differences from the tasks above
+
+- The `model-step` generation span (model, raw input, output, usage, `metadata.provider`) is owned by the adapter, as spec 12.5 says, not by `AgentLoop`; the core owns `tool:<name>` spans and the `generate-title` parent span. Structured calls are traced as `suggestions` / `title`.
+- `StepEvent` and `StepRequest` contain only what step 0.5 uses (`text.delta`, `tool_call`, `step.end`; no `reasoning`, `builtin_tool`, `citations` yet). Later steps add them with their tests. `Usage` has no `cachedInput` yet.
+- `content_filter` keeps today's set (`SAFETY`, `RECITATION`, `LANGUAGE`, prompt `blockReason`) for behaviour parity; other finish reasons map to `other`. Widening the set is a behaviour change for a later step.
+- `toolConfig.includeServerSideToolInvocations` is sent only with `googleSearch` (before: always on the follow-up call; production always enables search, so requests are unchanged there).
+- A `functionResponse` carries Gemini's `functionCall.id` when Gemini sent one.
+- Titles use `generateStructured` with `{ title: string }`; e2e keeps `StubTitleGenerator`.
+- `FunctionExecutor` results are `Record<string, unknown>` (since step 0).
 
 ## Out of scope
 

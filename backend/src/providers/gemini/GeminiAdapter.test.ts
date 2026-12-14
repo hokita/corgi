@@ -1,0 +1,365 @@
+import { beforeEach, describe, it, expect, vi } from 'vitest'
+import type { StepEvent, StepRequest, ToolSpec } from '../../core/model'
+
+const mockGenerateContentStream = vi.fn()
+const mockGenerateContent = vi.fn()
+
+vi.mock('@google/genai', () => ({
+  GoogleGenAI: vi.fn().mockImplementation(function () {
+    return {
+      models: {
+        generateContentStream: mockGenerateContentStream,
+        generateContent: mockGenerateContent,
+      },
+    }
+  }),
+}))
+
+import { GeminiAdapter } from './GeminiAdapter'
+
+interface StreamCall {
+  model: string
+  contents: { role: string; parts: unknown[] }[]
+  config: {
+    systemInstruction?: string
+    maxOutputTokens?: number
+    tools?: { functionDeclarations?: unknown[]; googleSearch?: object }[]
+    toolConfig?: object
+    abortSignal?: AbortSignal
+  }
+}
+
+function streamCall(index = 0): StreamCall {
+  return mockGenerateContentStream.mock.calls[index][0] as StreamCall
+}
+
+const SPEC: ToolSpec = {
+  name: 'get_hacker_news_briefing',
+  description: 'Fetch HN',
+  inputSchema: { type: 'object', properties: {}, required: [] },
+}
+
+function request(overrides: Partial<StepRequest> = {}): StepRequest {
+  return {
+    system: 'SYSTEM',
+    history: [],
+    userMessage: 'Hi',
+    previousSteps: [],
+    tools: [SPEC],
+    builtinTools: [],
+    maxOutputTokens: 15000,
+    signal: new AbortController().signal,
+    ...overrides,
+  }
+}
+
+function chunk(parts: unknown[], extra: Record<string, unknown> = {}) {
+  return { candidates: [{ content: { parts }, ...extra }] }
+}
+
+function streamOf(...chunks: unknown[]) {
+  return (async function* () {
+    for (const c of chunks) yield c
+  })()
+}
+
+async function events(adapter: GeminiAdapter, req: StepRequest): Promise<StepEvent[]> {
+  const out: StepEvent[] = []
+  for await (const e of adapter.streamStep(req)) out.push(e)
+  return out
+}
+
+function nonEnd(list: StepEvent[]): StepEvent[] {
+  return list.filter((e) => e.type !== 'step.end')
+}
+
+function endOf(list: StepEvent[]): Extract<StepEvent, { type: 'step.end' }> {
+  const end = list.find((e) => e.type === 'step.end')
+  if (end?.type !== 'step.end') throw new Error('no step.end')
+  return end
+}
+
+describe('GeminiAdapter.streamStep request', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('sends the chat model, system prompt, maxOutputTokens and abort signal', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(streamOf(chunk([{ text: 'ok' }])))
+    const signal = new AbortController().signal
+    await events(new GeminiAdapter('k'), request({ signal }))
+    const call = streamCall()
+    expect(call.model).toBe('gemini-3.5-flash')
+    expect(call.config.systemInstruction).toBe('SYSTEM')
+    expect(call.config.maxOutputTokens).toBe(15000)
+    expect(call.config.abortSignal).toBe(signal)
+  })
+
+  it('maps history roles and appends the user message', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(streamOf(chunk([{ text: 'ok' }])))
+    await events(
+      new GeminiAdapter('k'),
+      request({
+        history: [
+          { role: 'user', content: 'first message' },
+          { role: 'assistant', content: 'first reply' },
+        ],
+        userMessage: 'second message',
+      })
+    )
+    expect(streamCall().contents).toEqual([
+      { role: 'user', parts: [{ text: 'first message' }] },
+      { role: 'model', parts: [{ text: 'first reply' }] },
+      { role: 'user', parts: [{ text: 'second message' }] },
+    ])
+  })
+
+  it('declares tools with parametersJsonSchema', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(streamOf(chunk([{ text: 'ok' }])))
+    await events(new GeminiAdapter('k'), request())
+    expect(streamCall().config.tools).toEqual([
+      {
+        functionDeclarations: [
+          {
+            name: 'get_hacker_news_briefing',
+            description: 'Fetch HN',
+            parametersJsonSchema: { type: 'object', properties: {}, required: [] },
+          },
+        ],
+      },
+    ])
+    expect(streamCall().config.toolConfig).toBeUndefined()
+  })
+
+  it('adds googleSearch and includeServerSideToolInvocations for web_search', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(streamOf(chunk([{ text: 'ok' }])))
+    await events(new GeminiAdapter('k'), request({ builtinTools: ['web_search'] }))
+    expect(streamCall().config.tools).toContainEqual({ googleSearch: {} })
+    expect(streamCall().config.toolConfig).toEqual({ includeServerSideToolInvocations: true })
+  })
+})
+
+describe('GeminiAdapter.streamStep events', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('maps text parts to text deltas and skips thought parts', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(chunk([{ text: 'Planning...', thought: true }, { text: 'answer' }]))
+    )
+    const list = await events(new GeminiAdapter('k'), request())
+    expect(nonEnd(list)).toEqual([{ type: 'text.delta', text: 'answer' }])
+  })
+
+  it('does not emit text from a chunk that carries a function call', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(
+        chunk([{ text: 'calling now' }, { functionCall: { name: 'get_hacker_news_briefing' } }])
+      )
+    )
+    const list = await events(new GeminiAdapter('k'), request())
+    expect(nonEnd(list)).toEqual([
+      {
+        type: 'tool_call',
+        call: {
+          callId: 'get_hacker_news_briefing-0-0',
+          name: 'get_hacker_news_briefing',
+          args: {},
+        },
+      },
+    ])
+  })
+
+  it('keeps text from a chunk with a function call in a follow-up step', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(chunk([{ functionCall: { name: 'get_hacker_news_briefing' } }]))
+    )
+    const adapter = new GeminiAdapter('k')
+    const first = endOf(await events(adapter, request()))
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(chunk([{ text: 'The answer' }, { functionCall: { name: 'get_english_mistakes' } }]))
+    )
+    const list = await events(
+      adapter,
+      request({ previousSteps: [{ providerState: first.providerState, results: [] }] })
+    )
+    expect(nonEnd(list)).toContainEqual({ type: 'text.delta', text: 'The answer' })
+  })
+
+  it('uses the function call id from Gemini when present', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(chunk([{ functionCall: { id: 'fc-1', name: 'x', args: { a: 1 } } }]))
+    )
+    const list = await events(new GeminiAdapter('k'), request())
+    expect(nonEnd(list)).toEqual([
+      { type: 'tool_call', call: { callId: 'fc-1', name: 'x', args: { a: 1 } } },
+    ])
+  })
+
+  it('ends with complete, tool_calls or max_tokens and neutral usage', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(chunk([{ text: 'part' }]), chunk([], { finishReason: 'MAX_TOKENS' }), {
+        candidates: [],
+        usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 7, totalTokenCount: 12 },
+      })
+    )
+    const end = endOf(await events(new GeminiAdapter('k'), request()))
+    expect(end.reason).toBe('max_tokens')
+    expect(end.raw).toEqual({ stopReason: 'MAX_TOKENS' })
+    expect(end.usage).toEqual({ input: 5, output: 7, total: 12 })
+
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(chunk([{ functionCall: { name: 'x' } }], { finishReason: 'STOP' }))
+    )
+    expect(endOf(await events(new GeminiAdapter('k'), request())).reason).toBe('tool_calls')
+  })
+
+  it('ends with content_filter at the first blocked chunk', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(
+        chunk([{ text: 'The story begins' }]),
+        chunk([{ text: 'hidden' }], { finishReason: 'RECITATION' }),
+        chunk([{ text: 'never' }])
+      )
+    )
+    const list = await events(new GeminiAdapter('k'), request())
+    expect(nonEnd(list)).toEqual([{ type: 'text.delta', text: 'The story begins' }])
+    expect(endOf(list)).toMatchObject({
+      reason: 'content_filter',
+      raw: { stopReason: 'RECITATION' },
+    })
+  })
+
+  it('ends with content_filter when prompt feedback reports a block', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf({ candidates: undefined, promptFeedback: { blockReason: 'SAFETY' } })
+    )
+    const end = endOf(await events(new GeminiAdapter('k'), request()))
+    expect(end).toMatchObject({ reason: 'content_filter', raw: { stopReason: 'SAFETY' } })
+  })
+})
+
+describe('GeminiAdapter replay state', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('replays the raw model content, including signature-only parts, in the next step', async () => {
+    const signaturePart = { text: '', thoughtSignature: 'sig-A' }
+    const callPart = { functionCall: { name: 'get_hacker_news_briefing', args: {} } }
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(chunk([signaturePart]), chunk([callPart]))
+    )
+    const adapter = new GeminiAdapter('k')
+    const first = endOf(await events(adapter, request()))
+
+    mockGenerateContentStream.mockResolvedValueOnce(streamOf(chunk([{ text: 'Briefing' }])))
+    await events(
+      adapter,
+      request({
+        previousSteps: [
+          {
+            providerState: first.providerState,
+            results: [
+              {
+                callId: 'get_hacker_news_briefing-0-0',
+                name: 'get_hacker_news_briefing',
+                result: { stories: [] },
+              },
+            ],
+          },
+        ],
+      })
+    )
+    expect(streamCall(1).contents).toEqual([
+      { role: 'user', parts: [{ text: 'Hi' }] },
+      { role: 'model', parts: [signaturePart, callPart] },
+      {
+        role: 'user',
+        parts: [
+          { functionResponse: { name: 'get_hacker_news_briefing', response: { stories: [] } } },
+        ],
+      },
+    ])
+  })
+
+  it('sends the Gemini function call id back with its response', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(chunk([{ functionCall: { id: 'fc-1', name: 'x', args: {} } }]))
+    )
+    const adapter = new GeminiAdapter('k')
+    const first = endOf(await events(adapter, request()))
+    mockGenerateContentStream.mockResolvedValueOnce(streamOf(chunk([{ text: 'ok' }])))
+    await events(
+      adapter,
+      request({
+        previousSteps: [
+          {
+            providerState: first.providerState,
+            results: [{ callId: 'fc-1', name: 'x', result: { ok: true } }],
+          },
+        ],
+      })
+    )
+    expect(streamCall(1).contents[2]).toEqual({
+      role: 'user',
+      parts: [{ functionResponse: { id: 'fc-1', name: 'x', response: { ok: true } } }],
+    })
+  })
+
+  it('rejects provider state from another adapter', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(streamOf(chunk([{ text: 'ok' }])))
+    await expect(
+      events(
+        new GeminiAdapter('k'),
+        request({ previousSteps: [{ providerState: { adapter: 'other', data: {} }, results: [] }] })
+      )
+    ).rejects.toThrow('provider state')
+  })
+})
+
+describe('GeminiAdapter.generateStructured', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('asks the lite model for JSON with the given schema and returns the parsed value', async () => {
+    mockGenerateContent.mockResolvedValueOnce({ text: '{"suggestions":["Yes"]}' })
+    const signal = new AbortController().signal
+    const schema = { type: 'object' as const }
+    const value = await new GeminiAdapter('k').generateStructured({
+      purpose: 'suggestions',
+      system: 'SYS',
+      prompt: 'PROMPT',
+      schema,
+      maxOutputTokens: 128,
+      signal,
+    })
+    expect(value).toEqual({ suggestions: ['Yes'] })
+    expect(mockGenerateContent).toHaveBeenCalledWith({
+      model: 'gemini-2.5-flash-lite',
+      contents: 'PROMPT',
+      config: {
+        systemInstruction: 'SYS',
+        responseMimeType: 'application/json',
+        responseJsonSchema: schema,
+        maxOutputTokens: 128,
+        abortSignal: signal,
+      },
+    })
+  })
+
+  it('uses the title model for titles', async () => {
+    mockGenerateContent.mockResolvedValueOnce({ text: '{"title":"T"}' })
+    await new GeminiAdapter('k').generateStructured({
+      purpose: 'title',
+      prompt: 'P',
+      schema: { type: 'object' },
+    })
+    expect(mockGenerateContent.mock.calls[0][0]).toMatchObject({ model: 'gemini-2.5-flash-lite' })
+  })
+
+  it('throws when the model returns invalid JSON', async () => {
+    mockGenerateContent.mockResolvedValueOnce({ text: 'not json' })
+    await expect(
+      new GeminiAdapter('k').generateStructured({
+        purpose: 'suggestions',
+        prompt: 'P',
+        schema: { type: 'object' },
+      })
+    ).rejects.toThrow()
+  })
+})
