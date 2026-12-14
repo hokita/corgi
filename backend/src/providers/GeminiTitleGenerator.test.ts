@@ -1,14 +1,11 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest'
 
 const mockGenerateContent = vi.fn()
-const mockGetGenerativeModel = vi.fn(() => ({
-  generateContent: mockGenerateContent,
-}))
 
-vi.mock('@google/generative-ai', () => ({
-  GoogleGenerativeAI: vi.fn().mockImplementation(function () {
+vi.mock('@google/genai', () => ({
+  GoogleGenAI: vi.fn().mockImplementation(function () {
     return {
-      getGenerativeModel: mockGetGenerativeModel,
+      models: { generateContent: mockGenerateContent },
     }
   }),
 }))
@@ -20,7 +17,7 @@ describe('GeminiTitleGenerator', () => {
 
   it('returns AI-generated title', async () => {
     mockGenerateContent.mockResolvedValue({
-      response: { text: () => 'Learning Japanese Basics' },
+      text: 'Learning Japanese Basics',
     })
     const gen = new GeminiTitleGenerator('fake-key')
     const title = await gen.generateTitle('I want to start learning Japanese')

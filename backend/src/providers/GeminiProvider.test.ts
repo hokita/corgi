@@ -1,37 +1,46 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest'
 import type { StreamItem, FunctionExecutor } from './AIProvider'
 
-const mockSendMessageStream = vi.fn()
 const mockGenerateContentStream = vi.fn()
 const mockGenerateContent = vi.fn()
-const mockStartChat = vi.fn(() => ({ sendMessageStream: mockSendMessageStream }))
-const mockGetGenerativeModel = vi.fn(() => ({
-  startChat: mockStartChat,
-  generateContentStream: mockGenerateContentStream,
-  generateContent: mockGenerateContent,
-}))
 
 function suggestionResult(items: string[]) {
   return {
-    response: {
-      text: () => JSON.stringify({ suggestions: items }),
-      usageMetadata: {},
-    },
+    text: JSON.stringify({ suggestions: items }),
+    usageMetadata: {},
   }
 }
 
-vi.mock('@google/generative-ai', () => ({
-  GoogleGenerativeAI: vi.fn().mockImplementation(function () {
+vi.mock('@google/genai', () => ({
+  GoogleGenAI: vi.fn().mockImplementation(function () {
     return {
-      getGenerativeModel: mockGetGenerativeModel,
+      models: {
+        generateContentStream: mockGenerateContentStream,
+        generateContent: mockGenerateContent,
+      },
     }
   }),
-  SchemaType: {
-    OBJECT: 'object',
-    ARRAY: 'array',
-    STRING: 'string',
-  },
 }))
+
+interface StreamRequest {
+  model: string
+  contents: { role: string; parts: unknown[] }[]
+  config: {
+    systemInstruction?: string
+    maxOutputTokens?: number
+    tools?: { functionDeclarations?: { name: string }[]; googleSearch?: object }[]
+    toolConfig?: object
+    abortSignal: AbortSignal
+  }
+}
+
+function streamRequest(callIndex: number): StreamRequest {
+  return mockGenerateContentStream.mock.calls[callIndex][0] as StreamRequest
+}
+
+function suggestionRequest(): { config: { abortSignal: AbortSignal } } {
+  return mockGenerateContent.mock.calls[0][0] as { config: { abortSignal: AbortSignal } }
+}
 
 import { GeminiProvider, TRUNCATION_NOTICE, REPETITION_NOTICE } from './GeminiProvider'
 
@@ -57,16 +66,12 @@ describe('GeminiProvider', () => {
     async function* fakeStream() {
       yield textChunk('reply')
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
 
     const provider = new GeminiProvider('fake-key')
     await collectStream(provider.chatStream([], 'Hi', noopExecutor))
 
-    expect(mockGetGenerativeModel).toHaveBeenCalledWith(
-      expect.objectContaining({
-        systemInstruction: expect.stringContaining('2026-06-27 19:00:00 JST'),
-      })
-    )
+    expect(streamRequest(0).config.systemInstruction).toContain('2026-06-27 19:00:00 JST')
 
     vi.useRealTimers()
   })
@@ -75,27 +80,20 @@ describe('GeminiProvider', () => {
     async function* fakeStream() {
       yield textChunk('reply')
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key')
     await collectStream(provider.chatStream([], 'Hi', noopExecutor))
-    expect(mockGetGenerativeModel).toHaveBeenCalledWith(
-      expect.objectContaining({
-        generationConfig: expect.objectContaining({ maxOutputTokens: 15000 }),
-      })
-    )
+    expect(streamRequest(0).config.maxOutputTokens).toBe(15000)
   })
 
   it('does not register suggest_options as a chat tool', async () => {
     async function* fakeStream() {
       yield textChunk('reply')
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key')
     await collectStream(provider.chatStream([], 'Hi', noopExecutor))
-    const startChatArg = mockStartChat.mock.calls[0][0] as {
-      tools: { functionDeclarations?: { name: string }[] }[]
-    }
-    const declaredNames = startChatArg.tools.flatMap(
+    const declaredNames = (streamRequest(0).config.tools ?? []).flatMap(
       (t) => t.functionDeclarations?.map((d) => d.name) ?? []
     )
     expect(declaredNames).not.toContain('suggest_options')
@@ -106,7 +104,7 @@ describe('GeminiProvider', () => {
       yield textChunk('Hello')
       yield textChunk(' world')
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key')
     const items = await collectStream(provider.chatStream([], 'Hi', noopExecutor))
     expect(items).toEqual(['Hello', ' world'])
@@ -116,7 +114,7 @@ describe('GeminiProvider', () => {
     async function* fakeStream() {
       yield textChunk('reply')
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key')
     await collectStream(
       provider.chatStream(
@@ -128,14 +126,11 @@ describe('GeminiProvider', () => {
         noopExecutor
       )
     )
-    expect(mockStartChat).toHaveBeenCalledWith(
-      expect.objectContaining({
-        history: [
-          { role: 'user', parts: [{ text: 'first message' }] },
-          { role: 'model', parts: [{ text: 'first reply' }] },
-        ],
-      })
-    )
+    expect(streamRequest(0).contents).toEqual([
+      { role: 'user', parts: [{ text: 'first message' }] },
+      { role: 'model', parts: [{ text: 'first reply' }] },
+      { role: 'user', parts: [{ text: 'second message' }] },
+    ])
   })
 
   it('skips empty text chunks', async () => {
@@ -144,7 +139,7 @@ describe('GeminiProvider', () => {
       yield textChunk('')
       yield textChunk(' world')
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key')
     const items = await collectStream(provider.chatStream([], 'Hi', noopExecutor))
     expect(items).toEqual(['Hello', ' world'])
@@ -165,7 +160,7 @@ describe('GeminiProvider', () => {
         ],
       }
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key')
     const items = await collectStream(provider.chatStream([], 'Hi', noopExecutor))
     expect(items).toEqual(['answer'])
@@ -176,7 +171,7 @@ describe('GeminiProvider', () => {
       yield textChunk('The story begins')
       yield { candidates: [{ finishReason: 'RECITATION', content: { parts: [] } }] }
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key')
     await expect(collectStream(provider.chatStream([], 'Hi', noopExecutor))).rejects.toThrow(
       'finishReason RECITATION'
@@ -187,7 +182,7 @@ describe('GeminiProvider', () => {
     async function* fakeStream() {
       yield { candidates: undefined, promptFeedback: { blockReason: 'SAFETY' } }
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key')
     await expect(collectStream(provider.chatStream([], 'Hi', noopExecutor))).rejects.toThrow(
       'blocked: SAFETY'
@@ -198,7 +193,7 @@ describe('GeminiProvider', () => {
     async function* fakeStream() {
       yield { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'done' }] } }] }
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key')
     const items = await collectStream(provider.chatStream([], 'Hi', noopExecutor))
     expect(items).toEqual(['done'])
@@ -210,7 +205,7 @@ describe('GeminiProvider', () => {
       yield textChunk('# ☕ Morning Coffee Briefing\n\nFirst story')
       yield { candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [] } }] }
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key')
     const items = await collectStream(provider.chatStream([], 'Morning briefing', noopExecutor))
     expect(items).toEqual(['# ☕ Morning Coffee Briefing\n\nFirst story', TRUNCATION_NOTICE])
@@ -237,8 +232,8 @@ describe('GeminiProvider', () => {
         ],
       }
     }
-    mockSendMessageStream.mockResolvedValueOnce({ stream: firstStream() })
-    mockGenerateContentStream.mockResolvedValueOnce({ stream: followUpStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(firstStream())
+    mockGenerateContentStream.mockResolvedValueOnce(followUpStream())
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ stories: [] })
@@ -265,15 +260,15 @@ describe('GeminiProvider', () => {
     async function* followUpStream() {
       yield textChunk('# ☕ Morning Coffee Briefing')
     }
-    mockSendMessageStream.mockResolvedValueOnce({ stream: firstStream() })
-    mockGenerateContentStream.mockResolvedValueOnce({ stream: followUpStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(firstStream())
+    mockGenerateContentStream.mockResolvedValueOnce(followUpStream())
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ stories: [] })
     const provider = new GeminiProvider('fake-key')
     const items = await collectStream(provider.chatStream([], 'Morning briefing', executeFn))
 
-    expect(mockGenerateContentStream).toHaveBeenCalledTimes(1)
+    expect(mockGenerateContentStream).toHaveBeenCalledTimes(2)
     expect(items).toEqual(['# ☕ Morning Coffee Briefing'])
     warnSpy.mockRestore()
   })
@@ -290,15 +285,14 @@ describe('GeminiProvider', () => {
         yield textChunk(loopSentence)
       }
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key')
     const items = await collectStream(provider.chatStream([], 'Hi', noopExecutor))
 
     expect(items[0]).toBe('Enjoy diving into the threads! ')
     expect(items[items.length - 1]).toBe(REPETITION_NOTICE)
     expect(chunksConsumed).toBeLessThan(10)
-    const requestOptions = mockSendMessageStream.mock.calls[0][1] as { signal: AbortSignal }
-    expect(requestOptions.signal.aborted).toBe(true)
+    expect(streamRequest(0).config.abortSignal.aborted).toBe(true)
     expect(warnSpy).toHaveBeenCalled()
     warnSpy.mockRestore()
   })
@@ -307,11 +301,10 @@ describe('GeminiProvider', () => {
     async function* fakeStream() {
       yield textChunk('A perfectly ordinary answer.')
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key')
     await collectStream(provider.chatStream([], 'Hi', noopExecutor))
-    const requestOptions = mockSendMessageStream.mock.calls[0][1] as { signal: AbortSignal }
-    expect(requestOptions.signal.aborted).toBe(false)
+    expect(streamRequest(0).config.abortSignal.aborted).toBe(false)
   })
 
   it('stops the follow-up stream when the model loops after a tool call', async () => {
@@ -332,11 +325,8 @@ describe('GeminiProvider', () => {
       yield textChunk('# ☕ Morning Coffee Briefing\n\nStories here.\n\n')
       for (let i = 0; i < 100; i++) yield textChunk(loopSentence)
     }
-    mockSendMessageStream.mockResolvedValueOnce({ stream: firstStream() })
-    mockGenerateContentStream.mockImplementationOnce(async () => ({
-      stream: followUpStream(),
-      response: Promise.reject(new Error('Request aborted when reading from the stream')),
-    }))
+    mockGenerateContentStream.mockResolvedValueOnce(firstStream())
+    mockGenerateContentStream.mockResolvedValueOnce(followUpStream())
 
     const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ stories: [] })
     const provider = new GeminiProvider('fake-key')
@@ -344,8 +334,7 @@ describe('GeminiProvider', () => {
 
     expect(items[0]).toBe('# ☕ Morning Coffee Briefing\n\nStories here.\n\n')
     expect(items[items.length - 1]).toBe(REPETITION_NOTICE)
-    const requestOptions = mockGenerateContentStream.mock.calls[0][1] as { signal: AbortSignal }
-    expect(requestOptions.signal.aborted).toBe(true)
+    expect(streamRequest(1).config.abortSignal.aborted).toBe(true)
     warnSpy.mockRestore()
   })
 
@@ -353,7 +342,7 @@ describe('GeminiProvider', () => {
     async function* fakeStream() {
       yield textChunk('Here are your options.')
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     mockGenerateContent.mockResolvedValueOnce(suggestionResult(['Yes', 'No', 'Maybe']))
     const provider = new GeminiProvider('fake-key')
     const items = await collectStream(provider.chatStream([], 'Give me options', noopExecutor))
@@ -367,28 +356,27 @@ describe('GeminiProvider', () => {
     async function* fakeStream() {
       yield textChunk('A reply.')
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     mockGenerateContent.mockResolvedValueOnce(suggestionResult(['One', 'Two']))
     const provider = new GeminiProvider('fake-key')
     await collectStream(provider.chatStream([], 'Hi', noopExecutor))
-    expect(mockGetGenerativeModel).toHaveBeenCalledWith(
+    expect(mockGenerateContent).toHaveBeenCalledWith(
       expect.objectContaining({
         model: 'gemini-2.5-flash-lite',
-        generationConfig: expect.objectContaining({
+        config: expect.objectContaining({
           responseMimeType: 'application/json',
           maxOutputTokens: 128,
         }),
       })
     )
-    const requestOptions = mockGenerateContent.mock.calls[0][1] as { signal: AbortSignal }
-    expect(requestOptions.signal).toBeInstanceOf(AbortSignal)
+    expect(suggestionRequest().config.abortSignal).toBeInstanceOf(AbortSignal)
   })
 
   it('clamps suggestions to at most 4 and drops blank labels', async () => {
     async function* fakeStream() {
       yield textChunk('A reply.')
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     mockGenerateContent.mockResolvedValueOnce(suggestionResult(['a', '  ', 'b', 'c', 'd', 'e']))
     const provider = new GeminiProvider('fake-key')
     const items = await collectStream(provider.chatStream([], 'Hi', noopExecutor))
@@ -399,7 +387,7 @@ describe('GeminiProvider', () => {
     async function* fakeStream() {
       yield textChunk('A reply.')
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     mockGenerateContent.mockResolvedValueOnce(
       suggestionResult([
         'A'.repeat(81),
@@ -423,11 +411,11 @@ describe('GeminiProvider', () => {
     async function* fakeStream() {
       yield textChunk('A reply.')
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     mockGenerateContent.mockImplementationOnce(
-      (_prompt: string, options: { signal: AbortSignal }) =>
+      (params: { config: { abortSignal: AbortSignal } }) =>
         new Promise((_resolve, reject) => {
-          options.signal.addEventListener('abort', () => reject(new Error('aborted')), {
+          params.config.abortSignal.addEventListener('abort', () => reject(new Error('aborted')), {
             once: true,
           })
         })
@@ -440,8 +428,7 @@ describe('GeminiProvider', () => {
     await vi.advanceTimersByTimeAsync(5_000)
 
     await expect(result).resolves.toEqual(['A reply.'])
-    const requestOptions = mockGenerateContent.mock.calls[0][1] as { signal: AbortSignal }
-    expect(requestOptions.signal.aborted).toBe(true)
+    expect(suggestionRequest().config.abortSignal.aborted).toBe(true)
     errorSpy.mockRestore()
     vi.useRealTimers()
   })
@@ -450,7 +437,7 @@ describe('GeminiProvider', () => {
     async function* fakeStream() {
       yield textChunk('A complete answer.')
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     mockGenerateContent.mockResolvedValueOnce(suggestionResult([]))
     const provider = new GeminiProvider('fake-key')
     const items = await collectStream(provider.chatStream([], 'Hi', noopExecutor))
@@ -461,7 +448,7 @@ describe('GeminiProvider', () => {
     async function* fakeStream() {
       yield textChunk('A reply.')
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     mockGenerateContent.mockRejectedValueOnce(new Error('flash-lite down'))
     const provider = new GeminiProvider('fake-key')
     const items = await collectStream(provider.chatStream([], 'Hi', noopExecutor))
@@ -470,7 +457,7 @@ describe('GeminiProvider', () => {
 
   it('does not request suggestions when the reply is empty', async () => {
     async function* fakeStream() {}
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key')
     await collectStream(provider.chatStream([], 'Hi', noopExecutor))
     expect(mockGenerateContent).not.toHaveBeenCalled()
@@ -480,42 +467,40 @@ describe('GeminiProvider', () => {
     async function* fakeStream() {
       yield textChunk('result')
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key', { googleSearch: true })
     await collectStream(provider.chatStream([], 'search something', noopExecutor))
-    expect(mockStartChat).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tools: expect.arrayContaining([{ googleSearch: {} }]),
-      })
-    )
+    expect(streamRequest(0).config.tools).toContainEqual({ googleSearch: {} })
+  })
+
+  it('sends includeServerSideToolInvocations with googleSearch', async () => {
+    async function* fakeStream() {
+      yield textChunk('result')
+    }
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
+    const provider = new GeminiProvider('fake-key', { googleSearch: true })
+    await collectStream(provider.chatStream([], 'search something', noopExecutor))
+    expect(streamRequest(0).config.toolConfig).toEqual({ includeServerSideToolInvocations: true })
   })
 
   it('excludes googleSearch tool when googleSearch option is false', async () => {
     async function* fakeStream() {
       yield textChunk('result')
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key', { googleSearch: false })
     await collectStream(provider.chatStream([], 'search something', noopExecutor))
-    expect(mockStartChat).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tools: expect.not.arrayContaining([{ googleSearch: {} }]),
-      })
-    )
+    expect(streamRequest(0).config.tools).not.toContainEqual({ googleSearch: {} })
   })
 
   it('excludes googleSearch tool by default', async () => {
     async function* fakeStream() {
       yield textChunk('result')
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key')
     await collectStream(provider.chatStream([], 'search something', noopExecutor))
-    expect(mockStartChat).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tools: expect.not.arrayContaining([{ googleSearch: {} }]),
-      })
-    )
+    expect(streamRequest(0).config.tools).not.toContainEqual({ googleSearch: {} })
   })
 
   it('calls executeFn for save_english_mistake and uses result in follow-up', async () => {
@@ -528,11 +513,8 @@ describe('GeminiProvider', () => {
       type: 'mistake',
     }
     const rawFunctionCallPart = {
-      functionCall: {
-        name: 'save_english_mistake',
-        args: mistakeData,
-        thought_signature: 'abc123',
-      },
+      functionCall: { name: 'save_english_mistake', args: mistakeData },
+      thoughtSignature: 'abc123',
     }
     async function* firstStream() {
       yield {
@@ -542,8 +524,8 @@ describe('GeminiProvider', () => {
     async function* followUpStream() {
       yield textChunk('Great effort! Keep practicing.')
     }
-    mockSendMessageStream.mockResolvedValueOnce({ stream: firstStream() })
-    mockGenerateContentStream.mockResolvedValueOnce({ stream: followUpStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(firstStream())
+    mockGenerateContentStream.mockResolvedValueOnce(followUpStream())
 
     const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ result: 'saved' })
     const provider = new GeminiProvider('fake-key')
@@ -553,14 +535,10 @@ describe('GeminiProvider', () => {
 
     expect(executeFn).toHaveBeenCalledWith('save_english_mistake', mistakeData)
     expect(items).toEqual(['Great effort! Keep practicing.'])
-    expect(mockSendMessageStream).toHaveBeenCalledTimes(1)
-    expect(mockGenerateContentStream).toHaveBeenCalledTimes(1)
-    type ContentTurn = { role: string; parts: unknown[] }
-    const followUpArg = mockGenerateContentStream.mock.calls[0][0] as { contents: ContentTurn[] }
+    expect(mockGenerateContentStream).toHaveBeenCalledTimes(2)
+    const followUpArg = streamRequest(1)
     const modelTurn = followUpArg.contents.find((c) => c.role === 'model')
-    expect(modelTurn!.parts[0]).toMatchObject({
-      functionCall: expect.objectContaining({ thought_signature: 'abc123' }),
-    })
+    expect(modelTurn!.parts[0]).toEqual(rawFunctionCallPart)
   })
 
   it('forwards type: "suggestion" to executeFn unchanged for naturalness-only saves', async () => {
@@ -583,8 +561,8 @@ describe('GeminiProvider', () => {
     async function* followUpStream() {
       yield textChunk('Sounds great! (More natural: ... → ...)')
     }
-    mockSendMessageStream.mockResolvedValueOnce({ stream: firstStream() })
-    mockGenerateContentStream.mockResolvedValueOnce({ stream: followUpStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(firstStream())
+    mockGenerateContentStream.mockResolvedValueOnce(followUpStream())
 
     const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ result: 'saved' })
     const provider = new GeminiProvider('fake-key')
@@ -610,8 +588,8 @@ describe('GeminiProvider', () => {
     async function* followUpStream() {
       yield textChunk('Here are your mistakes for today.')
     }
-    mockSendMessageStream.mockResolvedValueOnce({ stream: firstStream() })
-    mockGenerateContentStream.mockResolvedValueOnce({ stream: followUpStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(firstStream())
+    mockGenerateContentStream.mockResolvedValueOnce(followUpStream())
 
     const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ mistakes })
     const provider = new GeminiProvider('fake-key')
@@ -619,8 +597,7 @@ describe('GeminiProvider', () => {
 
     expect(executeFn).toHaveBeenCalledWith('get_english_mistakes', queryArgs)
     expect(items).toEqual(['Here are your mistakes for today.'])
-    type ContentTurn = { role: string; parts: unknown[] }
-    const followUpArg = mockGenerateContentStream.mock.calls[0][0] as { contents: ContentTurn[] }
+    const followUpArg = streamRequest(1)
     const allParts = followUpArg.contents.flatMap((c) => c.parts)
     expect(allParts).toContainEqual(
       expect.objectContaining({
@@ -644,15 +621,14 @@ describe('GeminiProvider', () => {
     async function* followUpStream() {
       yield textChunk('Briefing text')
     }
-    mockSendMessageStream.mockResolvedValueOnce({ stream: firstStream() })
-    mockGenerateContentStream.mockResolvedValueOnce({ stream: followUpStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(firstStream())
+    mockGenerateContentStream.mockResolvedValueOnce(followUpStream())
 
     const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ stories: [] })
     const provider = new GeminiProvider('fake-key')
     await collectStream(provider.chatStream([], 'Morning briefing', executeFn))
 
-    type ContentTurn = { role: string; parts: unknown[] }
-    const followUpArg = mockGenerateContentStream.mock.calls[0][0] as { contents: ContentTurn[] }
+    const followUpArg = streamRequest(1)
     const responseTurn = followUpArg.contents[followUpArg.contents.length - 1]
     expect(responseTurn.role).toBe('user')
     expect(responseTurn.parts).toEqual([
@@ -689,14 +665,14 @@ describe('GeminiProvider', () => {
     async function* followUpStream() {
       yield textChunk('# ☕ Morning Coffee Briefing')
     }
-    mockSendMessageStream.mockResolvedValueOnce({ stream: firstStream() })
-    mockGenerateContentStream.mockResolvedValueOnce({ stream: followUpStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(firstStream())
+    mockGenerateContentStream.mockResolvedValueOnce(followUpStream())
 
     const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ stories: [] })
     const provider = new GeminiProvider('fake-key')
     const items = await collectStream(provider.chatStream([], 'Morning briefing', executeFn))
 
-    expect(mockGenerateContentStream).toHaveBeenCalledTimes(1)
+    expect(mockGenerateContentStream).toHaveBeenCalledTimes(2)
     expect(items).toEqual(['# ☕ Morning Coffee Briefing'])
   })
 
@@ -715,8 +691,8 @@ describe('GeminiProvider', () => {
     async function* followUpStream() {
       yield textChunk('# ☕ Morning Coffee Briefing')
     }
-    mockSendMessageStream.mockResolvedValueOnce({ stream: firstStream() })
-    mockGenerateContentStream.mockResolvedValueOnce({ stream: followUpStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(firstStream())
+    mockGenerateContentStream.mockResolvedValueOnce(followUpStream())
     mockGenerateContent.mockResolvedValueOnce(
       suggestionResult(['More on: Rust async', 'More on: YC stats'])
     )
@@ -729,6 +705,29 @@ describe('GeminiProvider', () => {
       '# ☕ Morning Coffee Briefing',
       { type: 'suggestions', items: ['More on: Rust async', 'More on: YC stats'] },
     ])
+  })
+
+  it('keeps a signature-only empty text part in the follow-up model content', async () => {
+    const signaturePart = { text: '', thoughtSignature: 'sig-A' }
+    const callPart = { functionCall: { name: 'get_hacker_news_briefing', args: {} } }
+    async function* firstStream() {
+      yield { candidates: [{ content: { parts: [signaturePart, callPart] } }] }
+    }
+    async function* followUpStream() {
+      yield textChunk('Briefing text')
+    }
+    mockGenerateContentStream.mockResolvedValueOnce(firstStream())
+    mockGenerateContentStream.mockResolvedValueOnce(followUpStream())
+
+    const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ stories: [] })
+    const provider = new GeminiProvider('fake-key')
+    await collectStream(provider.chatStream([], 'Morning briefing', executeFn))
+
+    const contents = streamRequest(1).contents
+    expect(contents[contents.length - 2]).toEqual({
+      role: 'model',
+      parts: [signaturePart, callPart],
+    })
   })
 
   it('calls executeFn for unknown function calls', async () => {
@@ -746,8 +745,8 @@ describe('GeminiProvider', () => {
     async function* followUpStream() {
       yield textChunk('Done.')
     }
-    mockSendMessageStream.mockResolvedValueOnce({ stream: fakeStream() })
-    mockGenerateContentStream.mockResolvedValueOnce({ stream: followUpStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
+    mockGenerateContentStream.mockResolvedValueOnce(followUpStream())
 
     const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ error: 'unknown function' })
     const provider = new GeminiProvider('fake-key')

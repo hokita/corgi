@@ -1,12 +1,5 @@
-import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai'
-import type {
-  Content,
-  EnhancedGenerateContentResponse,
-  Part,
-  ResponseSchema,
-  Tool,
-  ToolConfig,
-} from '@google/generative-ai'
+import { GoogleGenAI } from '@google/genai'
+import type { Content, GenerateContentResponse, Part, Tool, ToolConfig } from '@google/genai'
 import { startObservation } from '@langfuse/tracing'
 import type { AIProvider, Message, StreamItem, FunctionExecutor } from './AIProvider'
 import { GEMINI_CHAT_MODEL, GEMINI_SUGGESTION_MODEL } from '../config/gemini'
@@ -32,14 +25,14 @@ function toGeminiHistory(history: Message[]): Content[] {
   }))
 }
 
-const SERVER_SIDE_TOOL_CONFIG = { includeServerSideToolInvocations: true } as unknown as ToolConfig
+const SERVER_SIDE_TOOL_CONFIG: ToolConfig = { includeServerSideToolInvocations: true }
 
-const SUGGESTION_RESPONSE_SCHEMA: ResponseSchema = {
-  type: SchemaType.OBJECT,
+const SUGGESTION_RESPONSE_SCHEMA = {
+  type: 'object',
   properties: {
     suggestions: {
-      type: SchemaType.ARRAY,
-      items: { type: SchemaType.STRING },
+      type: 'array',
+      items: { type: 'string' },
     },
   },
   required: ['suggestions'],
@@ -56,9 +49,9 @@ interface StreamState {
   usageMetadata?: GeminiUsageMetadata
 }
 
-function visibleText(chunk: EnhancedGenerateContentResponse): string {
+function visibleText(chunk: GenerateContentResponse): string {
   return (chunk.candidates?.[0]?.content?.parts ?? [])
-    .filter((p) => typeof p.text === 'string' && !(p as { thought?: boolean }).thought)
+    .filter((p) => typeof p.text === 'string' && !p.thought)
     .map((p) => p.text)
     .join('')
 }
@@ -69,7 +62,7 @@ export const TRUNCATION_NOTICE = '\n\n*⚠️ Response truncated — output toke
 
 export const REPETITION_NOTICE = '\n\n*⚠️ Response stopped — the model was repeating itself.*'
 
-function assertChunkNotBlocked(chunk: EnhancedGenerateContentResponse): void {
+function assertChunkNotBlocked(chunk: GenerateContentResponse): void {
   const finishReason = chunk.candidates?.[0]?.finishReason
   if (finishReason && BAD_FINISH_REASONS.includes(finishReason)) {
     throw new Error(`Gemini response was blocked: finishReason ${finishReason}`)
@@ -80,16 +73,16 @@ function assertChunkNotBlocked(chunk: EnhancedGenerateContentResponse): void {
 }
 
 export class GeminiProvider implements AIProvider {
-  private client: GoogleGenerativeAI
+  private client: GoogleGenAI
   private googleSearch: boolean
 
   constructor(apiKey: string, options: GeminiProviderOptions = {}) {
     this.googleSearch = options.googleSearch ?? false
-    this.client = new GoogleGenerativeAI(apiKey)
+    this.client = new GoogleGenAI({ apiKey })
   }
 
   private async *emitTextFromStream(
-    stream: AsyncIterable<EnhancedGenerateContentResponse>,
+    stream: AsyncIterable<GenerateContentResponse>,
     state: StreamState,
     hooks: {
       rawParts?: Part[]
@@ -115,7 +108,7 @@ export class GeminiProvider implements AIProvider {
           const { name, args } = part.functionCall
           if (hooks.onFunctionCall) {
             hasFunctionCall = true
-            await hooks.onFunctionCall(name, args)
+            await hooks.onFunctionCall(name ?? '', args)
           }
         }
       }
@@ -144,23 +137,15 @@ export class GeminiProvider implements AIProvider {
     newMessage: string,
     executeFn: FunctionExecutor
   ): AsyncIterable<StreamItem> {
-    const model = this.client.getGenerativeModel({
-      model: GEMINI_CHAT_MODEL,
-      systemInstruction:
-        `The current date and time is ${currentJstDatetime()}. ` + CHAT_SYSTEM_PROMPT,
-      generationConfig: { maxOutputTokens: 15000 },
-    })
+    const systemInstruction =
+      `The current date and time is ${currentJstDatetime()}. ` + CHAT_SYSTEM_PROMPT
     const tools: Tool[] = [{ functionDeclarations: chatFunctionDeclarations }]
-    if (this.googleSearch) tools.push({ googleSearch: {} } as unknown as Tool)
-    const chat = model.startChat({
-      history: toGeminiHistory(history),
-      tools,
-      ...(this.googleSearch && { toolConfig: SERVER_SIDE_TOOL_CONFIG }),
-    })
+    if (this.googleSearch) tools.push({ googleSearch: {} })
+    const userTurn: Content = { role: 'user', parts: [{ text: newMessage }] }
 
     const state: StreamState = { hasText: false }
     const abort = new AbortController()
-    const pendingFunctionResponses: Array<{ name: string; response: unknown }> = []
+    const pendingFunctionResponses: Array<{ name: string; response: Record<string, unknown> }> = []
     let executedToolCall = false
     const rawModelParts: Part[] = []
 
@@ -168,18 +153,25 @@ export class GeminiProvider implements AIProvider {
       'gemini-chat',
       {
         model: GEMINI_CHAT_MODEL,
-        input: toTraceValue([
-          ...toGeminiHistory(history),
-          { role: 'user', parts: [{ text: newMessage }] },
-        ]),
+        input: toTraceValue([...toGeminiHistory(history), userTurn]),
       },
       { asType: 'generation' }
     )
     let primaryText = ''
     let followUpText = ''
     try {
-      const result = await chat.sendMessageStream(newMessage, { signal: abort.signal })
-      for await (const text of this.emitTextFromStream(result.stream, state, {
+      const stream = await this.client.models.generateContentStream({
+        model: GEMINI_CHAT_MODEL,
+        contents: [...toGeminiHistory(history), userTurn],
+        config: {
+          systemInstruction,
+          maxOutputTokens: 15000,
+          tools,
+          ...(this.googleSearch && { toolConfig: SERVER_SIDE_TOOL_CONFIG }),
+          abortSignal: abort.signal,
+        },
+      })
+      for await (const text of this.emitTextFromStream(stream, state, {
         rawParts: rawModelParts,
         abort: () => abort.abort(),
         onFunctionCall: async (name, args) => {
@@ -189,7 +181,7 @@ export class GeminiProvider implements AIProvider {
             { input: toTraceValue(args) },
             { asType: 'tool' }
           )
-          let response: unknown
+          let response: Record<string, unknown>
           try {
             response = await executeFn(name, args)
           } catch (err) {
@@ -217,12 +209,12 @@ export class GeminiProvider implements AIProvider {
     if (executedToolCall && !state.hasText) {
       const manualHistory: Content[] = [
         ...toGeminiHistory(history),
-        { role: 'user', parts: [{ text: newMessage }] },
+        userTurn,
         { role: 'model', parts: rawModelParts },
         {
           role: 'user',
           parts: pendingFunctionResponses.map((r) => ({
-            functionResponse: { name: r.name, response: r.response as object },
+            functionResponse: { name: r.name, response: r.response },
           })),
         },
       ]
@@ -233,16 +225,18 @@ export class GeminiProvider implements AIProvider {
         { asType: 'generation' }
       )
       try {
-        const followUp = await model.generateContentStream(
-          {
-            contents: manualHistory,
+        const followUp = await this.client.models.generateContentStream({
+          model: GEMINI_CHAT_MODEL,
+          contents: manualHistory,
+          config: {
+            systemInstruction,
+            maxOutputTokens: 15000,
             tools,
             toolConfig: SERVER_SIDE_TOOL_CONFIG,
+            abortSignal: abort.signal,
           },
-          { signal: abort.signal }
-        )
-        followUp.response?.catch(() => {})
-        for await (const text of this.emitTextFromStream(followUp.stream, state, {
+        })
+        for await (const text of this.emitTextFromStream(followUp, state, {
           abort: () => abort.abort(),
         })) {
           followUpText += text
@@ -287,21 +281,22 @@ export class GeminiProvider implements AIProvider {
     if (requestSignal.aborted) abortSuggestion()
     const timeout = setTimeout(abortSuggestion, SUGGESTION_TIMEOUT_MS)
     try {
-      const model = this.client.getGenerativeModel({
+      const result = await this.client.models.generateContent({
         model: GEMINI_SUGGESTION_MODEL,
-        systemInstruction: SUGGESTION_SYSTEM_PROMPT,
-        generationConfig: {
+        contents: prompt,
+        config: {
+          systemInstruction: SUGGESTION_SYSTEM_PROMPT,
           responseMimeType: 'application/json',
-          responseSchema: SUGGESTION_RESPONSE_SCHEMA,
+          responseJsonSchema: SUGGESTION_RESPONSE_SCHEMA,
           maxOutputTokens: SUGGESTION_MAX_OUTPUT_TOKENS,
+          abortSignal: abort.signal,
         },
       })
-      const result = await model.generateContent(prompt, { signal: abort.signal })
-      const items = parseSuggestions(result.response.text())
+      const items = parseSuggestions(result.text ?? '')
       generation
         .update({
           output: toTraceValue(items),
-          usageDetails: toUsageDetails(result.response.usageMetadata),
+          usageDetails: toUsageDetails(result.usageMetadata),
         })
         .end()
       return items
