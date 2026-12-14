@@ -21,7 +21,7 @@ vi.mock('firebase-admin/firestore', () => ({
   },
 }))
 
-import { listEnglishMistakes } from './firestore'
+import { listEnglishMistakes, newMessageId, addAssistantMessage, getMessages } from './firestore'
 
 function makeDoc(id: string, category: string) {
   return {
@@ -112,5 +112,122 @@ describe('listEnglishMistakes', () => {
     mockGet.mockResolvedValueOnce({ docs: [] })
     await listEnglishMistakes('u1', { limit: 10 })
     expect(mockQuery.limit).toHaveBeenCalledWith(10)
+  })
+})
+
+function messagesCollection(overrides: Record<string, unknown>) {
+  const messages = { orderBy: vi.fn().mockReturnThis(), ...overrides }
+  const conversation = { collection: vi.fn(() => messages) }
+  mockDb.collection.mockReturnValueOnce({ doc: vi.fn(() => conversation) })
+  return messages
+}
+
+describe('newMessageId', () => {
+  it('reserves an id in the conversation messages collection', () => {
+    const messages = messagesCollection({ doc: vi.fn(() => ({ id: 'm42' })) })
+    expect(newMessageId('conv1')).toBe('m42')
+    expect(messages.doc).toHaveBeenCalledWith()
+  })
+})
+
+describe('addAssistantMessage', () => {
+  it('writes a schemaVersion 2 message with parts, status and content in one set', async () => {
+    const set = vi.fn().mockResolvedValue(undefined)
+    const messages = messagesCollection({ doc: vi.fn(() => ({ set })) })
+    await addAssistantMessage('conv1', 'm42', {
+      content: 'Hello',
+      parts: [{ id: 'p0', index: 0, type: 'text', text: 'Hello' }],
+      status: 'interrupted',
+      suggestions: ['Next'],
+    })
+    expect(messages.doc).toHaveBeenCalledWith('m42')
+    expect(set).toHaveBeenCalledTimes(1)
+    expect(set.mock.calls[0][0]).toMatchObject({
+      role: 'assistant',
+      schemaVersion: 2,
+      content: 'Hello',
+      parts: [{ id: 'p0', index: 0, type: 'text', text: 'Hello' }],
+      status: 'interrupted',
+      suggestions: ['Next'],
+    })
+  })
+
+  it('omits empty suggestions', async () => {
+    const set = vi.fn().mockResolvedValue(undefined)
+    messagesCollection({ doc: vi.fn(() => ({ set })) })
+    await addAssistantMessage('conv1', 'm1', {
+      content: '',
+      parts: [],
+      status: 'complete',
+      suggestions: [],
+    })
+    expect(set.mock.calls[0][0]).not.toHaveProperty('suggestions')
+  })
+})
+
+describe('getMessages', () => {
+  function storedDoc(data: Record<string, unknown>) {
+    return {
+      data: () => ({ createdAt: { toDate: () => new Date('2026-12-14T00:00:00Z') }, ...data }),
+    }
+  }
+
+  it('synthesises one text part for an assistant message without schemaVersion', async () => {
+    messagesCollection({
+      get: vi
+        .fn()
+        .mockResolvedValue({ docs: [storedDoc({ role: 'assistant', content: 'Old reply' })] }),
+    })
+    const [msg] = await getMessages('conv1')
+    expect(msg.parts).toEqual([{ id: 'p0', index: 0, type: 'text', text: 'Old reply' }])
+    expect(msg.status).toBeUndefined()
+  })
+
+  it('returns stored parts and status for schemaVersion 2', async () => {
+    const parts = [{ id: 'p0', index: 0, type: 'text', text: 'New' }]
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [
+          storedDoc({
+            role: 'assistant',
+            content: 'New',
+            schemaVersion: 2,
+            parts,
+            status: 'interrupted',
+          }),
+        ],
+      }),
+    })
+    const [msg] = await getMessages('conv1')
+    expect(msg.parts).toEqual(parts)
+    expect(msg.status).toBe('interrupted')
+  })
+
+  it('does not add parts to user messages', async () => {
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({ docs: [storedDoc({ role: 'user', content: 'Hi' })] }),
+    })
+    const [msg] = await getMessages('conv1')
+    expect(msg).toEqual({ role: 'user', content: 'Hi', createdAt: '2026-12-14T00:00:00.000Z' })
+  })
+
+  it('synthesises a text part when stored parts are malformed', async () => {
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [
+          storedDoc({ role: 'assistant', content: 'Text', schemaVersion: 2, parts: [{ bad: 1 }] }),
+        ],
+      }),
+    })
+    const [msg] = await getMessages('conv1')
+    expect(msg.parts).toEqual([{ id: 'p0', index: 0, type: 'text', text: 'Text' }])
+  })
+
+  it('returns no parts for an empty legacy assistant message', async () => {
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({ docs: [storedDoc({ role: 'assistant', content: '' })] }),
+    })
+    const [msg] = await getMessages('conv1')
+    expect(msg.parts).toEqual([])
   })
 })
