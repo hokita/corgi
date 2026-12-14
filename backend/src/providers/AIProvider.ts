@@ -5,7 +5,7 @@ export interface Message {
 
 export type StreamItem = string | { type: 'suggestions'; items: string[] }
 
-export type FunctionExecutor = (name: string, args: unknown) => Promise<unknown>
+export type FunctionExecutor = (name: string, args: unknown) => Promise<Record<string, unknown>>
 
 export interface AIProvider {
   chatStream(

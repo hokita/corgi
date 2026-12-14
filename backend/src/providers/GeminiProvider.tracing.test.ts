@@ -13,25 +13,14 @@ const tracerProvider = new NodeTracerProvider({
 })
 tracerProvider.register()
 
-const mockSendMessageStream = vi.fn()
 const mockGenerateContentStream = vi.fn()
-const mockStartChat = vi.fn(() => ({ sendMessageStream: mockSendMessageStream }))
-const mockGetGenerativeModel = vi.fn(() => ({
-  startChat: mockStartChat,
-  generateContentStream: mockGenerateContentStream,
-}))
 
-vi.mock('@google/generative-ai', () => ({
-  GoogleGenerativeAI: vi.fn().mockImplementation(function () {
+vi.mock('@google/genai', () => ({
+  GoogleGenAI: vi.fn().mockImplementation(function () {
     return {
-      getGenerativeModel: mockGetGenerativeModel,
+      models: { generateContentStream: mockGenerateContentStream, generateContent: vi.fn() },
     }
   }),
-  SchemaType: {
-    OBJECT: 'object',
-    ARRAY: 'array',
-    STRING: 'string',
-  },
 }))
 
 import { GeminiProvider } from './GeminiProvider'
@@ -66,7 +55,7 @@ describe('GeminiProvider tracing: primary generation', () => {
         usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 7, totalTokenCount: 12 },
       }
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key')
     await collectStream(provider.chatStream([], 'Hi', noopExecutor))
 
@@ -87,7 +76,7 @@ describe('GeminiProvider tracing: primary generation', () => {
       yield textChunk('The story begins')
       yield { candidates: [{ finishReason: 'RECITATION', content: { parts: [] } }] }
     }
-    mockSendMessageStream.mockResolvedValue({ stream: fakeStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(fakeStream())
     const provider = new GeminiProvider('fake-key')
     await expect(collectStream(provider.chatStream([], 'Hi', noopExecutor))).rejects.toThrow()
 
@@ -117,8 +106,8 @@ describe('GeminiProvider tracing: tool calls and follow-up', () => {
         usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 30, totalTokenCount: 80 },
       }
     }
-    mockSendMessageStream.mockResolvedValueOnce({ stream: firstStream() })
-    mockGenerateContentStream.mockResolvedValueOnce({ stream: followUpStream() })
+    mockGenerateContentStream.mockResolvedValueOnce(firstStream())
+    mockGenerateContentStream.mockResolvedValueOnce(followUpStream())
   }
 
   it('records a tool span with input args and output', async () => {

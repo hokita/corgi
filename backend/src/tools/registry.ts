@@ -1,5 +1,4 @@
-import { SchemaType } from '@google/generative-ai'
-import type { FunctionDeclaration } from '@google/generative-ai'
+import type { FunctionDeclaration } from '@google/genai'
 import type { FunctionExecutor } from '../providers/AIProvider'
 import type { EnglishMistakeData, GetMistakesParams } from '../models/api'
 import * as db from '../services/firestore'
@@ -16,7 +15,7 @@ export interface ToolContext {
 
 interface ToolDefinition {
   declaration: FunctionDeclaration
-  execute: (ctx: ToolContext, args: unknown) => Promise<unknown>
+  execute: (ctx: ToolContext, args: unknown) => Promise<Record<string, unknown>>
 }
 
 const toolDefinitions: ToolDefinition[] = [
@@ -25,31 +24,31 @@ const toolDefinitions: ToolDefinition[] = [
       name: 'save_english_mistake',
       description:
         "Save an English learning point when the user's message contains a grammar mistake, unnatural phrasing, wrong preposition, article error, or word choice issue worth reviewing later — OR when the message is grammatically correct but a native speaker would naturally phrase it differently. Only call for genuinely valuable learning points — skip trivial typos or very minor issues.",
-      parameters: {
-        type: SchemaType.OBJECT,
+      parametersJsonSchema: {
+        type: 'object',
         properties: {
           originalText: {
-            type: SchemaType.STRING,
+            type: 'string',
             description: "The user's original phrasing",
           },
           correctedText: {
-            type: SchemaType.STRING,
+            type: 'string',
             description: 'The improved, natural English version',
           },
           category: {
-            type: SchemaType.STRING,
+            type: 'string',
             description: 'One of: grammar, word-choice, preposition, article, phrasing',
           },
           severity: {
-            type: SchemaType.STRING,
+            type: 'string',
             description: 'One of: low, medium, high',
           },
           patternKey: {
-            type: SchemaType.STRING,
+            type: 'string',
             description: 'A reusable snake_case pattern identifier, e.g. by_gerund_for_method',
           },
           type: {
-            type: SchemaType.STRING,
+            type: 'string',
             description:
               '"mistake" if the original was grammatically wrong, "suggestion" if it was already correct but could sound more natural',
           },
@@ -68,19 +67,19 @@ const toolDefinitions: ToolDefinition[] = [
       name: 'get_english_mistakes',
       description:
         'Fetch the user\'s saved English learning points from the database. Call this when the user asks to review their mistakes, e.g. "show me today\'s mistakes" or "review my grammar errors this week".',
-      parameters: {
-        type: SchemaType.OBJECT,
+      parametersJsonSchema: {
+        type: 'object',
         properties: {
           startDate: {
-            type: SchemaType.STRING,
+            type: 'string',
             description: 'ISO date string (YYYY-MM-DD) for the start of the date range, inclusive',
           },
           endDate: {
-            type: SchemaType.STRING,
+            type: 'string',
             description: 'ISO date string (YYYY-MM-DD) for the end of the date range, inclusive',
           },
           category: {
-            type: SchemaType.STRING,
+            type: 'string',
             description:
               'Filter by category: grammar, word-choice, preposition, article, or phrasing',
           },
@@ -99,8 +98,8 @@ const toolDefinitions: ToolDefinition[] = [
       name: 'get_hacker_news_briefing',
       description:
         'Fetch the current Hacker News front page and render a "Morning Coffee Briefing". Call when the user asks for HN news, a morning briefing, or a tech news digest.',
-      parameters: {
-        type: SchemaType.OBJECT,
+      parametersJsonSchema: {
+        type: 'object',
         properties: {},
         required: [],
       },
@@ -116,8 +115,8 @@ const toolDefinitions: ToolDefinition[] = [
       name: 'get_anthropic_news_briefing',
       description:
         "Fetch the latest posts from Anthropic's official news page and render a briefing. Call when the user asks for Claude Code updates, Anthropic news, or what's new from Anthropic/Claude.",
-      parameters: {
-        type: SchemaType.OBJECT,
+      parametersJsonSchema: {
+        type: 'object',
         properties: {},
         required: [],
       },
