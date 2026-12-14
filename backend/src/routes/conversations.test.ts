@@ -904,7 +904,11 @@ describe('notice and activity items without GENUI_ACTIVITY', () => {
   }
 
   it('sends a notice as inline text in v1 and stores it in the content', async () => {
-    replyStream(activityStart, 'Text', { type: 'notice', kind: 'truncated' })
+    replyStream(activityStart, 'Text', {
+      type: 'notice',
+      kind: 'truncated',
+      text: '⚠️ Response truncated — output token limit reached.',
+    })
     const res = await request(app).post('/api/conversations').send({ message: 'Hi' }).buffer(true)
     const events = parseSSE(res.text).filter((e) => e.type !== 'progress')
     expect(events).toEqual([
@@ -922,7 +926,11 @@ describe('notice and activity items without GENUI_ACTIVITY', () => {
   })
 
   it('keeps a notice inside the text part in v2 and ignores activity items', async () => {
-    replyStream(activityStart, 'Text', { type: 'notice', kind: 'truncated' })
+    replyStream(activityStart, 'Text', {
+      type: 'notice',
+      kind: 'truncated',
+      text: '⚠️ Response truncated — output token limit reached.',
+    })
     const res = await request(appV2)
       .post('/api/conversations')
       .send({ message: 'Hi', protocol: 2 })
@@ -980,7 +988,11 @@ describe('activity and notice parts (GENUI_ACTIVITY)', () => {
   }
 
   it('streams activity, text and notice parts in order', async () => {
-    replyStream(start, end, 'Answer', { type: 'notice', kind: 'truncated' })
+    replyStream(start, end, 'Answer', {
+      type: 'notice',
+      kind: 'truncated',
+      text: '⚠️ Response truncated — output token limit reached.',
+    })
     const res = await request(appActivity)
       .post('/api/conversations')
       .send({ message: 'Hi', protocol: 2 })
@@ -1007,7 +1019,11 @@ describe('activity and notice parts (GENUI_ACTIVITY)', () => {
   })
 
   it('stores the activity and notice parts with text-only content', async () => {
-    replyStream(start, end, 'Answer', { type: 'notice', kind: 'truncated' })
+    replyStream(start, end, 'Answer', {
+      type: 'notice',
+      kind: 'truncated',
+      text: '⚠️ Response truncated — output token limit reached.',
+    })
     await request(appActivity)
       .post('/api/conversations')
       .send({ message: 'Hi', protocol: 2 })
@@ -1052,7 +1068,11 @@ describe('activity and notice parts (GENUI_ACTIVITY)', () => {
   })
 
   it('uses v1 output when the activity flag is on but the client asks for v1', async () => {
-    replyStream(start, end, 'Answer', { type: 'notice', kind: 'truncated' })
+    replyStream(start, end, 'Answer', {
+      type: 'notice',
+      kind: 'truncated',
+      text: '⚠️ Response truncated — output token limit reached.',
+    })
     const res = await request(appActivity)
       .post('/api/conversations')
       .send({ message: 'Hi' })

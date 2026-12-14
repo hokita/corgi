@@ -82,7 +82,14 @@ describe('AgentLoop', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const adapter = new ScriptedAdapter([[text('First story'), stepEnd('max_tokens')]])
     const items = await collect(loopWith(adapter).chatStream([], 'Brief me', noopExecutor))
-    expect(items).toEqual(['First story', { type: 'notice', kind: 'truncated' }])
+    expect(items).toEqual([
+      'First story',
+      {
+        type: 'notice',
+        kind: 'truncated',
+        text: '⚠️ Response truncated — output token limit reached.',
+      },
+    ])
     expect(warnSpy).toHaveBeenCalled()
     warnSpy.mockRestore()
   })
@@ -169,7 +176,11 @@ describe('AgentLoop', () => {
     const items = await collect(loopWith(adapter).chatStream([], 'Brief me', noopExecutor))
     expect(withoutActivity(items)).toEqual([
       'Partial briefing',
-      { type: 'notice', kind: 'truncated' },
+      {
+        type: 'notice',
+        kind: 'truncated',
+        text: '⚠️ Response truncated — output token limit reached.',
+      },
     ])
     warnSpy.mockRestore()
   })
@@ -187,7 +198,11 @@ describe('AgentLoop', () => {
     ])
     const items = await collect(loopWith(adapter).chatStream([], 'Hi', noopExecutor))
     expect(items[0]).toBe('Enjoy diving into the threads! ')
-    expect(items[items.length - 1]).toEqual({ type: 'notice', kind: 'repetition' })
+    expect(items[items.length - 1]).toEqual({
+      type: 'notice',
+      kind: 'repetition',
+      text: '⚠️ Response stopped — the model was repeating itself.',
+    })
     expect(adapter.yielded).toBeLessThan(10)
     expect(adapter.requests[0].signal.aborted).toBe(true)
     expect(adapter.structuredRequests).toHaveLength(0)
@@ -213,7 +228,11 @@ describe('AgentLoop', () => {
     ])
     const items = await collect(loopWith(adapter).chatStream([], 'Brief me', noopExecutor))
     expect(withoutActivity(items)[0]).toBe('# Briefing\n\nStories here.\n\n')
-    expect(items[items.length - 1]).toEqual({ type: 'notice', kind: 'repetition' })
+    expect(items[items.length - 1]).toEqual({
+      type: 'notice',
+      kind: 'repetition',
+      text: '⚠️ Response stopped — the model was repeating itself.',
+    })
     expect(adapter.requests[1].signal.aborted).toBe(true)
     warnSpy.mockRestore()
   })

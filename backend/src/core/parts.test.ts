@@ -123,7 +123,9 @@ describe('PartAssembler activity and notice parts', () => {
   it('emits a complete notice part and keeps it out of the content', () => {
     const parts = new PartAssembler()
     parts.text('Text')
-    expect(parts.notice('truncated')).toEqual([
+    expect(
+      parts.notice('truncated', '⚠️ Response truncated — output token limit reached.')
+    ).toEqual([
       {
         type: 'part.end',
         index: 0,

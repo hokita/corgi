@@ -1,5 +1,4 @@
 import type { ActivityEnd, ActivityStart } from '../providers/AIProvider'
-import { NOTICE_TEXT } from './notices'
 import type { NoticeKind } from './notices'
 
 export interface TextPart {
@@ -86,9 +85,9 @@ export class PartAssembler {
     return [{ type: 'part.end', index: part.index, part: { ...part } }]
   }
 
-  notice(kind: NoticeKind): PartEvent[] {
+  notice(kind: NoticeKind, text: string): PartEvent[] {
     const events = this.closeText()
-    const part: NoticePart = { ...this.slot(), type: 'notice', kind, text: NOTICE_TEXT[kind] }
+    const part: NoticePart = { ...this.slot(), type: 'notice', kind, text }
     this.assembled.push(part)
     events.push({ type: 'part.start', index: part.index, part: { ...part } })
     events.push({ type: 'part.end', index: part.index, part: { ...part } })

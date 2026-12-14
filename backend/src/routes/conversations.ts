@@ -108,14 +108,14 @@ function clientDisconnectSignal(res: Response): AbortSignal {
 
 function inlineText(item: StreamItem): string | undefined {
   if (typeof item === 'string') return item
-  if (item.type === 'notice') return inlineNotice(item.kind)
+  if (item.type === 'notice') return inlineNotice(item.text)
   return undefined
 }
 
 function partEvents(parts: PartAssembler, item: StreamItem, activity: boolean): PartEvent[] {
   if (activity && typeof item !== 'string') {
     if (item.type === 'activity') return parts.activity(item)
-    if (item.type === 'notice') return parts.notice(item.kind)
+    if (item.type === 'notice') return parts.notice(item.kind, item.text)
   }
   const text = inlineText(item)
   return text ? parts.text(text) : []

@@ -8,8 +8,7 @@ import { ModelBlockedError } from './model'
 import type { CompletedStep, ModelAdapter, StepRequest, ToolCall, ToolResult } from './model'
 import { RepetitionGuard } from './repetitionGuard'
 import { ActivityTracker } from './activities'
-import { inlineNotice } from './notices'
-import type { NoticeKind } from './notices'
+import { NOTICE_TEXT, inlineNotice } from './notices'
 import {
   SUGGESTION_MAX_OUTPUT_TOKENS,
   SUGGESTION_SCHEMA,
@@ -110,9 +109,9 @@ export class AgentLoop implements AIProvider {
     const guard = new RepetitionGuard()
     const results: ToolResult[] = []
     const activities = new ActivityTracker()
-    const notice = (kind: NoticeKind): StreamItem => {
-      state.reply += inlineNotice(kind)
-      return { type: 'notice', kind }
+    const notice = (kind: 'truncated' | 'repetition'): StreamItem => {
+      state.reply += inlineNotice(NOTICE_TEXT[kind])
+      return { type: 'notice', kind, text: NOTICE_TEXT[kind] }
     }
     for await (const event of this.adapter.streamStep(request)) {
       if (abort.signal.aborted) return undefined
