@@ -147,3 +147,46 @@ describe('StubModelAdapter multi-step scripts', () => {
     expect(events).toHaveLength(1)
   })
 })
+
+describe('StubModelAdapter reasoning and grounding scripts', () => {
+  async function run(userMessage: string, summaries: boolean): Promise<StepEvent[]> {
+    const events: StepEvent[] = []
+    for await (const e of new StubModelAdapter().streamStep({
+      ...request,
+      userMessage,
+      reasoning: { summaries },
+    })) {
+      events.push(e)
+    }
+    return events
+  }
+
+  it('streams a thought summary before the answer for /think when summaries are on', async () => {
+    const events = await run('/think', true)
+    expect(events.map((e) => e.type)).toEqual([
+      'reasoning.delta',
+      'reasoning.delta',
+      'text.delta',
+      'step.end',
+    ])
+  })
+
+  it('streams no thought summary for /think when summaries are off', async () => {
+    const events = await run('/think', false)
+    expect(events.map((e) => e.type)).toEqual(['text.delta', 'step.end'])
+  })
+
+  it('ends /grounded with citations and a Search Suggestions attribution', async () => {
+    const events = await run('/grounded', false)
+    expect(events.map((e) => e.type)).toEqual([
+      'builtin_tool',
+      'builtin_tool',
+      'text.delta',
+      'citations',
+      'step.end',
+    ])
+    const citations = events[3]
+    expect(citations.type === 'citations' && citations.sources).toHaveLength(2)
+    expect(citations.type === 'citations' && citations.attribution?.provider).toBe('google')
+  })
+})

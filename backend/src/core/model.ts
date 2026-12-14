@@ -53,8 +53,21 @@ export type StopReason = 'complete' | 'tool_calls' | 'max_tokens' | 'content_fil
 
 export type BuiltinTool = 'web_search'
 
+export interface Citation {
+  title: string
+  url: string
+  domain?: string
+}
+
+export interface Attribution {
+  provider: string
+  html: string
+}
+
 export type StepEvent =
+  | { type: 'reasoning.delta'; text: string }
   | { type: 'text.delta'; text: string }
+  | { type: 'citations'; queries?: string[]; sources: Citation[]; attribution?: Attribution }
   | { type: 'tool_call'; call: ToolCall }
   | { type: 'builtin_tool'; tool: BuiltinTool; phase: 'start' | 'end'; callId: string }
   | {
@@ -78,6 +91,7 @@ export interface StepRequest {
   tools: ToolSpec[]
   builtinTools: BuiltinTool[]
   maxOutputTokens: number
+  reasoning?: { summaries: boolean }
   signal: AbortSignal
 }
 

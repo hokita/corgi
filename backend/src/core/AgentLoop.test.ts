@@ -789,3 +789,68 @@ describe('AgentLoop deadline activities', () => {
     expect(endOf(items, 's1')).toMatchObject({ status: 'error' })
   })
 })
+
+describe('AgentLoop reasoning and sources', () => {
+  it('requests reasoning summaries only when the option is on', async () => {
+    const on = new ScriptedAdapter([[text('a'), stepEnd()]])
+    await collect(
+      new AgentLoop(on, { webSearch: false, reasoning: true }).chatStream([], 'Hi', noopExecutor)
+    )
+    expect(on.requests[0].reasoning).toEqual({ summaries: true })
+    const off = new ScriptedAdapter([[text('a'), stepEnd()]])
+    await collect(loopWith(off).chatStream([], 'Hi', noopExecutor))
+    expect(off.requests[0].reasoning).toEqual({ summaries: false })
+  })
+
+  it('yields reasoning items and keeps them out of the reply', async () => {
+    const adapter = new ScriptedAdapter([
+      [{ type: 'reasoning.delta', text: '**Plan** first' }, text('Answer'), stepEnd()],
+    ])
+    const items = await collect(loopWith(adapter).chatStream([], 'Hi', noopExecutor))
+    expect(items).toEqual([{ type: 'reasoning', text: '**Plan** first' }, 'Answer'])
+    expect(adapter.structuredRequests[0].prompt).toContain('Assistant: Answer')
+    expect(adapter.structuredRequests[0].prompt).not.toContain('Plan')
+  })
+
+  it('yields a sources item with deduplicated http(s) sources, at most 20', async () => {
+    const many = Array.from({ length: 25 }, (_, i) => ({
+      title: `Site ${i}`,
+      url: `https://example.com/${i}`,
+    }))
+    const adapter = new ScriptedAdapter([
+      [
+        text('Grounded'),
+        {
+          type: 'citations',
+          queries: ['q'],
+          sources: [
+            { title: 'Dup', url: 'https://example.com/0' },
+            { title: 'Bad', url: 'javascript:alert(1)' },
+            ...many,
+          ],
+          attribution: { provider: 'google', html: '<div>s</div>' },
+        },
+        stepEnd(),
+      ],
+    ])
+    const items = await collect(loopWith(adapter).chatStream([], 'Hi', noopExecutor))
+    const sources = items.find((i) => typeof i !== 'string' && i.type === 'sources')
+    expect(sources).toMatchObject({
+      type: 'sources',
+      queries: ['q'],
+      attribution: { provider: 'google', html: '<div>s</div>' },
+    })
+    if (typeof sources === 'string' || sources?.type !== 'sources') throw new Error('no sources')
+    expect(sources.sources).toHaveLength(20)
+    expect(sources.sources[0]).toEqual({ title: 'Dup', url: 'https://example.com/0' })
+    expect(sources.sources.map((s) => s.url)).not.toContain('javascript:alert(1)')
+  })
+
+  it('skips a citations event without usable sources or queries', async () => {
+    const adapter = new ScriptedAdapter([
+      [text('A'), { type: 'citations', sources: [{ title: 'x', url: 'ftp://x' }] }, stepEnd()],
+    ])
+    const items = await collect(loopWith(adapter).chatStream([], 'Hi', noopExecutor))
+    expect(items).toEqual(['A'])
+  })
+})

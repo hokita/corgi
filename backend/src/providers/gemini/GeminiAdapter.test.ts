@@ -91,7 +91,7 @@ describe('GeminiAdapter.streamStep request', () => {
     const signal = new AbortController().signal
     await events(new GeminiAdapter('k'), request({ signal }))
     const call = streamCall()
-    expect(call.model).toBe('gemini-3.5-flash')
+    expect(call.model).toBe('gemini-3.6-flash')
     expect(call.config.systemInstruction).toBe('SYSTEM')
     expect(call.config.maxOutputTokens).toBe(15000)
     expect(call.config.abortSignal).toBe(signal)
@@ -419,7 +419,7 @@ describe('GeminiAdapter web search events', () => {
       )
     )
     const list = await events(new GeminiAdapter('k'), request({ builtinTools: ['web_search'] }))
-    expect(nonEnd(list)).toEqual([
+    expect(nonEnd(list).filter((e) => e.type !== 'citations')).toEqual([
       { type: 'builtin_tool', tool: 'web_search', phase: 'start', callId: 'web_search-0' },
       { type: 'builtin_tool', tool: 'web_search', phase: 'end', callId: 'web_search-0' },
       { type: 'text.delta', text: 'A' },
@@ -452,5 +452,94 @@ describe('GeminiAdapter web search events', () => {
     expect(end.providerState.data).toMatchObject({
       modelContent: { role: 'model', parts: [callPart, responsePart, fn] },
     })
+  })
+})
+
+describe('GeminiAdapter reasoning summaries', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGenerateContentStream.mockReset()
+  })
+
+  it('asks for thought summaries only when summaries are requested', async () => {
+    mockGenerateContentStream.mockResolvedValue(streamOf(chunk([{ text: 'ok' }])))
+    await events(new GeminiAdapter('k'), request({ reasoning: { summaries: true } }))
+    expect(streamCall(0).config).toMatchObject({ thinkingConfig: { includeThoughts: true } })
+    mockGenerateContentStream.mockResolvedValue(streamOf(chunk([{ text: 'ok' }])))
+    await events(new GeminiAdapter('k'), request())
+    expect(streamCall(1).config).not.toHaveProperty('thinkingConfig')
+  })
+
+  it('maps thought text to reasoning deltas when summaries are requested', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(
+        chunk([{ text: '**Planning** the reply', thought: true }]),
+        chunk([{ text: '', thought: true, thoughtSignature: 'sig' }]),
+        chunk([{ text: 'Answer' }])
+      )
+    )
+    const list = await events(new GeminiAdapter('k'), request({ reasoning: { summaries: true } }))
+    expect(nonEnd(list)).toEqual([
+      { type: 'reasoning.delta', text: '**Planning** the reply' },
+      { type: 'text.delta', text: 'Answer' },
+    ])
+  })
+
+  it('keeps thought text hidden when summaries are not requested', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(chunk([{ text: 'secret plan', thought: true }, { text: 'Answer' }]))
+    )
+    const list = await events(new GeminiAdapter('k'), request())
+    expect(nonEnd(list)).toEqual([{ type: 'text.delta', text: 'Answer' }])
+  })
+})
+
+describe('GeminiAdapter citations', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGenerateContentStream.mockReset()
+  })
+
+  const grounding = {
+    webSearchQueries: ['tokyo rent 2026'],
+    groundingChunks: [
+      {
+        web: {
+          uri: 'https://vertexaisearch.example/r1',
+          title: 'example.com',
+          domain: 'example.com',
+        },
+      },
+      { web: { uri: 'https://vertexaisearch.example/r2', title: 'news.example' } },
+      { retrievedContext: { uri: 'gs://bucket/doc' } },
+    ],
+    searchEntryPoint: { renderedContent: '<div class="chips">Search</div>' },
+  }
+
+  it('emits citations from grounding metadata just before the step ends', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(
+        chunk([{ text: 'Rents rose' }]),
+        chunk([{ text: '.' }], { groundingMetadata: grounding })
+      )
+    )
+    const list = await events(new GeminiAdapter('k'), request({ builtinTools: ['web_search'] }))
+    const types = list.map((e) => e.type)
+    expect(types.slice(-2)).toEqual(['citations', 'step.end'])
+    expect(list[list.length - 2]).toEqual({
+      type: 'citations',
+      queries: ['tokyo rent 2026'],
+      sources: [
+        { title: 'example.com', url: 'https://vertexaisearch.example/r1', domain: 'example.com' },
+        { title: 'news.example', url: 'https://vertexaisearch.example/r2' },
+      ],
+      attribution: { provider: 'google', html: '<div class="chips">Search</div>' },
+    })
+  })
+
+  it('emits no citations for an ungrounded step', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(streamOf(chunk([{ text: 'Plain' }])))
+    const list = await events(new GeminiAdapter('k'), request())
+    expect(list.map((e) => e.type)).not.toContain('citations')
   })
 })

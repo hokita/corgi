@@ -1,5 +1,8 @@
 import type { ActivityEnd, ActivityStart } from '../providers/AIProvider'
+import type { Attribution, Citation } from './model'
 import type { NoticeKind } from './notices'
+
+export const MAX_REASONING_SUMMARY = 8000
 
 export interface TextPart {
   id: string
@@ -26,7 +29,36 @@ export interface NoticePart {
   text: string
 }
 
-export type Part = TextPart | ActivityPart | NoticePart
+export interface ReasoningPart {
+  id: string
+  index: number
+  type: 'reasoning'
+  summary: string
+  durationMs?: number
+}
+
+export interface SourcesPart {
+  id: string
+  index: number
+  type: 'sources'
+  queries?: string[]
+  sources: Citation[]
+  attribution?: Attribution
+}
+
+export type Part = TextPart | ActivityPart | NoticePart | ReasoningPart | SourcesPart
+
+export interface SourcesInput {
+  queries?: string[]
+  sources: Citation[]
+  attribution?: Attribution
+}
+
+interface OpenReasoning {
+  part: ReasoningPart
+  startedAt: number
+  truncated: boolean
+}
 
 export type MessageStatus = 'complete' | 'interrupted' | 'error'
 
@@ -46,11 +78,50 @@ export type PartEvent =
 export class PartAssembler {
   private readonly assembled: Part[] = []
   private openText: TextPart | undefined
+  private openReasoning: OpenReasoning | undefined
   private readonly runningActivities = new Map<string, ActivityPart>()
+
+  reasoning(delta: string): PartEvent[] {
+    if (!delta) return []
+    const events: PartEvent[] = []
+    if (!this.openReasoning) {
+      events.push(...this.closeText())
+      const part: ReasoningPart = { ...this.slot(), type: 'reasoning', summary: '' }
+      this.assembled.push(part)
+      this.openReasoning = { part, startedAt: Date.now(), truncated: false }
+      events.push({ type: 'part.start', index: part.index, part: { ...part } })
+    }
+    const open = this.openReasoning
+    const room = MAX_REASONING_SUMMARY - open.part.summary.length
+    if (room <= 0) {
+      open.truncated = true
+      return events
+    }
+    const accepted = delta.slice(0, room)
+    if (accepted.length < delta.length) open.truncated = true
+    open.part.summary += accepted
+    events.push({ type: 'part.delta', index: open.part.index, delta: { text: accepted } })
+    return events
+  }
+
+  sources(input: SourcesInput): PartEvent[] {
+    const events = this.closeOpen()
+    const part: SourcesPart = {
+      ...this.slot(),
+      type: 'sources',
+      ...(input.queries && { queries: input.queries }),
+      sources: input.sources,
+      ...(input.attribution && { attribution: input.attribution }),
+    }
+    this.assembled.push(part)
+    events.push({ type: 'part.start', index: part.index, part: { ...part } })
+    events.push({ type: 'part.end', index: part.index, part: { ...part } })
+    return events
+  }
 
   text(delta: string): PartEvent[] {
     if (!delta) return []
-    const events: PartEvent[] = []
+    const events: PartEvent[] = this.closeReasoning()
     if (!this.openText) {
       this.openText = { ...this.slot(), type: 'text', text: '' }
       this.assembled.push(this.openText)
@@ -63,7 +134,7 @@ export class PartAssembler {
 
   activity(item: ActivityStart | ActivityEnd): PartEvent[] {
     if (item.phase === 'start') {
-      const events = this.closeText()
+      const events = this.closeOpen()
       const part: ActivityPart = {
         ...this.slot(),
         type: 'activity',
@@ -86,7 +157,7 @@ export class PartAssembler {
   }
 
   notice(kind: NoticeKind, text: string): PartEvent[] {
-    const events = this.closeText()
+    const events = this.closeOpen()
     const part: NoticePart = { ...this.slot(), type: 'notice', kind, text }
     this.assembled.push(part)
     events.push({ type: 'part.start', index: part.index, part: { ...part } })
@@ -95,7 +166,7 @@ export class PartAssembler {
   }
 
   close(unfinishedActivity: 'done' | 'error' = 'done'): PartEvent[] {
-    const events = this.closeText()
+    const events = this.closeOpen()
     for (const part of this.runningActivities.values()) {
       part.status = unfinishedActivity
       events.push({ type: 'part.end', index: part.index, part: { ...part } })
@@ -108,8 +179,35 @@ export class PartAssembler {
     return this.assembled.map((p) => ({ ...p }))
   }
 
+  get storedParts(): Part[] {
+    return this.parts.map((p) => {
+      if (p.type !== 'sources') return p
+      const stored: SourcesPart = {
+        id: p.id,
+        index: p.index,
+        type: 'sources',
+        ...(p.queries && { queries: p.queries }),
+        sources: p.sources,
+      }
+      return stored
+    })
+  }
+
   get content(): string {
     return this.assembled.map((p) => (p.type === 'text' ? p.text : '')).join('')
+  }
+
+  private closeOpen(): PartEvent[] {
+    return [...this.closeReasoning(), ...this.closeText()]
+  }
+
+  private closeReasoning(): PartEvent[] {
+    const open = this.openReasoning
+    if (!open) return []
+    this.openReasoning = undefined
+    if (open.truncated) open.part.summary += '…'
+    open.part.durationMs = Date.now() - open.startedAt
+    return [{ type: 'part.end', index: open.part.index, part: { ...open.part } }]
   }
 
   private closeText(): PartEvent[] {

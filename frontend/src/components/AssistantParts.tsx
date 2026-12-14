@@ -9,6 +9,8 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import type { ActivityPart, Part } from '../types'
 import MarkdownMessage from './MarkdownMessage'
+import ReasoningRow from './ReasoningRow'
+import SourcesBlock from './SourcesBlock'
 
 const BALLOON =
   'px-3.5 py-2.5 text-sm leading-relaxed break-words max-w-full bg-gray-200 text-gray-900 rounded-[18px_18px_18px_4px]'
@@ -82,6 +84,8 @@ export default function AssistantParts({ parts }: { parts: Part[] }) {
             </div>
           )
         }
+        if (part.type === 'reasoning') return <ReasoningRow key={part.id} part={part} />
+        if (part.type === 'sources') return <SourcesBlock key={part.id} part={part} />
         if (part.type === 'notice') {
           return (
             <div key={part.id} data-testid="notice" className={`${ROW} italic`}>

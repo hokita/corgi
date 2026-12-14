@@ -3,7 +3,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import { api } from '../api'
 import type { StreamCallbacks } from '../api'
 import type { Conversation, Message, Part } from '../types'
-import { applyPartEvent, endRunningActivities, textOf } from '../parts'
+import { applyPartEvent, finishOpenParts, textOf } from '../parts'
 
 interface UseChatStreamArgs {
   activeId: string | null
@@ -90,7 +90,7 @@ export function useChatStream({
         updateLast((msg) => ({
           ...msg,
           status: 'error',
-          ...(msg.parts && { parts: endRunningActivities(msg.parts) }),
+          ...(msg.parts && { parts: finishOpenParts(msg.parts) }),
         }))
       } else {
         setMessages((prev) => prev.slice(0, -1))
@@ -116,7 +116,7 @@ export function useChatStream({
       updateLast((msg) => ({
         ...msg,
         status: 'interrupted',
-        ...(msg.parts && { parts: endRunningActivities(msg.parts) }),
+        ...(msg.parts && { parts: finishOpenParts(msg.parts) }),
       }))
       touchConversation()
       setStoppable(false)

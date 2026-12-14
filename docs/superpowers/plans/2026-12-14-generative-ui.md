@@ -27,7 +27,7 @@
 
 ## Decisions in force (from DECISIONS.md)
 
-Q1 A · Q2 show collapsed "Thought for Ns" with expandable summary, stored capped at 8 000 chars · Q3 hide `save_english_mistake`, show web search / HN / Anthropic-news activity rows every time · Q4 charts only from tool/search data in the same turn or user-written numbers, never model memory · Q5 source chips + Google Search Suggestions widget in a sandboxed iframe · Q6 sources after the step that searched; ui parts never interspersed inside grounded text · Q7 hand-written SVG · Q8 copied schema + equality test · Q9 table+bar+line · Q10 5 steps, 90 s, ≤ 4 ui parts, with a visible notice · Q11 pin `gemini-3.6-flash` (titles/suggestions stay `gemini-2.5-flash-lite`) · Q12 step 0 own PR · Q13 step 0.5 own PR · Q14 column-aligned · Q15 stub + mapping · Q16 model id in Langfuse only · Q17 neutral span names now.
+Q1 A · Q2 show collapsed "Thought for Ns" with expandable summary, stored capped at 8 000 chars · Q3 hide `save_english_mistake`, show web search / HN / Anthropic-news activity rows every time · Q4 charts only from tool/search data in the same turn or user-written numbers, never model memory · Q5 source chips + Google Search Suggestions widget rendered inline in a Shadow DOM, scripts and handlers stripped (user follow-up 2026-12-15: no iframe) · Q6 sources after the step that searched; ui parts never interspersed inside grounded text · Q7 hand-written SVG · Q8 copied schema + equality test · Q9 table+bar+line · Q10 5 steps, 90 s, ≤ 4 ui parts, with a visible notice · Q11 pin `gemini-3.6-flash` (titles/suggestions stay `gemini-2.5-flash-lite`) · Q12 step 0 own PR · Q13 step 0.5 own PR · Q14 column-aligned · Q15 stub + mapping · Q16 model id in Langfuse only · Q17 neutral span names now.
 
 **All YES questions answered by the user on 2026-12-14, all as recommended. No step is blocked.** Every step from 1 on ships behind its own flag, default off in production; flags are only turned on by the user (never by the implementer).
 
@@ -234,8 +234,8 @@ Flags: `GENUI_REASONING`, `GENUI_SOURCES` (backend env, default off). Q11 model 
 **Files:** `core/parts.ts` (`SourcesPart {type:'sources'; queries?: string[]; sources: {title:string; url:string}[]; attribution?: {provider:string; html:string}}` — set only by the Gemini adapter, required by Google's grounding terms), adapter grounding → `citations`. **Test:** core `citations after the searching step become one sources part in sequence`, `≤ 20 sources, http(s) urls only`; adapter `groundingChunks.web → sources`, `webSearchQueries → queries`, `searchEntryPoint.renderedContent → attribution only when enabled`.
 - [ ] failing → implement → pass → commit.
 
-### Task 4.3: Frontend reasoning row + source chips (+ sandboxed attribution)
-**Files:** `ReasoningRow.tsx`, `SourceChips.tsx`, `AttributionFrame.tsx` (`<iframe sandbox="allow-popups" srcdoc>`). **Test:** `collapsed shows "Thought for Ns"`, `while open shows the latest **Heading**`, `empty summary not expandable`, `chips show title + domain and open in a new tab with rel=noopener`, `attribution iframe has no allow-scripts`.
+### Task 4.3: Frontend reasoning row + source chips (+ inline attribution)
+**Files:** `ReasoningRow.tsx`, `SourceChips.tsx`, `SearchSuggestions.tsx` (inline Shadow DOM, sanitized by `searchSuggestions.ts`). **Test:** `collapsed shows "Thought for Ns"`, `while open shows the latest **Heading**`, `empty summary not expandable`, `chips show title + domain and open in a new tab with rel=noopener`, `attribution renders inline in a shadow root without scripts`.
 - [ ] failing → implement → full verification → PR 6 with as-is/to-be images.
 
 ---
@@ -313,6 +313,17 @@ Flag: `GENUI_UI_COMPONENTS=table,chart`. Rollback: back to `table`.
 - The "≤ 4 ui parts" limit (Q10) is enforced in step 5, where ui parts arrive.
 - The Gemini adapter still hides text that shares a chunk with a function call in the first step only (unchanged quirk).
 - e2e: `.env.e2e` sets `AGENT_MAX_STEPS=5`, `AGENT_TURN_DEADLINE_MS=4000`; the e2e entry reads the same env as the app; stub scripts `/multi`, `/loop`, `/stall`.
+
+## As built: step 4 (PR 6) differences from the tasks above
+
+- Flags: `GENUI_REASONING=true` makes `AgentLoop` request thought summaries (`thinkingConfig.includeThoughts`) and the route stream reasoning parts; `GENUI_SOURCES=true` makes the route stream sources parts. Both need a v2 client (`GENUI_PROTOCOL_V2`); they do not depend on `GENUI_ACTIVITY`. With a flag off, the items are ignored exactly as before.
+- Q11: `GEMINI_CHAT_MODEL = 'gemini-3.6-flash'` (config constant only; no env or secret).
+- Reasoning: summary capped at 8 000 chars (ellipsis), `durationMs` measured by the core from the first summary delta to the next part; signature-only thoughts emit nothing; reasoning text never enters the reply, history or suggestions.
+- Sources: one sources part per searching step, placed right after that step's text; sources deduplicated by URL, http(s) only, at most 20. Chips show title + domain and open in a new tab with `rel="noopener noreferrer"`; no click tracking.
+- Attribution (Google Search Suggestions, `searchEntryPoint.renderedContent`): set only by the Gemini adapter, sent live in the sources part and rendered inline, the way Google's web example does, inside an open Shadow DOM so its CSS and ours can't leak into each other. `sanitizeSearchSuggestions` parses it in an inert `<template>`, removes script-capable elements (script, iframe, object, embed, form controls, link, meta, base, foreignObject, SVG animate/set), `on*` handlers and non-http(s) URLs, and adds `target="_blank" rel="noopener noreferrer"` to links; Google-style markup and CSS are otherwise unchanged. The widget spans the width of the answer column. No iframe (user follow-up 2026-12-15). It is **never stored** (`PartAssembler.storedParts`), because the grounding terms forbid storing Search Suggestions; reloaded history shows stored text and chips without the widget.
+- Open terms points for the user: grounded text may be stored in chat history for up to 2 years (corgi has no retention limit today); resolved: the user chose inline rendering, so no iframe; 2-year retention of grounded text is a separate later task.
+- Q6 "ui parts never interspersed inside grounded text": no ui parts exist yet; step 5/6 must not place a ui part inside a step that produced citations.
+- e2e: `.env.e2e` sets `GENUI_REASONING=true`, `GENUI_SOURCES=true`; stub scripts `/think` and `/grounded` (the Search Suggestions HTML in the stub is a stand-in, not Google's).
 
 ## Out of scope
 

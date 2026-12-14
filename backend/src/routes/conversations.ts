@@ -28,6 +28,8 @@ export interface PendingReplyWait {
 export interface ConversationsRouterOptions {
   protocolV2: boolean
   activity?: boolean
+  reasoning?: boolean
+  sources?: boolean
   pendingReply?: PendingReplyWait
 }
 
@@ -69,17 +71,29 @@ async function addUserTurn(
   return replyId
 }
 
+interface PartFeatures {
+  activity: boolean
+  reasoning: boolean
+  sources: boolean
+}
+
 interface SSEStream {
   readonly v2: boolean
   readonly activity: boolean
+  readonly features: PartFeatures
   send(event: SSEEvent): void
 }
 
-function openSSE(res: Response, v2: boolean, activity: boolean): SSEStream {
+function openSSE(res: Response, v2: boolean, features: PartFeatures): SSEStream {
   let seq = 0
   return {
     v2,
-    activity: v2 && activity,
+    activity: v2 && features.activity,
+    features: {
+      activity: v2 && features.activity,
+      reasoning: v2 && features.reasoning,
+      sources: v2 && features.sources,
+    },
     send(event) {
       if (res.writableEnded || res.destroyed) return
       const id = v2 ? `id: ${++seq}\n` : ''
@@ -119,8 +133,12 @@ const NOTICE_END_REASON: Partial<Record<NoticeKind, EndReason>> = {
   deadline: 'deadline',
 }
 
-function partEvents(parts: PartAssembler, item: StreamItem, activity: boolean): PartEvent[] {
-  if (activity && typeof item !== 'string') {
+function partEvents(parts: PartAssembler, item: StreamItem, features: PartFeatures): PartEvent[] {
+  if (typeof item !== 'string') {
+    if (item.type === 'reasoning') return features.reasoning ? parts.reasoning(item.text) : []
+    if (item.type === 'sources') return features.sources ? parts.sources(item) : []
+  }
+  if (features.activity && typeof item !== 'string') {
     if (item.type === 'activity') return parts.activity(item)
     if (item.type === 'notice') return parts.notice(item.kind, item.text)
   }
@@ -179,13 +197,13 @@ async function streamV2(
         sse.send({ type: 'suggestions', items: item.items })
         continue
       }
-      for (const event of partEvents(parts, item, sse.activity)) sse.send(event)
+      for (const event of partEvents(parts, item, sse.features)) sse.send(event)
     }
   } catch (err) {
     parts.close('error')
     await db.addAssistantMessage(turn.conversationId, messageId, {
       content: parts.content,
-      parts: parts.parts,
+      parts: parts.storedParts,
       status: 'error',
     })
     throw err
@@ -195,7 +213,7 @@ async function streamV2(
   const status = signal.aborted ? 'interrupted' : 'complete'
   await db.addAssistantMessage(turn.conversationId, messageId, {
     content: parts.content,
-    parts: parts.parts,
+    parts: parts.storedParts,
     status,
     ...(suggestions && { suggestions }),
   })
@@ -293,6 +311,11 @@ export function createConversationsRouter(
   const router = Router()
   const wantsV2 = (protocol: number | undefined) => options.protocolV2 && protocol === 2
   const pendingReply = options.pendingReply ?? DEFAULT_PENDING_REPLY_WAIT
+  const features: PartFeatures = {
+    activity: options.activity ?? false,
+    reasoning: options.reasoning ?? false,
+    sources: options.sources ?? false,
+  }
 
   router.post<Record<string, never>, unknown, CreateConversationRequest>('/', async (req, res) => {
     const disconnected = clientDisconnectSignal(res)
@@ -302,7 +325,7 @@ export function createConversationsRouter(
       return
     }
     const title = await titleGen.generateTitle(message)
-    const sse = openSSE(res, wantsV2(protocol), options.activity ?? false)
+    const sse = openSSE(res, wantsV2(protocol), features)
     await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
       const conversationId = await db.createConversation(uid, title)
@@ -332,7 +355,7 @@ export function createConversationsRouter(
       res.status(400).json({ error: 'message is required' } as ErrorResponse)
       return
     }
-    const sse = openSSE(res, wantsV2(protocol), options.activity ?? false)
+    const sse = openSSE(res, wantsV2(protocol), features)
     await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
       const conversation = await db.getConversation(id, uid)

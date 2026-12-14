@@ -1,7 +1,15 @@
 import { GoogleGenAI } from '@google/genai'
-import type { Content, GenerateContentResponse, Part, Tool, ToolConfig } from '@google/genai'
+import type {
+  Content,
+  GenerateContentResponse,
+  GroundingMetadata,
+  Part,
+  Tool,
+  ToolConfig,
+} from '@google/genai'
 import { startObservation } from '@langfuse/tracing'
 import type {
+  Citation,
   CompletedStep,
   ModelAdapter,
   ProviderState,
@@ -88,6 +96,37 @@ function visibleText(parts: Part[]): string {
     .join('')
 }
 
+function thoughtText(parts: Part[]): string {
+  return parts
+    .filter((p) => p.thought && typeof p.text === 'string')
+    .map((p) => p.text)
+    .join('')
+}
+
+function citationsFrom(grounding: GroundingMetadata | undefined): StepEvent | undefined {
+  if (!grounding) return undefined
+  const sources = (grounding.groundingChunks ?? []).flatMap((c): Citation[] =>
+    c.web?.uri
+      ? [
+          {
+            title: c.web.title ?? c.web.domain ?? c.web.uri,
+            url: c.web.uri,
+            ...(c.web.domain && { domain: c.web.domain }),
+          },
+        ]
+      : []
+  )
+  const queries = grounding.webSearchQueries ?? []
+  if (sources.length === 0 && queries.length === 0) return undefined
+  const html = grounding.searchEntryPoint?.renderedContent
+  return {
+    type: 'citations',
+    ...(queries.length > 0 && { queries }),
+    sources,
+    ...(html && { attribution: { provider: 'google', html } }),
+  }
+}
+
 function blockReason(chunk: GenerateContentResponse): string | undefined {
   const finishReason = chunk.candidates?.[0]?.finishReason
   if (isBlockedFinishReason(finishReason)) return finishReason
@@ -144,6 +183,7 @@ export class GeminiAdapter implements ModelAdapter {
     let lastFinishReason: string | undefined
     let callCount = 0
     let searchReported = false
+    let grounding: GroundingMetadata | undefined
     let failure: string | undefined
 
     const end = (reason: StopReason, stopReason?: string): StepEvent => ({
@@ -166,6 +206,7 @@ export class GeminiAdapter implements ModelAdapter {
           maxOutputTokens: req.maxOutputTokens,
           tools: buildTools(req),
           ...(webSearch && { toolConfig: SERVER_SIDE_TOOL_CONFIG }),
+          ...(req.reasoning?.summaries && { thinkingConfig: { includeThoughts: true } }),
           abortSignal: req.signal,
         },
       })
@@ -183,6 +224,9 @@ export class GeminiAdapter implements ModelAdapter {
         if (chunk.usageMetadata) usage = mapUsage(chunk.usageMetadata)
         const parts = chunkParts(chunk)
         modelParts.push(...parts)
+        grounding = chunk.candidates?.[0]?.groundingMetadata ?? grounding
+        const thought = req.reasoning?.summaries ? thoughtText(parts) : ''
+        if (thought) yield { type: 'reasoning.delta', text: thought }
         const searches = webSearchEvents(parts)
         if (searches.length > 0) searchReported = true
         yield* searches
@@ -207,6 +251,8 @@ export class GeminiAdapter implements ModelAdapter {
           yield { type: 'text.delta', text }
         }
       }
+      const citations = citationsFrom(grounding)
+      if (citations) yield citations
       const reason = truncated ? 'max_tokens' : mapFinishReason(lastFinishReason, callCount > 0)
       yield end(reason, truncated ? 'MAX_TOKENS' : lastFinishReason)
     } catch (err) {

@@ -104,6 +104,18 @@ appActivity.use(
   createConversationsRouter(mockAI, mockTitleGen, { protocolV2: true, activity: true })
 )
 
+const appReasoningSources = express()
+appReasoningSources.use(express.json())
+appReasoningSources.use(
+  '/api/conversations',
+  mockAuth,
+  createConversationsRouter(mockAI, mockTitleGen, {
+    protocolV2: true,
+    reasoning: true,
+    sources: true,
+  })
+)
+
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(firestoreService.newMessageId).mockReturnValue('m1')
@@ -1237,5 +1249,126 @@ describe('activities left running when a turn hits the deadline', () => {
         ],
       })
     )
+  })
+})
+
+describe('reasoning and sources parts (GENUI_REASONING, GENUI_SOURCES)', () => {
+  const sourcesItem: StreamItem = {
+    type: 'sources',
+    queries: ['tokyo rent'],
+    sources: [{ title: 'example.com', url: 'https://example.com/a', domain: 'example.com' }],
+    attribution: { provider: 'google', html: '<div>Search</div>' },
+  }
+
+  it('ignores reasoning and sources items when the flags are off', async () => {
+    replyStream({ type: 'reasoning', text: 'Plan' }, 'Answer', sourcesItem)
+    const res = await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const partTypes = parseSSE(res.text)
+      .filter((e) => e.type === 'part.start')
+      .map((e) => (e.part as { type: string }).type)
+    expect(partTypes).toEqual(['text'])
+  })
+
+  it('streams a reasoning part before the answer and stores its summary', async () => {
+    replyStream(
+      { type: 'reasoning', text: '**Plan** ' },
+      { type: 'reasoning', text: 'it' },
+      'Answer'
+    )
+    const res = await request(appReasoningSources)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const events = parseSSE(res.text).filter((e) => e.type.startsWith('part.'))
+    expect(events.slice(0, 4)).toEqual([
+      {
+        type: 'part.start',
+        index: 0,
+        part: { id: 'p0', index: 0, type: 'reasoning', summary: '' },
+      },
+      { type: 'part.delta', index: 0, delta: { text: '**Plan** ' } },
+      { type: 'part.delta', index: 0, delta: { text: 'it' } },
+      {
+        type: 'part.end',
+        index: 0,
+        part: {
+          id: 'p0',
+          index: 0,
+          type: 'reasoning',
+          summary: '**Plan** it',
+          durationMs: expect.any(Number),
+        },
+      },
+    ])
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.objectContaining({
+        content: 'Answer',
+        parts: [
+          expect.objectContaining({ type: 'reasoning', summary: '**Plan** it' }),
+          expect.objectContaining({ type: 'text', text: 'Answer' }),
+        ],
+      })
+    )
+  })
+
+  it('streams sources with the Search Suggestions attribution but stores them without it', async () => {
+    replyStream('Grounded answer', sourcesItem)
+    const res = await request(appReasoningSources)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const sourcesEnd = parseSSE(res.text).find(
+      (e) => e.type === 'part.end' && (e.part as { type: string }).type === 'sources'
+    )
+    expect(sourcesEnd?.part).toEqual({
+      id: 'p1',
+      index: 1,
+      type: 'sources',
+      queries: ['tokyo rent'],
+      sources: [{ title: 'example.com', url: 'https://example.com/a', domain: 'example.com' }],
+      attribution: { provider: 'google', html: '<div>Search</div>' },
+    })
+    const stored = vi.mocked(firestoreService.addAssistantMessage).mock.calls[0][2]
+    expect(stored.parts[1]).toEqual({
+      id: 'p1',
+      index: 1,
+      type: 'sources',
+      queries: ['tokyo rent'],
+      sources: [{ title: 'example.com', url: 'https://example.com/a', domain: 'example.com' }],
+    })
+    expect(JSON.stringify(stored)).not.toContain('<div>Search</div>')
+  })
+
+  it('does not store the attribution when the turn fails either', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(mockAI.chatStream).mockImplementation(() =>
+      (async function* () {
+        yield 'Grounded'
+        yield sourcesItem
+        throw new Error('model down')
+      })()
+    )
+    await request(appReasoningSources)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const stored = vi.mocked(firestoreService.addAssistantMessage).mock.calls[0][2]
+    expect(JSON.stringify(stored)).not.toContain('<div>Search</div>')
+  })
+
+  it('ignores reasoning and sources items for a v1 client even with the flags on', async () => {
+    replyStream({ type: 'reasoning', text: 'Plan' }, 'Answer', sourcesItem)
+    const res = await request(appReasoningSources)
+      .post('/api/conversations')
+      .send({ message: 'Hi' })
+      .buffer(true)
+    expect(parseSSE(res.text).filter((e) => e.type === 'chunk')).toEqual([
+      { type: 'chunk', text: 'Answer' },
+    ])
   })
 })

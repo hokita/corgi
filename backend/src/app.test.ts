@@ -49,6 +49,8 @@ describe('createApp', () => {
     expect(mockCreateConversationsRouter.mock.calls[0][2]).toEqual({
       protocolV2: false,
       activity: false,
+      reasoning: false,
+      sources: false,
     })
 
     process.env.GENUI_PROTOCOL_V2 = '1'
@@ -56,6 +58,8 @@ describe('createApp', () => {
     expect(mockCreateConversationsRouter.mock.calls[1][2]).toEqual({
       protocolV2: false,
       activity: false,
+      reasoning: false,
+      sources: false,
     })
 
     process.env.GENUI_PROTOCOL_V2 = 'true'
@@ -63,6 +67,8 @@ describe('createApp', () => {
     expect(mockCreateConversationsRouter.mock.calls[2][2]).toEqual({
       protocolV2: true,
       activity: false,
+      reasoning: false,
+      sources: false,
     })
     delete process.env.GENUI_PROTOCOL_V2
   })
@@ -107,6 +113,27 @@ describe('createApp', () => {
     delete process.env.AGENT_TURN_DEADLINE_MS
   })
 
+  it('turns on reasoning summaries and sources only for "true"', () => {
+    process.env.GENUI_REASONING = 'true'
+    process.env.GENUI_SOURCES = 'true'
+    createApp()
+    expect(mockAgentLoop.mock.calls[0][1]).toEqual({ webSearch: true, reasoning: true })
+    expect(mockCreateConversationsRouter.mock.calls[0][2]).toMatchObject({
+      reasoning: true,
+      sources: true,
+    })
+    process.env.GENUI_REASONING = '1'
+    process.env.GENUI_SOURCES = 'yes'
+    createApp()
+    expect(mockAgentLoop.mock.calls[1][1]).toEqual({ webSearch: true })
+    expect(mockCreateConversationsRouter.mock.calls[1][2]).toMatchObject({
+      reasoning: false,
+      sources: false,
+    })
+    delete process.env.GENUI_REASONING
+    delete process.env.GENUI_SOURCES
+  })
+
   it('uses provided overrides instead of constructing Gemini providers', () => {
     const stubAI = { chatStream: vi.fn() }
     const stubTitleGen = { generateTitle: vi.fn() }
@@ -117,6 +144,8 @@ describe('createApp', () => {
     expect(mockCreateConversationsRouter).toHaveBeenCalledWith(stubAI, stubTitleGen, {
       protocolV2: false,
       activity: false,
+      reasoning: false,
+      sources: false,
     })
   })
 })

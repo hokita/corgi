@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { applyPartEvent, textOf } from './parts'
+import { applyPartEvent, finishOpenParts, textOf } from './parts'
 import type { Part } from './types'
 
 const start: Part = { id: 'p0', index: 0, type: 'text', text: '' }
@@ -71,5 +71,42 @@ describe('applyPartEvent and textOf with activity and notice parts', () => {
         { id: 'p2', index: 2, type: 'notice', kind: 'truncated', text: 'Truncated' },
       ])
     ).toBe('Answer')
+  })
+})
+
+describe('reasoning parts in the reducer', () => {
+  it('appends deltas to a reasoning summary', () => {
+    const parts = applyPartEvent([{ id: 'p0', index: 0, type: 'reasoning', summary: '**Plan**' }], {
+      type: 'part.delta',
+      index: 0,
+      delta: { text: ' more' },
+    })
+    expect(parts).toEqual([{ id: 'p0', index: 0, type: 'reasoning', summary: '**Plan** more' }])
+  })
+
+  it('finishes an open reasoning part and running activities when a turn ends early', () => {
+    expect(
+      finishOpenParts([
+        { id: 'p0', index: 0, type: 'reasoning', summary: 'Plan' },
+        {
+          id: 'p1',
+          index: 1,
+          type: 'activity',
+          tool: 'web_search',
+          label: 'Searching the web',
+          status: 'running',
+        },
+      ])
+    ).toEqual([
+      { id: 'p0', index: 0, type: 'reasoning', summary: 'Plan', durationMs: 0 },
+      {
+        id: 'p1',
+        index: 1,
+        type: 'activity',
+        tool: 'web_search',
+        label: 'Searching the web',
+        status: 'error',
+      },
+    ])
   })
 })

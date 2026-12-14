@@ -121,3 +121,125 @@ describe('AssistantParts limit notices', () => {
     ])
   })
 })
+
+describe('AssistantParts reasoning', () => {
+  it('shows a collapsed "Thought for Ns" that expands to the summary', () => {
+    render(
+      <AssistantParts
+        parts={[
+          {
+            id: 'p0',
+            index: 0,
+            type: 'reasoning',
+            summary: '**Comparing cities** I looked at rents.',
+            durationMs: 3400,
+          },
+          { id: 'p1', index: 1, type: 'text', text: 'Answer' },
+        ]}
+      />
+    )
+    const toggle = screen.getByRole('button', { name: 'Thought for 3s' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText(/I looked at rents/)).not.toBeInTheDocument()
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText(/I looked at rents/)).toBeInTheDocument()
+    expect(screen.getByText('Comparing cities').tagName).toBe('STRONG')
+  })
+
+  it('shows "Thinking…" with the latest heading while the summary streams', () => {
+    render(
+      <AssistantParts
+        parts={[
+          {
+            id: 'p0',
+            index: 0,
+            type: 'reasoning',
+            summary: '**Planning** first. **Checking sources** then more',
+          },
+        ]}
+      />
+    )
+    const row = screen.getByTestId('reasoning-row')
+    expect(row).toHaveTextContent('Thinking… Checking sources')
+    expect(row).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('is not expandable when the summary is empty', () => {
+    render(
+      <AssistantParts
+        parts={[{ id: 'p0', index: 0, type: 'reasoning', summary: '', durationMs: 1500 }]}
+      />
+    )
+    expect(screen.getByTestId('reasoning-row')).toHaveTextContent('Thought for 2s')
+    expect(screen.queryByRole('button', { name: /Thought for/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('AssistantParts sources', () => {
+  const sources = {
+    id: 'p1',
+    index: 1,
+    type: 'sources' as const,
+    queries: ['tokyo rent'],
+    sources: [
+      { title: 'Rent report 2026', url: 'https://example.com/a', domain: 'example.com' },
+      { title: 'news.example', url: 'https://news.example/b' },
+    ],
+  }
+
+  it('shows source chips with title and domain that open in a new tab', () => {
+    render(<AssistantParts parts={[sources]} />)
+    const links = screen.getAllByRole('link')
+    expect(links).toHaveLength(2)
+    expect(links[0]).toHaveAttribute('href', 'https://example.com/a')
+    expect(links[0]).toHaveAttribute('target', '_blank')
+    expect(links[0]).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(links[0]).toHaveTextContent('Rent report 2026')
+    expect(links[0]).toHaveTextContent('example.com')
+    expect(links[1]).toHaveTextContent('news.example')
+    expect(
+      screen.queryByRole('region', { name: 'Google Search Suggestions' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('renders the Search Suggestions inline in a shadow root, without an iframe or scripts', () => {
+    render(
+      <AssistantParts
+        parts={[
+          {
+            ...sources,
+            attribution: {
+              provider: 'google',
+              html:
+                '<style>.chip{color:red}</style><a class="chip" href="https://www.google.com/search?q=rent">Rent</a>' +
+                '<script>alert(1)</script>',
+            },
+          },
+        ]}
+      />
+    )
+    const widget = screen.getByRole('region', { name: 'Google Search Suggestions' })
+    expect(document.querySelector('iframe')).toBeNull()
+    expect(widget.childNodes).toHaveLength(0)
+    const root = widget.shadowRoot
+    expect(root?.querySelector('style')?.textContent).toBe('.chip{color:red}')
+    expect(root?.querySelector('script')).toBeNull()
+    const chip = root?.querySelector('a')
+    expect(chip?.getAttribute('href')).toBe('https://www.google.com/search?q=rent')
+    expect(chip?.getAttribute('target')).toBe('_blank')
+    expect(chip?.getAttribute('rel')).toBe('noopener noreferrer')
+  })
+
+  it('spans the full width of the grounded answer', () => {
+    render(
+      <AssistantParts
+        parts={[{ ...sources, attribution: { provider: 'google', html: '<div>Rent</div>' } }]}
+      />
+    )
+    expect(screen.getByRole('region', { name: 'Google Search Suggestions' })).toHaveClass(
+      'block',
+      'w-full'
+    )
+  })
+})
