@@ -3,19 +3,17 @@ import { trace } from '@opentelemetry/api'
 import { initLangfuse, flushLangfuse, shutdownLangfuse, toUsageDetails } from './langfuse'
 
 describe('toUsageDetails', () => {
-  it('maps Gemini usage fields to Langfuse usage details', () => {
-    expect(
-      toUsageDetails({
-        promptTokenCount: 10,
-        candidatesTokenCount: 20,
-        thoughtsTokenCount: 5,
-        totalTokenCount: 35,
-      })
-    ).toEqual({ input: 10, output: 20, reasoning: 5, total: 35 })
+  it('maps neutral usage to Langfuse usage details', () => {
+    expect(toUsageDetails({ input: 10, output: 20, reasoning: 5, total: 35 })).toEqual({
+      input: 10,
+      output: 20,
+      reasoning: 5,
+      total: 35,
+    })
   })
 
   it('omits absent fields', () => {
-    expect(toUsageDetails({ promptTokenCount: 3, totalTokenCount: 3 })).toEqual({
+    expect(toUsageDetails({ input: 3, total: 3 })).toEqual({
       input: 3,
       total: 3,
     })

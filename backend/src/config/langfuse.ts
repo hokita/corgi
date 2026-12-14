@@ -1,3 +1,4 @@
+import type { Usage } from '../core/model'
 import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node'
 import { LangfuseSpanProcessor } from '@langfuse/otel'
 
@@ -19,20 +20,13 @@ export async function shutdownLangfuse(): Promise<void> {
   await provider?.shutdown()
 }
 
-export interface GeminiUsageMetadata {
-  promptTokenCount?: number
-  candidatesTokenCount?: number
-  thoughtsTokenCount?: number
-  totalTokenCount?: number
-}
-
-export function toUsageDetails(usage?: GeminiUsageMetadata): Record<string, number> | undefined {
+export function toUsageDetails(usage?: Usage): Record<string, number> | undefined {
   if (!usage) return undefined
   const details: Record<string, number> = {}
-  if (usage.promptTokenCount !== undefined) details.input = usage.promptTokenCount
-  if (usage.candidatesTokenCount !== undefined) details.output = usage.candidatesTokenCount
-  if (usage.thoughtsTokenCount !== undefined) details.reasoning = usage.thoughtsTokenCount
-  if (usage.totalTokenCount !== undefined) details.total = usage.totalTokenCount
+  if (usage.input !== undefined) details.input = usage.input
+  if (usage.output !== undefined) details.output = usage.output
+  if (usage.reasoning !== undefined) details.reasoning = usage.reasoning
+  if (usage.total !== undefined) details.total = usage.total
   return Object.keys(details).length > 0 ? details : undefined
 }
 

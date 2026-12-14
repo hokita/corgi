@@ -1,19 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { Router } from 'express'
 
-const { mockGeminiProvider, mockGeminiTitleGenerator, mockCreateConversationsRouter } = vi.hoisted(
-  () => ({
-    mockGeminiProvider: vi.fn(),
-    mockGeminiTitleGenerator: vi.fn(),
+const { mockGeminiAdapter, mockAgentLoop, mockModelTitleGenerator, mockCreateConversationsRouter } =
+  vi.hoisted(() => ({
+    mockGeminiAdapter: vi.fn(),
+    mockAgentLoop: vi.fn(),
+    mockModelTitleGenerator: vi.fn(),
     mockCreateConversationsRouter: vi.fn(() => Router()),
-  })
-)
+  }))
 
-vi.mock('./providers/GeminiProvider', () => ({
-  GeminiProvider: mockGeminiProvider,
+vi.mock('./providers/gemini/GeminiAdapter', () => ({
+  GeminiAdapter: mockGeminiAdapter,
 }))
-vi.mock('./providers/GeminiTitleGenerator', () => ({
-  GeminiTitleGenerator: mockGeminiTitleGenerator,
+vi.mock('./core/AgentLoop', () => ({
+  AgentLoop: mockAgentLoop,
+}))
+vi.mock('./core/ModelTitleGenerator', () => ({
+  ModelTitleGenerator: mockModelTitleGenerator,
 }))
 vi.mock('./routes/conversations', () => ({
   createConversationsRouter: mockCreateConversationsRouter,
@@ -30,10 +33,13 @@ describe('createApp', () => {
     process.env.GEMINI_API_KEY = 'fake-key'
   })
 
-  it('defaults to real Gemini providers when no overrides are given', () => {
+  it('defaults to an AgentLoop and title generator over one Gemini adapter', () => {
     createApp()
-    expect(mockGeminiProvider).toHaveBeenCalledOnce()
-    expect(mockGeminiTitleGenerator).toHaveBeenCalledOnce()
+    expect(mockGeminiAdapter).toHaveBeenCalledOnce()
+    expect(mockGeminiAdapter).toHaveBeenCalledWith('fake-key')
+    const adapter = mockGeminiAdapter.mock.instances[0]
+    expect(mockAgentLoop).toHaveBeenCalledWith(adapter, { webSearch: true })
+    expect(mockModelTitleGenerator).toHaveBeenCalledWith(adapter)
     expect(mockCreateConversationsRouter).toHaveBeenCalledOnce()
   })
 
@@ -41,8 +47,9 @@ describe('createApp', () => {
     const stubAI = { chatStream: vi.fn() }
     const stubTitleGen = { generateTitle: vi.fn() }
     createApp({ ai: stubAI as never, titleGen: stubTitleGen as never })
-    expect(mockGeminiProvider).not.toHaveBeenCalled()
-    expect(mockGeminiTitleGenerator).not.toHaveBeenCalled()
+    expect(mockGeminiAdapter).not.toHaveBeenCalled()
+    expect(mockAgentLoop).not.toHaveBeenCalled()
+    expect(mockModelTitleGenerator).not.toHaveBeenCalled()
     expect(mockCreateConversationsRouter).toHaveBeenCalledWith(stubAI, stubTitleGen)
   })
 })
