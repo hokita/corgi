@@ -8,7 +8,7 @@ import type { GeminiUsageMetadata } from '../config/langfuse'
 import { CHAT_SYSTEM_PROMPT } from '../prompts/chat'
 import { SUGGESTION_SYSTEM_PROMPT, buildSuggestionPrompt } from '../prompts/suggestions'
 import { chatToolSpecs } from '../tools/registry'
-import { RepetitionGuard } from './repetitionGuard'
+import { RepetitionGuard } from '../core/repetitionGuard'
 
 export interface GeminiProviderOptions {
   googleSearch?: boolean
