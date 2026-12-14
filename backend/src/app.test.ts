@@ -77,6 +77,36 @@ describe('createApp', () => {
     delete process.env.GENUI_ACTIVITY
   })
 
+  it('keeps the two-pass loop unless AGENT_MAX_STEPS is a positive integer', () => {
+    for (const value of [undefined, '', 'abc', '0', '-2', '2.5']) {
+      vi.clearAllMocks()
+      if (value === undefined) delete process.env.AGENT_MAX_STEPS
+      else process.env.AGENT_MAX_STEPS = value
+      createApp()
+      expect(mockAgentLoop.mock.calls[0][1]).toEqual({ webSearch: true })
+    }
+    delete process.env.AGENT_MAX_STEPS
+  })
+
+  it('enables the multi-step loop with the 90 s deadline when AGENT_MAX_STEPS is set', () => {
+    process.env.AGENT_MAX_STEPS = '5'
+    createApp()
+    expect(mockAgentLoop.mock.calls[0][1]).toEqual({
+      webSearch: true,
+      maxSteps: 5,
+      turnDeadlineMs: 90_000,
+    })
+    process.env.AGENT_TURN_DEADLINE_MS = '60000'
+    createApp()
+    expect(mockAgentLoop.mock.calls[1][1]).toEqual({
+      webSearch: true,
+      maxSteps: 5,
+      turnDeadlineMs: 60_000,
+    })
+    delete process.env.AGENT_MAX_STEPS
+    delete process.env.AGENT_TURN_DEADLINE_MS
+  })
+
   it('uses provided overrides instead of constructing Gemini providers', () => {
     const stubAI = { chatStream: vi.fn() }
     const stubTitleGen = { generateTitle: vi.fn() }

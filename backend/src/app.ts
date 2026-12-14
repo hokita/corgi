@@ -3,6 +3,8 @@ import cors from 'cors'
 import { authMiddleware } from './middleware/auth'
 import { GeminiAdapter } from './providers/gemini/GeminiAdapter'
 import { AgentLoop } from './core/AgentLoop'
+import { DEFAULT_TURN_DEADLINE_MS } from './core/limits'
+import type { AgentLoopOptions } from './core/AgentLoop'
 import { ModelTitleGenerator } from './core/ModelTitleGenerator'
 import type { AIProvider, TitleGenerator } from './providers/AIProvider'
 import { createConversationsRouter } from './routes/conversations'
@@ -12,6 +14,21 @@ interface CreateAppOptions {
   titleGen?: TitleGenerator
 }
 
+function positiveInteger(value: string | undefined): number | undefined {
+  if (!value || !/^[1-9]\d*$/.test(value)) return undefined
+  return Number(value)
+}
+
+export function agentLoopOptions(webSearch: boolean): AgentLoopOptions {
+  const maxSteps = positiveInteger(process.env.AGENT_MAX_STEPS)
+  if (maxSteps === undefined) return { webSearch }
+  return {
+    webSearch,
+    maxSteps,
+    turnDeadlineMs: positiveInteger(process.env.AGENT_TURN_DEADLINE_MS) ?? DEFAULT_TURN_DEADLINE_MS,
+  }
+}
+
 export function createApp(options: CreateAppOptions = {}) {
   const app = express()
   app.use(cors({ origin: process.env.FRONTEND_URL }))
@@ -19,7 +36,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.get('/health', (_req, res) => res.json({ ok: true }))
   let adapter: GeminiAdapter | undefined
   const model = () => (adapter ??= new GeminiAdapter(process.env.GEMINI_API_KEY!))
-  const ai = options.ai ?? new AgentLoop(model(), { webSearch: true })
+  const ai = options.ai ?? new AgentLoop(model(), agentLoopOptions(true))
   const titleGen = options.titleGen ?? new ModelTitleGenerator(model())
   app.use(
     '/api/conversations',

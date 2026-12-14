@@ -7,8 +7,9 @@ import { chatToolSpecs } from '../tools/registry'
 import { ModelBlockedError } from './model'
 import type { CompletedStep, ModelAdapter, StepRequest, ToolCall, ToolResult } from './model'
 import { RepetitionGuard } from './repetitionGuard'
+import { DEFAULT_TOOL_TIMEOUT_MS, DEFAULT_TURN_DEADLINE_MS } from './limits'
 import { ActivityTracker } from './activities'
-import { inlineNotice } from './notices'
+import { NOTICE_TEXT, deadlineNotice, inlineNotice, stepLimitNotice } from './notices'
 import type { NoticeKind } from './notices'
 import {
   SUGGESTION_MAX_OUTPUT_TOKENS,
@@ -21,16 +22,25 @@ const MAX_OUTPUT_TOKENS = 15000
 
 export interface AgentLoopOptions {
   webSearch: boolean
+  maxSteps?: number
+  turnDeadlineMs?: number
+  toolTimeoutMs?: number
 }
+
+const TOOL_TIMEOUT_RESULT = { error: 'Tool timed out' }
 
 interface TurnState {
   reply: string
   hasText: boolean
   stopped: boolean
+  deadlineHit: boolean
 }
+
+type ToolMode = 'inline' | 'collect' | 'ignore'
 
 interface StepOutcome {
   completed: CompletedStep
+  calls: ToolCall[]
   hadToolCalls: boolean
 }
 
@@ -69,7 +79,7 @@ export class AgentLoop implements AIProvider {
     executeFn: FunctionExecutor,
     abort: AbortController
   ): AsyncIterable<StreamItem> {
-    const state: TurnState = { reply: '', hasText: false, stopped: false }
+    const state: TurnState = { reply: '', hasText: false, stopped: false, deadlineHit: false }
     const baseRequest: StepRequest = {
       system: `The current date and time is ${currentJstDatetime()}. ` + CHAT_SYSTEM_PROMPT,
       history,
@@ -81,14 +91,10 @@ export class AgentLoop implements AIProvider {
       signal: abort.signal,
     }
 
-    const first = yield* this.runStep(baseRequest, executeFn, state, abort)
-    if (first?.hadToolCalls && !state.hasText && !state.stopped) {
-      yield* this.runStep(
-        { ...baseRequest, previousSteps: [first.completed] },
-        undefined,
-        state,
-        abort
-      )
+    if (this.options.maxSteps === undefined) {
+      yield* this.runTwoPass(baseRequest, executeFn, state, abort)
+    } else {
+      yield* this.runSteps(baseRequest, executeFn, state, abort, this.options.maxSteps)
     }
 
     if (state.stopped || abort.signal.aborted || !state.reply.trim()) return
@@ -101,19 +107,154 @@ export class AgentLoop implements AIProvider {
     if (suggestions.length > 0) yield { type: 'suggestions', items: suggestions }
   }
 
-  private async *runStep(
-    request: StepRequest,
-    executeFn: FunctionExecutor | undefined,
+  private async *runTwoPass(
+    baseRequest: StepRequest,
+    executeFn: FunctionExecutor,
     state: TurnState,
     abort: AbortController
+  ): AsyncGenerator<StreamItem> {
+    const tools = new ActivityTracker()
+    const first = yield* this.runStep(
+      baseRequest,
+      'inline',
+      executeFn,
+      state,
+      abort,
+      tools,
+      new ActivityTracker()
+    )
+    if (first?.hadToolCalls && !state.hasText && !state.stopped) {
+      yield* this.runStep(
+        { ...baseRequest, previousSteps: [first.completed] },
+        'ignore',
+        executeFn,
+        state,
+        abort,
+        tools,
+        new ActivityTracker()
+      )
+    }
+  }
+
+  private async *runSteps(
+    baseRequest: StepRequest,
+    executeFn: FunctionExecutor,
+    state: TurnState,
+    abort: AbortController,
+    maxSteps: number
+  ): AsyncGenerator<StreamItem> {
+    const deadlineMs = this.options.turnDeadlineMs ?? DEFAULT_TURN_DEADLINE_MS
+    const deadline = setTimeout(() => {
+      state.deadlineHit = true
+      abort.abort()
+    }, deadlineMs)
+    const previousSteps: CompletedStep[] = []
+    let tools = new ActivityTracker()
+    let builtins = new ActivityTracker()
+    try {
+      for (let step = 1; step <= maxSteps; step++) {
+        tools = new ActivityTracker()
+        builtins = new ActivityTracker()
+        let outcome: StepOutcome | undefined
+        try {
+          outcome = yield* this.runStep(
+            { ...baseRequest, previousSteps: [...previousSteps] },
+            'collect',
+            executeFn,
+            state,
+            abort,
+            tools,
+            builtins
+          )
+        } catch (err) {
+          if (!abort.signal.aborted) throw err
+        }
+        if (!outcome || state.stopped || abort.signal.aborted || outcome.calls.length === 0) break
+        if (step === maxSteps) {
+          for (const call of outcome.calls) {
+            const ended = tools.end(call.callId, 'error')
+            if (ended) yield ended
+          }
+          yield this.notice(state, 'step_limit', stepLimitNotice(maxSteps))
+          break
+        }
+        const results = await this.runTools(outcome.calls, executeFn, abort.signal)
+        if (!results) break
+        for (const r of results) {
+          const ended = tools.end(r.callId, 'error' in r.result ? 'error' : 'done')
+          if (ended) yield ended
+        }
+        previousSteps.push({ providerState: outcome.completed.providerState, results })
+      }
+    } finally {
+      clearTimeout(deadline)
+    }
+    if (abort.signal.aborted) {
+      yield* tools.endAll('error')
+      yield* builtins.endAll('error')
+    }
+    if (state.deadlineHit) yield this.notice(state, 'deadline', deadlineNotice(deadlineMs))
+  }
+
+  private notice(state: TurnState, kind: NoticeKind, text: string): StreamItem {
+    state.reply += inlineNotice(text)
+    return { type: 'notice', kind, text }
+  }
+
+  private async runTools(
+    calls: ToolCall[],
+    executeFn: FunctionExecutor,
+    signal: AbortSignal
+  ): Promise<ToolResult[] | undefined> {
+    const timeoutMs = this.options.toolTimeoutMs ?? DEFAULT_TOOL_TIMEOUT_MS
+    const all = Promise.all(calls.map((call) => this.runToolSafely(call, executeFn, timeoutMs)))
+    const aborted = new Promise<undefined>((resolve) => {
+      if (signal.aborted) resolve(undefined)
+      signal.addEventListener('abort', () => resolve(undefined), { once: true })
+    })
+    return Promise.race([all, aborted])
+  }
+
+  private async runToolSafely(
+    call: ToolCall,
+    executeFn: FunctionExecutor,
+    timeoutMs: number
+  ): Promise<ToolResult> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timedOut = new Promise<ToolResult>((resolve) => {
+      timer = setTimeout(
+        () => resolve({ callId: call.callId, name: call.name, result: TOOL_TIMEOUT_RESULT }),
+        timeoutMs
+      )
+    })
+    const run = this.executeTool(call, executeFn).catch(
+      (err): ToolResult => ({
+        callId: call.callId,
+        name: call.name,
+        result: { error: errorMessage(err) },
+      })
+    )
+    try {
+      return await Promise.race([run, timedOut])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  private async *runStep(
+    request: StepRequest,
+    mode: ToolMode,
+    executeFn: FunctionExecutor,
+    state: TurnState,
+    abort: AbortController,
+    tools: ActivityTracker,
+    builtins: ActivityTracker
   ): AsyncGenerator<StreamItem, StepOutcome | undefined> {
     const guard = new RepetitionGuard()
     const results: ToolResult[] = []
-    const activities = new ActivityTracker()
-    const notice = (kind: NoticeKind): StreamItem => {
-      state.reply += inlineNotice(kind)
-      return { type: 'notice', kind }
-    }
+    const calls: ToolCall[] = []
+    const notice = (kind: 'truncated' | 'repetition'): StreamItem =>
+      this.notice(state, kind, NOTICE_TEXT[kind])
     for await (const event of this.adapter.streamStep(request)) {
       if (abort.signal.aborted) return undefined
       if (event.type === 'text.delta') {
@@ -129,21 +270,25 @@ export class AgentLoop implements AIProvider {
         state.reply += event.text
         yield event.text
       } else if (event.type === 'tool_call') {
-        if (!executeFn) continue
-        const started = activities.start(event.call.callId, event.call.name)
+        if (mode === 'ignore') continue
+        const started = tools.start(event.call.callId, event.call.name)
         if (started) yield started
+        if (mode === 'collect') {
+          calls.push(event.call)
+          continue
+        }
         const result = await this.executeTool(event.call, executeFn)
         results.push(result)
-        const ended = activities.end(event.call.callId, 'error' in result.result ? 'error' : 'done')
+        const ended = tools.end(event.call.callId, 'error' in result.result ? 'error' : 'done')
         if (ended) yield ended
       } else if (event.type === 'builtin_tool') {
         const item =
           event.phase === 'start'
-            ? activities.start(event.callId, event.tool)
-            : activities.end(event.callId, 'done')
+            ? builtins.start(event.callId, event.tool)
+            : builtins.end(event.callId, 'done')
         if (item) yield item
       } else {
-        yield* activities.endAll()
+        yield* builtins.endAll()
         if (event.reason === 'content_filter') {
           throw new ModelBlockedError(event.raw?.stopReason ?? 'content_filter')
         }
@@ -153,7 +298,8 @@ export class AgentLoop implements AIProvider {
         }
         return {
           completed: { providerState: event.providerState, results },
-          hadToolCalls: results.length > 0,
+          calls,
+          hadToolCalls: results.length > 0 || calls.length > 0,
         }
       }
     }

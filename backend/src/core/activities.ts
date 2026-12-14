@@ -32,7 +32,7 @@ export class ActivityTracker {
     }
   }
 
-  endAll(): ActivityEnd[] {
-    return [...this.running.keys()].flatMap((id) => this.end(id, 'done') ?? [])
+  endAll(status: ActivityEnd['status'] = 'done'): ActivityEnd[] {
+    return [...this.running.keys()].flatMap((id) => this.end(id, status) ?? [])
   }
 }

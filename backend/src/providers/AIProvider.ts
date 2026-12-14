@@ -26,7 +26,7 @@ export interface ActivityEnd {
 export type StreamItem =
   | string
   | { type: 'suggestions'; items: string[] }
-  | { type: 'notice'; kind: NoticeKind }
+  | { type: 'notice'; kind: NoticeKind; text: string }
   | ActivityStart
   | ActivityEnd
 

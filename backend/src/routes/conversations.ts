@@ -15,7 +15,8 @@ import { requireUid } from '../middleware/auth'
 import { startActiveObservation, propagateAttributes } from '@langfuse/tracing'
 import { flushLangfuse, errorMessage, toTraceValue } from '../config/langfuse'
 import { PartAssembler } from '../core/parts'
-import type { PartEvent } from '../core/parts'
+import type { EndReason, PartEvent } from '../core/parts'
+import type { NoticeKind } from '../core/notices'
 import { inlineNotice } from '../core/notices'
 import type { StreamItem } from '../providers/AIProvider'
 
@@ -108,14 +109,20 @@ function clientDisconnectSignal(res: Response): AbortSignal {
 
 function inlineText(item: StreamItem): string | undefined {
   if (typeof item === 'string') return item
-  if (item.type === 'notice') return inlineNotice(item.kind)
+  if (item.type === 'notice') return inlineNotice(item.text)
   return undefined
+}
+
+const NOTICE_END_REASON: Partial<Record<NoticeKind, EndReason>> = {
+  truncated: 'max_tokens',
+  step_limit: 'step_limit',
+  deadline: 'deadline',
 }
 
 function partEvents(parts: PartAssembler, item: StreamItem, activity: boolean): PartEvent[] {
   if (activity && typeof item !== 'string') {
     if (item.type === 'activity') return parts.activity(item)
-    if (item.type === 'notice') return parts.notice(item.kind)
+    if (item.type === 'notice') return parts.notice(item.kind, item.text)
   }
   const text = inlineText(item)
   return text ? parts.text(text) : []
@@ -160,8 +167,12 @@ async function streamV2(
   sse.send({ type: 'message.start', messageId })
   const parts = new PartAssembler()
   let suggestions: string[] | undefined
+  let endReason: EndReason | undefined
   try {
     for await (const item of ai.chatStream(turn.history, turn.message, turn.executeFn, signal)) {
+      if (typeof item !== 'string' && item.type === 'notice') {
+        endReason = NOTICE_END_REASON[item.kind] ?? endReason
+      }
       if (typeof item !== 'string' && item.type === 'suggestions') {
         for (const event of parts.close()) sse.send(event)
         suggestions = item.items
@@ -179,7 +190,8 @@ async function streamV2(
     })
     throw err
   }
-  for (const event of parts.close(signal.aborted ? 'error' : 'done')) sse.send(event)
+  const unfinished = signal.aborted || endReason === 'deadline' ? 'error' : 'done'
+  for (const event of parts.close(unfinished)) sse.send(event)
   const status = signal.aborted ? 'interrupted' : 'complete'
   await db.addAssistantMessage(turn.conversationId, messageId, {
     content: parts.content,
@@ -188,7 +200,8 @@ async function streamV2(
     ...(suggestions && { suggestions }),
   })
   await db.updateConversationLastMessage(turn.conversationId, parts.content)
-  sse.send({ type: 'message.end', status, ...(signal.aborted && { reason: 'cancelled' }) })
+  const reason: EndReason | undefined = signal.aborted ? 'cancelled' : endReason
+  sse.send({ type: 'message.end', status, ...(reason && { reason }) })
   return { content: parts.content }
 }
 

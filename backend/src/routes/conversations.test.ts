@@ -904,7 +904,11 @@ describe('notice and activity items without GENUI_ACTIVITY', () => {
   }
 
   it('sends a notice as inline text in v1 and stores it in the content', async () => {
-    replyStream(activityStart, 'Text', { type: 'notice', kind: 'truncated' })
+    replyStream(activityStart, 'Text', {
+      type: 'notice',
+      kind: 'truncated',
+      text: '⚠️ Response truncated — output token limit reached.',
+    })
     const res = await request(app).post('/api/conversations').send({ message: 'Hi' }).buffer(true)
     const events = parseSSE(res.text).filter((e) => e.type !== 'progress')
     expect(events).toEqual([
@@ -922,7 +926,11 @@ describe('notice and activity items without GENUI_ACTIVITY', () => {
   })
 
   it('keeps a notice inside the text part in v2 and ignores activity items', async () => {
-    replyStream(activityStart, 'Text', { type: 'notice', kind: 'truncated' })
+    replyStream(activityStart, 'Text', {
+      type: 'notice',
+      kind: 'truncated',
+      text: '⚠️ Response truncated — output token limit reached.',
+    })
     const res = await request(appV2)
       .post('/api/conversations')
       .send({ message: 'Hi', protocol: 2 })
@@ -980,7 +988,11 @@ describe('activity and notice parts (GENUI_ACTIVITY)', () => {
   }
 
   it('streams activity, text and notice parts in order', async () => {
-    replyStream(start, end, 'Answer', { type: 'notice', kind: 'truncated' })
+    replyStream(start, end, 'Answer', {
+      type: 'notice',
+      kind: 'truncated',
+      text: '⚠️ Response truncated — output token limit reached.',
+    })
     const res = await request(appActivity)
       .post('/api/conversations')
       .send({ message: 'Hi', protocol: 2 })
@@ -1007,7 +1019,11 @@ describe('activity and notice parts (GENUI_ACTIVITY)', () => {
   })
 
   it('stores the activity and notice parts with text-only content', async () => {
-    replyStream(start, end, 'Answer', { type: 'notice', kind: 'truncated' })
+    replyStream(start, end, 'Answer', {
+      type: 'notice',
+      kind: 'truncated',
+      text: '⚠️ Response truncated — output token limit reached.',
+    })
     await request(appActivity)
       .post('/api/conversations')
       .send({ message: 'Hi', protocol: 2 })
@@ -1052,7 +1068,11 @@ describe('activity and notice parts (GENUI_ACTIVITY)', () => {
   })
 
   it('uses v1 output when the activity flag is on but the client asks for v1', async () => {
-    replyStream(start, end, 'Answer', { type: 'notice', kind: 'truncated' })
+    replyStream(start, end, 'Answer', {
+      type: 'notice',
+      kind: 'truncated',
+      text: '⚠️ Response truncated — output token limit reached.',
+    })
     const res = await request(appActivity)
       .post('/api/conversations')
       .send({ message: 'Hi' })
@@ -1133,6 +1153,87 @@ describe('activities of an unfinished turn', () => {
         parts: [
           expect.objectContaining({ type: 'activity', status: 'error' }),
           expect.objectContaining({ type: 'text', text: 'Partial' }),
+        ],
+      })
+    )
+  })
+})
+
+describe('message.end reason from notices', () => {
+  it.each([
+    ['truncated', '⚠️ Response truncated — output token limit reached.', 'max_tokens'],
+    ['step_limit', '⚠️ Stopped after 5 tool steps.', 'step_limit'],
+    ['deadline', '⚠️ Stopped after 90 s.', 'deadline'],
+  ] as const)('ends a v2 stream with a %s notice with its reason', async (kind, text, reason) => {
+    replyStream('Text', { type: 'notice', kind, text })
+    const res = await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const events = parseSSE(res.text)
+    expect(events[events.length - 1]).toEqual({ type: 'message.end', status: 'complete', reason })
+  })
+
+  it('shows a step limit notice as inline text when activity parts are off', async () => {
+    replyStream('Text', {
+      type: 'notice',
+      kind: 'step_limit',
+      text: '⚠️ Stopped after 5 tool steps.',
+    })
+    const res = await request(app).post('/api/conversations').send({ message: 'Hi' }).buffer(true)
+    expect(parseSSE(res.text)).toContainEqual({
+      type: 'chunk',
+      text: '\n\n*⚠️ Stopped after 5 tool steps.*',
+    })
+  })
+
+  it('sends a step limit notice part when activity parts are on', async () => {
+    replyStream('Text', {
+      type: 'notice',
+      kind: 'step_limit',
+      text: '⚠️ Stopped after 5 tool steps.',
+    })
+    const res = await request(appActivity)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(parseSSE(res.text)).toContainEqual({
+      type: 'part.end',
+      index: 1,
+      part: {
+        id: 'p1',
+        index: 1,
+        type: 'notice',
+        kind: 'step_limit',
+        text: '⚠️ Stopped after 5 tool steps.',
+      },
+    })
+  })
+})
+
+describe('activities left running when a turn hits the deadline', () => {
+  it('stores them as error', async () => {
+    replyStream(
+      {
+        type: 'activity',
+        phase: 'start',
+        id: 's1',
+        tool: 'web_search',
+        label: 'Searching the web',
+      },
+      { type: 'notice', kind: 'deadline', text: '⚠️ Stopped after 90 s.' }
+    )
+    await request(appActivity)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.objectContaining({
+        parts: [
+          expect.objectContaining({ type: 'activity', status: 'error' }),
+          expect.objectContaining({ type: 'notice', kind: 'deadline' }),
         ],
       })
     )
