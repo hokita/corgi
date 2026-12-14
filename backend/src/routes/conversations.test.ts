@@ -104,6 +104,14 @@ appActivity.use(
   createConversationsRouter(mockAI, mockTitleGen, { protocolV2: true, activity: true })
 )
 
+const appUi = express()
+appUi.use(express.json())
+appUi.use(
+  '/api/conversations',
+  mockAuth,
+  createConversationsRouter(mockAI, mockTitleGen, { protocolV2: true, ui: true })
+)
+
 const appReasoningSources = express()
 appReasoningSources.use(express.json())
 appReasoningSources.use(
@@ -1369,6 +1377,124 @@ describe('reasoning and sources parts (GENUI_REASONING, GENUI_SOURCES)', () => {
       .buffer(true)
     expect(parseSSE(res.text).filter((e) => e.type === 'chunk')).toEqual([
       { type: 'chunk', text: 'Answer' },
+    ])
+  })
+})
+
+describe('ui parts (GENUI_UI_COMPONENTS)', () => {
+  const props = {
+    title: 'Rent',
+    columns: [
+      { label: 'City', align: null, format: null },
+      { label: 'Yen', align: null, format: 'currency' as const },
+    ],
+    rows: [['Tokyo', 152000]],
+    caption: null,
+  }
+  const uiItem: StreamItem = {
+    type: 'ui',
+    component: 'table',
+    version: 1,
+    props,
+    fallbackText: '| City | Yen |',
+  }
+
+  it('streams and stores a ui part, keeping its fallback in content', async () => {
+    replyStream('Here:', uiItem, 'Done.')
+    const res = await request(appUi)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const uiStart = parseSSE(res.text).find(
+      (e) => e.type === 'part.start' && (e.part as { type: string }).type === 'ui'
+    )
+    expect(uiStart).toEqual({
+      type: 'part.start',
+      index: 1,
+      part: {
+        id: 'p1',
+        index: 1,
+        type: 'ui',
+        component: 'table',
+        version: 1,
+        props,
+        fallbackText: '| City | Yen |',
+      },
+    })
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.objectContaining({
+        content: 'Here:\n\n| City | Yen |\n\nDone.',
+        parts: [
+          expect.objectContaining({ type: 'text', text: 'Here:' }),
+          expect.objectContaining({ type: 'ui', component: 'table', props }),
+          expect.objectContaining({ type: 'text', text: 'Done.' }),
+        ],
+      })
+    )
+  })
+
+  it('sends the fallback as text to a v2 client when ui parts are off', async () => {
+    replyStream('Here:', uiItem)
+    const res = await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const partTypes = parseSSE(res.text)
+      .filter((e) => e.type === 'part.start')
+      .map((e) => (e.part as { type: string }).type)
+    expect(partTypes).toEqual(['text'])
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.objectContaining({ content: 'Here:\n\n| City | Yen |\n\n' })
+    )
+  })
+
+  it('sends the fallback as a chunk to a v1 client', async () => {
+    replyStream('Here:', uiItem)
+    const res = await request(appUi).post('/api/conversations').send({ message: 'Hi' }).buffer(true)
+    expect(parseSSE(res.text).filter((e) => e.type === 'chunk')).toEqual([
+      { type: 'chunk', text: 'Here:' },
+      { type: 'chunk', text: '\n\n| City | Yen |\n\n' },
+    ])
+  })
+
+  it('replays earlier ui parts to the model as a stand-in plus the fallback table', async () => {
+    const at = new Date(Date.now() - 5 * 60_000).toISOString()
+    vi.mocked(firestoreService.getMessages).mockResolvedValue([
+      { role: 'user', content: 'Rents?', createdAt: at },
+      {
+        role: 'assistant',
+        content: 'Here:\n\n| City | Yen |\n\n',
+        createdAt: at,
+        status: 'complete',
+        parts: [
+          { id: 'p0', index: 0, type: 'text', text: 'Here:' },
+          {
+            id: 'p1',
+            index: 1,
+            type: 'ui',
+            component: 'table',
+            version: 1,
+            props,
+            fallbackText: '| City | Yen |',
+          },
+        ],
+      },
+    ])
+    replyStream('Answer')
+    await request(appUi)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'And Osaka?', protocol: 2 })
+      .buffer(true)
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][0]).toEqual([
+      { role: 'user', content: 'Rents?' },
+      {
+        role: 'assistant',
+        content: 'Here:\n\n[table "Rent": columns City, Yen; 1 rows]\n| City | Yen |\n\n',
+      },
     ])
   })
 })

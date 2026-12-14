@@ -1,4 +1,5 @@
-import type { ActivityEnd, ActivityStart } from '../providers/AIProvider'
+import type { ActivityEnd, ActivityStart, UiItem } from '../providers/AIProvider'
+import { validateTable } from '../ui/catalog'
 import type { Attribution, Citation } from './model'
 import type { NoticeKind } from './notices'
 
@@ -50,7 +51,36 @@ export interface SourcesPart {
   attribution?: Attribution
 }
 
-export type Part = TextPart | ActivityPart | NoticePart | ReasoningPart | SourcesPart
+export interface UiPart {
+  id: string
+  index: number
+  type: 'ui'
+  component: string
+  version: number
+  props: unknown
+  fallbackText: string
+}
+
+export type Part = TextPart | ActivityPart | NoticePart | ReasoningPart | SourcesPart | UiPart
+
+function uiStandIn(part: UiPart): string {
+  const table = part.component === 'table' ? validateTable(part.props) : undefined
+  if (!table?.ok) return uiFallbackText(part.fallbackText)
+  const { title, columns, rows } = table.props
+  const name = title ? `table "${title}"` : 'table'
+  const labels = columns.map((column) => column.label).join(', ')
+  return `\n\n[${name}: columns ${labels}; ${rows.length} rows]\n${part.fallbackText}\n\n`
+}
+
+export function historyText(parts: Part[]): string {
+  return parts
+    .map((part) => {
+      if (part.type === 'text') return part.text
+      if (part.type === 'ui') return uiStandIn(part)
+      return ''
+    })
+    .join('')
+}
 
 export interface SourcesInput {
   queries?: string[]
@@ -160,6 +190,22 @@ export class PartAssembler {
     return [{ type: 'part.end', index: part.index, part: { ...part } }]
   }
 
+  ui(item: UiItem): PartEvent[] {
+    const events = this.closeOpen()
+    const part: UiPart = {
+      ...this.slot(),
+      type: 'ui',
+      component: item.component,
+      version: item.version,
+      props: item.props,
+      fallbackText: item.fallbackText,
+    }
+    this.assembled.push(part)
+    events.push({ type: 'part.start', index: part.index, part: { ...part } })
+    events.push({ type: 'part.end', index: part.index, part: { ...part } })
+    return events
+  }
+
   notice(kind: NoticeKind, text: string): PartEvent[] {
     const events = this.closeOpen()
     const part: NoticePart = { ...this.slot(), type: 'notice', kind, text }
@@ -198,7 +244,13 @@ export class PartAssembler {
   }
 
   get content(): string {
-    return this.assembled.map((p) => (p.type === 'text' ? p.text : '')).join('')
+    return this.assembled
+      .map((p) => {
+        if (p.type === 'text') return p.text
+        if (p.type === 'ui') return uiFallbackText(p.fallbackText)
+        return ''
+      })
+      .join('')
   }
 
   private closeOpen(): PartEvent[] {

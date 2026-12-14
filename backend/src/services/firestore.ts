@@ -81,6 +81,16 @@ function isPart(value: unknown): value is Part {
         (!('queries' in value) ||
           (Array.isArray(value.queries) && value.queries.every((q) => typeof q === 'string')))
       )
+    case 'ui':
+      return (
+        'component' in value &&
+        typeof value.component === 'string' &&
+        'version' in value &&
+        typeof value.version === 'number' &&
+        'props' in value &&
+        'fallbackText' in value &&
+        typeof value.fallbackText === 'string'
+      )
     case 'notice':
       return (
         'kind' in value &&

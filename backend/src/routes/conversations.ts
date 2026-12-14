@@ -14,7 +14,7 @@ import { createFunctionExecutor } from '../tools/registry'
 import { requireUid } from '../middleware/auth'
 import { startActiveObservation, propagateAttributes } from '@langfuse/tracing'
 import { flushLangfuse, errorMessage, toTraceValue } from '../config/langfuse'
-import { PartAssembler } from '../core/parts'
+import { PartAssembler, historyText, uiFallbackText } from '../core/parts'
 import type { EndReason, PartEvent } from '../core/parts'
 import type { NoticeKind } from '../core/notices'
 import { inlineNotice } from '../core/notices'
@@ -30,6 +30,7 @@ export interface ConversationsRouterOptions {
   activity?: boolean
   reasoning?: boolean
   sources?: boolean
+  ui?: boolean
   pendingReply?: PendingReplyWait
 }
 
@@ -75,6 +76,7 @@ interface PartFeatures {
   activity: boolean
   reasoning: boolean
   sources: boolean
+  ui: boolean
 }
 
 interface SSEStream {
@@ -93,6 +95,7 @@ function openSSE(res: Response, v2: boolean, features: PartFeatures): SSEStream 
       activity: v2 && features.activity,
       reasoning: v2 && features.reasoning,
       sources: v2 && features.sources,
+      ui: v2 && features.ui,
     },
     send(event) {
       if (res.writableEnded || res.destroyed) return
@@ -124,6 +127,7 @@ function clientDisconnectSignal(res: Response): AbortSignal {
 function inlineText(item: StreamItem): string | undefined {
   if (typeof item === 'string') return item
   if (item.type === 'notice') return inlineNotice(item.text)
+  if (item.type === 'ui') return uiFallbackText(item.fallbackText)
   return undefined
 }
 
@@ -137,6 +141,7 @@ function partEvents(parts: PartAssembler, item: StreamItem, features: PartFeatur
   if (typeof item !== 'string') {
     if (item.type === 'reasoning') return features.reasoning ? parts.reasoning(item.text) : []
     if (item.type === 'sources') return features.sources ? parts.sources(item) : []
+    if (item.type === 'ui' && features.ui) return parts.ui(item)
   }
   if (features.activity && typeof item !== 'string') {
     if (item.type === 'activity') return parts.activity(item)
@@ -315,6 +320,7 @@ export function createConversationsRouter(
     activity: options.activity ?? false,
     reasoning: options.reasoning ?? false,
     sources: options.sources ?? false,
+    ui: options.ui ?? false,
   }
 
   router.post<Record<string, never>, unknown, CreateConversationRequest>('/', async (req, res) => {
@@ -366,7 +372,10 @@ export function createConversationsRouter(
       const history = await settledHistory(id, pendingReply)
       const aiHistory = history
         .filter((m) => m.role === 'user' || m.content.trim() !== '')
-        .map(({ role, content }) => ({ role, content }))
+        .map(({ role, content, parts }) => ({
+          role,
+          content: parts?.some((p) => p.type === 'ui') ? historyText(parts) : content,
+        }))
       const replyId = await addUserTurn(id, message, sse.v2)
 
       beginSSE(res)
