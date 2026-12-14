@@ -158,6 +158,10 @@ export class AgentLoop implements AIProvider {
         }
         if (!outcome || state.stopped || abort.signal.aborted || outcome.calls.length === 0) break
         if (step === maxSteps) {
+          for (const call of outcome.calls) {
+            const ended = tools.end(call.callId, 'error')
+            if (ended) yield ended
+          }
           yield this.notice(state, 'step_limit', stepLimitNotice(maxSteps))
           break
         }

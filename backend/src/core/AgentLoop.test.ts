@@ -716,3 +716,22 @@ describe('AgentLoop multi-step loop (maxSteps set)', () => {
     expect(items[items.length - 1]).toEqual({ type: 'suggestions', items: ['Next'] })
   })
 })
+
+describe('AgentLoop step limit activities', () => {
+  it('ends the activities of calls that were not run at the step limit as error', async () => {
+    const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ ok: true })
+    const adapter = new ScriptedAdapter([
+      [toolCall('get_english_mistakes', {}, 'c1'), stepEnd('tool_calls')],
+      [toolCall('get_english_mistakes', {}, 'c2'), stepEnd('tool_calls')],
+    ])
+    const items = await collect(
+      new AgentLoop(adapter, { webSearch: false, maxSteps: 2 }).chatStream([], 'Hi', executeFn)
+    )
+    expect(items).toContainEqual(
+      expect.objectContaining({ type: 'activity', phase: 'end', id: 'c2', status: 'error' })
+    )
+    expect(items).toContainEqual(
+      expect.objectContaining({ type: 'activity', phase: 'end', id: 'c1', status: 'done' })
+    )
+  })
+})
