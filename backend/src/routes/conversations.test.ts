@@ -859,3 +859,28 @@ describe('protocol v2 disconnect before the handler runs', () => {
     expect(seen?.aborted).toBe(true)
   })
 })
+
+describe('model history', () => {
+  it('leaves empty assistant messages out of the history sent to the model', async () => {
+    const at = new Date(Date.now() - 5 * 60_000).toISOString()
+    vi.mocked(firestoreService.getMessages).mockResolvedValue([
+      { role: 'user', content: 'First', createdAt: at },
+      { role: 'assistant', content: '', createdAt: at, status: 'interrupted', parts: [] },
+      { role: 'user', content: 'Second', createdAt: at },
+      { role: 'assistant', content: '  \n', createdAt: at, status: 'error', parts: [] },
+      { role: 'user', content: 'Third', createdAt: at },
+      { role: 'assistant', content: 'Real answer', createdAt: at },
+    ])
+    replyStream('Answer')
+    await request(appV2)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Fourth', protocol: 2 })
+      .buffer(true)
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][0]).toEqual([
+      { role: 'user', content: 'First' },
+      { role: 'user', content: 'Second' },
+      { role: 'user', content: 'Third' },
+      { role: 'assistant', content: 'Real answer' },
+    ])
+  })
+})

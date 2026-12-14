@@ -301,7 +301,9 @@ export function createConversationsRouter(
         return
       }
       const history = await settledHistory(id, pendingReply)
-      const aiHistory = history.map(({ role, content }) => ({ role, content }))
+      const aiHistory = history
+        .filter((m) => m.role === 'user' || m.content.trim() !== '')
+        .map(({ role, content }) => ({ role, content }))
       const replyId = await addUserTurn(id, message, sse.v2)
 
       beginSSE(res)

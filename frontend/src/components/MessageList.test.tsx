@@ -121,3 +121,21 @@ describe('MessageList', () => {
     expect(screen.getAllByText('Analyzing your message...')).toHaveLength(1)
   })
 })
+
+describe('MessageList empty stored replies', () => {
+  it('renders no bubble or copy button for an empty interrupted or failed reply', () => {
+    render(
+      <MessageList
+        messages={[
+          { role: 'user', content: 'First', createdAt: '' },
+          { role: 'assistant', content: '', createdAt: '', status: 'interrupted', parts: [] },
+          { role: 'user', content: 'Second', createdAt: '' },
+          { role: 'assistant', content: '', createdAt: '', status: 'error', parts: [] },
+        ]}
+      />
+    )
+    expect(screen.queryAllByTestId('message-balloon-assistant')).toHaveLength(0)
+    expect(screen.queryByTitle('Copy answer')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('message-balloon-user')).toHaveLength(2)
+  })
+})
