@@ -91,6 +91,7 @@ function makeExecutor(uid: string, conversationId: string, sse: SSEStream): Func
 
 function clientDisconnectSignal(res: Response): AbortSignal {
   const abort = new AbortController()
+  if (res.destroyed) abort.abort()
   res.on('close', () => {
     if (!res.writableEnded) abort.abort()
   })
@@ -126,12 +127,11 @@ async function streamV1(
 async function streamV2(
   sse: SSEStream,
   ai: AIProvider,
-  res: Response,
+  signal: AbortSignal,
   messageId: string,
   turn: { conversationId: string; history: Message[]; message: string; executeFn: FunctionExecutor }
 ): Promise<TurnResult> {
   sse.send({ type: 'message.start', messageId })
-  const signal = clientDisconnectSignal(res)
   const parts = new PartAssembler()
   let suggestions: string[] | undefined
   try {
@@ -172,7 +172,7 @@ function beginSSE(res: Response) {
 }
 
 async function streamAndPersist(opts: {
-  res: Response
+  disconnected: AbortSignal
   sse: SSEStream
   ai: AIProvider
   uid: string
@@ -181,7 +181,7 @@ async function streamAndPersist(opts: {
   message: string
   replyId: string | undefined
 }): Promise<void> {
-  const { res, sse, ai, uid, conversationId, history, message, replyId } = opts
+  const { disconnected, sse, ai, uid, conversationId, history, message, replyId } = opts
   sse.send({ type: 'progress', message: 'Analyzing your message...' })
 
   const executeFn = makeExecutor(uid, conversationId, sse)
@@ -193,7 +193,7 @@ async function streamAndPersist(opts: {
       span.update({ input: toTraceValue(message) })
       try {
         const { content } = replyId
-          ? await streamV2(sse, ai, res, replyId, turn)
+          ? await streamV2(sse, ai, disconnected, replyId, turn)
           : await streamV1(sse, ai, turn)
         span.setTraceIO({ output: toTraceValue(content) })
         span.update({ output: toTraceValue(content) })
@@ -255,6 +255,7 @@ export function createConversationsRouter(
   const pendingReply = options.pendingReply ?? DEFAULT_PENDING_REPLY_WAIT
 
   router.post<Record<string, never>, unknown, CreateConversationRequest>('/', async (req, res) => {
+    const disconnected = clientDisconnectSignal(res)
     const { message, protocol } = req.body
     if (!message?.trim()) {
       res.status(400).json({ error: 'message is required' } as ErrorResponse)
@@ -271,7 +272,7 @@ export function createConversationsRouter(
       sse.send({ type: 'meta', ...(sse.v2 && { v: 2 }), conversationId, title })
 
       await streamAndPersist({
-        res,
+        disconnected,
         sse,
         ai,
         uid,
@@ -284,6 +285,7 @@ export function createConversationsRouter(
   })
 
   router.post<{ id: string }, unknown, SendMessageRequest>('/:id/messages', async (req, res) => {
+    const disconnected = clientDisconnectSignal(res)
     const { message, protocol } = req.body
     const { id } = req.params
     if (!message?.trim()) {
@@ -305,7 +307,7 @@ export function createConversationsRouter(
       beginSSE(res)
 
       await streamAndPersist({
-        res,
+        disconnected,
         sse,
         ai,
         uid,

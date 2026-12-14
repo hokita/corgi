@@ -772,3 +772,90 @@ describe('protocol v2 turn ordering', () => {
     expect(parseSSE(res.text)).toContainEqual({ type: 'error', message: 'Internal server error' })
   })
 })
+
+describe('protocol v2 early disconnect', () => {
+  it('treats a client that disconnects during title generation as an interrupted turn', async () => {
+    let releaseTitle: (() => void) | undefined
+    vi.mocked(mockTitleGen.generateTitle).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseTitle = () => resolve('Title')
+        })
+    )
+    let seen: AbortSignal | undefined
+    vi.mocked(mockAI.chatStream).mockImplementation((_h, _m, _e, signal) => {
+      seen = signal
+      return (async function* () {
+        if (!signal?.aborted) yield 'Full reply'
+      })()
+    })
+    const server = appV2.listen(0)
+    const address = server.address()
+    const port = typeof address === 'object' && address ? address.port : 0
+    const client = new AbortController()
+    const pending = fetch(`http://127.0.0.1:${port}/api/conversations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Hi', protocol: 2 }),
+      signal: client.signal,
+    }).catch(() => undefined)
+    await vi.waitFor(() => expect(mockTitleGen.generateTitle).toHaveBeenCalled())
+    client.abort()
+    await pending
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    releaseTitle?.()
+    await vi.waitFor(() => expect(firestoreService.addAssistantMessage).toHaveBeenCalledTimes(1))
+    server.close()
+    expect(seen?.aborted).toBe(true)
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith('conv123', 'm1', {
+      content: '',
+      parts: [],
+      status: 'interrupted',
+    })
+  })
+})
+
+describe('protocol v2 disconnect before the handler runs', () => {
+  it('treats a client that disconnects during authentication as an interrupted turn', async () => {
+    let releaseAuth: (() => void) | undefined
+    const authGate = new Promise<void>((resolve) => {
+      releaseAuth = resolve
+    })
+    const slowAuthApp = express()
+    slowAuthApp.use(express.json())
+    slowAuthApp.use(
+      '/api/conversations',
+      async (req: Request, _res: Response, next: NextFunction) => {
+        await authGate
+        req.uid = 'u1'
+        next()
+      },
+      createConversationsRouter(mockAI, mockTitleGen, { protocolV2: true })
+    )
+    let seen: AbortSignal | undefined
+    vi.mocked(mockAI.chatStream).mockImplementation((_h, _m, _e, signal) => {
+      seen = signal
+      return (async function* () {
+        if (!signal?.aborted) yield 'Full reply'
+      })()
+    })
+    const server = slowAuthApp.listen(0)
+    const address = server.address()
+    const port = typeof address === 'object' && address ? address.port : 0
+    const client = new AbortController()
+    const pending = fetch(`http://127.0.0.1:${port}/api/conversations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Hi', protocol: 2 }),
+      signal: client.signal,
+    }).catch(() => undefined)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    client.abort()
+    await pending
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    releaseAuth?.()
+    await vi.waitFor(() => expect(firestoreService.addAssistantMessage).toHaveBeenCalledTimes(1))
+    server.close()
+    expect(seen?.aborted).toBe(true)
+  })
+})
