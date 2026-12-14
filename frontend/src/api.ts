@@ -1,5 +1,5 @@
 import { auth } from './firebase'
-import type { Conversation, Message } from './types'
+import type { Conversation, Message, MessageEnd, PartEvent } from './types'
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? ''
 
@@ -23,14 +23,81 @@ export interface StreamCallbacks {
   onChunk: (text: string) => void
   onSuggestions?: (items: string[]) => void
   onProgress?: (message: string) => void
+  onMessageStart?: (messageId: string) => void
+  onPart?: (event: PartEvent) => void
+  onMessageEnd?: (end: MessageEnd) => void
   onDone: () => void
   onError: (message: string) => void
 }
 
+type StreamEvent =
+  | { type: 'chunk'; text: string }
+  | { type: 'meta'; conversationId: string; title: string }
+  | { type: 'suggestions'; items: string[] }
+  | { type: 'progress'; message: string }
+  | { type: 'done' }
+  | { type: 'error'; message: string }
+  | { type: 'message.start'; messageId: string }
+  | PartEvent
+  | ({ type: 'message.end' } & MessageEnd)
+
 async function streamRequest(
   path: string,
   body: unknown,
-  callbacks: StreamCallbacks
+  callbacks: StreamCallbacks,
+  signal?: AbortSignal
+): Promise<void> {
+  try {
+    await readStream(path, body, callbacks, signal)
+  } catch (err) {
+    if (signal?.aborted) return
+    throw err
+  }
+}
+
+function dispatch(event: StreamEvent, callbacks: StreamCallbacks): boolean {
+  switch (event.type) {
+    case 'chunk':
+      callbacks.onChunk(event.text)
+      return false
+    case 'meta':
+      callbacks.onMeta?.({ conversationId: event.conversationId, title: event.title })
+      return false
+    case 'suggestions':
+      callbacks.onSuggestions?.(event.items)
+      return false
+    case 'progress':
+      callbacks.onProgress?.(event.message)
+      return false
+    case 'message.start':
+      callbacks.onMessageStart?.(event.messageId)
+      return false
+    case 'part.start':
+    case 'part.delta':
+    case 'part.end':
+      callbacks.onPart?.(event)
+      return false
+    case 'message.end':
+      callbacks.onMessageEnd?.({
+        status: event.status,
+        ...(event.reason && { reason: event.reason }),
+      })
+      callbacks.onDone()
+      return true
+    case 'done':
+      callbacks.onDone()
+      return true
+    case 'error':
+      callbacks.onError(event.message)
+      return true
+  }
+}
+
+async function readStream(
+  path: string,
+  body: unknown,
+  callbacks: StreamCallbacks,
+  signal?: AbortSignal
 ): Promise<void> {
   const token = await auth.currentUser?.getIdToken()
   const res = await fetch(`${BASE_URL}${path}`, {
@@ -40,6 +107,7 @@ async function streamRequest(
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(body),
+    signal,
   })
   if (!res.ok) throw new Error(`API error: ${res.status}`)
 
@@ -56,26 +124,8 @@ async function streamRequest(
     buffer = lines.pop()!
     for (const line of lines) {
       if (!line.startsWith('data: ')) continue
-      const event = JSON.parse(line.slice(6)) as {
-        type: string
-        text?: string
-        conversationId?: string
-        title?: string
-        message?: string
-        items?: string[]
-      }
-      if (event.type === 'chunk') callbacks.onChunk(event.text!)
-      else if (event.type === 'meta')
-        callbacks.onMeta?.({ conversationId: event.conversationId!, title: event.title! })
-      else if (event.type === 'suggestions') callbacks.onSuggestions?.(event.items!)
-      else if (event.type === 'progress') callbacks.onProgress?.(event.message!)
-      else if (event.type === 'done') {
-        terminated = true
-        callbacks.onDone()
-      } else if (event.type === 'error') {
-        terminated = true
-        callbacks.onError(event.message!)
-      }
+      const event = JSON.parse(line.slice(6)) as StreamEvent
+      if (dispatch(event, callbacks)) terminated = true
     }
   }
 
@@ -88,11 +138,21 @@ export const api = {
   getMessages: (conversationId: string) =>
     request<Message[]>(`/api/conversations/${conversationId}/messages`),
 
-  createConversation: (message: string, callbacks: StreamCallbacks) =>
-    streamRequest('/api/conversations', { message }, callbacks),
+  createConversation: (message: string, callbacks: StreamCallbacks, signal?: AbortSignal) =>
+    streamRequest('/api/conversations', { message, protocol: 2 }, callbacks, signal),
 
-  sendMessage: (conversationId: string, message: string, callbacks: StreamCallbacks) =>
-    streamRequest(`/api/conversations/${conversationId}/messages`, { message }, callbacks),
+  sendMessage: (
+    conversationId: string,
+    message: string,
+    callbacks: StreamCallbacks,
+    signal?: AbortSignal
+  ) =>
+    streamRequest(
+      `/api/conversations/${conversationId}/messages`,
+      { message, protocol: 2 },
+      callbacks,
+      signal
+    ),
 
   deleteConversation: (conversationId: string) =>
     request<void>(`/api/conversations/${conversationId}`, { method: 'DELETE' }),

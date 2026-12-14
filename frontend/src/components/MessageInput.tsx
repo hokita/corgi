@@ -1,13 +1,15 @@
 import { useState, useRef, useEffect } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faArrowUp } from '@fortawesome/free-solid-svg-icons'
+import { faArrowUp, faStop } from '@fortawesome/free-solid-svg-icons'
 
 interface Props {
   onSend: (message: string) => void
   disabled: boolean
+  stoppable?: boolean
+  onStop?: () => void
 }
 
-export default function MessageInput({ onSend, disabled }: Props) {
+export default function MessageInput({ onSend, disabled, stoppable = false, onStop }: Props) {
   const [text, setText] = useState('')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -49,14 +51,24 @@ export default function MessageInput({ onSend, disabled }: Props) {
         rows={1}
         className="flex-1 resize-none border border-gray-200 rounded-[20px] px-3.5 py-2.5 text-base outline-none font-[inherit] disabled:opacity-50 max-h-40 overflow-y-auto"
       />
-      <button
-        onClick={handleSend}
-        disabled={disabled || !text.trim()}
-        className="w-10 h-10 rounded-full bg-[#0084ff] border-none text-white text-lg cursor-pointer shrink-0 self-end disabled:opacity-40 disabled:cursor-not-allowed"
-        aria-label="Send message"
-      >
-        <FontAwesomeIcon icon={faArrowUp} />
-      </button>
+      {stoppable ? (
+        <button
+          onClick={onStop}
+          className="w-10 h-10 rounded-full bg-gray-900 border-none text-white text-base cursor-pointer shrink-0 self-end"
+          aria-label="Stop response"
+        >
+          <FontAwesomeIcon icon={faStop} />
+        </button>
+      ) : (
+        <button
+          onClick={handleSend}
+          disabled={disabled || !text.trim()}
+          className="w-10 h-10 rounded-full bg-[#0084ff] border-none text-white text-lg cursor-pointer shrink-0 self-end disabled:opacity-40 disabled:cursor-not-allowed"
+          aria-label="Send message"
+        >
+          <FontAwesomeIcon icon={faArrowUp} />
+        </button>
+      )}
     </div>
   )
 }

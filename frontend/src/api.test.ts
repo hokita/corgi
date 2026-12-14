@@ -69,7 +69,7 @@ describe('api.createConversation', () => {
       expect.stringContaining('/api/conversations'),
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ message: 'Hello' }),
+        body: JSON.stringify({ message: 'Hello', protocol: 2 }),
       })
     )
     expect(onMeta).toHaveBeenCalledWith({ conversationId: 'c1', title: 'Hello' })
@@ -147,5 +147,116 @@ describe('api.deleteConversation', () => {
       expect.stringContaining('/api/conversations/c1'),
       expect.objectContaining({ method: 'DELETE' })
     )
+  })
+})
+
+describe('protocol v2 streams', () => {
+  function requestBody(): unknown {
+    const init = mockFetch.mock.calls[0][1] as { body: string }
+    return JSON.parse(init.body)
+  }
+
+  it('asks the server for protocol 2', async () => {
+    mockStreamResponse([{ type: 'done' }])
+    await api.sendMessage('c1', 'hi', { onChunk: vi.fn(), onDone: vi.fn(), onError: vi.fn() })
+    expect(requestBody()).toEqual({ message: 'hi', protocol: 2 })
+
+    mockStreamResponse([{ type: 'done' }])
+    mockFetch.mockClear()
+    await api.createConversation('hello', { onChunk: vi.fn(), onDone: vi.fn(), onError: vi.fn() })
+    expect(requestBody()).toEqual({ message: 'hello', protocol: 2 })
+  })
+
+  it('reports message.start, part events and message.end, then finishes', async () => {
+    const start = { id: 'p0', index: 0, type: 'text', text: '' }
+    const end = { id: 'p0', index: 0, type: 'text', text: 'Hi' }
+    mockStreamResponse([
+      { type: 'message.start', messageId: 'm1' },
+      { type: 'part.start', index: 0, part: start },
+      { type: 'part.delta', index: 0, delta: { text: 'Hi' } },
+      { type: 'part.end', index: 0, part: end },
+      { type: 'message.end', status: 'complete' },
+    ])
+    const onMessageStart = vi.fn()
+    const onPart = vi.fn()
+    const onMessageEnd = vi.fn()
+    const onDone = vi.fn()
+    const onError = vi.fn()
+    await api.sendMessage('c1', 'hi', {
+      onChunk: vi.fn(),
+      onMessageStart,
+      onPart,
+      onMessageEnd,
+      onDone,
+      onError,
+    })
+    expect(onMessageStart).toHaveBeenCalledWith('m1')
+    expect(onPart.mock.calls.map((c) => c[0])).toEqual([
+      { type: 'part.start', index: 0, part: start },
+      { type: 'part.delta', index: 0, delta: { text: 'Hi' } },
+      { type: 'part.end', index: 0, part: end },
+    ])
+    expect(onMessageEnd).toHaveBeenCalledWith({ status: 'complete' })
+    expect(onDone).toHaveBeenCalledTimes(1)
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('ignores id lines between events', async () => {
+    const encoder = new TextEncoder()
+    const body = 'id: 1\ndata: {"type":"chunk","text":"A"}\n\nid: 2\ndata: {"type":"done"}\n\n'
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: new ReadableStream({
+        start(controller) {
+          controller.enqueue(encoder.encode(body))
+          controller.close()
+        },
+      }),
+    })
+    const onChunk = vi.fn()
+    const onDone = vi.fn()
+    await api.sendMessage('c1', 'hi', { onChunk, onDone, onError: vi.fn() })
+    expect(onChunk).toHaveBeenCalledWith('A')
+    expect(onDone).toHaveBeenCalled()
+  })
+
+  it('passes the abort signal to fetch and ends quietly when aborted', async () => {
+    const controller = new AbortController()
+    mockFetch.mockImplementation((_url: string, init: { signal: AbortSignal }) => {
+      expect(init.signal).toBe(controller.signal)
+      controller.abort()
+      return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'))
+    })
+    const onDone = vi.fn()
+    const onError = vi.fn()
+    await expect(
+      api.sendMessage('c1', 'hi', { onChunk: vi.fn(), onDone, onError }, controller.signal)
+    ).resolves.toBeUndefined()
+    expect(onError).not.toHaveBeenCalled()
+    expect(onDone).not.toHaveBeenCalled()
+  })
+
+  it('ends quietly when the stream is aborted mid-read', async () => {
+    const controller = new AbortController()
+    const encoder = new TextEncoder()
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: new ReadableStream({
+        start(stream) {
+          stream.enqueue(encoder.encode('data: {"type":"chunk","text":"Part"}\n\n'))
+        },
+        pull() {
+          controller.abort()
+          return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'))
+        },
+      }),
+    })
+    const onChunk = vi.fn()
+    const onError = vi.fn()
+    await api.sendMessage('c1', 'hi', { onChunk, onDone: vi.fn(), onError }, controller.signal)
+    expect(onChunk).toHaveBeenCalledWith('Part')
+    expect(onError).not.toHaveBeenCalled()
   })
 })
