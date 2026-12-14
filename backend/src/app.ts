@@ -19,11 +19,11 @@ function positiveInteger(value: string | undefined): number | undefined {
   return Number(value)
 }
 
-function agentLoopOptions(): AgentLoopOptions {
+export function agentLoopOptions(webSearch: boolean): AgentLoopOptions {
   const maxSteps = positiveInteger(process.env.AGENT_MAX_STEPS)
-  if (maxSteps === undefined) return { webSearch: true }
+  if (maxSteps === undefined) return { webSearch }
   return {
-    webSearch: true,
+    webSearch,
     maxSteps,
     turnDeadlineMs: positiveInteger(process.env.AGENT_TURN_DEADLINE_MS) ?? DEFAULT_TURN_DEADLINE_MS,
   }
@@ -36,7 +36,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.get('/health', (_req, res) => res.json({ ok: true }))
   let adapter: GeminiAdapter | undefined
   const model = () => (adapter ??= new GeminiAdapter(process.env.GEMINI_API_KEY!))
-  const ai = options.ai ?? new AgentLoop(model(), agentLoopOptions())
+  const ai = options.ai ?? new AgentLoop(model(), agentLoopOptions(true))
   const titleGen = options.titleGen ?? new ModelTitleGenerator(model())
   app.use(
     '/api/conversations',

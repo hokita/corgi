@@ -92,3 +92,58 @@ describe('StubModelAdapter scripted turns', () => {
     expect(events[events.length - 1]).toMatchObject({ type: 'step.end', reason: 'max_tokens' })
   })
 })
+
+describe('StubModelAdapter multi-step scripts', () => {
+  async function stepEvents(userMessage: string, previous: number): Promise<StepEvent[]> {
+    const events: StepEvent[] = []
+    const previousSteps = Array.from({ length: previous }, () => ({
+      providerState: { adapter: 'stub', data: null },
+      results: [],
+    }))
+    for await (const e of new StubModelAdapter().streamStep({
+      ...request,
+      userMessage,
+      previousSteps,
+    })) {
+      events.push(e)
+    }
+    return events
+  }
+
+  it('writes text with a tool call first and more text in the next step for /multi', async () => {
+    const first = await stepEvents('/multi', 0)
+    expect(first.map((e) => e.type)).toEqual(['text.delta', 'tool_call', 'step.end'])
+    expect(first[1]).toMatchObject({ call: { name: 'get_english_mistakes', callId: 'stub-c0' } })
+    const second = await stepEvents('/multi', 1)
+    expect(second).toEqual([
+      { type: 'text.delta', text: ' Here is the follow-up answer.' },
+      expect.objectContaining({ type: 'step.end', reason: 'complete' }),
+    ])
+  })
+
+  it('calls a tool in every step for /loop', async () => {
+    for (const previous of [0, 3, 7]) {
+      const events = await stepEvents('/loop', previous)
+      expect(events.map((e) => e.type)).toEqual(['tool_call', 'step.end'])
+    }
+  })
+
+  it('waits until the turn is aborted for /stall', async () => {
+    const controller = new AbortController()
+    const events: StepEvent[] = []
+    const done = (async () => {
+      for await (const e of new StubModelAdapter().streamStep({
+        ...request,
+        userMessage: '/stall',
+        signal: controller.signal,
+      })) {
+        events.push(e)
+      }
+    })()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(events).toEqual([{ type: 'text.delta', text: 'Working on it' }])
+    controller.abort()
+    await done
+    expect(events).toHaveLength(1)
+  })
+})
