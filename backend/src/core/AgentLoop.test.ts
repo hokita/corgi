@@ -2,6 +2,7 @@ import { beforeEach, describe, it, expect, vi } from 'vitest'
 import type { StreamItem, FunctionExecutor } from '../providers/AIProvider'
 import { AgentLoop } from './AgentLoop'
 import { ScriptedAdapter, text, toolCall, stepEnd } from './testing/ScriptedAdapter'
+import type { ModelAdapter as ModelAdapterLike } from './model'
 
 const noopExecutor: FunctionExecutor = vi.fn().mockResolvedValue({})
 
@@ -516,5 +517,202 @@ describe('AgentLoop activity', () => {
     ])
     const items = await collect(loopWith(adapter, true).chatStream([], 'Search', noopExecutor))
     expect(items).toEqual(['Answer'])
+  })
+})
+
+describe('AgentLoop multi-step loop (maxSteps set)', () => {
+  function multi(
+    adapter: ModelAdapterLike,
+    options: { maxSteps?: number; turnDeadlineMs?: number; toolTimeoutMs?: number } = {}
+  ): AgentLoop {
+    return new AgentLoop(adapter, {
+      webSearch: false,
+      maxSteps: options.maxSteps ?? 5,
+      turnDeadlineMs: options.turnDeadlineMs ?? 90_000,
+      toolTimeoutMs: options.toolTimeoutMs ?? 15_000,
+    })
+  }
+
+  const texts = (items: StreamItem[]) => items.filter((i) => typeof i === 'string')
+
+  it('continues after a step that had both text and a tool call', async () => {
+    const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ mistakes: [] })
+    const adapter = new ScriptedAdapter([
+      [text('Checking.'), toolCall('get_english_mistakes', {}, 'c1'), stepEnd('tool_calls')],
+      [text(' Done.'), stepEnd()],
+    ])
+    const items = await collect(multi(adapter).chatStream([], 'Hi', executeFn))
+    expect(texts(items)).toEqual(['Checking.', ' Done.'])
+    expect(adapter.requests).toHaveLength(2)
+    expect(executeFn).toHaveBeenCalledWith('get_english_mistakes', {})
+  })
+
+  it('runs tool calls of later steps and passes every completed step forward', async () => {
+    const executeFn: FunctionExecutor = vi
+      .fn()
+      .mockResolvedValueOnce({ a: 1 })
+      .mockResolvedValueOnce({ b: 2 })
+    const adapter = new ScriptedAdapter([
+      [toolCall('get_english_mistakes', {}, 'c1'), stepEnd('tool_calls', { data: 's1' })],
+      [toolCall('get_hacker_news_briefing', {}, 'c2'), stepEnd('tool_calls', { data: 's2' })],
+      [text('Answer'), stepEnd()],
+    ])
+    await collect(multi(adapter).chatStream([], 'Hi', executeFn))
+    expect(executeFn).toHaveBeenCalledTimes(2)
+    expect(adapter.requests[2].previousSteps).toEqual([
+      {
+        providerState: { adapter: 'scripted', data: 's1' },
+        results: [{ callId: 'c1', name: 'get_english_mistakes', result: { a: 1 } }],
+      },
+      {
+        providerState: { adapter: 'scripted', data: 's2' },
+        results: [{ callId: 'c2', name: 'get_hacker_news_briefing', result: { b: 2 } }],
+      },
+    ])
+  })
+
+  it('stops at the step limit with a notice and does not run the last step calls', async () => {
+    const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ ok: true })
+    const loopStep = [toolCall('get_english_mistakes', {}, 'c'), stepEnd('tool_calls')]
+    const adapter = new ScriptedAdapter([loopStep, loopStep, loopStep, loopStep])
+    const items = await collect(multi(adapter, { maxSteps: 3 }).chatStream([], 'Hi', executeFn))
+    expect(adapter.requests).toHaveLength(3)
+    expect(executeFn).toHaveBeenCalledTimes(2)
+    expect(items[items.length - 1]).toEqual({
+      type: 'notice',
+      kind: 'step_limit',
+      text: '⚠️ Stopped after 3 tool steps.',
+    })
+  })
+
+  it('runs a step calls in parallel and returns one result per call in emission order', async () => {
+    let releaseFirst: (() => void) | undefined
+    const executeFn: FunctionExecutor = vi.fn().mockImplementation((name: string) => {
+      if (name === 'get_english_mistakes') {
+        return new Promise((resolve) => {
+          releaseFirst = () => resolve({ first: true })
+        })
+      }
+      return Promise.reject(new Error('boom'))
+    })
+    const adapter = new ScriptedAdapter([
+      [
+        toolCall('get_english_mistakes', {}, 'c1'),
+        toolCall('get_hacker_news_briefing', {}, 'c2'),
+        stepEnd('tool_calls'),
+      ],
+      [text('Answer'), stepEnd()],
+    ])
+    const done = collect(multi(adapter).chatStream([], 'Hi', executeFn))
+    await vi.waitFor(() => expect(executeFn).toHaveBeenCalledTimes(2))
+    releaseFirst?.()
+    await done
+    expect(adapter.requests[1].previousSteps[0].results).toEqual([
+      { callId: 'c1', name: 'get_english_mistakes', result: { first: true } },
+      { callId: 'c2', name: 'get_hacker_news_briefing', result: { error: 'boom' } },
+    ])
+  })
+
+  it('gives a tool that runs too long a timeout result', async () => {
+    const executeFn: FunctionExecutor = vi.fn().mockReturnValue(new Promise(() => {}))
+    const adapter = new ScriptedAdapter([
+      [toolCall('get_english_mistakes', {}, 'c1'), stepEnd('tool_calls')],
+      [text('Answer'), stepEnd()],
+    ])
+    await collect(multi(adapter, { toolTimeoutMs: 20 }).chatStream([], 'Hi', executeFn))
+    expect(adapter.requests[1].previousSteps[0].results).toEqual([
+      { callId: 'c1', name: 'get_english_mistakes', result: { error: 'Tool timed out' } },
+    ])
+  })
+
+  it('stops at the turn deadline with a notice and no suggestions', async () => {
+    const waitsForAbort: ModelAdapterLike = {
+      name: 'slow',
+      generateStructured: vi.fn().mockResolvedValue({ suggestions: ['x'] }),
+      async *streamStep(req) {
+        yield text('Partial')
+        await new Promise<void>((resolve) =>
+          req.signal.addEventListener('abort', () => resolve(), { once: true })
+        )
+        throw new Error('This operation was aborted')
+      },
+    }
+    const items = await collect(
+      multi(waitsForAbort, { turnDeadlineMs: 30 }).chatStream([], 'Hi', noopExecutor)
+    )
+    expect(items).toEqual([
+      'Partial',
+      { type: 'notice', kind: 'deadline', text: '⚠️ Stopped after 1 s.' },
+    ])
+    expect(waitsForAbort.generateStructured).not.toHaveBeenCalled()
+  })
+
+  it('stops at the turn deadline while tools are still running', async () => {
+    const executeFn: FunctionExecutor = vi.fn().mockReturnValue(new Promise(() => {}))
+    const adapter = new ScriptedAdapter([
+      [toolCall('get_english_mistakes', {}, 'c1'), stepEnd('tool_calls')],
+      [text('Never'), stepEnd()],
+    ])
+    const items = await collect(
+      multi(adapter, { turnDeadlineMs: 30 }).chatStream([], 'Hi', executeFn)
+    )
+    expect(adapter.requests).toHaveLength(1)
+    expect(items[items.length - 1]).toMatchObject({ type: 'notice', kind: 'deadline' })
+  })
+
+  it('continues after max_tokens when the step had tool calls', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const adapter = new ScriptedAdapter([
+      [toolCall('get_english_mistakes', {}, 'c1'), stepEnd('max_tokens')],
+      [text('Answer'), stepEnd()],
+    ])
+    const items = await collect(multi(adapter).chatStream([], 'Hi', noopExecutor))
+    expect(texts(items)).toEqual(['Answer'])
+    warnSpy.mockRestore()
+  })
+
+  it('ends with the truncation notice when a step without tool calls hits max_tokens', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const adapter = new ScriptedAdapter([[text('Long'), stepEnd('max_tokens')]])
+    const items = await collect(multi(adapter).chatStream([], 'Hi', noopExecutor))
+    expect(items[items.length - 1]).toMatchObject({ type: 'notice', kind: 'truncated' })
+    warnSpy.mockRestore()
+  })
+
+  it('emits activity start when a call arrives and its end after it ran', async () => {
+    const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ stories: [] })
+    const adapter = new ScriptedAdapter([
+      [toolCall('get_hacker_news_briefing', {}, 'c1'), stepEnd('tool_calls')],
+      [text('Briefing'), stepEnd()],
+    ])
+    const items = await collect(multi(adapter).chatStream([], 'Hi', executeFn))
+    expect(items.slice(0, 3)).toEqual([
+      expect.objectContaining({ type: 'activity', phase: 'start', id: 'c1' }),
+      expect.objectContaining({ type: 'activity', phase: 'end', id: 'c1', status: 'done' }),
+      'Briefing',
+    ])
+  })
+
+  it('still ends quietly when the caller aborts', async () => {
+    const caller = new AbortController()
+    const adapter = new ScriptedAdapter([[text('First'), text(' second'), stepEnd()]])
+    const items: StreamItem[] = []
+    for await (const item of multi(adapter).chatStream([], 'Hi', noopExecutor, caller.signal)) {
+      items.push(item)
+      caller.abort()
+    }
+    expect(items).toEqual(['First'])
+  })
+
+  it('generates suggestions after a completed multi-step answer', async () => {
+    const adapter = new ScriptedAdapter(
+      [
+        [toolCall('get_english_mistakes', {}, 'c1'), stepEnd('tool_calls')],
+        [text('Answer'), stepEnd()],
+      ],
+      async () => ({ suggestions: ['Next'] })
+    )
+    const items = await collect(multi(adapter).chatStream([], 'Hi', noopExecutor))
+    expect(items[items.length - 1]).toEqual({ type: 'suggestions', items: ['Next'] })
   })
 })
