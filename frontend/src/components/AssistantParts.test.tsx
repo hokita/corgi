@@ -97,3 +97,27 @@ describe('AssistantParts', () => {
     expect(screen.getAllByTestId('message-balloon-assistant')).toHaveLength(2)
   })
 })
+
+describe('AssistantParts limit notices', () => {
+  it('renders step limit and deadline notices as notice rows', () => {
+    render(
+      <AssistantParts
+        parts={[
+          { id: 'p0', index: 0, type: 'text', text: 'Partial' },
+          {
+            id: 'p1',
+            index: 1,
+            type: 'notice',
+            kind: 'step_limit',
+            text: '⚠️ Stopped after 5 tool steps.',
+          },
+          { id: 'p2', index: 2, type: 'notice', kind: 'deadline', text: '⚠️ Stopped after 90 s.' },
+        ]}
+      />
+    )
+    expect(screen.getAllByTestId('notice').map((n) => n.textContent)).toEqual([
+      '⚠️ Stopped after 5 tool steps.',
+      '⚠️ Stopped after 90 s.',
+    ])
+  })
+})

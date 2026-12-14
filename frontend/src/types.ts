@@ -35,7 +35,7 @@ export interface NoticePart {
   id: string
   index: number
   type: 'notice'
-  kind: 'truncated' | 'repetition'
+  kind: 'truncated' | 'repetition' | 'step_limit' | 'deadline'
   text: string
 }
 
