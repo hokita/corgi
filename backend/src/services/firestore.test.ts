@@ -364,3 +364,56 @@ describe('getMessages with limit notices', () => {
     expect(msg.parts).toEqual(parts)
   })
 })
+
+describe('getMessages with reasoning and sources parts', () => {
+  it('returns stored reasoning and sources parts', async () => {
+    const parts = [
+      { id: 'p0', index: 0, type: 'reasoning', summary: '**Plan**', durationMs: 1200 },
+      { id: 'p1', index: 1, type: 'text', text: 'Answer' },
+      {
+        id: 'p2',
+        index: 2,
+        type: 'sources',
+        queries: ['q'],
+        sources: [{ title: 'example.com', url: 'https://example.com/a', domain: 'example.com' }],
+      },
+    ]
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [
+          {
+            data: () => ({
+              role: 'assistant',
+              content: 'Answer',
+              schemaVersion: 2,
+              parts,
+              createdAt: { toDate: () => new Date('2026-12-14T00:00:00Z') },
+            }),
+          },
+        ],
+      }),
+    })
+    const [msg] = await getMessages('conv1')
+    expect(msg.parts).toEqual(parts)
+  })
+
+  it('falls back to a text part when a sources part is malformed', async () => {
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [
+          {
+            data: () => ({
+              role: 'assistant',
+              content: 'Answer',
+              schemaVersion: 2,
+              parts: [{ id: 'p0', index: 0, type: 'sources', sources: [{ title: 1 }] }],
+              createdAt: { toDate: () => new Date('2026-12-14T00:00:00Z') },
+            }),
+          },
+        ],
+      }),
+    })
+    const [msg] = await getMessages('conv1')
+    expect(msg.parts).toEqual([{ id: 'p0', index: 0, type: 'text', text: 'Answer' }])
+  })
+})

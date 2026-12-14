@@ -37,6 +37,18 @@ function isMessageStatus(value: unknown): value is MessageStatus {
 const ACTIVITY_STATUSES: readonly unknown[] = ['running', 'done', 'error']
 const NOTICE_KINDS: readonly unknown[] = ['truncated', 'repetition', 'step_limit', 'deadline']
 
+function isCitation(value: unknown): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'title' in value &&
+    typeof value.title === 'string' &&
+    'url' in value &&
+    typeof value.url === 'string' &&
+    (!('domain' in value) || typeof value.domain === 'string')
+  )
+}
+
 function isPart(value: unknown): value is Part {
   if (typeof value !== 'object' || value === null) return false
   if (!('id' in value) || typeof value.id !== 'string') return false
@@ -54,6 +66,20 @@ function isPart(value: unknown): value is Part {
         'status' in value &&
         ACTIVITY_STATUSES.includes(value.status) &&
         (!('durationMs' in value) || typeof value.durationMs === 'number')
+      )
+    case 'reasoning':
+      return (
+        'summary' in value &&
+        typeof value.summary === 'string' &&
+        (!('durationMs' in value) || typeof value.durationMs === 'number')
+      )
+    case 'sources':
+      return (
+        'sources' in value &&
+        Array.isArray(value.sources) &&
+        value.sources.every(isCitation) &&
+        (!('queries' in value) ||
+          (Array.isArray(value.queries) && value.queries.every((q) => typeof q === 'string')))
       )
     case 'notice':
       return (

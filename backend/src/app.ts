@@ -21,9 +21,13 @@ function positiveInteger(value: string | undefined): number | undefined {
 
 export function agentLoopOptions(webSearch: boolean): AgentLoopOptions {
   const maxSteps = positiveInteger(process.env.AGENT_MAX_STEPS)
-  if (maxSteps === undefined) return { webSearch }
-  return {
+  const base: AgentLoopOptions = {
     webSearch,
+    ...(process.env.GENUI_REASONING === 'true' && { reasoning: true }),
+  }
+  if (maxSteps === undefined) return base
+  return {
+    ...base,
     maxSteps,
     turnDeadlineMs: positiveInteger(process.env.AGENT_TURN_DEADLINE_MS) ?? DEFAULT_TURN_DEADLINE_MS,
   }
@@ -44,6 +48,8 @@ export function createApp(options: CreateAppOptions = {}) {
     createConversationsRouter(ai, titleGen, {
       protocolV2: process.env.GENUI_PROTOCOL_V2 === 'true',
       activity: process.env.GENUI_ACTIVITY === 'true',
+      reasoning: process.env.GENUI_REASONING === 'true',
+      sources: process.env.GENUI_SOURCES === 'true',
     })
   )
   return app
