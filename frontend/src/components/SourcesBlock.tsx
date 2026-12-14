@@ -1,9 +1,10 @@
 import type { SourcesPart } from '../types'
+import SearchSuggestions from './SearchSuggestions'
 
 export default function SourcesBlock({ part }: { part: SourcesPart }) {
   return (
     <div data-testid="sources" className="flex flex-col gap-1.5 w-full max-w-full">
-      <div className="flex flex-wrap gap-1.5">
+      <div data-testid="source-chips" className="flex flex-wrap gap-1.5">
         {part.sources.map((source) => (
           <a
             key={source.url}
@@ -19,14 +20,7 @@ export default function SourcesBlock({ part }: { part: SourcesPart }) {
           </a>
         ))}
       </div>
-      {part.attribution && (
-        <iframe
-          title="Google Search Suggestions"
-          sandbox="allow-popups allow-popups-to-escape-sandbox"
-          srcDoc={`<base target="_blank">${part.attribution.html}`}
-          className="w-full h-16 border-0"
-        />
-      )}
+      {part.attribution && <SearchSuggestions html={part.attribution.html} />}
     </div>
   )
 }

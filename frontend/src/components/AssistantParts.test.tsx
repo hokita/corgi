@@ -198,20 +198,48 @@ describe('AssistantParts sources', () => {
     expect(links[0]).toHaveTextContent('Rent report 2026')
     expect(links[0]).toHaveTextContent('example.com')
     expect(links[1]).toHaveTextContent('news.example')
-    expect(screen.queryByTitle('Google Search Suggestions')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('region', { name: 'Google Search Suggestions' })
+    ).not.toBeInTheDocument()
   })
 
-  it('renders the Search Suggestions in a sandboxed iframe without scripts', () => {
+  it('renders the Search Suggestions inline in a shadow root, without an iframe or scripts', () => {
     render(
       <AssistantParts
         parts={[
-          { ...sources, attribution: { provider: 'google', html: '<div class="chip">Rent</div>' } },
+          {
+            ...sources,
+            attribution: {
+              provider: 'google',
+              html:
+                '<style>.chip{color:red}</style><a class="chip" href="https://www.google.com/search?q=rent">Rent</a>' +
+                '<script>alert(1)</script>',
+            },
+          },
         ]}
       />
     )
-    const frame = screen.getByTitle('Google Search Suggestions')
-    expect(frame.tagName).toBe('IFRAME')
-    expect(frame.getAttribute('sandbox')).toBe('allow-popups allow-popups-to-escape-sandbox')
-    expect(frame.getAttribute('srcdoc')).toBe('<base target="_blank"><div class="chip">Rent</div>')
+    const widget = screen.getByRole('region', { name: 'Google Search Suggestions' })
+    expect(document.querySelector('iframe')).toBeNull()
+    expect(widget.childNodes).toHaveLength(0)
+    const root = widget.shadowRoot
+    expect(root?.querySelector('style')?.textContent).toBe('.chip{color:red}')
+    expect(root?.querySelector('script')).toBeNull()
+    const chip = root?.querySelector('a')
+    expect(chip?.getAttribute('href')).toBe('https://www.google.com/search?q=rent')
+    expect(chip?.getAttribute('target')).toBe('_blank')
+    expect(chip?.getAttribute('rel')).toBe('noopener noreferrer')
+  })
+
+  it('spans the full width of the grounded answer', () => {
+    render(
+      <AssistantParts
+        parts={[{ ...sources, attribution: { provider: 'google', html: '<div>Rent</div>' } }]}
+      />
+    )
+    expect(screen.getByRole('region', { name: 'Google Search Suggestions' })).toHaveClass(
+      'block',
+      'w-full'
+    )
   })
 })
