@@ -48,9 +48,28 @@ export class AgentLoop implements AIProvider {
   async *chatStream(
     history: Message[],
     newMessage: string,
-    executeFn: FunctionExecutor
+    executeFn: FunctionExecutor,
+    signal?: AbortSignal
   ): AsyncIterable<StreamItem> {
+    if (signal?.aborted) return
     const abort = new AbortController()
+    const cancel = () => abort.abort()
+    signal?.addEventListener('abort', cancel, { once: true })
+    try {
+      yield* this.runTurn(history, newMessage, executeFn, abort)
+    } catch (err) {
+      if (!signal?.aborted) throw err
+    } finally {
+      signal?.removeEventListener('abort', cancel)
+    }
+  }
+
+  private async *runTurn(
+    history: Message[],
+    newMessage: string,
+    executeFn: FunctionExecutor,
+    abort: AbortController
+  ): AsyncIterable<StreamItem> {
     const state: TurnState = { reply: '', hasText: false, stopped: false }
     const baseRequest: StepRequest = {
       system: `The current date and time is ${currentJstDatetime()}. ` + CHAT_SYSTEM_PROMPT,
@@ -73,7 +92,7 @@ export class AgentLoop implements AIProvider {
       )
     }
 
-    if (state.stopped || !state.reply.trim()) return
+    if (state.stopped || abort.signal.aborted || !state.reply.trim()) return
     const suggestions = await this.generateSuggestions(
       history,
       newMessage,
