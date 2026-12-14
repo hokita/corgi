@@ -314,6 +314,17 @@ Flag: `GENUI_UI_COMPONENTS=table,chart`. Rollback: back to `table`.
 - The Gemini adapter still hides text that shares a chunk with a function call in the first step only (unchanged quirk).
 - e2e: `.env.e2e` sets `AGENT_MAX_STEPS=5`, `AGENT_TURN_DEADLINE_MS=4000`; the e2e entry reads the same env as the app; stub scripts `/multi`, `/loop`, `/stall`.
 
+## As built: step 4 (PR 6) differences from the tasks above
+
+- Flags: `GENUI_REASONING=true` makes `AgentLoop` request thought summaries (`thinkingConfig.includeThoughts`) and the route stream reasoning parts; `GENUI_SOURCES=true` makes the route stream sources parts. Both need a v2 client (`GENUI_PROTOCOL_V2`); they do not depend on `GENUI_ACTIVITY`. With a flag off, the items are ignored exactly as before.
+- Q11: `GEMINI_CHAT_MODEL = 'gemini-3.6-flash'` (config constant only; no env or secret).
+- Reasoning: summary capped at 8 000 chars (ellipsis), `durationMs` measured by the core from the first summary delta to the next part; signature-only thoughts emit nothing; reasoning text never enters the reply, history or suggestions.
+- Sources: one sources part per searching step, placed right after that step's text; sources deduplicated by URL, http(s) only, at most 20. Chips show title + domain and open in a new tab with `rel="noopener noreferrer"`; no click tracking.
+- Attribution (Google Search Suggestions, `searchEntryPoint.renderedContent`): set only by the Gemini adapter, sent live in the sources part and rendered in an iframe with `sandbox="allow-popups allow-popups-to-escape-sandbox"` and `<base target="_blank">`. It is **never stored** (`PartAssembler.storedParts`), because the grounding terms forbid storing Search Suggestions; reloaded history shows stored text and chips without the widget.
+- Open terms points for the user: grounded text may be stored in chat history for up to 2 years (corgi has no retention limit today); the terms' "cache, frame, ..." wording vs. the sandboxed iframe.
+- Q6 "ui parts never interspersed inside grounded text": no ui parts exist yet; step 5/6 must not place a ui part inside a step that produced citations.
+- e2e: `.env.e2e` sets `GENUI_REASONING=true`, `GENUI_SOURCES=true`; stub scripts `/think` and `/grounded` (the Search Suggestions HTML in the stub is a stand-in, not Google's).
+
 ## Out of scope
 
 Step 7 (remove v1 protocol and flags); second real adapter (Q15); metric cards / pie (Q9); storing tool calls/results for later turns (spec 8.4 "optional later"); Interactions API.
