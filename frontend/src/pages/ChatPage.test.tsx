@@ -569,3 +569,66 @@ describe('ChatPage stream errors', () => {
     expect(screen.getByText('Internal server error')).toBeInTheDocument()
   })
 })
+
+describe('ChatPage activities of an unfinished turn', () => {
+  const searching = {
+    id: 'p0',
+    index: 0,
+    type: 'activity' as const,
+    tool: 'web_search',
+    label: 'Searching the web',
+    status: 'running' as const,
+  }
+
+  function captureCreate() {
+    const captured: { callbacks?: StreamCallbacks } = {}
+    mockApi.createConversation.mockImplementation(
+      (_msg: string, callbacks: StreamCallbacks, signal?: AbortSignal) => {
+        captured.callbacks = callbacks
+        return new Promise<void>((resolve) =>
+          signal?.addEventListener('abort', () => resolve(), { once: true })
+        )
+      }
+    )
+    return captured
+  }
+
+  async function startSearch() {
+    const captured = captureCreate()
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await waitFor(() => expect(captured.callbacks).toBeDefined())
+    act(() => {
+      captured.callbacks!.onMeta?.({ conversationId: 'c1', title: 'Hello' })
+      captured.callbacks!.onMessageStart?.('m1')
+      captured.callbacks!.onPart?.({ type: 'part.start', index: 0, part: searching })
+    })
+    expect(screen.getByTestId('activity-row')).toHaveAttribute('data-status', 'running')
+    return captured
+  }
+
+  it('ends a running activity when the user stops the turn', async () => {
+    await startSearch()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop response' }))
+    await waitFor(() =>
+      expect(screen.getByTestId('activity-row')).toHaveAttribute('data-status', 'error')
+    )
+    expect(screen.getByTestId('activity-row')).toHaveAttribute('aria-busy', 'false')
+  })
+
+  it('ends a running activity when a v2 turn with text fails', async () => {
+    const captured = await startSearch()
+    act(() => {
+      captured.callbacks!.onPart?.({
+        type: 'part.start',
+        index: 1,
+        part: { id: 'p1', index: 1, type: 'text', text: '' },
+      })
+      captured.callbacks!.onPart?.({ type: 'part.delta', index: 1, delta: { text: 'Partial' } })
+      captured.callbacks!.onError('Internal server error')
+    })
+    expect(screen.getByTestId('activity-row')).toHaveAttribute('data-status', 'error')
+    expect(screen.getByText('Partial')).toBeInTheDocument()
+  })
+})

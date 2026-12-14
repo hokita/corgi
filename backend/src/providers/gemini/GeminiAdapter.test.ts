@@ -80,7 +80,11 @@ function endOf(list: StepEvent[]): Extract<StepEvent, { type: 'step.end' }> {
 }
 
 describe('GeminiAdapter.streamStep request', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGenerateContentStream.mockReset()
+    mockGenerateContent.mockReset()
+  })
 
   it('sends the chat model, system prompt, maxOutputTokens and abort signal', async () => {
     mockGenerateContentStream.mockResolvedValueOnce(streamOf(chunk([{ text: 'ok' }])))
@@ -138,7 +142,11 @@ describe('GeminiAdapter.streamStep request', () => {
 })
 
 describe('GeminiAdapter.streamStep events', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGenerateContentStream.mockReset()
+    mockGenerateContent.mockReset()
+  })
 
   it('maps text parts to text deltas and skips thought parts', async () => {
     mockGenerateContentStream.mockResolvedValueOnce(
@@ -237,7 +245,11 @@ describe('GeminiAdapter.streamStep events', () => {
 })
 
 describe('GeminiAdapter replay state', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGenerateContentStream.mockReset()
+    mockGenerateContent.mockReset()
+  })
 
   it('replays the raw model content, including signature-only parts, in the next step', async () => {
     const signaturePart = { text: '', thoughtSignature: 'sig-A' }
@@ -314,7 +326,11 @@ describe('GeminiAdapter replay state', () => {
 })
 
 describe('GeminiAdapter.generateStructured', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGenerateContentStream.mockReset()
+    mockGenerateContent.mockReset()
+  })
 
   it('asks the lite model for JSON with the given schema and returns the parsed value', async () => {
     mockGenerateContent.mockResolvedValueOnce({ text: '{"suggestions":["Yes"]}' })
@@ -361,5 +377,80 @@ describe('GeminiAdapter.generateStructured', () => {
         schema: { type: 'object' },
       })
     ).rejects.toThrow()
+  })
+})
+
+describe('GeminiAdapter web search events', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGenerateContentStream.mockReset()
+    mockGenerateContent.mockReset()
+  })
+
+  it('maps server-side Google Search tool call and response parts to web_search events', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(
+        chunk([{ toolCall: { id: 't1', toolType: 'GOOGLE_SEARCH_WEB', args: { q: 'x' } } }]),
+        chunk([{ toolResponse: { id: 't1', toolType: 'GOOGLE_SEARCH_WEB', response: {} } }]),
+        chunk([{ text: 'Found' }])
+      )
+    )
+    const list = await events(new GeminiAdapter('k'), request({ builtinTools: ['web_search'] }))
+    expect(nonEnd(list)).toEqual([
+      { type: 'builtin_tool', tool: 'web_search', phase: 'start', callId: 't1' },
+      { type: 'builtin_tool', tool: 'web_search', phase: 'end', callId: 't1' },
+      { type: 'text.delta', text: 'Found' },
+    ])
+  })
+
+  it('ignores server-side tool parts of other tool types', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(chunk([{ toolCall: { id: 'u1', toolType: 'URL_CONTEXT' } }, { text: 'Ok' }]))
+    )
+    const list = await events(new GeminiAdapter('k'), request({ builtinTools: ['web_search'] }))
+    expect(nonEnd(list)).toEqual([{ type: 'text.delta', text: 'Ok' }])
+  })
+
+  it('reports a search once from grounding metadata when no tool parts were sent', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(
+        chunk([{ text: 'A' }], { groundingMetadata: { webSearchQueries: ['q1'] } }),
+        chunk([{ text: 'B' }], { groundingMetadata: { webSearchQueries: ['q1'] } })
+      )
+    )
+    const list = await events(new GeminiAdapter('k'), request({ builtinTools: ['web_search'] }))
+    expect(nonEnd(list)).toEqual([
+      { type: 'builtin_tool', tool: 'web_search', phase: 'start', callId: 'web_search-0' },
+      { type: 'builtin_tool', tool: 'web_search', phase: 'end', callId: 'web_search-0' },
+      { type: 'text.delta', text: 'A' },
+      { type: 'text.delta', text: 'B' },
+    ])
+  })
+
+  it('does not report grounding metadata again after tool parts reported the search', async () => {
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(
+        chunk([{ toolCall: { id: 't1', toolType: 'GOOGLE_SEARCH_WEB' } }]),
+        chunk([{ toolResponse: { id: 't1', toolType: 'GOOGLE_SEARCH_WEB' } }]),
+        chunk([{ text: 'A' }], { groundingMetadata: { webSearchQueries: ['q1'] } })
+      )
+    )
+    const list = await events(new GeminiAdapter('k'), request({ builtinTools: ['web_search'] }))
+    expect(nonEnd(list).filter((e) => e.type === 'builtin_tool')).toHaveLength(2)
+  })
+
+  it('keeps the server-side tool parts in the replayed model content', async () => {
+    const callPart = { toolCall: { id: 't1', toolType: 'GOOGLE_SEARCH_WEB' } }
+    const responsePart = { toolResponse: { id: 't1', toolType: 'GOOGLE_SEARCH_WEB' } }
+    const fn = { functionCall: { name: 'get_hacker_news_briefing', args: {} } }
+    mockGenerateContentStream.mockResolvedValueOnce(
+      streamOf(chunk([callPart]), chunk([responsePart]), chunk([fn]))
+    )
+    const end = endOf(
+      await events(new GeminiAdapter('k'), request({ builtinTools: ['web_search'] }))
+    )
+    expect(end.providerState.data).toMatchObject({
+      modelContent: { role: 'model', parts: [callPart, responsePart, fn] },
+    })
   })
 })

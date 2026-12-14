@@ -129,6 +129,33 @@ const toolDefinitions: ToolDefinition[] = [
   },
 ]
 
+export interface ToolActivityLabels {
+  running: string
+  done: string
+}
+
+const ACTIVITY_LABELS: Record<string, ToolActivityLabels | null> = {
+  save_english_mistake: null,
+  get_english_mistakes: { running: 'Fetching your mistakes', done: 'Fetched your mistakes' },
+  get_hacker_news_briefing: {
+    running: 'Fetching Hacker News front page',
+    done: 'Fetched Hacker News front page',
+  },
+  get_anthropic_news_briefing: {
+    running: 'Fetching Anthropic news',
+    done: 'Fetched Anthropic news',
+  },
+  web_search: { running: 'Searching the web', done: 'Searched the web' },
+}
+
+const GENERIC_ACTIVITY: ToolActivityLabels = { running: 'Using a tool', done: 'Used a tool' }
+
+export function toolActivity(name: string): ToolActivityLabels | undefined {
+  const labels = ACTIVITY_LABELS[name]
+  if (labels === null) return undefined
+  return labels ?? GENERIC_ACTIVITY
+}
+
 export const chatToolSpecs: ToolSpec[] = toolDefinitions.map((t) => t.spec)
 
 export function createFunctionExecutor(ctx: ToolContext): FunctionExecutor {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Message } from '../types'
 import MarkdownMessage from './MarkdownMessage'
+import AssistantParts from './AssistantParts'
 import SuggestionButtons from './SuggestionButtons'
 import ThinkingProgress from './ThinkingProgress'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -38,18 +39,21 @@ export default function MessageList({ messages, onSuggestionClick, currentStep }
         const selectedItem =
           hasFollowUp && m.suggestions?.includes(nextMsg.content) ? nextMsg.content : undefined
         const isLastAssistant = i === messages.length - 1 && m.role === 'assistant'
+        const richParts =
+          m.role === 'assistant' && m.parts?.some((p) => p.type !== 'text') ? m.parts : undefined
         return (
           <div
             key={i}
             className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
           >
-            {isLastAssistant && currentStep && m.content === '' && (
+            {isLastAssistant && currentStep && m.content === '' && !m.parts?.length && (
               <ThinkingProgress step={currentStep} />
             )}
             <div
               className={`max-w-[80%] group relative ${m.role === 'assistant' ? 'flex flex-col items-start' : ''}`}
             >
-              {m.content !== '' && (
+              {richParts && <AssistantParts parts={richParts} />}
+              {!richParts && m.content !== '' && (
                 <div
                   data-testid={`message-balloon-${m.role}`}
                   className={`${BALLOON_BASE} ${m.role === 'user' ? BALLOON_USER : BALLOON_ASSISTANT}`}

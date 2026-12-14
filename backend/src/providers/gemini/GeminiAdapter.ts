@@ -94,6 +94,24 @@ function blockReason(chunk: GenerateContentResponse): string | undefined {
   return chunk.promptFeedback?.blockReason
 }
 
+const WEB_SEARCH_TOOL_TYPE = 'GOOGLE_SEARCH_WEB'
+
+function webSearchEvents(parts: Part[]): StepEvent[] {
+  return parts.flatMap((p): StepEvent[] => {
+    if (p.toolCall?.toolType === WEB_SEARCH_TOOL_TYPE && p.toolCall.id) {
+      return [{ type: 'builtin_tool', tool: 'web_search', phase: 'start', callId: p.toolCall.id }]
+    }
+    if (p.toolResponse?.toolType === WEB_SEARCH_TOOL_TYPE && p.toolResponse.id) {
+      return [{ type: 'builtin_tool', tool: 'web_search', phase: 'end', callId: p.toolResponse.id }]
+    }
+    return []
+  })
+}
+
+function groundedSearch(chunk: GenerateContentResponse): boolean {
+  return (chunk.candidates?.[0]?.groundingMetadata?.webSearchQueries?.length ?? 0) > 0
+}
+
 function structuredModel(purpose: StructuredRequest['purpose']): string {
   return purpose === 'title' ? GEMINI_TITLE_MODEL : GEMINI_SUGGESTION_MODEL
 }
@@ -125,6 +143,7 @@ export class GeminiAdapter implements ModelAdapter {
     let usage: Usage | undefined
     let lastFinishReason: string | undefined
     let callCount = 0
+    let searchReported = false
     let failure: string | undefined
 
     const end = (reason: StopReason, stopReason?: string): StepEvent => ({
@@ -164,6 +183,15 @@ export class GeminiAdapter implements ModelAdapter {
         if (chunk.usageMetadata) usage = mapUsage(chunk.usageMetadata)
         const parts = chunkParts(chunk)
         modelParts.push(...parts)
+        const searches = webSearchEvents(parts)
+        if (searches.length > 0) searchReported = true
+        yield* searches
+        if (!searchReported && groundedSearch(chunk)) {
+          searchReported = true
+          const callId = `web_search-${stepIndex}`
+          yield { type: 'builtin_tool', tool: 'web_search', phase: 'start', callId }
+          yield { type: 'builtin_tool', tool: 'web_search', phase: 'end', callId }
+        }
         const calls = parts.flatMap((p) => (p.functionCall ? [p.functionCall] : []))
         for (const call of calls) {
           const name = call.name ?? ''

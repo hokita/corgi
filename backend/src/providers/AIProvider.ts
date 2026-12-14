@@ -3,7 +3,32 @@ export interface Message {
   content: string
 }
 
-export type StreamItem = string | { type: 'suggestions'; items: string[] }
+import type { NoticeKind } from '../core/notices'
+
+export interface ActivityStart {
+  type: 'activity'
+  phase: 'start'
+  id: string
+  tool: string
+  label: string
+}
+
+export interface ActivityEnd {
+  type: 'activity'
+  phase: 'end'
+  id: string
+  tool: string
+  label: string
+  status: 'done' | 'error'
+  durationMs: number
+}
+
+export type StreamItem =
+  | string
+  | { type: 'suggestions'; items: string[] }
+  | { type: 'notice'; kind: NoticeKind }
+  | ActivityStart
+  | ActivityEnd
 
 export type FunctionExecutor = (name: string, args: unknown) => Promise<Record<string, unknown>>
 

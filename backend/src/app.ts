@@ -26,6 +26,7 @@ export function createApp(options: CreateAppOptions = {}) {
     authMiddleware,
     createConversationsRouter(ai, titleGen, {
       protocolV2: process.env.GENUI_PROTOCOL_V2 === 'true',
+      activity: process.env.GENUI_ACTIVITY === 'true',
     })
   )
   return app

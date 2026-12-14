@@ -21,7 +21,25 @@ export interface TextPart {
   text: string
 }
 
-export type Part = TextPart
+export interface ActivityPart {
+  id: string
+  index: number
+  type: 'activity'
+  tool: string
+  label: string
+  status: 'running' | 'done' | 'error'
+  durationMs?: number
+}
+
+export interface NoticePart {
+  id: string
+  index: number
+  type: 'notice'
+  kind: 'truncated' | 'repetition'
+  text: string
+}
+
+export type Part = TextPart | ActivityPart | NoticePart
 
 export type MessageStatus = 'complete' | 'interrupted' | 'error'
 

@@ -1,0 +1,40 @@
+import { test, expect } from '@playwright/test'
+import { signIn } from '../fixtures/auth'
+import { clearFirestore } from '../fixtures/firestore'
+
+test.describe('activity and notices', () => {
+  test.beforeEach(async ({ page }) => {
+    await clearFirestore()
+    await signIn(page)
+  })
+
+  test('shows a web search activity before the answer and keeps it after a reload', async ({
+    page,
+  }) => {
+    await page.getByPlaceholder('Message...').fill('/search rent prices')
+    await page.getByRole('button', { name: 'Send message' }).click()
+
+    await expect(page.getByTestId('activity-row')).toHaveText('Searching the web…')
+    await expect(page.getByTestId('activity-row')).toHaveText('Searched the web')
+    await expect(page.getByTestId('message-balloon-assistant')).toHaveText(
+      'Here is what I found on the web.'
+    )
+
+    await page.reload()
+    await page.getByRole('button', { name: 'Toggle menu' }).click()
+    await page.locator('[data-testid^="conversation-row-"]').first().click()
+    await expect(page.getByTestId('activity-row')).toHaveText('Searched the web')
+  })
+
+  test('shows the truncation notice as its own row', async ({ page }) => {
+    await page.getByPlaceholder('Message...').fill('/truncate please')
+    await page.getByRole('button', { name: 'Send message' }).click()
+
+    await expect(page.getByTestId('message-balloon-assistant')).toHaveText(
+      'This reply was cut short'
+    )
+    await expect(page.getByTestId('notice')).toHaveText(
+      '⚠️ Response truncated — output token limit reached.'
+    )
+  })
+})

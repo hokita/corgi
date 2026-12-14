@@ -1,6 +1,6 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest'
 import type { StreamItem, FunctionExecutor } from '../providers/AIProvider'
-import { AgentLoop, TRUNCATION_NOTICE, REPETITION_NOTICE } from './AgentLoop'
+import { AgentLoop } from './AgentLoop'
 import { ScriptedAdapter, text, toolCall, stepEnd } from './testing/ScriptedAdapter'
 
 const noopExecutor: FunctionExecutor = vi.fn().mockResolvedValue({})
@@ -9,6 +9,10 @@ async function collect(stream: AsyncIterable<StreamItem>): Promise<StreamItem[]>
   const items: StreamItem[] = []
   for await (const item of stream) items.push(item)
   return items
+}
+
+function withoutActivity(items: StreamItem[]): StreamItem[] {
+  return items.filter((i) => typeof i === 'string' || i.type !== 'activity')
 }
 
 function loopWith(adapter: ScriptedAdapter, webSearch = false): AgentLoop {
@@ -78,7 +82,7 @@ describe('AgentLoop', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const adapter = new ScriptedAdapter([[text('First story'), stepEnd('max_tokens')]])
     const items = await collect(loopWith(adapter).chatStream([], 'Brief me', noopExecutor))
-    expect(items).toEqual(['First story', TRUNCATION_NOTICE])
+    expect(items).toEqual(['First story', { type: 'notice', kind: 'truncated' }])
     expect(warnSpy).toHaveBeenCalled()
     warnSpy.mockRestore()
   })
@@ -90,7 +94,7 @@ describe('AgentLoop', () => {
       [text('# Briefing'), stepEnd()],
     ])
     const items = await collect(loopWith(adapter).chatStream([], 'Brief me', executeFn))
-    expect(items).toEqual(['# Briefing'])
+    expect(withoutActivity(items)).toEqual(['# Briefing'])
     expect(adapter.requests).toHaveLength(2)
     expect(executeFn).toHaveBeenCalledWith('get_hacker_news_briefing', {})
   })
@@ -138,7 +142,7 @@ describe('AgentLoop', () => {
       [toolCall('get_english_mistakes'), text('The answer'), stepEnd('tool_calls')],
     ])
     const items = await collect(loopWith(adapter).chatStream([], 'Brief me', executeFn))
-    expect(items).toEqual(['The answer'])
+    expect(withoutActivity(items)).toEqual(['The answer'])
     expect(executeFn).toHaveBeenCalledTimes(1)
     expect(executeFn).toHaveBeenCalledWith('get_hacker_news_briefing', {})
     expect(adapter.requests).toHaveLength(2)
@@ -152,7 +156,7 @@ describe('AgentLoop', () => {
     ])
     const items = await collect(loopWith(adapter).chatStream([], 'Brief me', noopExecutor))
     expect(adapter.requests).toHaveLength(2)
-    expect(items).toEqual(['# Briefing'])
+    expect(withoutActivity(items)).toEqual(['# Briefing'])
     warnSpy.mockRestore()
   })
 
@@ -163,7 +167,10 @@ describe('AgentLoop', () => {
       [text('Partial briefing'), stepEnd('max_tokens')],
     ])
     const items = await collect(loopWith(adapter).chatStream([], 'Brief me', noopExecutor))
-    expect(items).toEqual(['Partial briefing', TRUNCATION_NOTICE])
+    expect(withoutActivity(items)).toEqual([
+      'Partial briefing',
+      { type: 'notice', kind: 'truncated' },
+    ])
     warnSpy.mockRestore()
   })
 
@@ -180,7 +187,7 @@ describe('AgentLoop', () => {
     ])
     const items = await collect(loopWith(adapter).chatStream([], 'Hi', noopExecutor))
     expect(items[0]).toBe('Enjoy diving into the threads! ')
-    expect(items[items.length - 1]).toBe(REPETITION_NOTICE)
+    expect(items[items.length - 1]).toEqual({ type: 'notice', kind: 'repetition' })
     expect(adapter.yielded).toBeLessThan(10)
     expect(adapter.requests[0].signal.aborted).toBe(true)
     expect(adapter.structuredRequests).toHaveLength(0)
@@ -205,8 +212,8 @@ describe('AgentLoop', () => {
       ],
     ])
     const items = await collect(loopWith(adapter).chatStream([], 'Brief me', noopExecutor))
-    expect(items[0]).toBe('# Briefing\n\nStories here.\n\n')
-    expect(items[items.length - 1]).toBe(REPETITION_NOTICE)
+    expect(withoutActivity(items)[0]).toBe('# Briefing\n\nStories here.\n\n')
+    expect(items[items.length - 1]).toEqual({ type: 'notice', kind: 'repetition' })
     expect(adapter.requests[1].signal.aborted).toBe(true)
     warnSpy.mockRestore()
   })
@@ -252,7 +259,10 @@ describe('AgentLoop suggestions', () => {
       async () => ({ suggestions: ['More on: Rust async'] })
     )
     const items = await collect(loopWith(adapter).chatStream([], 'Brief me', noopExecutor))
-    expect(items).toEqual(['# Briefing', { type: 'suggestions', items: ['More on: Rust async'] }])
+    expect(withoutActivity(items)).toEqual([
+      '# Briefing',
+      { type: 'suggestions', items: ['More on: Rust async'] },
+    ])
   })
 
   it('aborts a stalled suggestion request after 5 seconds and keeps the reply', async () => {
@@ -381,6 +391,111 @@ describe('AgentLoop tool calls after cancellation', () => {
     )
     expect(executeFn).toHaveBeenCalledTimes(1)
     expect(executeFn).toHaveBeenCalledWith('get_english_mistakes', {})
-    expect(items).toEqual([])
+    expect(withoutActivity(items)).toEqual([])
+  })
+})
+
+describe('AgentLoop activity', () => {
+  it('yields activity start and end around a visible tool call', async () => {
+    const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ stories: [] })
+    const adapter = new ScriptedAdapter([
+      [toolCall('get_hacker_news_briefing', {}, 'c1'), stepEnd('tool_calls')],
+      [text('Briefing'), stepEnd()],
+    ])
+    const items = await collect(loopWith(adapter).chatStream([], 'Brief me', executeFn))
+    expect(items[0]).toEqual({
+      type: 'activity',
+      phase: 'start',
+      id: 'c1',
+      tool: 'get_hacker_news_briefing',
+      label: 'Fetching Hacker News front page',
+    })
+    expect(items[1]).toEqual({
+      type: 'activity',
+      phase: 'end',
+      id: 'c1',
+      tool: 'get_hacker_news_briefing',
+      label: 'Fetched Hacker News front page',
+      status: 'done',
+      durationMs: expect.any(Number),
+    })
+    expect(items[2]).toBe('Briefing')
+  })
+
+  it('yields no activity for save_english_mistake', async () => {
+    const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ result: 'saved' })
+    const adapter = new ScriptedAdapter([
+      [text('Nice!'), toolCall('save_english_mistake', { a: 1 }), stepEnd('tool_calls')],
+    ])
+    const items = await collect(loopWith(adapter).chatStream([], 'I go yesterday', executeFn))
+    expect(items).toEqual(['Nice!'])
+    expect(executeFn).toHaveBeenCalledTimes(1)
+  })
+
+  it('marks the activity as error when the tool returns an error result', async () => {
+    const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ error: 'HN down' })
+    const adapter = new ScriptedAdapter([
+      [toolCall('get_hacker_news_briefing', {}, 'c1'), stepEnd('tool_calls')],
+      [text('Sorry'), stepEnd()],
+    ])
+    const items = await collect(loopWith(adapter).chatStream([], 'Brief me', executeFn))
+    expect(items[1]).toMatchObject({ type: 'activity', phase: 'end', status: 'error' })
+  })
+
+  it('maps web_search builtin tool events to activity items', async () => {
+    const adapter = new ScriptedAdapter([
+      [
+        { type: 'builtin_tool', tool: 'web_search', phase: 'start', callId: 's1' },
+        { type: 'builtin_tool', tool: 'web_search', phase: 'end', callId: 's1' },
+        text('Found it'),
+        stepEnd(),
+      ],
+    ])
+    const items = await collect(loopWith(adapter, true).chatStream([], 'Search', noopExecutor))
+    expect(items.slice(0, 3)).toEqual([
+      {
+        type: 'activity',
+        phase: 'start',
+        id: 's1',
+        tool: 'web_search',
+        label: 'Searching the web',
+      },
+      {
+        type: 'activity',
+        phase: 'end',
+        id: 's1',
+        tool: 'web_search',
+        label: 'Searched the web',
+        status: 'done',
+        durationMs: expect.any(Number),
+      },
+      'Found it',
+    ])
+  })
+
+  it('ends a web_search activity still running when the step ends', async () => {
+    const adapter = new ScriptedAdapter([
+      [
+        { type: 'builtin_tool', tool: 'web_search', phase: 'start', callId: 's1' },
+        text('Answer'),
+        stepEnd(),
+      ],
+    ])
+    const items = await collect(loopWith(adapter, true).chatStream([], 'Search', noopExecutor))
+    expect(items).toContainEqual(
+      expect.objectContaining({ type: 'activity', phase: 'end', id: 's1', status: 'done' })
+    )
+  })
+
+  it('ignores a web_search end without a start', async () => {
+    const adapter = new ScriptedAdapter([
+      [
+        { type: 'builtin_tool', tool: 'web_search', phase: 'end', callId: 'x' },
+        text('Answer'),
+        stepEnd(),
+      ],
+    ])
+    const items = await collect(loopWith(adapter, true).chatStream([], 'Search', noopExecutor))
+    expect(items).toEqual(['Answer'])
   })
 })

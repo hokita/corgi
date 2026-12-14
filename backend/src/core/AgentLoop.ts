@@ -7,16 +7,15 @@ import { chatToolSpecs } from '../tools/registry'
 import { ModelBlockedError } from './model'
 import type { CompletedStep, ModelAdapter, StepRequest, ToolCall, ToolResult } from './model'
 import { RepetitionGuard } from './repetitionGuard'
+import { ActivityTracker } from './activities'
+import { inlineNotice } from './notices'
+import type { NoticeKind } from './notices'
 import {
   SUGGESTION_MAX_OUTPUT_TOKENS,
   SUGGESTION_SCHEMA,
   SUGGESTION_TIMEOUT_MS,
   parseSuggestions,
 } from './suggestions'
-
-export const TRUNCATION_NOTICE = '\n\n*⚠️ Response truncated — output token limit reached.*'
-
-export const REPETITION_NOTICE = '\n\n*⚠️ Response stopped — the model was repeating itself.*'
 
 const MAX_OUTPUT_TOKENS = 15000
 
@@ -107,9 +106,14 @@ export class AgentLoop implements AIProvider {
     executeFn: FunctionExecutor | undefined,
     state: TurnState,
     abort: AbortController
-  ): AsyncGenerator<string, StepOutcome | undefined> {
+  ): AsyncGenerator<StreamItem, StepOutcome | undefined> {
     const guard = new RepetitionGuard()
     const results: ToolResult[] = []
+    const activities = new ActivityTracker()
+    const notice = (kind: NoticeKind): StreamItem => {
+      state.reply += inlineNotice(kind)
+      return { type: 'notice', kind }
+    }
     for await (const event of this.adapter.streamStep(request)) {
       if (abort.signal.aborted) return undefined
       if (event.type === 'text.delta') {
@@ -119,24 +123,33 @@ export class AgentLoop implements AIProvider {
           console.warn('[agent] repetition loop detected; aborting the request')
           state.stopped = true
           abort.abort()
-          state.reply += REPETITION_NOTICE
-          yield REPETITION_NOTICE
+          yield notice('repetition')
           return undefined
         }
         state.reply += event.text
         yield event.text
       } else if (event.type === 'tool_call') {
-        if (executeFn) results.push(await this.executeTool(event.call, executeFn))
+        if (!executeFn) continue
+        const started = activities.start(event.call.callId, event.call.name)
+        if (started) yield started
+        const result = await this.executeTool(event.call, executeFn)
+        results.push(result)
+        const ended = activities.end(event.call.callId, 'error' in result.result ? 'error' : 'done')
+        if (ended) yield ended
+      } else if (event.type === 'builtin_tool') {
+        const item =
+          event.phase === 'start'
+            ? activities.start(event.callId, event.tool)
+            : activities.end(event.callId, 'done')
+        if (item) yield item
       } else {
+        yield* activities.endAll()
         if (event.reason === 'content_filter') {
           throw new ModelBlockedError(event.raw?.stopReason ?? 'content_filter')
         }
         if (event.reason === 'max_tokens') {
           console.warn('[agent] response hit maxOutputTokens and was truncated')
-          if (state.hasText) {
-            state.reply += TRUNCATION_NOTICE
-            yield TRUNCATION_NOTICE
-          }
+          if (state.hasText) yield notice('truncated')
         }
         return {
           completed: { providerState: event.providerState, results },

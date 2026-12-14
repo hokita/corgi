@@ -96,6 +96,14 @@ appV2Fast.use(
   })
 )
 
+const appActivity = express()
+appActivity.use(express.json())
+appActivity.use(
+  '/api/conversations',
+  mockAuth,
+  createConversationsRouter(mockAI, mockTitleGen, { protocolV2: true, activity: true })
+)
+
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(firestoreService.newMessageId).mockReturnValue('m1')
@@ -882,5 +890,251 @@ describe('model history', () => {
       { role: 'user', content: 'Third' },
       { role: 'assistant', content: 'Real answer' },
     ])
+  })
+})
+
+describe('notice and activity items without GENUI_ACTIVITY', () => {
+  const truncated = '\n\n*⚠️ Response truncated — output token limit reached.*'
+  const activityStart: StreamItem = {
+    type: 'activity',
+    phase: 'start',
+    id: 'c1',
+    tool: 'get_hacker_news_briefing',
+    label: 'Fetching Hacker News front page',
+  }
+
+  it('sends a notice as inline text in v1 and stores it in the content', async () => {
+    replyStream(activityStart, 'Text', { type: 'notice', kind: 'truncated' })
+    const res = await request(app).post('/api/conversations').send({ message: 'Hi' }).buffer(true)
+    const events = parseSSE(res.text).filter((e) => e.type !== 'progress')
+    expect(events).toEqual([
+      { type: 'meta', conversationId: 'conv123', title: 'Mock Title' },
+      { type: 'chunk', text: 'Text' },
+      { type: 'chunk', text: truncated },
+      { type: 'done' },
+    ])
+    expect(firestoreService.addMessage).toHaveBeenCalledWith(
+      'conv123',
+      'assistant',
+      'Text' + truncated,
+      undefined
+    )
+  })
+
+  it('keeps a notice inside the text part in v2 and ignores activity items', async () => {
+    replyStream(activityStart, 'Text', { type: 'notice', kind: 'truncated' })
+    const res = await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const events = parseSSE(res.text).filter((e) => e.type !== 'progress')
+    expect(events.map((e) => e.type)).toEqual([
+      'meta',
+      'message.start',
+      'part.start',
+      'part.delta',
+      'part.delta',
+      'part.end',
+      'message.end',
+    ])
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.objectContaining({ content: 'Text' + truncated })
+    )
+  })
+})
+
+describe('activity and notice parts (GENUI_ACTIVITY)', () => {
+  const start: StreamItem = {
+    type: 'activity',
+    phase: 'start',
+    id: 'c1',
+    tool: 'web_search',
+    label: 'Searching the web',
+  }
+  const end: StreamItem = {
+    type: 'activity',
+    phase: 'end',
+    id: 'c1',
+    tool: 'web_search',
+    label: 'Searched the web',
+    status: 'done',
+    durationMs: 900,
+  }
+  const activityDone = {
+    id: 'p0',
+    index: 0,
+    type: 'activity',
+    tool: 'web_search',
+    label: 'Searched the web',
+    status: 'done',
+    durationMs: 900,
+  }
+  const notice = {
+    id: 'p2',
+    index: 2,
+    type: 'notice',
+    kind: 'truncated',
+    text: '⚠️ Response truncated — output token limit reached.',
+  }
+
+  it('streams activity, text and notice parts in order', async () => {
+    replyStream(start, end, 'Answer', { type: 'notice', kind: 'truncated' })
+    const res = await request(appActivity)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const events = parseSSE(res.text).filter((e) => e.type.startsWith('part.'))
+    expect(events).toEqual([
+      {
+        type: 'part.start',
+        index: 0,
+        part: {
+          ...activityDone,
+          label: 'Searching the web',
+          status: 'running',
+          durationMs: undefined,
+        },
+      },
+      { type: 'part.end', index: 0, part: activityDone },
+      { type: 'part.start', index: 1, part: { id: 'p1', index: 1, type: 'text', text: '' } },
+      { type: 'part.delta', index: 1, delta: { text: 'Answer' } },
+      { type: 'part.end', index: 1, part: { id: 'p1', index: 1, type: 'text', text: 'Answer' } },
+      { type: 'part.start', index: 2, part: notice },
+      { type: 'part.end', index: 2, part: notice },
+    ])
+  })
+
+  it('stores the activity and notice parts with text-only content', async () => {
+    replyStream(start, end, 'Answer', { type: 'notice', kind: 'truncated' })
+    await request(appActivity)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith('conv123', 'm1', {
+      content: 'Answer',
+      parts: [activityDone, { id: 'p1', index: 1, type: 'text', text: 'Answer' }, notice],
+      status: 'complete',
+    })
+  })
+
+  it('does not send tool progress events when activity parts are on', async () => {
+    vi.mocked(mockAI.chatStream).mockImplementation((_h, _m, executeFn) =>
+      (async function* () {
+        await executeFn('get_hacker_news_briefing', {})
+        yield 'Briefing'
+      })()
+    )
+    const res = await request(appActivity)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const progress = parseSSE(res.text).filter((e) => e.type === 'progress')
+    expect(progress).toEqual([{ type: 'progress', message: 'Analyzing your message...' }])
+  })
+
+  it('keeps tool progress events on v2 streams without the activity flag', async () => {
+    vi.mocked(mockAI.chatStream).mockImplementation((_h, _m, executeFn) =>
+      (async function* () {
+        await executeFn('get_hacker_news_briefing', {})
+        yield 'Briefing'
+      })()
+    )
+    const res = await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(parseSSE(res.text)).toContainEqual({
+      type: 'progress',
+      message: 'Fetching Hacker News front page...',
+    })
+  })
+
+  it('uses v1 output when the activity flag is on but the client asks for v1', async () => {
+    replyStream(start, end, 'Answer', { type: 'notice', kind: 'truncated' })
+    const res = await request(appActivity)
+      .post('/api/conversations')
+      .send({ message: 'Hi' })
+      .buffer(true)
+    const types = parseSSE(res.text).map((e) => e.type)
+    expect(types).not.toContain('part.start')
+    expect(parseSSE(res.text)).toContainEqual({
+      type: 'chunk',
+      text: '\n\n*⚠️ Response truncated — output token limit reached.*',
+    })
+  })
+})
+
+describe('activities of an unfinished turn', () => {
+  const searching: StreamItem = {
+    type: 'activity',
+    phase: 'start',
+    id: 's1',
+    tool: 'web_search',
+    label: 'Searching the web',
+  }
+
+  it('stores a running activity as error when the turn fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(mockAI.chatStream).mockImplementation(() =>
+      (async function* () {
+        yield searching
+        throw new Error('model down')
+      })()
+    )
+    await request(appActivity)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.objectContaining({
+        status: 'error',
+        parts: [expect.objectContaining({ type: 'activity', status: 'error' })],
+      })
+    )
+  })
+
+  it('stores a running activity as error when the client disconnects', async () => {
+    vi.mocked(mockAI.chatStream).mockImplementation((_h, _m, _e, signal) =>
+      (async function* () {
+        yield searching
+        yield 'Partial'
+        await new Promise<void>((resolve) => signal?.addEventListener('abort', () => resolve()))
+      })()
+    )
+    const server = appActivity.listen(0)
+    const address = server.address()
+    const port = typeof address === 'object' && address ? address.port : 0
+    const client = new AbortController()
+    const res = await fetch(`http://127.0.0.1:${port}/api/conversations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Hi', protocol: 2 }),
+      signal: client.signal,
+    })
+    const reader = res.body!.getReader()
+    const decoder = new TextDecoder()
+    let seen = ''
+    while (!seen.includes('"Partial"')) {
+      const { value } = await reader.read()
+      seen += decoder.decode(value)
+    }
+    client.abort()
+    await vi.waitFor(() => expect(firestoreService.addAssistantMessage).toHaveBeenCalledTimes(1))
+    server.close()
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.objectContaining({
+        status: 'interrupted',
+        parts: [
+          expect.objectContaining({ type: 'activity', status: 'error' }),
+          expect.objectContaining({ type: 'text', text: 'Partial' }),
+        ],
+      })
+    )
   })
 })

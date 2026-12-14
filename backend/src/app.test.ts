@@ -46,16 +46,35 @@ describe('createApp', () => {
   it('keeps protocol v2 off unless GENUI_PROTOCOL_V2 is "true"', () => {
     delete process.env.GENUI_PROTOCOL_V2
     createApp()
-    expect(mockCreateConversationsRouter.mock.calls[0][2]).toEqual({ protocolV2: false })
+    expect(mockCreateConversationsRouter.mock.calls[0][2]).toEqual({
+      protocolV2: false,
+      activity: false,
+    })
 
     process.env.GENUI_PROTOCOL_V2 = '1'
     createApp()
-    expect(mockCreateConversationsRouter.mock.calls[1][2]).toEqual({ protocolV2: false })
+    expect(mockCreateConversationsRouter.mock.calls[1][2]).toEqual({
+      protocolV2: false,
+      activity: false,
+    })
 
     process.env.GENUI_PROTOCOL_V2 = 'true'
     createApp()
-    expect(mockCreateConversationsRouter.mock.calls[2][2]).toEqual({ protocolV2: true })
+    expect(mockCreateConversationsRouter.mock.calls[2][2]).toEqual({
+      protocolV2: true,
+      activity: false,
+    })
     delete process.env.GENUI_PROTOCOL_V2
+  })
+
+  it('keeps activity parts off unless GENUI_ACTIVITY is "true"', () => {
+    delete process.env.GENUI_ACTIVITY
+    createApp()
+    expect(mockCreateConversationsRouter.mock.calls[0][2]).toMatchObject({ activity: false })
+    process.env.GENUI_ACTIVITY = 'true'
+    createApp()
+    expect(mockCreateConversationsRouter.mock.calls[1][2]).toMatchObject({ activity: true })
+    delete process.env.GENUI_ACTIVITY
   })
 
   it('uses provided overrides instead of constructing Gemini providers', () => {
@@ -67,6 +86,7 @@ describe('createApp', () => {
     expect(mockModelTitleGenerator).not.toHaveBeenCalled()
     expect(mockCreateConversationsRouter).toHaveBeenCalledWith(stubAI, stubTitleGen, {
       protocolV2: false,
+      activity: false,
     })
   })
 })

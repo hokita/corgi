@@ -292,6 +292,16 @@ Flag: `GENUI_UI_COMPONENTS=table,chart`. Rollback: back to `table`.
 - Switching away from a streaming conversation (`abandon`) does **not** abort it: it keeps finishing in the background as today. Spec 4.4 suggested aborting; that would cut answers off, so it is left for an explicit decision.
 - e2e: `.env.e2e` sets `GENUI_PROTOCOL_V2=true`; `StubModelAdapter` streams a slow reply for messages starting with `/slow` (e2e Stop test).
 
+## As built: step 2 (PR 4) differences from the tasks above
+
+- Activity and notice parts appear only when **both** `GENUI_PROTOCOL_V2=true` and `GENUI_ACTIVITY=true` and the client asks for v2. Otherwise the output is exactly step 1's (v1 chunks / v2 text parts with inline notice text, tool `progress` events).
+- `AgentLoop` always yields neutral `activity` (start/end with label, status, duration) and `notice` items; the route decides how to render them. Labels live in the registry (`toolActivity`): `save_english_mistake` hidden; `get_english_mistakes`, HN, Anthropic news, `web_search` shown with running/done labels; unknown tools get a generic label. A tool result containing `error` marks the activity `error`.
+- Web search: the Gemini adapter maps server-side `toolCall`/`toolResponse` parts with `toolType: GOOGLE_SEARCH_WEB` to `builtin_tool` start/end; if a step was grounded without those parts, `groundingMetadata.webSearchQueries` reports the search once. Search queries and sources stay for step 4.
+- Notice kinds in this step: `truncated`, `repetition` (step 3 adds `step_limit`/`deadline`). No notice part for interruptions.
+- With activity parts on, tool `progress` events are not sent; the initial "Analyzing your message..." progress stays until the first part arrives.
+- Frontend: `AssistantParts` renders messages that have non-text parts; text-only messages keep the old single balloon. Consecutive finished activities collapse to an expandable "Used N tools"; a running one shows its label with a spinner.
+- e2e: `.env.e2e` sets `GENUI_ACTIVITY=true`; `StubModelAdapter` scripts `/search` (web search activity) and `/truncate` (max_tokens notice).
+
 ## Out of scope
 
 Step 7 (remove v1 protocol and flags); second real adapter (Q15); metric cards / pie (Q9); storing tool calls/results for later turns (spec 8.4 "optional later"); Interactions API.
