@@ -7,7 +7,7 @@ import { toUsageDetails, errorMessage, toTraceValue } from '../config/langfuse'
 import type { GeminiUsageMetadata } from '../config/langfuse'
 import { CHAT_SYSTEM_PROMPT } from '../prompts/chat'
 import { SUGGESTION_SYSTEM_PROMPT, buildSuggestionPrompt } from '../prompts/suggestions'
-import { chatFunctionDeclarations } from '../tools/registry'
+import { chatToolSpecs } from '../tools/registry'
 import { RepetitionGuard } from './repetitionGuard'
 
 export interface GeminiProviderOptions {
@@ -139,7 +139,15 @@ export class GeminiProvider implements AIProvider {
   ): AsyncIterable<StreamItem> {
     const systemInstruction =
       `The current date and time is ${currentJstDatetime()}. ` + CHAT_SYSTEM_PROMPT
-    const tools: Tool[] = [{ functionDeclarations: chatFunctionDeclarations }]
+    const tools: Tool[] = [
+      {
+        functionDeclarations: chatToolSpecs.map((spec) => ({
+          name: spec.name,
+          description: spec.description,
+          parametersJsonSchema: spec.inputSchema,
+        })),
+      },
+    ]
     if (this.googleSearch) tools.push({ googleSearch: {} })
     const userTurn: Content = { role: 'user', parts: [{ text: newMessage }] }
 
