@@ -302,6 +302,18 @@ Flag: `GENUI_UI_COMPONENTS=table,chart`. Rollback: back to `table`.
 - Frontend: `AssistantParts` renders messages that have non-text parts; text-only messages keep the old single balloon. Consecutive finished activities collapse to an expandable "Used N tools"; a running one shows its label with a spinner.
 - e2e: `.env.e2e` sets `GENUI_ACTIVITY=true`; `StubModelAdapter` scripts `/search` (web search activity) and `/truncate` (max_tokens notice).
 
+## As built: step 3 (PR 5) differences from the tasks above
+
+- Flag: `AGENT_MAX_STEPS` unset or not a positive integer keeps the exact two-pass flow (no "default 2"). A positive integer (Q10: 5) turns on the bounded loop with the turn deadline `AGENT_TURN_DEADLINE_MS` (default 90 000) and a 15 s per-tool timeout (`core/limits.ts`).
+- In the loop, a step's tool calls are collected while it streams (activity start shown on arrival) and run in parallel after `step.end`; each call gets exactly one result in emission order (`{ error }` for a rejected or timed-out tool). Every completed step's `providerState` is passed forward unchanged.
+- Step limit: the last step's calls are not run; their activities end as `error`; notice `⚠️ Stopped after N tool steps.`, `message.end.reason: 'step_limit'`.
+- Deadline: aborts the model call and waiting tools; notice `⚠️ Stopped after 90 s.`, `reason: 'deadline'`, no suggestions.
+- `max_tokens` in a step with tool calls continues the loop (same as the two-pass rule); without tool calls it ends with the truncation notice and `reason: 'max_tokens'`.
+- Notice items carry their text; limit notices render inline (v1 / activity off) or as notice parts (activity on).
+- The "≤ 4 ui parts" limit (Q10) is enforced in step 5, where ui parts arrive.
+- The Gemini adapter still hides text that shares a chunk with a function call in the first step only (unchanged quirk).
+- e2e: `.env.e2e` sets `AGENT_MAX_STEPS=5`, `AGENT_TURN_DEADLINE_MS=4000`; the e2e entry reads the same env as the app; stub scripts `/multi`, `/loop`, `/stall`.
+
 ## Out of scope
 
 Step 7 (remove v1 protocol and flags); second real adapter (Q15); metric cards / pie (Q9); storing tool calls/results for later turns (spec 8.4 "optional later"); Interactions API.
