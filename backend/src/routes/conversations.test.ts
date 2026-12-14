@@ -25,6 +25,8 @@ vi.mock('../services/firestore', () => ({
     },
   ]),
   addMessage: vi.fn().mockResolvedValue(undefined),
+  newMessageId: vi.fn().mockReturnValue('m1'),
+  addAssistantMessage: vi.fn().mockResolvedValue(undefined),
   getMessages: vi
     .fn()
     .mockResolvedValue(
@@ -74,8 +76,17 @@ const app = express()
 app.use(express.json())
 app.use('/api/conversations', mockAuth, createConversationsRouter(mockAI, mockTitleGen))
 
+const appV2 = express()
+appV2.use(express.json())
+appV2.use(
+  '/api/conversations',
+  mockAuth,
+  createConversationsRouter(mockAI, mockTitleGen, { protocolV2: true })
+)
+
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(firestoreService.newMessageId).mockReturnValue('m1')
   capturedExecuteFn = undefined
   vi.mocked(mockAI.chatStream).mockImplementation((_history, _msg, executeFn: FunctionExecutor) => {
     capturedExecuteFn = executeFn
@@ -481,5 +492,171 @@ describe('DELETE /api/conversations/:id', () => {
     vi.mocked(firestoreService.getConversation).mockResolvedValueOnce(null)
     const res = await request(app).delete('/api/conversations/missing')
     expect(res.status).toBe(404)
+  })
+})
+
+function replyStream(...chunks: StreamItem[]) {
+  vi.mocked(mockAI.chatStream).mockImplementation(() =>
+    (async function* () {
+      for (const c of chunks) yield c
+    })()
+  )
+}
+
+function sseIds(text: string): number[] {
+  return text
+    .split('\n')
+    .filter((l) => l.startsWith('id: '))
+    .map((l) => Number(l.slice(4)))
+}
+
+describe('protocol v2 (GENUI_PROTOCOL_V2)', () => {
+  it('answers v1 when the flag is off even if the client asks for protocol 2', async () => {
+    replyStream('Hello')
+    const res = await request(app)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const events = parseSSE(res.text)
+    expect(events).toContainEqual({ type: 'chunk', text: 'Hello' })
+    expect(events[events.length - 1]).toEqual({ type: 'done' })
+    expect(sseIds(res.text)).toEqual([])
+    expect(firestoreService.addAssistantMessage).not.toHaveBeenCalled()
+  })
+
+  it('answers v1 when the flag is on but the client does not ask for protocol 2', async () => {
+    replyStream('Hello')
+    const res = await request(appV2).post('/api/conversations').send({ message: 'Hi' }).buffer(true)
+    expect(parseSSE(res.text)).toContainEqual({ type: 'chunk', text: 'Hello' })
+  })
+
+  it('streams meta, message.start, text part events and message.end for a new conversation', async () => {
+    replyStream('Hello', ' world', { type: 'suggestions', items: ['Next'] })
+    const res = await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const events = parseSSE(res.text).filter((e) => e.type !== 'progress')
+    expect(events).toEqual([
+      { type: 'meta', v: 2, conversationId: 'conv123', title: 'Mock Title' },
+      { type: 'message.start', messageId: 'm1' },
+      { type: 'part.start', index: 0, part: { id: 'p0', index: 0, type: 'text', text: '' } },
+      { type: 'part.delta', index: 0, delta: { text: 'Hello' } },
+      { type: 'part.delta', index: 0, delta: { text: ' world' } },
+      {
+        type: 'part.end',
+        index: 0,
+        part: { id: 'p0', index: 0, type: 'text', text: 'Hello world' },
+      },
+      { type: 'suggestions', items: ['Next'] },
+      { type: 'message.end', status: 'complete' },
+    ])
+  })
+
+  it('numbers every v2 event with an increasing id line', async () => {
+    replyStream('Hello')
+    const res = await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const ids = sseIds(res.text)
+    expect(ids.length).toBe(parseSSE(res.text).length)
+    expect(ids).toEqual(ids.map((_, i) => i + 1))
+  })
+
+  it('keeps sending progress events on v2 streams', async () => {
+    replyStream('Hello')
+    const res = await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(parseSSE(res.text)).toContainEqual({
+      type: 'progress',
+      message: 'Analyzing your message...',
+    })
+  })
+
+  it('persists one schemaVersion 2 assistant message with parts and suggestions', async () => {
+    replyStream('Hello', ' world', { type: 'suggestions', items: ['Next'] })
+    await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledTimes(1)
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith('conv123', 'm1', {
+      content: 'Hello world',
+      parts: [{ id: 'p0', index: 0, type: 'text', text: 'Hello world' }],
+      status: 'complete',
+      suggestions: ['Next'],
+    })
+    expect(firestoreService.addMessage).not.toHaveBeenCalledWith(
+      'conv123',
+      'assistant',
+      expect.anything(),
+      expect.anything()
+    )
+    expect(firestoreService.updateConversationLastMessage).toHaveBeenCalledWith(
+      'conv123',
+      'Hello world'
+    )
+  })
+
+  it('streams v2 for an existing conversation', async () => {
+    replyStream('Again')
+    const res = await request(appV2)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const events = parseSSE(res.text)
+    expect(events).toContainEqual({ type: 'message.start', messageId: 'm1' })
+    expect(events[events.length - 1]).toEqual({ type: 'message.end', status: 'complete' })
+  })
+
+  it('passes an abort signal to the AI provider on v2 streams', async () => {
+    replyStream('Hello')
+    await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const signal = vi.mocked(mockAI.chatStream).mock.calls[0][3]
+    expect(signal).toBeInstanceOf(AbortSignal)
+    expect(signal?.aborted).toBe(false)
+  })
+
+  it('aborts the turn and stores the shown text as interrupted when the client disconnects', async () => {
+    let aborted: AbortSignal | undefined
+    vi.mocked(mockAI.chatStream).mockImplementation((_h, _m, _e, signal) => {
+      aborted = signal
+      return (async function* () {
+        yield 'Partial'
+        await new Promise<void>((resolve) => signal?.addEventListener('abort', () => resolve()))
+      })()
+    })
+    const server = appV2.listen(0)
+    const address = server.address()
+    const port = typeof address === 'object' && address ? address.port : 0
+    const client = new AbortController()
+    const res = await fetch(`http://127.0.0.1:${port}/api/conversations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Hi', protocol: 2 }),
+      signal: client.signal,
+    })
+    const reader = res.body!.getReader()
+    const decoder = new TextDecoder()
+    let seen = ''
+    while (!seen.includes('"Partial"')) {
+      const { value } = await reader.read()
+      seen += decoder.decode(value)
+    }
+    client.abort()
+    await vi.waitFor(() => expect(firestoreService.addAssistantMessage).toHaveBeenCalledTimes(1))
+    server.close()
+    expect(aborted?.aborted).toBe(true)
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith('conv123', 'm1', {
+      content: 'Partial',
+      parts: [{ id: 'p0', index: 0, type: 'text', text: 'Partial' }],
+      status: 'interrupted',
+    })
   })
 })

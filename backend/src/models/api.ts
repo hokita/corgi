@@ -1,9 +1,13 @@
+import type { EndReason, MessageStatus, Part, PartEvent } from '../core/parts'
+
 export interface CreateConversationRequest {
   message: string
+  protocol?: number
 }
 
 export interface SendMessageRequest {
   message: string
+  protocol?: number
 }
 
 export interface ConversationSummary {
@@ -18,6 +22,8 @@ export interface MessageResponse {
   content: string
   createdAt: string
   suggestions?: string[]
+  parts?: Part[]
+  status?: MessageStatus
 }
 
 export interface EnglishMistakeData {
@@ -44,7 +50,10 @@ export interface GetMistakesParams {
 }
 
 export type SSEEvent =
-  | { type: 'meta'; conversationId: string; title: string }
+  | { type: 'meta'; v?: 2; conversationId: string; title: string }
+  | { type: 'message.start'; messageId: string }
+  | PartEvent
+  | { type: 'message.end'; status: MessageStatus; reason?: EndReason }
   | { type: 'chunk'; text: string }
   | { type: 'suggestions'; items: string[] }
   | { type: 'progress'; message: string }

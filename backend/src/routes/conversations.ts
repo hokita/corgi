@@ -14,17 +14,102 @@ import { createFunctionExecutor } from '../tools/registry'
 import { requireUid } from '../middleware/auth'
 import { startActiveObservation, propagateAttributes } from '@langfuse/tracing'
 import { flushLangfuse, errorMessage, toTraceValue } from '../config/langfuse'
+import { PartAssembler } from '../core/parts'
 
-function writeSSE(res: Response, event: SSEEvent) {
-  res.write(`data: ${JSON.stringify(event)}\n\n`)
+export interface ConversationsRouterOptions {
+  protocolV2: boolean
 }
 
-function makeExecutor(uid: string, conversationId: string, res: Response): FunctionExecutor {
+interface SSEStream {
+  readonly v2: boolean
+  send(event: SSEEvent): void
+}
+
+function openSSE(res: Response, v2: boolean): SSEStream {
+  let seq = 0
+  return {
+    v2,
+    send(event) {
+      if (res.writableEnded || res.destroyed) return
+      const id = v2 ? `id: ${++seq}\n` : ''
+      res.write(`${id}data: ${JSON.stringify(event)}\n\n`)
+    },
+  }
+}
+
+function makeExecutor(uid: string, conversationId: string, sse: SSEStream): FunctionExecutor {
   return createFunctionExecutor({
     uid,
     conversationId,
-    emitProgress: (message) => writeSSE(res, { type: 'progress', message }),
+    emitProgress: (message) => sse.send({ type: 'progress', message }),
   })
+}
+
+function clientDisconnectSignal(res: Response): AbortSignal {
+  const abort = new AbortController()
+  res.on('close', () => {
+    if (!res.writableEnded) abort.abort()
+  })
+  return abort.signal
+}
+
+interface TurnResult {
+  content: string
+}
+
+async function streamV1(
+  sse: SSEStream,
+  ai: AIProvider,
+  turn: { conversationId: string; history: Message[]; message: string; executeFn: FunctionExecutor }
+): Promise<TurnResult> {
+  let fullText = ''
+  let suggestions: string[] | undefined
+  for await (const item of ai.chatStream(turn.history, turn.message, turn.executeFn)) {
+    if (typeof item === 'string') {
+      fullText += item
+      sse.send({ type: 'chunk', text: item })
+    } else if (item.type === 'suggestions') {
+      suggestions = item.items
+      sse.send({ type: 'suggestions', items: item.items })
+    }
+  }
+  await db.addMessage(turn.conversationId, 'assistant', fullText, suggestions)
+  await db.updateConversationLastMessage(turn.conversationId, fullText)
+  sse.send({ type: 'done' })
+  return { content: fullText }
+}
+
+async function streamV2(
+  sse: SSEStream,
+  ai: AIProvider,
+  res: Response,
+  turn: { conversationId: string; history: Message[]; message: string; executeFn: FunctionExecutor }
+): Promise<TurnResult> {
+  const messageId = db.newMessageId(turn.conversationId)
+  sse.send({ type: 'message.start', messageId })
+  const signal = clientDisconnectSignal(res)
+  const parts = new PartAssembler()
+  let suggestions: string[] | undefined
+  for await (const item of ai.chatStream(turn.history, turn.message, turn.executeFn, signal)) {
+    if (typeof item === 'string') {
+      for (const event of parts.text(item)) sse.send(event)
+    } else if (item.type === 'suggestions') {
+      for (const event of parts.close()) sse.send(event)
+      suggestions = item.items
+      sse.send({ type: 'suggestions', items: item.items })
+    }
+  }
+  for (const event of parts.close()) sse.send(event)
+  const status = signal.aborted ? 'interrupted' : 'complete'
+  await db.addAssistantMessage(turn.conversationId, messageId, {
+    content: parts.content,
+    parts: parts.parts,
+    status,
+    ...(suggestions && { suggestions }),
+  })
+  await db.updateConversationLastMessage(turn.conversationId, parts.content)
+  sse.send({ type: 'message.end', status, ...(signal.aborted && { reason: 'cancelled' }) })
+  return { content: parts.content }
 }
 
 function beginSSE(res: Response) {
@@ -35,38 +120,29 @@ function beginSSE(res: Response) {
 
 async function streamAndPersist(opts: {
   res: Response
+  sse: SSEStream
   ai: AIProvider
   uid: string
   conversationId: string
   history: Message[]
   message: string
 }): Promise<void> {
-  const { res, ai, uid, conversationId, history, message } = opts
-  writeSSE(res, { type: 'progress', message: 'Analyzing your message...' })
+  const { res, sse, ai, uid, conversationId, history, message } = opts
+  sse.send({ type: 'progress', message: 'Analyzing your message...' })
 
-  const executeFn = makeExecutor(uid, conversationId, res)
+  const executeFn = makeExecutor(uid, conversationId, sse)
+  const turn = { conversationId, history, message, executeFn }
 
   await startActiveObservation('chat', async (span) => {
     await propagateAttributes({ metadata: { conversationId } }, async () => {
       span.setTraceIO({ input: toTraceValue(message) })
       span.update({ input: toTraceValue(message) })
       try {
-        let fullText = ''
-        let suggestions: string[] | undefined
-        for await (const item of ai.chatStream(history, message, executeFn)) {
-          if (typeof item === 'string') {
-            fullText += item
-            writeSSE(res, { type: 'chunk', text: item })
-          } else if (item.type === 'suggestions') {
-            suggestions = item.items
-            writeSSE(res, { type: 'suggestions', items: item.items })
-          }
-        }
-        await db.addMessage(conversationId, 'assistant', fullText, suggestions)
-        await db.updateConversationLastMessage(conversationId, fullText)
-        span.setTraceIO({ output: toTraceValue(fullText) })
-        span.update({ output: toTraceValue(fullText) })
-        writeSSE(res, { type: 'done' })
+        const { content } = sse.v2
+          ? await streamV2(sse, ai, res, turn)
+          : await streamV1(sse, ai, turn)
+        span.setTraceIO({ output: toTraceValue(content) })
+        span.update({ output: toTraceValue(content) })
       } catch (err) {
         span.update({
           level: 'ERROR',
@@ -78,7 +154,11 @@ async function streamAndPersist(opts: {
   })
 }
 
-async function withSSEErrorHandling(res: Response, work: () => Promise<void>): Promise<void> {
+async function withSSEErrorHandling(
+  res: Response,
+  sse: SSEStream,
+  work: () => Promise<void>
+): Promise<void> {
   try {
     await work()
   } catch (err) {
@@ -86,7 +166,7 @@ async function withSSEErrorHandling(res: Response, work: () => Promise<void>): P
     if (!res.headersSent) {
       res.status(500).json({ error: 'Internal server error' } as ErrorResponse)
     } else {
-      writeSSE(res, { type: 'error', message: 'Internal server error' })
+      sse.send({ type: 'error', message: 'Internal server error' })
     }
   } finally {
     try {
@@ -111,36 +191,43 @@ function jsonHandler<P>(
   }
 }
 
-export function createConversationsRouter(ai: AIProvider, titleGen: TitleGenerator): Router {
+export function createConversationsRouter(
+  ai: AIProvider,
+  titleGen: TitleGenerator,
+  options: ConversationsRouterOptions = { protocolV2: false }
+): Router {
   const router = Router()
+  const wantsV2 = (protocol: number | undefined) => options.protocolV2 && protocol === 2
 
   router.post<Record<string, never>, unknown, CreateConversationRequest>('/', async (req, res) => {
-    const { message } = req.body
+    const { message, protocol } = req.body
     if (!message?.trim()) {
       res.status(400).json({ error: 'message is required' } as ErrorResponse)
       return
     }
     const title = await titleGen.generateTitle(message)
-    await withSSEErrorHandling(res, async () => {
+    const sse = openSSE(res, wantsV2(protocol))
+    await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
       const conversationId = await db.createConversation(uid, title)
       await db.addMessage(conversationId, 'user', message)
 
       beginSSE(res)
-      writeSSE(res, { type: 'meta', conversationId, title })
+      sse.send({ type: 'meta', ...(sse.v2 && { v: 2 }), conversationId, title })
 
-      await streamAndPersist({ res, ai, uid, conversationId, history: [], message })
+      await streamAndPersist({ res, sse, ai, uid, conversationId, history: [], message })
     })
   })
 
   router.post<{ id: string }, unknown, SendMessageRequest>('/:id/messages', async (req, res) => {
-    const { message } = req.body
+    const { message, protocol } = req.body
     const { id } = req.params
     if (!message?.trim()) {
       res.status(400).json({ error: 'message is required' } as ErrorResponse)
       return
     }
-    await withSSEErrorHandling(res, async () => {
+    const sse = openSSE(res, wantsV2(protocol))
+    await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
       const conversation = await db.getConversation(id, uid)
       if (!conversation) {
@@ -153,7 +240,15 @@ export function createConversationsRouter(ai: AIProvider, titleGen: TitleGenerat
 
       beginSSE(res)
 
-      await streamAndPersist({ res, ai, uid, conversationId: id, history: aiHistory, message })
+      await streamAndPersist({
+        res,
+        sse,
+        ai,
+        uid,
+        conversationId: id,
+        history: aiHistory,
+        message,
+      })
     })
   })
 
