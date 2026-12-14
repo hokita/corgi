@@ -281,6 +281,8 @@ export class AgentLoop implements AIProvider {
         results.push(result)
         const ended = tools.end(event.call.callId, 'error' in result.result ? 'error' : 'done')
         if (ended) yield ended
+      } else if (event.type === 'reasoning.delta' || event.type === 'citations') {
+        continue
       } else if (event.type === 'builtin_tool') {
         const item =
           event.phase === 'start'
