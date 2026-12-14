@@ -9,14 +9,16 @@ const STALL_PREFIX = '/stall'
 const THINK_PREFIX = '/think'
 const GROUNDED_PREFIX = '/grounded'
 const STUB_SEARCH_SUGGESTIONS =
-  '<style>body{margin:0;font-family:Arial,sans-serif}' +
-  '.w{display:flex;gap:8px;align-items:center;overflow-x:auto;padding:8px 2px}' +
-  '.g{font-weight:bold;color:#4285f4}' +
-  '.c{border:1px solid #dadce0;border-radius:16px;padding:6px 12px;font-size:13px;' +
-  'color:#3c4043;text-decoration:none;white-space:nowrap}</style>' +
-  '<div class="w"><span class="g">Google</span>' +
-  '<a class="c" href="https://www.google.com/search?q=tokyo+rent+2026">tokyo rent 2026</a>' +
-  '<a class="c" href="https://www.google.com/search?q=osaka+rent+2026">osaka rent 2026</a></div>'
+  '<style>.container{align-items:center;border-radius:8px;display:flex;font-family:Roboto,Arial,sans-serif;' +
+  'font-size:14px;line-height:20px;padding:8px 12px;background-color:#fafafa;box-shadow:0 0 0 1px #0000000f}' +
+  '.headline{color:#4285f4;font-weight:bold;margin-right:4px}' +
+  '.carousel{overflow:auto;scrollbar-width:none;white-space:nowrap}' +
+  '.chip{display:inline-block;border:solid 1px #d2d2d2;border-radius:16px;padding:5px 16px;margin:0 4px;' +
+  'background-color:#fff;color:#5e5e5e;text-decoration:none}' +
+  '@media (prefers-color-scheme: dark){.container{background-color:#1f1f1f}.chip{background-color:#2c2c2c;color:#fff}}</style>' +
+  '<div class="container"><div class="headline">Google</div><div class="carousel">' +
+  '<a class="chip" href="https://www.google.com/search?q=tokyo+rent+2026">tokyo rent 2026</a>' +
+  '<a class="chip" href="https://www.google.com/search?q=osaka+rent+2026">osaka rent 2026</a></div></div>'
 const SEARCH_DELAY_MS = 600
 const SLOW_CHUNKS = 50
 const SLOW_CHUNK_DELAY_MS = 200
