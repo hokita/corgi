@@ -77,19 +77,23 @@ export function useChatStream({
       })
     }
 
+    let conversationId = activeId ?? ''
+    let accumulated = ''
+    let parts: Part[] = []
+
     const onError = (message: string) => {
       if (!isCurrent()) return
       stopCurrent.current = null
       setStoppable(false)
       setCurrentStep(null)
-      setMessages((prev) => prev.slice(0, -1))
+      if (textOf(parts).trim()) {
+        updateLast((msg) => ({ ...msg, status: 'error' }))
+      } else {
+        setMessages((prev) => prev.slice(0, -1))
+      }
       setSending(false)
       showToast(message)
     }
-
-    let conversationId = activeId ?? ''
-    let accumulated = ''
-    let parts: Part[] = []
 
     const touchConversation = () =>
       setConversations((prev) =>

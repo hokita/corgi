@@ -506,3 +506,66 @@ describe('ChatPage protocol v2 streams', () => {
     expect(screen.getByRole('textbox')).toBeDisabled()
   })
 })
+
+describe('ChatPage stream errors', () => {
+  const textStart = { id: 'p0', index: 0, type: 'text' as const, text: '' }
+
+  function captureCreate() {
+    const captured: { callbacks?: StreamCallbacks } = {}
+    mockApi.createConversation.mockImplementation((_msg: string, callbacks: StreamCallbacks) => {
+      captured.callbacks = callbacks
+      return new Promise(() => {})
+    })
+    return captured
+  }
+
+  async function sendHello() {
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+  }
+
+  it('keeps the partial v2 answer and shows the error when the stream fails after text', async () => {
+    const captured = captureCreate()
+    await sendHello()
+    await waitFor(() => expect(captured.callbacks).toBeDefined())
+    act(() => {
+      captured.callbacks!.onMeta?.({ conversationId: 'c1', title: 'Hello' })
+      captured.callbacks!.onMessageStart?.('m1')
+      captured.callbacks!.onPart?.({ type: 'part.start', index: 0, part: textStart })
+      captured.callbacks!.onPart?.({ type: 'part.delta', index: 0, delta: { text: 'Partial' } })
+      captured.callbacks!.onError('Internal server error')
+    })
+    expect(screen.getByText('Partial')).toBeInTheDocument()
+    expect(screen.getByText('Internal server error')).toBeInTheDocument()
+    expect(screen.getByRole('textbox')).not.toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Stop response' })).not.toBeInTheDocument()
+  })
+
+  it('removes the v2 placeholder when the stream fails before any text', async () => {
+    const captured = captureCreate()
+    await sendHello()
+    await waitFor(() => expect(captured.callbacks).toBeDefined())
+    act(() => {
+      captured.callbacks!.onMeta?.({ conversationId: 'c1', title: 'Hello' })
+      captured.callbacks!.onMessageStart?.('m1')
+      captured.callbacks!.onError('Internal server error')
+    })
+    expect(screen.queryAllByTestId('message-balloon-assistant')).toHaveLength(0)
+    expect(screen.getByText('Internal server error')).toBeInTheDocument()
+    expect(screen.getByRole('textbox')).not.toBeDisabled()
+  })
+
+  it('still removes the partial answer of a failed v1 stream', async () => {
+    const captured = captureCreate()
+    await sendHello()
+    await waitFor(() => expect(captured.callbacks).toBeDefined())
+    act(() => {
+      captured.callbacks!.onMeta?.({ conversationId: 'c1', title: 'Hello' })
+      captured.callbacks!.onChunk('Old partial')
+      captured.callbacks!.onError('Internal server error')
+    })
+    expect(screen.queryByText('Old partial')).not.toBeInTheDocument()
+    expect(screen.getByText('Internal server error')).toBeInTheDocument()
+  })
+})
