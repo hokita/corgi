@@ -354,3 +354,33 @@ describe('AgentLoop cancellation', () => {
     expect(adapter.structuredRequests).toHaveLength(0)
   })
 })
+
+describe('AgentLoop tool calls after cancellation', () => {
+  it('does not run further tool calls once the caller aborted during a tool', async () => {
+    const caller = new AbortController()
+    const executeFn: FunctionExecutor = vi.fn().mockImplementation(async () => {
+      caller.abort()
+      return { result: 'saved' }
+    })
+    const ignoresSignal = {
+      name: 'ignores-signal',
+      generateStructured: async () => ({ suggestions: [] }),
+      async *streamStep() {
+        yield toolCall('get_english_mistakes', {}, 'c1')
+        yield toolCall('save_english_mistake', { a: 1 }, 'c2')
+        yield stepEnd('tool_calls')
+      },
+    }
+    const items = await collect(
+      new AgentLoop(ignoresSignal, { webSearch: false }).chatStream(
+        [],
+        'Hi',
+        executeFn,
+        caller.signal
+      )
+    )
+    expect(executeFn).toHaveBeenCalledTimes(1)
+    expect(executeFn).toHaveBeenCalledWith('get_english_mistakes', {})
+    expect(items).toEqual([])
+  })
+})

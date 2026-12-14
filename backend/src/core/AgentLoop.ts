@@ -111,6 +111,7 @@ export class AgentLoop implements AIProvider {
     const guard = new RepetitionGuard()
     const results: ToolResult[] = []
     for await (const event of this.adapter.streamStep(request)) {
+      if (abort.signal.aborted) return undefined
       if (event.type === 'text.delta') {
         if (!event.text) continue
         state.hasText = true
