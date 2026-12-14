@@ -12,14 +12,11 @@ const tracerProvider = new NodeTracerProvider({
 tracerProvider.register()
 
 const mockGenerateContent = vi.fn()
-const mockGetGenerativeModel = vi.fn(() => ({
-  generateContent: mockGenerateContent,
-}))
 
-vi.mock('@google/generative-ai', () => ({
-  GoogleGenerativeAI: vi.fn().mockImplementation(function () {
+vi.mock('@google/genai', () => ({
+  GoogleGenAI: vi.fn().mockImplementation(function () {
     return {
-      getGenerativeModel: mockGetGenerativeModel,
+      models: { generateContent: mockGenerateContent },
     }
   }),
 }))
@@ -38,10 +35,8 @@ beforeEach(() => {
 describe('GeminiTitleGenerator tracing', () => {
   it('records a trace span and a nested generation with usage', async () => {
     mockGenerateContent.mockResolvedValue({
-      response: {
-        text: () => 'Learning Japanese Basics',
-        usageMetadata: { promptTokenCount: 40, candidatesTokenCount: 6, totalTokenCount: 46 },
-      },
+      text: 'Learning Japanese Basics',
+      usageMetadata: { promptTokenCount: 40, candidatesTokenCount: 6, totalTokenCount: 46 },
     })
     const gen = new GeminiTitleGenerator('fake-key')
     await gen.generateTitle('I want to start learning Japanese')

@@ -15,7 +15,6 @@
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
-    "@google/generative-ai": "^0.24.1",
     "@langfuse/otel": "^5.9.1",
     "@langfuse/tracing": "^5.9.1",
     "@opentelemetry/sdk-trace-node": "^2.9.0",
