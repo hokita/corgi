@@ -10,13 +10,18 @@ export type JsonSchemaType =
   | 'null'
 
 export interface JsonSchema {
-  type: JsonSchemaType | JsonSchemaType[]
+  type?: JsonSchemaType | JsonSchemaType[]
   description?: string
   properties?: Record<string, JsonSchema>
   required?: string[]
   items?: JsonSchema
+  anyOf?: JsonSchema[]
   enum?: Array<string | number>
   additionalProperties?: false
+  minItems?: number
+  maxItems?: number
+  minLength?: number
+  maxLength?: number
 }
 
 export interface ToolSpec {

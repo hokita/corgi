@@ -1,0 +1,139 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, it, expect } from 'vitest'
+import {
+  MAX_TABLE_ROWS,
+  MAX_UI_PROPS_BYTES,
+  columnAlign,
+  formatCell,
+  tableFallbackText,
+  validateTable,
+} from './catalog'
+import type { TableProps } from './catalog'
+
+const rents: TableProps = {
+  title: 'Average rent',
+  columns: [
+    { label: 'City', align: null, format: null },
+    { label: '2025', align: null, format: 'currency' },
+    { label: 'Change', align: null, format: 'percent' },
+  ],
+  rows: [
+    ['Tokyo', 152000, 4.5],
+    ['Osaka', 98000, null],
+  ],
+  caption: 'Monthly rent in JPY',
+}
+
+function errorsOf(value: unknown): string[] {
+  const result = validateTable(value)
+  return result.ok ? [] : result.errors
+}
+
+describe('validateTable', () => {
+  it('accepts a valid table and returns its normalised props', () => {
+    const result = validateTable({ ...rents, extra: 'dropped' })
+    expect(result).toEqual({ ok: true, props: rents })
+  })
+
+  it('rejects a row whose length differs from the number of columns', () => {
+    expect(errorsOf({ ...rents, rows: [['Tokyo', 1]] })).toEqual([
+      'rows.0: row has 2 cells but there are 3 columns',
+    ])
+  })
+
+  it(`rejects more than ${MAX_TABLE_ROWS} rows`, () => {
+    const rows = Array.from({ length: MAX_TABLE_ROWS + 1 }, (_, i) => [`r${i}`, i, i])
+    expect(errorsOf({ ...rents, rows })).toEqual([
+      `rows: Too big: expected array to have <=${MAX_TABLE_ROWS} items`,
+    ])
+  })
+
+  it('rejects props larger than 64 KB', () => {
+    const big = 'x'.repeat(400)
+    const rows = Array.from({ length: MAX_TABLE_ROWS }, () => [big, 1, 1])
+    expect(JSON.stringify({ ...rents, rows }).length).toBeGreaterThan(MAX_UI_PROPS_BYTES)
+    expect(errorsOf({ ...rents, rows })).toEqual([
+      `props are larger than ${MAX_UI_PROPS_BYTES} bytes`,
+    ])
+  })
+
+  it('rejects non-finite numbers and missing nullable keys', () => {
+    expect(errorsOf({ ...rents, rows: [['Tokyo', Infinity, 1]], caption: undefined })).toEqual([
+      'rows.0.1: Invalid input',
+      'caption: Invalid input: expected string, received undefined',
+    ])
+  })
+
+  it('reports at most 5 errors', () => {
+    const rows = Array.from({ length: 8 }, () => ['only one cell'])
+    expect(errorsOf({ ...rents, rows })).toHaveLength(5)
+  })
+})
+
+describe('formatCell', () => {
+  it('formats numbers by column format and leaves plain numbers ungrouped', () => {
+    expect(formatCell(152000, 'currency')).toBe('152,000')
+    expect(formatCell(1234.567, 'number')).toBe('1,234.57')
+    expect(formatCell(4.5, 'percent')).toBe('4.5%')
+    expect(formatCell(2026, null)).toBe('2026')
+    expect(formatCell(2026, 'text')).toBe('2026')
+    expect(formatCell('Tokyo', 'number')).toBe('Tokyo')
+    expect(formatCell(null, 'number')).toBe('')
+  })
+})
+
+describe('columnAlign', () => {
+  it('uses the explicit align, then numeric formats, then numeric cells', () => {
+    expect(columnAlign(rents, 0)).toBe('left')
+    expect(columnAlign(rents, 1)).toBe('right')
+    expect(
+      columnAlign({ ...rents, columns: [{ label: 'Year', align: 'left', format: 'number' }] }, 0)
+    ).toBe('left')
+    expect(
+      columnAlign(
+        {
+          ...rents,
+          columns: [{ label: 'Year', align: null, format: null }],
+          rows: [[2025], [null], [2026]],
+        },
+        0
+      )
+    ).toBe('right')
+  })
+})
+
+describe('tableFallbackText', () => {
+  it('builds a GFM table with title, alignment and caption from the props', () => {
+    expect(tableFallbackText(rents)).toBe(
+      [
+        '**Average rent**',
+        '',
+        '| City | 2025 | Change |',
+        '| :--- | ---: | ---: |',
+        '| Tokyo | 152,000 | 4.5% |',
+        '| Osaka | 98,000 |  |',
+        '',
+        'Monthly rent in JPY',
+      ].join('\n')
+    )
+  })
+
+  it('keeps cell text plain by escaping markdown and flattening newlines', () => {
+    const text = tableFallbackText({
+      title: null,
+      columns: [{ label: 'a|b', align: null, format: null }],
+      rows: [['<b>*x*</b>\n[y](z)']],
+      caption: null,
+    })
+    expect(text).toBe(['| a\\|b |', '| :--- |', '| \\<b\\>\\*x\\*\\</b\\> \\[y\\](z) |'].join('\n'))
+  })
+})
+
+describe('catalog copies', () => {
+  it('frontend copy is byte-identical to the backend catalog', () => {
+    const backend = readFileSync(resolve(__dirname, 'catalog.ts'))
+    const frontend = readFileSync(resolve(__dirname, '../../../frontend/src/ui/catalog.ts'))
+    expect(frontend.equals(backend)).toBe(true)
+  })
+})
