@@ -26,8 +26,10 @@ export default function ChatPage({ user }: Props) {
   const {
     sending,
     currentStep,
+    stoppable,
     send: handleSend,
     abandon: abandonStream,
+    stop: stopStream,
   } = useChatStream({
     activeId,
     setActiveId,
@@ -120,7 +122,12 @@ export default function ChatPage({ user }: Props) {
         <MessageList messages={messages} onSuggestionClick={handleSend} currentStep={currentStep} />
       )}
 
-      <MessageInput onSend={handleSend} disabled={sending} />
+      <MessageInput
+        onSend={handleSend}
+        disabled={sending}
+        stoppable={stoppable}
+        onStop={stopStream}
+      />
 
       {drawerOpen && (
         <HistoryDrawer

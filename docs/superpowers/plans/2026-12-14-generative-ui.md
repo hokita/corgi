@@ -282,6 +282,16 @@ Flag: `GENUI_UI_COMPONENTS=table,chart`. Rollback: back to `table`.
 - Titles use `generateStructured` with `{ title: string }`; e2e keeps `StubTitleGenerator`.
 - `FunctionExecutor` results are `Record<string, unknown>` (since step 0).
 
+## As built: step 1 (PR 3) differences from the tasks above
+
+- v2 is used only when `GENUI_PROTOCOL_V2=true` **and** the client sends `protocol: 2`; otherwise every request (including from the new frontend) gets v1 and the v1 write path (`addMessage`) is unchanged. Only v2 streams write `schemaVersion: 2` docs (`newMessageId` + one `addAssistantMessage` set). `getMessages` always returns `parts` for assistant messages (a single synthesised text part for old docs) and `status` when stored.
+- Cancellation is v2-only: `res.on('close')` before the response ended aborts the turn; the shown text is stored once with `status: 'interrupted'` and `message.end {status:'interrupted', reason:'cancelled'}` is attempted. v1 streams keep running to completion after a disconnect, as before.
+- Truncation/repetition notices stay inline text inside the text part (notice parts come in step 2). No `notice` part for interruptions yet.
+- `progress` events are still sent on v2 streams until activity parts replace them (step 2).
+- The frontend keeps rendering `content` (now derived from text parts); a separate `AssistantMessage` component is introduced when the first non-text part type arrives.
+- Switching away from a streaming conversation (`abandon`) does **not** abort it: it keeps finishing in the background as today. Spec 4.4 suggested aborting; that would cut answers off, so it is left for an explicit decision.
+- e2e: `.env.e2e` sets `GENUI_PROTOCOL_V2=true`; `StubModelAdapter` streams a slow reply for messages starting with `/slow` (e2e Stop test).
+
 ## Out of scope
 
 Step 7 (remove v1 protocol and flags); second real adapter (Q15); metric cards / pie (Q9); storing tool calls/results for later turns (spec 8.4 "optional later"); Interactions API.

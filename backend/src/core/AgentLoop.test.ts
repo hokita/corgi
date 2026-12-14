@@ -299,3 +299,88 @@ describe('AgentLoop suggestions', () => {
     expect(adapter.structuredRequests).toHaveLength(0)
   })
 })
+
+describe('AgentLoop cancellation', () => {
+  it('aborts the model request when the caller signal aborts', async () => {
+    const caller = new AbortController()
+    const adapter = new ScriptedAdapter([[text('First'), text(' second'), stepEnd()]])
+    const items: StreamItem[] = []
+    for await (const item of loopWith(adapter).chatStream([], 'Hi', noopExecutor, caller.signal)) {
+      items.push(item)
+      caller.abort()
+    }
+    expect(items).toEqual(['First'])
+    expect(adapter.requests[0].signal.aborted).toBe(true)
+    expect(adapter.structuredRequests).toHaveLength(0)
+  })
+
+  it('ends quietly when the model call fails after the caller aborted', async () => {
+    const caller = new AbortController()
+    const adapter = new ScriptedAdapter([[text('First'), stepEnd()]])
+    const failing = {
+      name: adapter.name,
+      generateStructured: adapter.generateStructured.bind(adapter),
+      async *streamStep() {
+        yield text('First')
+        caller.abort()
+        throw new Error('This operation was aborted')
+      },
+    }
+    const items = await collect(
+      new AgentLoop(failing, { webSearch: false }).chatStream([], 'Hi', noopExecutor, caller.signal)
+    )
+    expect(items).toEqual(['First'])
+  })
+
+  it('still throws model errors when the caller did not abort', async () => {
+    const failing = {
+      name: 'failing',
+      generateStructured: async () => ({}),
+      streamStep: (): AsyncIterable<never> => ({
+        [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(new Error('network down')) }),
+      }),
+    }
+    await expect(
+      collect(new AgentLoop(failing, { webSearch: false }).chatStream([], 'Hi', noopExecutor))
+    ).rejects.toThrow('network down')
+  })
+
+  it('treats an already aborted caller signal as a cancelled turn', async () => {
+    const caller = new AbortController()
+    caller.abort()
+    const adapter = new ScriptedAdapter([[text('Never'), stepEnd()]])
+    const items = await collect(loopWith(adapter).chatStream([], 'Hi', noopExecutor, caller.signal))
+    expect(items).toEqual([])
+    expect(adapter.structuredRequests).toHaveLength(0)
+  })
+})
+
+describe('AgentLoop tool calls after cancellation', () => {
+  it('does not run further tool calls once the caller aborted during a tool', async () => {
+    const caller = new AbortController()
+    const executeFn: FunctionExecutor = vi.fn().mockImplementation(async () => {
+      caller.abort()
+      return { result: 'saved' }
+    })
+    const ignoresSignal = {
+      name: 'ignores-signal',
+      generateStructured: async () => ({ suggestions: [] }),
+      async *streamStep() {
+        yield toolCall('get_english_mistakes', {}, 'c1')
+        yield toolCall('save_english_mistake', { a: 1 }, 'c2')
+        yield stepEnd('tool_calls')
+      },
+    }
+    const items = await collect(
+      new AgentLoop(ignoresSignal, { webSearch: false }).chatStream(
+        [],
+        'Hi',
+        executeFn,
+        caller.signal
+      )
+    )
+    expect(executeFn).toHaveBeenCalledTimes(1)
+    expect(executeFn).toHaveBeenCalledWith('get_english_mistakes', {})
+    expect(items).toEqual([])
+  })
+})

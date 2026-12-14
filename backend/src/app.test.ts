@@ -6,7 +6,7 @@ const { mockGeminiAdapter, mockAgentLoop, mockModelTitleGenerator, mockCreateCon
     mockGeminiAdapter: vi.fn(),
     mockAgentLoop: vi.fn(),
     mockModelTitleGenerator: vi.fn(),
-    mockCreateConversationsRouter: vi.fn(() => Router()),
+    mockCreateConversationsRouter: vi.fn<(...args: unknown[]) => Router>(() => Router()),
   }))
 
 vi.mock('./providers/gemini/GeminiAdapter', () => ({
@@ -43,6 +43,21 @@ describe('createApp', () => {
     expect(mockCreateConversationsRouter).toHaveBeenCalledOnce()
   })
 
+  it('keeps protocol v2 off unless GENUI_PROTOCOL_V2 is "true"', () => {
+    delete process.env.GENUI_PROTOCOL_V2
+    createApp()
+    expect(mockCreateConversationsRouter.mock.calls[0][2]).toEqual({ protocolV2: false })
+
+    process.env.GENUI_PROTOCOL_V2 = '1'
+    createApp()
+    expect(mockCreateConversationsRouter.mock.calls[1][2]).toEqual({ protocolV2: false })
+
+    process.env.GENUI_PROTOCOL_V2 = 'true'
+    createApp()
+    expect(mockCreateConversationsRouter.mock.calls[2][2]).toEqual({ protocolV2: true })
+    delete process.env.GENUI_PROTOCOL_V2
+  })
+
   it('uses provided overrides instead of constructing Gemini providers', () => {
     const stubAI = { chatStream: vi.fn() }
     const stubTitleGen = { generateTitle: vi.fn() }
@@ -50,6 +65,8 @@ describe('createApp', () => {
     expect(mockGeminiAdapter).not.toHaveBeenCalled()
     expect(mockAgentLoop).not.toHaveBeenCalled()
     expect(mockModelTitleGenerator).not.toHaveBeenCalled()
-    expect(mockCreateConversationsRouter).toHaveBeenCalledWith(stubAI, stubTitleGen)
+    expect(mockCreateConversationsRouter).toHaveBeenCalledWith(stubAI, stubTitleGen, {
+      protocolV2: false,
+    })
   })
 })

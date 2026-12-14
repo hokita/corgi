@@ -11,7 +11,8 @@ export interface AIProvider {
   chatStream(
     history: Message[],
     newMessage: string,
-    executeFn: FunctionExecutor
+    executeFn: FunctionExecutor,
+    signal?: AbortSignal
   ): AsyncIterable<StreamItem>
 }
 

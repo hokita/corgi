@@ -1,0 +1,45 @@
+import { describe, it, expect } from 'vitest'
+import { applyPartEvent, textOf } from './parts'
+import type { Part } from './types'
+
+const start: Part = { id: 'p0', index: 0, type: 'text', text: '' }
+
+describe('applyPartEvent', () => {
+  it('adds a started part and appends deltas in order', () => {
+    let parts = applyPartEvent([], { type: 'part.start', index: 0, part: start })
+    parts = applyPartEvent(parts, { type: 'part.delta', index: 0, delta: { text: 'Hel' } })
+    parts = applyPartEvent(parts, { type: 'part.delta', index: 0, delta: { text: 'lo' } })
+    expect(parts).toEqual([{ id: 'p0', index: 0, type: 'text', text: 'Hello' }])
+  })
+
+  it('replaces the part with the authoritative copy on part.end', () => {
+    const parts = applyPartEvent([{ id: 'p0', index: 0, type: 'text', text: 'Hel' }], {
+      type: 'part.end',
+      index: 0,
+      part: { id: 'p0', index: 0, type: 'text', text: 'Hello' },
+    })
+    expect(parts).toEqual([{ id: 'p0', index: 0, type: 'text', text: 'Hello' }])
+  })
+
+  it('ignores deltas for parts that were never started', () => {
+    const parts = applyPartEvent([], { type: 'part.delta', index: 3, delta: { text: 'x' } })
+    expect(parts).toEqual([])
+  })
+
+  it('does not mutate the previous array', () => {
+    const before: Part[] = [{ id: 'p0', index: 0, type: 'text', text: 'A' }]
+    applyPartEvent(before, { type: 'part.delta', index: 0, delta: { text: 'B' } })
+    expect(before).toEqual([{ id: 'p0', index: 0, type: 'text', text: 'A' }])
+  })
+})
+
+describe('textOf', () => {
+  it('joins text parts in index order', () => {
+    expect(
+      textOf([
+        { id: 'p1', index: 1, type: 'text', text: ' world' },
+        { id: 'p0', index: 0, type: 'text', text: 'Hello' },
+      ])
+    ).toBe('Hello world')
+  })
+})

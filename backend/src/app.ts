@@ -21,6 +21,12 @@ export function createApp(options: CreateAppOptions = {}) {
   const model = () => (adapter ??= new GeminiAdapter(process.env.GEMINI_API_KEY!))
   const ai = options.ai ?? new AgentLoop(model(), { webSearch: true })
   const titleGen = options.titleGen ?? new ModelTitleGenerator(model())
-  app.use('/api/conversations', authMiddleware, createConversationsRouter(ai, titleGen))
+  app.use(
+    '/api/conversations',
+    authMiddleware,
+    createConversationsRouter(ai, titleGen, {
+      protocolV2: process.env.GENUI_PROTOCOL_V2 === 'true',
+    })
+  )
   return app
 }

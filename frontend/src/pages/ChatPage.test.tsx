@@ -402,16 +402,16 @@ describe('ChatPage switching conversations while a message is streaming', () => 
 describe('ChatPage compose button', () => {
   it('renders the compose button in the header', async () => {
     render(<ChatPage user={fakeUser} />)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'New chat' })).toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'New chat' })).toBeInTheDocument()
+    )
   })
 
   it('clicking compose resets to the empty state', async () => {
     mockApi.listConversations.mockResolvedValue([
       { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
     ])
-    mockApi.getMessages.mockResolvedValue([
-      { id: 'm1', role: 'user', content: 'hello' },
-    ])
+    mockApi.getMessages.mockResolvedValue([{ id: 'm1', role: 'user', content: 'hello' }])
 
     render(<ChatPage user={fakeUser} />)
 
@@ -421,8 +421,151 @@ describe('ChatPage compose button', () => {
     await waitFor(() => screen.getByText('hello'))
 
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
-    await waitFor(() =>
-      expect(screen.getByText('Start a conversation')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('Start a conversation')).toBeInTheDocument())
+  })
+})
+
+describe('ChatPage protocol v2 streams', () => {
+  const textStart = { id: 'p0', index: 0, type: 'text' as const, text: '' }
+
+  function captureCreate() {
+    const captured: { callbacks?: StreamCallbacks; signal?: AbortSignal } = {}
+    mockApi.createConversation.mockImplementation(
+      (_msg: string, callbacks: StreamCallbacks, signal?: AbortSignal) => {
+        captured.callbacks = callbacks
+        captured.signal = signal
+        return new Promise<void>((resolve) =>
+          signal?.addEventListener('abort', () => resolve(), { once: true })
+        )
+      }
     )
+    return captured
+  }
+
+  async function sendHello() {
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+  }
+
+  it('renders streamed text parts as the answer', async () => {
+    const captured = captureCreate()
+    await sendHello()
+    await waitFor(() => expect(captured.callbacks).toBeDefined())
+    act(() => {
+      captured.callbacks!.onMeta?.({ conversationId: 'c1', title: 'Hello' })
+      captured.callbacks!.onMessageStart?.('m1')
+      captured.callbacks!.onPart?.({ type: 'part.start', index: 0, part: textStart })
+      captured.callbacks!.onPart?.({ type: 'part.delta', index: 0, delta: { text: 'Hi ' } })
+      captured.callbacks!.onPart?.({ type: 'part.delta', index: 0, delta: { text: 'there' } })
+    })
+    expect(screen.getByText('Hi there')).toBeInTheDocument()
+    act(() => {
+      captured.callbacks!.onMessageEnd?.({ status: 'complete' })
+      captured.callbacks!.onDone()
+    })
+    await waitFor(() => expect(screen.getByRole('textbox')).not.toBeDisabled())
+    expect(screen.queryByRole('button', { name: 'Stop response' })).not.toBeInTheDocument()
+  })
+
+  it('shows Stop after message.start and keeps the partial answer when stopped', async () => {
+    const captured = captureCreate()
+    await sendHello()
+    await waitFor(() => expect(captured.callbacks).toBeDefined())
+    expect(screen.queryByRole('button', { name: 'Stop response' })).not.toBeInTheDocument()
+    act(() => {
+      captured.callbacks!.onMeta?.({ conversationId: 'c1', title: 'Hello' })
+      captured.callbacks!.onMessageStart?.('m1')
+      captured.callbacks!.onPart?.({ type: 'part.start', index: 0, part: textStart })
+      captured.callbacks!.onPart?.({
+        type: 'part.delta',
+        index: 0,
+        delta: { text: 'Partial answer' },
+      })
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop response' }))
+
+    expect(captured.signal?.aborted).toBe(true)
+    await waitFor(() => expect(screen.getByRole('textbox')).not.toBeDisabled())
+    expect(screen.getByText('Partial answer')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeInTheDocument()
+    expect(screen.queryByText(/failed|lost/i)).not.toBeInTheDocument()
+  })
+
+  it('never shows Stop for a v1 stream', async () => {
+    const captured = captureCreate()
+    await sendHello()
+    await waitFor(() => expect(captured.callbacks).toBeDefined())
+    act(() => {
+      captured.callbacks!.onMeta?.({ conversationId: 'c1', title: 'Hello' })
+      captured.callbacks!.onChunk('Old protocol')
+    })
+    expect(screen.getByText('Old protocol')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Stop response' })).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox')).toBeDisabled()
+  })
+})
+
+describe('ChatPage stream errors', () => {
+  const textStart = { id: 'p0', index: 0, type: 'text' as const, text: '' }
+
+  function captureCreate() {
+    const captured: { callbacks?: StreamCallbacks } = {}
+    mockApi.createConversation.mockImplementation((_msg: string, callbacks: StreamCallbacks) => {
+      captured.callbacks = callbacks
+      return new Promise(() => {})
+    })
+    return captured
+  }
+
+  async function sendHello() {
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+  }
+
+  it('keeps the partial v2 answer and shows the error when the stream fails after text', async () => {
+    const captured = captureCreate()
+    await sendHello()
+    await waitFor(() => expect(captured.callbacks).toBeDefined())
+    act(() => {
+      captured.callbacks!.onMeta?.({ conversationId: 'c1', title: 'Hello' })
+      captured.callbacks!.onMessageStart?.('m1')
+      captured.callbacks!.onPart?.({ type: 'part.start', index: 0, part: textStart })
+      captured.callbacks!.onPart?.({ type: 'part.delta', index: 0, delta: { text: 'Partial' } })
+      captured.callbacks!.onError('Internal server error')
+    })
+    expect(screen.getByText('Partial')).toBeInTheDocument()
+    expect(screen.getByText('Internal server error')).toBeInTheDocument()
+    expect(screen.getByRole('textbox')).not.toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Stop response' })).not.toBeInTheDocument()
+  })
+
+  it('removes the v2 placeholder when the stream fails before any text', async () => {
+    const captured = captureCreate()
+    await sendHello()
+    await waitFor(() => expect(captured.callbacks).toBeDefined())
+    act(() => {
+      captured.callbacks!.onMeta?.({ conversationId: 'c1', title: 'Hello' })
+      captured.callbacks!.onMessageStart?.('m1')
+      captured.callbacks!.onError('Internal server error')
+    })
+    expect(screen.queryAllByTestId('message-balloon-assistant')).toHaveLength(0)
+    expect(screen.getByText('Internal server error')).toBeInTheDocument()
+    expect(screen.getByRole('textbox')).not.toBeDisabled()
+  })
+
+  it('still removes the partial answer of a failed v1 stream', async () => {
+    const captured = captureCreate()
+    await sendHello()
+    await waitFor(() => expect(captured.callbacks).toBeDefined())
+    act(() => {
+      captured.callbacks!.onMeta?.({ conversationId: 'c1', title: 'Hello' })
+      captured.callbacks!.onChunk('Old partial')
+      captured.callbacks!.onError('Internal server error')
+    })
+    expect(screen.queryByText('Old partial')).not.toBeInTheDocument()
+    expect(screen.getByText('Internal server error')).toBeInTheDocument()
   })
 })

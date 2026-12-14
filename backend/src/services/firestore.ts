@@ -1,5 +1,6 @@
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import type { EnglishMistakeData, EnglishMistakeDoc, GetMistakesParams } from '../models/api'
+import type { MessageStatus, Part } from '../core/parts'
 
 export interface ConversationDoc {
   id: string
@@ -15,6 +16,50 @@ export interface FirestoreMessage {
   content: string
   createdAt: string
   suggestions?: string[]
+  parts?: Part[]
+  status?: MessageStatus
+  replyId?: string
+}
+
+export interface AssistantMessageData {
+  content: string
+  parts: Part[]
+  status: MessageStatus
+  suggestions?: string[]
+}
+
+const MESSAGE_STATUSES: readonly string[] = ['complete', 'interrupted', 'error']
+
+function isMessageStatus(value: unknown): value is MessageStatus {
+  return typeof value === 'string' && MESSAGE_STATUSES.includes(value)
+}
+
+function isTextPart(value: unknown): value is Part {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'type' in value &&
+    value.type === 'text' &&
+    'id' in value &&
+    typeof value.id === 'string' &&
+    'index' in value &&
+    typeof value.index === 'number' &&
+    'text' in value &&
+    typeof value.text === 'string'
+  )
+}
+
+function storedParts(value: unknown): Part[] | undefined {
+  if (!Array.isArray(value) || !value.every(isTextPart)) return undefined
+  return value
+}
+
+function legacyParts(content: string): Part[] {
+  return content ? [{ id: 'p0', index: 0, type: 'text', text: content }] : []
+}
+
+function messagesRef(conversationId: string) {
+  return getFirestore().collection('conversations').doc(conversationId).collection('messages')
 }
 
 export async function createConversation(uid: string, title: string): Promise<string> {
@@ -61,18 +106,53 @@ export async function addMessage(
   await db.collection('conversations').doc(conversationId).collection('messages').add(data)
 }
 
+export function newMessageId(conversationId: string): string {
+  return messagesRef(conversationId).doc().id
+}
+
+export async function addUserMessage(
+  conversationId: string,
+  content: string,
+  replyId: string
+): Promise<void> {
+  await messagesRef(conversationId).add({
+    role: 'user',
+    content,
+    replyId,
+    createdAt: Timestamp.now(),
+  })
+}
+
+export async function addAssistantMessage(
+  conversationId: string,
+  messageId: string,
+  message: AssistantMessageData
+): Promise<void> {
+  const data: Record<string, unknown> = {
+    role: 'assistant',
+    schemaVersion: 2,
+    content: message.content,
+    parts: message.parts,
+    status: message.status,
+    createdAt: Timestamp.now(),
+  }
+  if (message.suggestions && message.suggestions.length > 0) data.suggestions = message.suggestions
+  await messagesRef(conversationId).doc(messageId).set(data)
+}
+
 export async function getMessages(conversationId: string): Promise<FirestoreMessage[]> {
-  const db = getFirestore()
-  const snap = await db
-    .collection('conversations')
-    .doc(conversationId)
-    .collection('messages')
-    .orderBy('createdAt', 'asc')
-    .get()
+  const snap = await messagesRef(conversationId).orderBy('createdAt', 'asc').get()
   return snap.docs.map((d) => {
-    const data = d.data() as Omit<FirestoreMessage, 'createdAt' | 'suggestions'> & {
+    const data = d.data() as Omit<
+      FirestoreMessage,
+      'createdAt' | 'suggestions' | 'parts' | 'status'
+    > & {
       createdAt: Timestamp
       suggestions?: unknown
+      schemaVersion?: unknown
+      parts?: unknown
+      status?: unknown
+      replyId?: unknown
     }
     const msg: FirestoreMessage = {
       role: data.role,
@@ -80,6 +160,11 @@ export async function getMessages(conversationId: string): Promise<FirestoreMess
       createdAt: data.createdAt.toDate().toISOString(),
     }
     if (Array.isArray(data.suggestions)) msg.suggestions = data.suggestions as string[]
+    if (data.role === 'user' && typeof data.replyId === 'string') msg.replyId = data.replyId
+    if (data.role === 'assistant') {
+      msg.parts = (data.schemaVersion === 2 && storedParts(data.parts)) || legacyParts(data.content)
+      if (isMessageStatus(data.status)) msg.status = data.status
+    }
     return msg
   })
 }

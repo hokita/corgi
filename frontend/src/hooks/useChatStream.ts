@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { api } from '../api'
 import type { StreamCallbacks } from '../api'
-import type { Conversation, Message } from '../types'
+import type { Conversation, Message, Part } from '../types'
+import { applyPartEvent, textOf } from '../parts'
 
 interface UseChatStreamArgs {
   activeId: string | null
@@ -21,7 +22,9 @@ export function useChatStream({
 }: UseChatStreamArgs) {
   const [sending, setSending] = useState(false)
   const [currentStep, setCurrentStep] = useState<string | null>(null)
+  const [stoppable, setStoppable] = useState(false)
   const generation = useRef(0)
+  const stopCurrent = useRef<(() => void) | null>(null)
   const activeIdRef = useRef(activeId)
   useEffect(() => {
     activeIdRef.current = activeId
@@ -29,14 +32,21 @@ export function useChatStream({
 
   function abandon() {
     generation.current += 1
+    stopCurrent.current = null
     setSending(false)
     setCurrentStep(null)
+    setStoppable(false)
+  }
+
+  function stop() {
+    stopCurrent.current?.()
   }
 
   async function send(text: string) {
     if (sending) return
     const myGeneration = ++generation.current
     const isCurrent = () => generation.current === myGeneration
+    const controller = new AbortController()
     setCurrentStep(null)
     setSending(true)
     const userMsg: Message = { role: 'user', content: text, createdAt: new Date().toISOString() }
@@ -59,16 +69,52 @@ export function useChatStream({
       })
     }
 
-    const onError = (message: string) => {
-      if (!isCurrent()) return
-      setCurrentStep(null)
-      setMessages((prev) => prev.slice(0, -1))
-      setSending(false)
-      showToast(message)
+    const updateLast = (update: (msg: Message) => Message) => {
+      setMessages((prev) => {
+        const msgs = [...prev]
+        msgs[msgs.length - 1] = update(msgs[msgs.length - 1])
+        return msgs
+      })
     }
 
     let conversationId = activeId ?? ''
     let accumulated = ''
+    let parts: Part[] = []
+
+    const onError = (message: string) => {
+      if (!isCurrent()) return
+      stopCurrent.current = null
+      setStoppable(false)
+      setCurrentStep(null)
+      if (textOf(parts).trim()) {
+        updateLast((msg) => ({ ...msg, status: 'error' }))
+      } else {
+        setMessages((prev) => prev.slice(0, -1))
+      }
+      setSending(false)
+      showToast(message)
+    }
+
+    const touchConversation = () =>
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === conversationId
+            ? { ...c, lastMessage: accumulated, updatedAt: new Date().toISOString() }
+            : c
+        )
+      )
+
+    stopCurrent.current = () => {
+      if (!isCurrent()) return
+      controller.abort()
+      generation.current += 1
+      stopCurrent.current = null
+      updateLast((msg) => ({ ...msg, status: 'interrupted' }))
+      touchConversation()
+      setStoppable(false)
+      setCurrentStep(null)
+      setSending(false)
+    }
     const callbacks: StreamCallbacks = {
       onMeta: ({ conversationId: newId, title }) => {
         conversationId = newId
@@ -82,6 +128,17 @@ export function useChatStream({
         accumulated += chunk
         appendChunk(chunk)
       },
+      onMessageStart: () => {
+        if (isCurrent()) setStoppable(true)
+      },
+      onPart: (event) => {
+        parts = applyPartEvent(parts, event)
+        accumulated = textOf(parts)
+        if (!isCurrent()) return
+        const content = accumulated
+        const snapshot = parts
+        updateLast((msg) => ({ ...msg, parts: snapshot, content }))
+      },
       onSuggestions: (items) => {
         if (!isCurrent()) return
         setMessages((prev) => {
@@ -94,13 +151,7 @@ export function useChatStream({
         if (isCurrent()) setCurrentStep(step)
       },
       onDone: () => {
-        setConversations((prev) =>
-          prev.map((c) =>
-            c.id === conversationId
-              ? { ...c, lastMessage: accumulated, updatedAt: new Date().toISOString() }
-              : c
-          )
-        )
+        touchConversation()
         if (!isCurrent()) {
           if (activeIdRef.current === conversationId) {
             const generationAtRefetch = generation.current
@@ -113,6 +164,8 @@ export function useChatStream({
           }
           return
         }
+        stopCurrent.current = null
+        setStoppable(false)
         setCurrentStep(null)
         setSending(false)
       },
@@ -121,13 +174,13 @@ export function useChatStream({
 
     try {
       await (activeId
-        ? api.sendMessage(activeId, text, callbacks)
-        : api.createConversation(text, callbacks))
+        ? api.sendMessage(activeId, text, callbacks, controller.signal)
+        : api.createConversation(text, callbacks, controller.signal))
     } catch (e) {
       console.error(e)
       onError('Failed to send message')
     }
   }
 
-  return { sending, currentStep, send, abandon }
+  return { sending, currentStep, stoppable, send, abandon, stop }
 }
