@@ -884,3 +884,55 @@ describe('model history', () => {
     ])
   })
 })
+
+describe('notice and activity items without GENUI_ACTIVITY', () => {
+  const truncated = '\n\n*⚠️ Response truncated — output token limit reached.*'
+  const activityStart: StreamItem = {
+    type: 'activity',
+    phase: 'start',
+    id: 'c1',
+    tool: 'get_hacker_news_briefing',
+    label: 'Fetching Hacker News front page',
+  }
+
+  it('sends a notice as inline text in v1 and stores it in the content', async () => {
+    replyStream(activityStart, 'Text', { type: 'notice', kind: 'truncated' })
+    const res = await request(app).post('/api/conversations').send({ message: 'Hi' }).buffer(true)
+    const events = parseSSE(res.text).filter((e) => e.type !== 'progress')
+    expect(events).toEqual([
+      { type: 'meta', conversationId: 'conv123', title: 'Mock Title' },
+      { type: 'chunk', text: 'Text' },
+      { type: 'chunk', text: truncated },
+      { type: 'done' },
+    ])
+    expect(firestoreService.addMessage).toHaveBeenCalledWith(
+      'conv123',
+      'assistant',
+      'Text' + truncated,
+      undefined
+    )
+  })
+
+  it('keeps a notice inside the text part in v2 and ignores activity items', async () => {
+    replyStream(activityStart, 'Text', { type: 'notice', kind: 'truncated' })
+    const res = await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const events = parseSSE(res.text).filter((e) => e.type !== 'progress')
+    expect(events.map((e) => e.type)).toEqual([
+      'meta',
+      'message.start',
+      'part.start',
+      'part.delta',
+      'part.delta',
+      'part.end',
+      'message.end',
+    ])
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.objectContaining({ content: 'Text' + truncated })
+    )
+  })
+})

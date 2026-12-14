@@ -15,6 +15,8 @@ import { requireUid } from '../middleware/auth'
 import { startActiveObservation, propagateAttributes } from '@langfuse/tracing'
 import { flushLangfuse, errorMessage, toTraceValue } from '../config/langfuse'
 import { PartAssembler } from '../core/parts'
+import { inlineNotice } from '../core/notices'
+import type { StreamItem } from '../providers/AIProvider'
 
 export interface PendingReplyWait {
   timeoutMs: number
@@ -98,6 +100,12 @@ function clientDisconnectSignal(res: Response): AbortSignal {
   return abort.signal
 }
 
+function inlineText(item: StreamItem): string | undefined {
+  if (typeof item === 'string') return item
+  if (item.type === 'notice') return inlineNotice(item.kind)
+  return undefined
+}
+
 interface TurnResult {
   content: string
 }
@@ -110,12 +118,15 @@ async function streamV1(
   let fullText = ''
   let suggestions: string[] | undefined
   for await (const item of ai.chatStream(turn.history, turn.message, turn.executeFn)) {
-    if (typeof item === 'string') {
-      fullText += item
-      sse.send({ type: 'chunk', text: item })
-    } else if (item.type === 'suggestions') {
+    if (typeof item !== 'string' && item.type === 'suggestions') {
       suggestions = item.items
       sse.send({ type: 'suggestions', items: item.items })
+      continue
+    }
+    const text = inlineText(item)
+    if (text) {
+      fullText += text
+      sse.send({ type: 'chunk', text })
     }
   }
   await db.addMessage(turn.conversationId, 'assistant', fullText, suggestions)
@@ -136,13 +147,14 @@ async function streamV2(
   let suggestions: string[] | undefined
   try {
     for await (const item of ai.chatStream(turn.history, turn.message, turn.executeFn, signal)) {
-      if (typeof item === 'string') {
-        for (const event of parts.text(item)) sse.send(event)
-      } else if (item.type === 'suggestions') {
+      if (typeof item !== 'string' && item.type === 'suggestions') {
         for (const event of parts.close()) sse.send(event)
         suggestions = item.items
         sse.send({ type: 'suggestions', items: item.items })
+        continue
       }
+      const text = inlineText(item)
+      if (text) for (const event of parts.text(text)) sse.send(event)
     }
   } catch (err) {
     await db.addAssistantMessage(turn.conversationId, messageId, {

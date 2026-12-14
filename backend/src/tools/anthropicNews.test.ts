@@ -80,8 +80,6 @@ describe('fetchAnthropicNews', () => {
 
   it('throws when the feed responds with a non-OK status', async () => {
     mockFetch.mockResolvedValueOnce({ ok: false, status: 500 })
-    await expect(fetchAnthropicNews()).rejects.toThrow(
-      'Anthropic news RSS feed responded with 500'
-    )
+    await expect(fetchAnthropicNews()).rejects.toThrow('Anthropic news RSS feed responded with 500')
   })
 })

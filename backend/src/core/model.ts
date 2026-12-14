@@ -56,6 +56,7 @@ export type BuiltinTool = 'web_search'
 export type StepEvent =
   | { type: 'text.delta'; text: string }
   | { type: 'tool_call'; call: ToolCall }
+  | { type: 'builtin_tool'; tool: BuiltinTool; phase: 'start' | 'end'; callId: string }
   | {
       type: 'step.end'
       reason: StopReason
