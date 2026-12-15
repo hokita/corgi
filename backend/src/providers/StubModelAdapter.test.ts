@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { StepEvent } from '../core/model'
 import { StubModelAdapter } from './StubModelAdapter'
-import { validateTable } from '../ui/catalog'
+import { validateChart, validateTable } from '../ui/catalog'
 
 const request = {
   system: '',
@@ -226,5 +226,51 @@ describe('StubModelAdapter /table', () => {
     expect(events.some((e) => e.type === 'tool_call')).toBe(false)
     const textOut = events.flatMap((e) => (e.type === 'text.delta' ? [e.text] : [])).join('')
     expect(textOut).toContain('| City | Rent (JPY) | Change |')
+  })
+})
+
+describe('StubModelAdapter /chart', () => {
+  async function run(message: string, toolNames: string[], results: unknown[] = []) {
+    const events: StepEvent[] = []
+    const previousSteps = results.map((result) => ({
+      providerState: { adapter: 'stub', data: null },
+      results: [
+        { callId: 'stub-chart', name: 'render_chart', result: result as Record<string, unknown> },
+      ],
+    }))
+    const tools = toolNames.map((name) => ({ name, description: '', inputSchema: {} }))
+    for await (const e of new StubModelAdapter().streamStep({
+      ...request,
+      userMessage: message,
+      previousSteps,
+      tools,
+    })) {
+      events.push(e)
+    }
+    return events
+  }
+
+  it('calls render_chart with a valid line chart when the tool is offered', async () => {
+    const events = await run('/chart rents 2022-2026', ['render_chart'])
+    const call = events.find((e) => e.type === 'tool_call')
+    expect(call?.type === 'tool_call' && call.call.name).toBe('render_chart')
+    expect(call?.type === 'tool_call' && validateChart(call.call.args).ok).toBe(true)
+  })
+
+  it('follows up with text that reflects whether the chart was accepted', async () => {
+    const shown = await run('/chart rents 2022-2026', ['render_chart'], [{ ok: true }])
+    expect(shown).toContainEqual({ type: 'text.delta', text: 'Tokyo rose fastest.' })
+    const refused = await run('/chart', ['render_chart'], [{ ok: false }])
+    expect(refused).toContainEqual({
+      type: 'text.delta',
+      text: 'I can only chart numbers from a search, a tool or your message.',
+    })
+  })
+
+  it('writes a markdown table when render_chart is not offered', async () => {
+    const events = await run('/chart rents 2022-2026', [])
+    expect(events.some((e) => e.type === 'tool_call')).toBe(false)
+    const out = events.flatMap((e) => (e.type === 'text.delta' ? [e.text] : [])).join('')
+    expect(out).toContain('| Year | Tokyo (JPY) | Osaka (JPY) |')
   })
 })

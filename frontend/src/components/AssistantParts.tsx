@@ -73,7 +73,9 @@ function ActivityGroup({ parts }: { parts: ActivityPart[] }) {
 
 export default function AssistantParts({ parts }: { parts: Part[] }) {
   return (
-    <div className="flex flex-col items-start gap-1 max-w-full">
+    <div
+      className={`flex flex-col items-start gap-1 max-w-full ${parts.some((p) => p.type === 'ui') ? 'w-full' : ''}`}
+    >
       {toBlocks(parts).map((block, position) => {
         if (block.kind === 'activities') {
           return <ActivityGroup key={block.parts[0].id} parts={block.parts} />

@@ -1,6 +1,6 @@
 import type { ModelAdapter, StepEvent, StepRequest } from '../core/model'
-import { tableFallbackText } from '../ui/catalog'
-import type { TableProps } from '../ui/catalog'
+import { chartFallbackText, tableFallbackText } from '../ui/catalog'
+import type { ChartProps, TableProps } from '../ui/catalog'
 
 const SLOW_PREFIX = '/slow'
 const SEARCH_PREFIX = '/search'
@@ -11,6 +11,19 @@ const STALL_PREFIX = '/stall'
 const THINK_PREFIX = '/think'
 const GROUNDED_PREFIX = '/grounded'
 const TABLE_PREFIX = '/table'
+const CHART_PREFIX = '/chart'
+const STUB_CHART: ChartProps = {
+  kind: 'line',
+  title: 'Average monthly rent, one-bedroom',
+  x: { label: 'Year', type: 'time', values: [2022, 2023, 2024, 2025, 2026] },
+  series: [
+    { label: 'Tokyo', values: [128000, 134000, 141000, 146000, 152000] },
+    { label: 'Osaka', values: [86000, 88000, null, 94000, 98000] },
+  ],
+  yLabel: 'Monthly rent',
+  unit: 'JPY',
+  stacked: null,
+}
 const STUB_TABLE: TableProps = {
   title: 'Average monthly rent, one-bedroom',
   columns: [
@@ -79,6 +92,10 @@ export class StubModelAdapter implements ModelAdapter {
       )
       return
     }
+    if (req.userMessage.startsWith(CHART_PREFIX)) {
+      yield* this.chartReply(req)
+      return
+    }
     if (req.userMessage.startsWith(TABLE_PREFIX)) {
       yield* this.tableReply(req)
       return
@@ -130,6 +147,32 @@ export class StubModelAdapter implements ModelAdapter {
       return
     }
     yield { type: 'text.delta', text: ' Here is the follow-up answer.' }
+    yield this.end()
+  }
+
+  private async *chartReply(req: StepRequest): AsyncIterable<StepEvent> {
+    if (!req.tools.some((tool) => tool.name === 'render_chart')) {
+      yield { type: 'text.delta', text: `Here are the rents.\n\n${chartFallbackText(STUB_CHART)}` }
+      yield this.end()
+      return
+    }
+    const previous = req.previousSteps.flatMap((step) => step.results)
+    if (previous.length === 0) {
+      yield { type: 'text.delta', text: 'Here is how rents changed.' }
+      yield {
+        type: 'tool_call',
+        call: { callId: 'stub-chart', name: 'render_chart', args: STUB_CHART },
+      }
+      yield this.end('tool_calls')
+      return
+    }
+    const accepted = previous.some((r) => r.name === 'render_chart' && r.result.ok === true)
+    yield {
+      type: 'text.delta',
+      text: accepted
+        ? 'Tokyo rose fastest.'
+        : 'I can only chart numbers from a search, a tool or your message.',
+    }
     yield this.end()
   }
 

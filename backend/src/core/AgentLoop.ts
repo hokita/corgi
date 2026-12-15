@@ -9,7 +9,7 @@ import type {
 import { errorMessage, toTraceValue } from '../config/langfuse'
 import { CHAT_SYSTEM_PROMPT } from '../prompts/chat'
 import { SUGGESTION_SYSTEM_PROMPT, buildSuggestionPrompt } from '../prompts/suggestions'
-import { chatToolSpecs } from '../tools/registry'
+import { chatToolSpecs, isDataTool } from '../tools/registry'
 import { ModelBlockedError } from './model'
 import type { CompletedStep, ModelAdapter, StepRequest, ToolCall, ToolResult } from './model'
 import { RepetitionGuard } from './repetitionGuard'
@@ -45,6 +45,15 @@ interface TurnState {
   hasText: boolean
   stopped: boolean
   deadlineHit: boolean
+  userWroteNumbers: boolean
+  searched: boolean
+  fetchedData: boolean
+}
+
+const DIGIT = /\d/
+
+function userWroteNumbers(history: Message[], newMessage: string): boolean {
+  return DIGIT.test(newMessage) || history.some((m) => m.role === 'user' && DIGIT.test(m.content))
 }
 
 type ToolMode = 'inline' | 'collect' | 'ignore'
@@ -90,7 +99,15 @@ export class AgentLoop implements AIProvider {
     executeFn: FunctionExecutor,
     abort: AbortController
   ): AsyncIterable<StreamItem> {
-    const state: TurnState = { reply: '', hasText: false, stopped: false, deadlineHit: false }
+    const state: TurnState = {
+      reply: '',
+      hasText: false,
+      stopped: false,
+      deadlineHit: false,
+      userWroteNumbers: userWroteNumbers(history, newMessage),
+      searched: false,
+      fetchedData: false,
+    }
     const baseRequest: StepRequest = {
       system: `The current date and time is ${currentJstDatetime()}. ` + CHAT_SYSTEM_PROMPT,
       history,
@@ -203,6 +220,7 @@ export class AgentLoop implements AIProvider {
           const ended = tools.end(r.callId, 'error' in r.result ? 'error' : 'done')
           if (ended) yield ended
           rendered.set(r.callId, r)
+          if (isDataTool(r.name) && !('error' in r.result)) state.fetchedData = true
         }
         const results = outcome.calls.flatMap((call) => rendered.get(call.callId) ?? [])
         previousSteps.push({ providerState: outcome.completed.providerState, results })
@@ -225,7 +243,9 @@ export class AgentLoop implements AIProvider {
     const results = new Map<string, ToolResult>()
     for (const call of calls) {
       if (!render.handles(call.name)) continue
-      const outcome = render.handle(call)
+      const outcome = render.handle(call, {
+        hasData: state.userWroteNumbers || state.searched || state.fetchedData,
+      })
       results.set(call.callId, { callId: call.callId, name: call.name, result: outcome.result })
       if (outcome.item) {
         state.reply += uiFallbackText(outcome.item.fallbackText)
@@ -327,6 +347,7 @@ export class AgentLoop implements AIProvider {
       } else if (event.type === 'reasoning.delta') {
         if (event.text) yield { type: 'reasoning', text: event.text }
       } else if (event.type === 'citations') {
+        state.searched = true
         const sources = cleanSources(event.sources)
         const queries = event.queries ?? []
         if (sources.length === 0 && queries.length === 0) continue
@@ -337,6 +358,7 @@ export class AgentLoop implements AIProvider {
           ...(event.attribution && { attribution: event.attribution }),
         }
       } else if (event.type === 'builtin_tool') {
+        state.searched = true
         const item =
           event.phase === 'start'
             ? builtins.start(event.callId, event.tool)

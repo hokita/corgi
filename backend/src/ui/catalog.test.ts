@@ -9,7 +9,7 @@ import {
   tableFallbackText,
   validateTable,
 } from './catalog'
-import type { TableProps } from './catalog'
+import type { ColumnFormat, TableProps } from './catalog'
 
 const rents: TableProps = {
   title: 'Average rent',
@@ -87,6 +87,33 @@ describe('Firestore compatibility', () => {
   })
 })
 
+describe('formatCell for tiny values', () => {
+  it.each([3e-30, -1e-300, 4.56e-9, 5e-7])(
+    'never shows %s as zero or as a long expansion',
+    (value) => {
+      const formats: Array<ColumnFormat | null> = ['number', 'currency', 'percent', 'text', null]
+      for (const format of formats) {
+        const text = formatCell(value, format).replace('%', '')
+        expect(Number(text)).not.toBe(0)
+        expect(Math.abs(Number(text) - value) / Math.abs(value)).toBeLessThan(0.01)
+        expect(text.length).toBeLessThanOrEqual(12)
+      }
+    }
+  )
+
+  it('keeps ordinary small values in decimal form', () => {
+    expect(formatCell(0.0000123, 'number')).toBe('0.0000123')
+    expect(formatCell(3e-30, 'number')).toBe('3E-30')
+  })
+})
+
+describe('table validation edge cases', () => {
+  it('rejects NaN and Infinity cells', () => {
+    expect(validateTable({ ...rents, rows: [{ cells: ['Tokyo', NaN, 1] }] }).ok).toBe(false)
+    expect(validateTable({ ...rents, rows: [{ cells: ['Tokyo', 1, -Infinity] }] }).ok).toBe(false)
+  })
+})
+
 describe('formatCell', () => {
   it('formats numbers by column format and leaves plain numbers ungrouped', () => {
     expect(formatCell(152000, 'currency')).toBe('152,000')
@@ -96,6 +123,25 @@ describe('formatCell', () => {
     expect(formatCell(2026, 'text')).toBe('2026')
     expect(formatCell('Tokyo', 'number')).toBe('Tokyo')
     expect(formatCell(null, 'number')).toBe('')
+  })
+})
+
+describe('formatCell precision', () => {
+  it('keeps small values instead of rounding them away', () => {
+    expect(formatCell(0.0123, 'number')).toBe('0.0123')
+    expect(formatCell(0.014, 'number')).toBe('0.014')
+    expect(formatCell(0.123456, 'number')).toBe('0.1235')
+    expect(formatCell(-0.00456, 'currency')).toBe('-0.00456')
+    expect(formatCell(0.5, 'percent')).toBe('0.5%')
+    expect(formatCell(0.0123, null)).toBe('0.0123')
+  })
+
+  it('leaves integers exact and drops float noise', () => {
+    expect(formatCell(152000, 'number')).toBe('152,000')
+    expect(formatCell(2026, null)).toBe('2026')
+    expect(formatCell(0.1 + 0.2, null)).toBe('0.3')
+    expect(formatCell(1234.5678, null)).toBe('1234.57')
+    expect(formatCell(1.005 + 1e-12, 'text')).toBe('1.01')
   })
 })
 

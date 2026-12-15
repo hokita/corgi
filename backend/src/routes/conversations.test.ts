@@ -1597,3 +1597,40 @@ describe('assistant message that cannot be stored', () => {
     expect(parseSSE(res.text).at(-1)).toEqual({ type: 'message.end', status: 'complete' })
   })
 })
+
+describe('chart ui parts and declared components', () => {
+  const chartItem: StreamItem = {
+    type: 'ui',
+    component: 'bar_chart',
+    version: 1,
+    props: {
+      kind: 'bar',
+      title: 'Rent',
+      x: { label: 'City', type: 'category', values: ['Tokyo', 'Osaka'] },
+      series: [{ label: 'Rent', values: [152000, 98000] }],
+      yLabel: null,
+      unit: null,
+      stacked: null,
+    },
+    fallbackText: '| City | Rent |',
+  }
+
+  async function partTypes(components: string[]): Promise<string[]> {
+    replyStream('Here:', chartItem)
+    const res = await request(appUi)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2, components })
+      .buffer(true)
+    return parseSSE(res.text)
+      .filter((e) => e.type === 'part.start')
+      .map((e) => (e.part as { type: string }).type)
+  }
+
+  it('streams a chart part to a client that declares bar_chart', async () => {
+    expect(await partTypes(['table', 'bar_chart', 'line_chart'])).toEqual(['text', 'ui'])
+  })
+
+  it('sends the chart fallback as text to a client that only declares table', async () => {
+    expect(await partTypes(['table'])).toEqual(['text'])
+  })
+})

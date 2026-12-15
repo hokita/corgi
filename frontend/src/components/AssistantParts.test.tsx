@@ -256,3 +256,28 @@ describe('AssistantParts forward compatibility', () => {
     expect(screen.getByTestId('part-fallback')).toHaveTextContent('Fallback for a map')
   })
 })
+
+describe('AssistantParts width', () => {
+  it('fills the message width when it holds a table or chart, so the card can use it', () => {
+    const { container, rerender } = render(
+      <AssistantParts parts={[{ id: 'p0', index: 0, type: 'text', text: 'Hi' }]} />
+    )
+    expect(container.firstChild).not.toHaveClass('w-full')
+    rerender(
+      <AssistantParts
+        parts={[
+          {
+            id: 'p0',
+            index: 0,
+            type: 'ui',
+            component: 'line_chart',
+            version: 1,
+            props: {},
+            fallbackText: '| a |',
+          },
+        ]}
+      />
+    )
+    expect(container.firstChild).toHaveClass('w-full')
+  })
+})

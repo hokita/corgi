@@ -75,4 +75,19 @@ describe('UiPartView table', () => {
     ).toEqual(['Fallback', 'Table'])
     expect(screen.queryByTestId('table-card')).not.toBeInTheDocument()
   })
+
+  it('shows small numbers without rounding them to zero', () => {
+    render(
+      <UiPartView
+        part={part({
+          props: {
+            ...props,
+            rows: [{ cells: ['A', 0.0123] }, { cells: ['B', 0.014] }],
+          },
+        })}
+      />
+    )
+    expect(screen.getByRole('cell', { name: '0.0123' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '0.014' })).toBeInTheDocument()
+  })
 })
