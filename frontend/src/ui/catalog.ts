@@ -411,3 +411,122 @@ function stateMermaid(props: DiagramProps): string {
 export function diagramMermaid(props: DiagramProps): string {
   return props.kind === 'state' ? stateMermaid(props) : flowchartMermaid(props)
 }
+
+export const MAX_SEQUENCE_PARTICIPANTS = 6
+export const MAX_SEQUENCE_MESSAGES = 30
+
+export const sequenceProps = z
+  .object({
+    title: z.string().min(1).max(120).describe("Short title, also the diagram's accessible name"),
+    participants: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(32).describe('Unique id: lowercase letters, digits and _'),
+          label: z.string().min(1).max(30).describe('Short name shown at the top of the lane'),
+        })
+      )
+      .min(2)
+      .max(MAX_SEQUENCE_PARTICIPANTS),
+    messages: z
+      .array(
+        z.object({
+          from: z.string().describe('id of the participant that sends the message'),
+          to: z.string().describe('id of the participant that receives it; may equal from'),
+          label: z.string().min(1).max(60).describe('What is sent, for example "POST /messages"'),
+          style: z
+            .enum(['call', 'reply', 'note'])
+            .nullable()
+            .describe('call is a solid arrow, reply a dashed one, note a remark over from..to'),
+        })
+      )
+      .min(1)
+      .max(MAX_SEQUENCE_MESSAGES),
+    caption: z
+      .string()
+      .max(300)
+      .nullable()
+      .describe('One sentence describing the diagram, also read by screen readers'),
+  })
+  .superRefine((value, ctx) => {
+    const ids = new Set<string>()
+    value.participants.forEach((participant, index) => {
+      if (!NODE_ID.test(participant.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['participants', index, 'id'],
+          message: 'use only lowercase letters, digits and _',
+        })
+      } else if (ids.has(participant.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['participants', index, 'id'],
+          message: `duplicate id "${participant.id}"`,
+        })
+      }
+      ids.add(participant.id)
+    })
+    value.messages.forEach((message, index) => {
+      for (const end of ['from', 'to'] as const) {
+        if (!ids.has(message[end])) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['messages', index, end],
+            message: `unknown participant "${message[end]}"`,
+          })
+        }
+      }
+    })
+    if (propsBytes(value) > MAX_UI_PROPS_BYTES) {
+      ctx.addIssue({ code: 'custom', message: `props are larger than ${MAX_UI_PROPS_BYTES} bytes` })
+    }
+  })
+
+export type SequenceProps = z.infer<typeof sequenceProps>
+
+export function validateSequence(value: unknown): Validation<SequenceProps> {
+  return validate(sequenceProps, value)
+}
+
+export function sequenceOutline(props: SequenceProps): string {
+  const names = new Map(props.participants.map((p) => [p.id, plainMarkdown(p.label)]))
+  return props.messages
+    .map((message, index) => {
+      const from = names.get(message.from) ?? message.from
+      const to = names.get(message.to) ?? message.to
+      const label = plainMarkdown(message.label)
+      if (message.style === 'note') {
+        const over = message.from === message.to ? from : `${from}, ${to}`
+        return `${index + 1}. Note on ${over}: ${label}`
+      }
+      const reply = message.style === 'reply' ? ' (reply)' : ''
+      return `${index + 1}. ${from} → ${to}${reply}: ${label}`
+    })
+    .join('\n')
+}
+
+export function sequenceFallbackText(props: SequenceProps): string {
+  const caption = props.caption ? ['', plainMarkdown(props.caption)] : []
+  return [`**${plainMarkdown(props.title)}**`, '', sequenceOutline(props), ...caption].join('\n')
+}
+
+function sequenceMermaidText(text: string): string {
+  return text.replace(/\s*\n\s*/g, ' ').replace(/;/g, '#59;')
+}
+
+export function sequenceMermaid(props: SequenceProps): string {
+  const id = (participant: string) => `p_${participant}`
+  const participants = props.participants.map(
+    (p) => `  participant ${id(p.id)} as ${sequenceMermaidText(p.label)}`
+  )
+  const messages = props.messages.map((message) => {
+    const label = sequenceMermaidText(message.label)
+    if (message.style === 'note') {
+      const over =
+        message.from === message.to ? id(message.from) : `${id(message.from)},${id(message.to)}`
+      return `  Note over ${over}: ${label}`
+    }
+    const arrow = message.style === 'reply' ? '-->>' : '->>'
+    return `  ${id(message.from)}${arrow}${id(message.to)}: ${label}`
+  })
+  return ['sequenceDiagram', ...participants, ...messages].join('\n')
+}
