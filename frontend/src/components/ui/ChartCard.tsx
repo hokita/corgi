@@ -61,6 +61,12 @@ function Swatch({
   )
 }
 
+function valueTitle(yLabel: string | null, unit: string | null): string {
+  if (!yLabel) return ''
+  if (!unit || yLabel.toLowerCase().includes(unit.toLowerCase())) return yLabel
+  return `${yLabel} (${unit})`
+}
+
 export default function ChartCard({ props }: { props: ChartProps }) {
   const data = chronological(props)
   const [selected, setSelected] = useState<number[] | null>(null)
@@ -201,7 +207,7 @@ export default function ChartCard({ props }: { props: ChartProps }) {
         aria-live="polite"
         className="min-h-[1.25rem] px-3 pt-1 text-xs text-gray-600"
       >
-        {readout ?? (data.yLabel ? `${data.yLabel}${data.unit ? ` (${data.unit})` : ''}` : '')}
+        {readout ?? valueTitle(data.yLabel, data.unit)}
       </div>
       <button
         type="button"

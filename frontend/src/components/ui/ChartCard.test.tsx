@@ -219,6 +219,21 @@ describe('ChartCard', () => {
     expect(within(table).getByRole('cell', { name: '0.002' })).toBeInTheDocument()
   })
 
+  it('does not repeat the unit when the y label already names it', () => {
+    render(<UiPartView part={part({ ...line, yLabel: 'Inflation Rate (%)', unit: '%' })} />)
+    expect(screen.getByTestId('chart-readout')).toHaveTextContent(/^Inflation Rate \(%\)$/)
+  })
+
+  it('does not repeat a unit the y label already names in other words or case', () => {
+    render(<UiPartView part={part({ ...line, yLabel: 'Rent in jpy', unit: 'JPY' })} />)
+    expect(screen.getByTestId('chart-readout')).toHaveTextContent(/^Rent in jpy$/)
+  })
+
+  it('adds the unit to a y label that does not name it', () => {
+    render(<UiPartView part={part({ ...line, yLabel: 'Monthly rent', unit: 'JPY' })} />)
+    expect(screen.getByTestId('chart-readout')).toHaveTextContent(/^Monthly rent \(JPY\)$/)
+  })
+
   it('states an exact baseline under the chart when tick labels are offsets', () => {
     const flat: ChartProps = {
       ...line,
