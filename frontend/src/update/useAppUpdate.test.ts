@@ -180,17 +180,19 @@ describe('useAppUpdate', () => {
     const { source, reload, hook } = setup({ isBusy: () => true, beforeReload })
     source.ready()
     act(() => hook.result.current.reloadNow())
-    expect(beforeReload).toHaveBeenCalledOnce()
+    expect(beforeReload).not.toHaveBeenCalled()
     expect(source.activate).toHaveBeenCalledOnce()
     expect(reload).not.toHaveBeenCalled()
     source.controllerChanged()
+    expect(beforeReload).toHaveBeenCalledOnce()
     expect(reload).toHaveBeenCalledOnce()
   })
 
-  it('a silent reload saves the page state first', () => {
+  it('a silent reload saves the page state when the new worker takes control', () => {
     const beforeReload = vi.fn()
     const { source } = setup({ beforeReload })
     source.ready()
+    source.controllerChanged()
     expect(beforeReload).toHaveBeenCalledOnce()
   })
 
@@ -247,6 +249,55 @@ describe('useAppUpdate', () => {
     act(() => {
       window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))
     })
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
+  it('does not save state when a silent activation is only requested', () => {
+    const beforeReload = vi.fn()
+    const { source, reload } = setup({ beforeReload })
+    source.ready()
+    expect(source.activate).toHaveBeenCalledOnce()
+    expect(beforeReload).not.toHaveBeenCalled()
+    source.controllerChanged()
+    expect(beforeReload).toHaveBeenCalledOnce()
+    expect(beforeReload.mock.invocationCallOrder[0]).toBeLessThan(
+      reload.mock.invocationCallOrder[0]
+    )
+  })
+
+  it('a silent activation that completes after the app became busy shows the bar instead', () => {
+    let busy = false
+    const beforeReload = vi.fn()
+    const { source, reload, hook } = setup({ isBusy: () => busy, beforeReload })
+    source.ready()
+    expect(source.activate).toHaveBeenCalledOnce()
+    busy = true
+    source.controllerChanged()
+    expect(reload).not.toHaveBeenCalled()
+    expect(beforeReload).not.toHaveBeenCalled()
+    expect(hook.result.current.updateReady).toBe(true)
+  })
+
+  it('after an aborted silent activation, Reload still reloads', () => {
+    let busy = false
+    const beforeReload = vi.fn()
+    const { source, reload, hook } = setup({ isBusy: () => busy, beforeReload })
+    source.ready()
+    busy = true
+    source.controllerChanged()
+    act(() => hook.result.current.reloadNow())
+    expect(beforeReload).toHaveBeenCalledOnce()
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
+  it('an explicit Reload reloads on controllerchange even while busy, saving state just before', () => {
+    const beforeReload = vi.fn()
+    const { source, reload, hook } = setup({ isBusy: () => true, beforeReload })
+    source.ready()
+    act(() => hook.result.current.reloadNow())
+    expect(beforeReload).not.toHaveBeenCalled()
+    source.controllerChanged()
+    expect(beforeReload).toHaveBeenCalledOnce()
     expect(reload).toHaveBeenCalledOnce()
   })
 })

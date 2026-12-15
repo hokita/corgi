@@ -15,6 +15,7 @@ export interface AppUpdateOptions {
 }
 
 type Pending = 'none' | 'waiting' | 'active'
+type Request = 'none' | 'silent' | 'explicit'
 
 function reloadPage() {
   window.location.reload()
@@ -30,20 +31,28 @@ export function useAppUpdate(options: AppUpdateOptions): {
     latest.current = options
   })
   const pending = useRef<Pending>('none')
-  const reloadRequested = useRef(false)
+  const requested = useRef<Request>('none')
 
   const now = useCallback(() => (latest.current.now ?? Date.now)(), [])
   const reload = useCallback(() => (latest.current.reload ?? reloadPage)(), [])
 
-  const apply = useCallback(() => {
-    const { source, beforeReload } = latest.current
-    beforeReload()
-    if (pending.current === 'waiting' && source?.activate()) {
-      reloadRequested.current = true
-      return
-    }
+  const reloadWithState = useCallback(() => {
+    latest.current.beforeReload()
     reload()
   }, [reload])
+
+  const apply = useCallback(
+    (request: Exclude<Request, 'none'>) => {
+      if (pending.current === 'waiting' && latest.current.source?.activate()) {
+        requested.current = request
+        return
+      }
+      reloadWithState()
+    },
+    [reloadWithState]
+  )
+
+  const reloadNow = useCallback(() => apply('explicit'), [apply])
 
   const startedAt = useRef<number | null>(null)
   const visibleAt = useRef(-Infinity)
@@ -53,7 +62,7 @@ export function useAppUpdate(options: AppUpdateOptions): {
     const lastFresh = Math.max(startedAt.current ?? -Infinity, visibleAt.current)
     if (!latest.current.isBusy() && now() - lastFresh < SILENT_RELOAD_WINDOW_MS) {
       setUpdateReady(false)
-      apply()
+      apply('silent')
       return
     }
     setUpdateReady(true)
@@ -78,11 +87,18 @@ export function useAppUpdate(options: AppUpdateOptions): {
         trySilent()
       },
       onControllerChange() {
-        if (reloadRequested.current) {
-          reload()
+        const request = requested.current
+        requested.current = 'none'
+        pending.current = 'active'
+        if (request === 'explicit') {
+          reloadWithState()
           return
         }
-        pending.current = 'active'
+        if (request === 'silent') {
+          if (latest.current.isBusy()) setUpdateReady(true)
+          else reloadWithState()
+          return
+        }
         trySilent()
       },
     })
@@ -101,23 +117,20 @@ export function useAppUpdate(options: AppUpdateOptions): {
       document.removeEventListener('visibilitychange', onVisibilityChange)
       window.clearInterval(hourly)
     }
-  }, [now, reload, trySilent])
+  }, [now, reloadWithState, trySilent])
 
   useEffect(() => {
     function onPreloadError(event: Event) {
       handlePreloadError(event, {
         canReload: () => !latest.current.isBusy(),
-        reload: () => {
-          latest.current.beforeReload()
-          reload()
-        },
+        reload: reloadWithState,
         storage: window.sessionStorage,
         now: now(),
       })
     }
     window.addEventListener('vite:preloadError', onPreloadError)
     return () => window.removeEventListener('vite:preloadError', onPreloadError)
-  }, [now, reload])
+  }, [now, reloadWithState])
 
-  return { updateReady, reloadNow: apply }
+  return { updateReady, reloadNow }
 }

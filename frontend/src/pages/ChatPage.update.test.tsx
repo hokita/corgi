@@ -35,6 +35,7 @@ import { api } from '../api'
 
 const fakeUser = { displayName: 'User', photoURL: null, email: 't@example.com' } as unknown as User
 const updateReady = () => act(() => handlers.current!.onUpdateReady())
+const controllerChanged = () => act(() => handlers.current!.onControllerChange())
 
 const swallowCaughtError = (event: ErrorEvent) => event.preventDefault()
 
@@ -86,6 +87,7 @@ describe('ChatPage app updates', () => {
     expect(source.activate).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
     expect(source.activate).toHaveBeenCalledOnce()
+    controllerChanged()
     expect(sessionStorage.getItem('corgi:draft')).toBe('half a thought')
   })
 
@@ -150,6 +152,7 @@ describe('ChatPage app updates', () => {
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'keep me' } })
     updateReady()
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
+    controllerChanged()
     expect(sessionStorage.getItem('corgi:open-conversation')).toBe('c1')
   })
 
@@ -179,5 +182,39 @@ describe('ChatPage app updates', () => {
     expect(api.getMessages).toHaveBeenCalledTimes(1)
     expect(api.getMessages).toHaveBeenCalledWith('c7')
     expect(sessionStorage.getItem('corgi:open-conversation')).toBeNull()
+  })
+
+  it('typing during a silent activation keeps the page and shows the bar', () => {
+    render(<ChatPage user={fakeUser} />)
+    updateReady()
+    expect(source.activate).toHaveBeenCalledOnce()
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'started typing' } })
+    controllerChanged()
+    expect(window.location.reload).not.toHaveBeenCalled()
+    expect(screen.getByText('A new version of corgi is ready')).toBeInTheDocument()
+    expect(screen.getByRole('textbox')).toHaveValue('started typing')
+  })
+
+  it('sending during a silent activation keeps the page', async () => {
+    render(<ChatPage user={fakeUser} />)
+    updateReady()
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'quick question' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await waitFor(() => expect(screen.getByRole('textbox')).toBeDisabled())
+    controllerChanged()
+    expect(window.location.reload).not.toHaveBeenCalled()
+    expect(screen.getByText('A new version of corgi is ready')).toBeInTheDocument()
+  })
+
+  it('an explicit Reload saves the latest text just before reloading', () => {
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'first' } })
+    updateReady()
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'first and more' } })
+    expect(window.location.reload).not.toHaveBeenCalled()
+    controllerChanged()
+    expect(window.location.reload).toHaveBeenCalledOnce()
+    expect(sessionStorage.getItem('corgi:draft')).toBe('first and more')
   })
 })
