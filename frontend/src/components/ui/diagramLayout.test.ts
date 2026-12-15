@@ -121,6 +121,30 @@ describe('layoutDiagram', () => {
     }
   })
 
+  it('keeps a stack of self-loop labels on a bottom node inside the canvas', async () => {
+    const node = (id: string, label: string) => ({ id, label, shape: null, tone: null })
+    const loops = ['tick', 'retry', 'pause', 'resume'].map((label) => ({
+      from: 'b',
+      to: 'b',
+      label,
+    }))
+    const layout = await layoutDiagram({
+      ...flow,
+      nodes: [node('a', 'Queued'), node('b', 'Running')],
+      edges: [{ from: 'a', to: 'b', label: null }, ...loops],
+    })
+    const a = layout.nodes.find((n) => n.id === 'a')!
+    const labels = layout.edges.filter((e) => e.from === 'b' && e.to === 'b')
+    expect(labels).toHaveLength(4)
+    const ys = labels.map((e) => e.labelAt!.y)
+    expect(new Set(ys).size).toBe(4)
+    for (const y of ys) {
+      expect(y - 8).toBeGreaterThanOrEqual(0)
+      expect(y + 8).toBeLessThanOrEqual(layout.height)
+      expect(y - 8).toBeGreaterThanOrEqual(a.y + a.height / 2)
+    }
+  })
+
   it('lays out top to bottom by default and left to right for direction right', async () => {
     const chain: DiagramProps = {
       ...flow,

@@ -138,9 +138,14 @@ export async function layoutDiagram(props: DiagramProps): Promise<DiagramLayout>
     const widest = Math.max(0, ...own.map((loop) => (loop.label ? labelWidth(loop.label) : 0)))
     return LOOP_REACH + (widest ? LOOP_LABEL_GAP + widest : 0)
   }
+  const loopLabels = (id: string): number[] =>
+    (loops.get(id) ?? []).filter((loop) => loop.label).map((loop) => loop.index)
   for (const node of props.nodes) {
     const { width, height } = sizes.get(node.id)!
-    graph.setNode(node.id, { width: width + loopRoom(node.id), height })
+    graph.setNode(node.id, {
+      width: width + loopRoom(node.id),
+      height: Math.max(height, loopLabels(node.id).length * LABEL_HEIGHT),
+    })
   }
   props.edges.forEach((edge, index) => {
     if (edge.from === edge.to) return
@@ -176,7 +181,8 @@ export async function layoutDiagram(props: DiagramProps): Promise<DiagramLayout>
       if (edge.from === edge.to) {
         const node = byId.get(edge.from)!
         const right = node.x + node.width / 2
-        const slot = loops.get(edge.from)!.findIndex((loop) => loop.index === index)
+        const stacked = loopLabels(edge.from)
+        const slot = stacked.indexOf(index) - (stacked.length - 1) / 2
         const top = node.y - LOOP_HALF_HEIGHT
         const bottom = node.y + LOOP_HALF_HEIGHT
         return {
