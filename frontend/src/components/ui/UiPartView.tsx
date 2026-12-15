@@ -3,6 +3,7 @@ import {
   UI_COMPONENT_VERSION,
   validateChart,
   validateDiagram,
+  validateFlashcards,
   validateSequence,
   validateTable,
 } from '../../ui/catalog'
@@ -10,6 +11,7 @@ import MarkdownMessage from '../MarkdownMessage'
 import TableCard from './TableCard'
 import ChartCard from './ChartCard'
 import DiagramCard from './DiagramCard'
+import FlashcardsCard from './FlashcardsCard'
 import SequenceCard from './SequenceCard'
 
 export default function UiPartView({ part }: { part: UiPart }) {
@@ -36,6 +38,10 @@ export default function UiPartView({ part }: { part: UiPart }) {
   if (part.component === 'sequence_diagram' && part.version === UI_COMPONENT_VERSION) {
     const sequence = validateSequence(part.props)
     if (sequence.ok) return <SequenceCard props={sequence.props} />
+  }
+  if (part.component === 'flashcards' && part.version === UI_COMPONENT_VERSION) {
+    const deck = validateFlashcards(part.props)
+    if (deck.ok) return <FlashcardsCard props={deck.props} />
   }
   return (
     <div data-testid="ui-fallback" className="max-w-full">
