@@ -5,6 +5,12 @@ export const MAX_TABLE_ROWS = 200
 export const MAX_TABLE_COLUMNS = 12
 export const MAX_UI_PROPS_BYTES = 64 * 1024
 export const MAX_REPORTED_ERRORS = 5
+export const MAX_CHART_POINTS = 500
+export const MAX_CHART_SERIES = 6
+
+function propsBytes(value: unknown): number {
+  return new TextEncoder().encode(JSON.stringify(value)).length
+}
 
 const columnFormat = z.enum(['text', 'number', 'percent', 'currency'])
 
@@ -60,7 +66,7 @@ export const tableProps = z
         })
       }
     })
-    if (new TextEncoder().encode(JSON.stringify(value)).length > MAX_UI_PROPS_BYTES) {
+    if (propsBytes(value) > MAX_UI_PROPS_BYTES) {
       ctx.addIssue({ code: 'custom', message: `props are larger than ${MAX_UI_PROPS_BYTES} bytes` })
     }
   })
@@ -69,14 +75,18 @@ export type TableProps = z.infer<typeof tableProps>
 
 export type Validation<T> = { ok: true; props: T } | { ok: false; errors: string[] }
 
-export function validateTable(value: unknown): Validation<TableProps> {
-  const result = tableProps.safeParse(value)
+function validate<T>(schema: z.ZodType<T>, value: unknown): Validation<T> {
+  const result = schema.safeParse(value)
   if (result.success) return { ok: true, props: result.data }
   const errors = result.error.issues.slice(0, MAX_REPORTED_ERRORS).map((issue) => {
     const path = issue.path.map(String).join('.')
     return path ? `${path}: ${issue.message}` : issue.message
   })
   return { ok: false, errors }
+}
+
+export function validateTable(value: unknown): Validation<TableProps> {
+  return validate(tableProps, value)
 }
 
 const grouped = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
@@ -115,4 +125,86 @@ export function tableFallbackText(props: TableProps): string {
   const title = props.title ? [`**${plainMarkdown(props.title)}**`, ''] : []
   const caption = props.caption ? ['', plainMarkdown(props.caption)] : []
   return [...title, ...lines, ...caption].join('\n')
+}
+
+export const chartProps = z
+  .object({
+    kind: z.enum(['bar', 'line']).describe('bar compares items; line shows change over x'),
+    title: z.string().min(1).max(120).describe("Short title, also the chart's accessible name"),
+    x: z.object({
+      label: z.string().max(80).describe('What the x values are, for example "Year"'),
+      type: z.enum(['category', 'time']),
+      values: z
+        .array(z.union([z.string().max(80), z.number()]))
+        .min(2)
+        .max(MAX_CHART_POINTS)
+        .describe('x values in display order'),
+    }),
+    series: z
+      .array(
+        z.object({
+          label: z.string().max(80),
+          values: z
+            .array(z.number().nullable())
+            .describe('One value per x value, in the same order; null for a missing value'),
+        })
+      )
+      .min(1)
+      .max(MAX_CHART_SERIES),
+    yLabel: z.string().max(80).nullable().describe('What the values measure'),
+    unit: z.string().max(12).nullable().describe('Unit of the values, for example "JPY" or "%"'),
+    stacked: z.boolean().nullable().describe('Stack the series; bar charts only'),
+  })
+  .superRefine((value, ctx) => {
+    value.series.forEach((series, index) => {
+      if (series.values.length !== value.x.values.length) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['series', index, 'values'],
+          message: `series has ${series.values.length} values but x has ${value.x.values.length}`,
+        })
+      }
+    })
+    if (value.stacked && value.kind !== 'bar') {
+      ctx.addIssue({ code: 'custom', path: ['stacked'], message: 'only bar charts can be stacked' })
+    }
+    const values = value.series.flatMap((series) => series.values)
+    if (values.length > 0 && values.every((v) => v === null)) {
+      ctx.addIssue({ code: 'custom', path: ['series'], message: 'the chart has no values' })
+    }
+    if (propsBytes(value) > MAX_UI_PROPS_BYTES) {
+      ctx.addIssue({ code: 'custom', message: `props are larger than ${MAX_UI_PROPS_BYTES} bytes` })
+    }
+  })
+
+export type ChartProps = z.infer<typeof chartProps>
+
+export function validateChart(value: unknown): Validation<ChartProps> {
+  return validate(chartProps, value)
+}
+
+export function chartAsTable(props: ChartProps): TableProps {
+  const unit = props.unit ? ` (${props.unit})` : ''
+  return {
+    title: props.title,
+    columns: [
+      { label: props.x.label, align: null, format: null },
+      ...props.series.map((series) => {
+        const column: TableProps['columns'][number] = {
+          label: `${series.label}${unit}`,
+          align: 'right',
+          format: 'number',
+        }
+        return column
+      }),
+    ],
+    rows: props.x.values.map((x, i) => ({
+      cells: [x, ...props.series.map((series) => series.values[i] ?? null)],
+    })),
+    caption: props.yLabel,
+  }
+}
+
+export function chartFallbackText(props: ChartProps): string {
+  return tableFallbackText(chartAsTable(props))
 }
