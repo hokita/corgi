@@ -83,7 +83,7 @@ describe('RenderSession', () => {
     expect(outcome).toEqual({
       result: {
         ok: true,
-        next: `This message already shows ${MAX_UI_PARTS} tables or charts, so this one was shown as a markdown table.`,
+        next: `This message already shows ${MAX_UI_PARTS} tables, charts or diagrams, so this one was shown as text.`,
       },
       fallbackText: tableFallbackText(table),
     })

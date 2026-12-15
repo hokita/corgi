@@ -165,6 +165,17 @@ describe('createApp', () => {
     delete process.env.GENUI_UI_COMPONENTS
   })
 
+  it('enables diagrams with GENUI_UI_COMPONENTS=table,chart,diagram', () => {
+    process.env.AGENT_MAX_STEPS = '5'
+    process.env.GENUI_UI_COMPONENTS = 'table,chart,diagram'
+    createApp()
+    expect(mockAgentLoop.mock.calls[0][1]).toMatchObject({
+      uiComponents: ['table', 'chart', 'diagram'],
+    })
+    delete process.env.AGENT_MAX_STEPS
+    delete process.env.GENUI_UI_COMPONENTS
+  })
+
   it('uses provided overrides instead of constructing Gemini providers', () => {
     const stubAI = { chatStream: vi.fn() }
     const stubTitleGen = { generateTitle: vi.fn() }

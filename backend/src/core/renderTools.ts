@@ -4,9 +4,12 @@ import {
   UI_COMPONENT_VERSION,
   chartFallbackText,
   chartProps,
+  diagramFallbackText,
+  diagramProps,
   tableFallbackText,
   tableProps,
   validateChart,
+  validateDiagram,
   validateTable,
 } from '../ui/catalog'
 import type { Validation } from '../ui/catalog'
@@ -83,7 +86,36 @@ const RENDER_CHART: RenderTool = {
   },
 }
 
-const RENDER_TOOLS: readonly RenderTool[] = [RENDER_TABLE, RENDER_CHART]
+const RENDER_DIAGRAM: RenderTool = {
+  component: 'diagram',
+  needsData: false,
+  giveUp:
+    'Do not call render_diagram again. Describe the steps as a numbered list in your reply instead.',
+  spec: {
+    name: 'render_diagram',
+    description:
+      'Show a process as a flowchart (steps and decisions) or a state diagram (states and the events that move between them) when branches, loops or transitions matter. ' +
+      "Explain; don't invent facts: if the user needs facts you don't know, search first. " +
+      'Use short labels and at most 24 nodes; after calling it, add at most one or two sentences.',
+    inputSchema: portableSchema(z.toJSONSchema(diagramProps)),
+  },
+  build(args) {
+    const diagram = validateDiagram(args)
+    if (!diagram.ok) return diagram
+    return {
+      ok: true,
+      props: {
+        type: 'ui',
+        component: diagram.props.kind === 'state' ? 'state_diagram' : 'flowchart',
+        version: UI_COMPONENT_VERSION,
+        props: diagram.props,
+        fallbackText: diagramFallbackText(diagram.props),
+      },
+    }
+  },
+}
+
+const RENDER_TOOLS: readonly RenderTool[] = [RENDER_TABLE, RENDER_CHART, RENDER_DIAGRAM]
 
 const NO_DATA =
   'No data for a chart: no tool or web search returned data earlier in this turn, and the user wrote no numbers.'
@@ -159,7 +191,7 @@ export class RenderSession {
     const cost = storedCost(item, asPart)
     if (this.storedBytes + cost > MAX_UI_STORAGE_BYTES) {
       const left = Math.max(0, MAX_UI_STORAGE_BYTES - this.storedBytes)
-      const what = tool.component === 'chart' ? 'chart' : 'table'
+      const what = tool.component
       return {
         result: {
           ok: false,
@@ -175,7 +207,7 @@ export class RenderSession {
       return {
         result: {
           ok: true,
-          next: `This message already shows ${this.maxParts} tables or charts, so this one was shown as a markdown table.`,
+          next: `This message already shows ${this.maxParts} tables, charts or diagrams, so this one was shown as text.`,
         },
         fallbackText: item.fallbackText,
       }

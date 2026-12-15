@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { StepEvent } from '../core/model'
 import { StubModelAdapter } from './StubModelAdapter'
-import { validateChart, validateTable } from '../ui/catalog'
+import { validateChart, validateDiagram, validateTable } from '../ui/catalog'
 
 const request = {
   system: '',
@@ -341,6 +341,52 @@ describe('StubModelAdapter /grounded-chart', () => {
     const events = await run([])
     expect(events.some((e) => e.type === 'tool_call')).toBe(false)
     expect(events.some((e) => e.type === 'citations')).toBe(true)
+  })
+})
+
+describe('StubModelAdapter /diagram and /state', () => {
+  async function run(message: string, toolNames: string[], step = 0) {
+    const events: StepEvent[] = []
+    const previousSteps = Array.from({ length: step }, () => ({
+      providerState: { adapter: 'stub', data: null },
+      results: [],
+    }))
+    const tools = toolNames.map((name) => ({ name, description: '', inputSchema: {} }))
+    for await (const e of new StubModelAdapter().streamStep({
+      ...request,
+      userMessage: message,
+      previousSteps,
+      tools,
+    })) {
+      events.push(e)
+    }
+    return events
+  }
+
+  it.each([
+    ['/diagram', 'flowchart', 'Charts need data first.'],
+    ['/state', 'state', 'An interrupted reply is saved and refetched.'],
+  ])(
+    '%s calls render_diagram with a valid %s, then closes with text',
+    async (message, kind, closing) => {
+      const first = await run(message, ['render_diagram'])
+      const call = first.find((e) => e.type === 'tool_call')
+      expect(call?.type === 'tool_call' && call.call.name).toBe('render_diagram')
+      const valid = call?.type === 'tool_call' ? validateDiagram(call.call.args) : undefined
+      expect(valid?.ok && valid.props.kind).toBe(kind)
+      expect(first[first.length - 1]).toMatchObject({ type: 'step.end', reason: 'tool_calls' })
+      expect(await run(message, ['render_diagram'], 1)).toContainEqual({
+        type: 'text.delta',
+        text: closing,
+      })
+    }
+  )
+
+  it('writes the outline as text when render_diagram is not offered', async () => {
+    const events = await run('/diagram', [])
+    expect(events.some((e) => e.type === 'tool_call')).toBe(false)
+    const out = events.flatMap((e) => (e.type === 'text.delta' ? [e.text] : [])).join('')
+    expect(out).toContain('1. render\\_chart is called')
   })
 })
 
