@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest'
-import type { StepEvent, StepRequest, ToolSpec } from '../../core/model'
+import type { CompletedStep, StepEvent, StepRequest, ToolSpec } from '../../core/model'
 
 const mockGenerateContentStream = vi.fn()
 const mockGenerateContent = vi.fn()
@@ -445,6 +445,77 @@ describe('GeminiAdapter web search events', () => {
     )
     const list = await events(new GeminiAdapter('k'), request({ builtinTools: ['web_search'] }))
     expect(nonEnd(list).filter((e) => e.type === 'builtin_tool')).toHaveLength(2)
+  })
+
+  const chartCall = { functionCall: { name: 'render_chart', args: {} } }
+  const searchCall = (id: string) => ({ toolCall: { id, toolType: 'GOOGLE_SEARCH_WEB' } })
+  const searchResponse = (id: string) => ({ toolResponse: { id, toolType: 'GOOGLE_SEARCH_WEB' } })
+
+  async function completedStep(...chunks: unknown[]) {
+    mockGenerateContentStream.mockResolvedValueOnce(streamOf(...chunks))
+    const end = endOf(
+      await events(new GeminiAdapter('k'), request({ builtinTools: ['web_search'] }))
+    )
+    return { providerState: end.providerState, results: [] }
+  }
+
+  async function laterStep(previous: CompletedStep, ...chunks: unknown[]) {
+    mockGenerateContentStream.mockResolvedValueOnce(streamOf(...chunks))
+    return events(
+      new GeminiAdapter('k'),
+      request({ builtinTools: ['web_search'], previousSteps: [previous] })
+    )
+  }
+
+  it('does not report a second search when a later step is grounded on the earlier search', async () => {
+    const first = await completedStep(
+      chunk([searchCall('t1')]),
+      chunk([searchResponse('t1')]),
+      chunk([chartCall])
+    )
+    const list = await laterStep(
+      first,
+      chunk([{ text: 'CPI rose.' }], {
+        groundingMetadata: {
+          webSearchQueries: ['japan cpi'],
+          groundingChunks: [{ web: { uri: 'https://example.com/cpi', title: 'CPI' } }],
+        },
+      })
+    )
+    expect(list.filter((e) => e.type === 'builtin_tool')).toEqual([])
+    expect(list.find((e) => e.type === 'citations')).toMatchObject({
+      queries: ['japan cpi'],
+      sources: [{ url: 'https://example.com/cpi' }],
+    })
+  })
+
+  it('does not report a second search after an earlier step reported one from grounding metadata', async () => {
+    const first = await completedStep(
+      chunk([chartCall], { groundingMetadata: { webSearchQueries: ['q1'] } })
+    )
+    const list = await laterStep(
+      first,
+      chunk([{ text: 'A' }], { groundingMetadata: { webSearchQueries: ['q1'] } })
+    )
+    expect(list.filter((e) => e.type === 'builtin_tool')).toEqual([])
+  })
+
+  it('still reports a new search that a later step runs', async () => {
+    const first = await completedStep(
+      chunk([searchCall('t1')]),
+      chunk([searchResponse('t1')]),
+      chunk([chartCall])
+    )
+    const list = await laterStep(
+      first,
+      chunk([searchCall('t2')]),
+      chunk([searchResponse('t2')]),
+      chunk([{ text: 'More.' }], { groundingMetadata: { webSearchQueries: ['q2'] } })
+    )
+    expect(list.filter((e) => e.type === 'builtin_tool')).toEqual([
+      { type: 'builtin_tool', tool: 'web_search', phase: 'start', callId: 't2' },
+      { type: 'builtin_tool', tool: 'web_search', phase: 'end', callId: 't2' },
+    ])
   })
 
   it('keeps the server-side tool parts in the replayed model content', async () => {
