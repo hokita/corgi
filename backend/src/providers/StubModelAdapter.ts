@@ -1,4 +1,6 @@
 import type { ModelAdapter, StepEvent, StepRequest } from '../core/model'
+import { tableFallbackText } from '../ui/catalog'
+import type { TableProps } from '../ui/catalog'
 
 const SLOW_PREFIX = '/slow'
 const SEARCH_PREFIX = '/search'
@@ -8,6 +10,24 @@ const LOOP_PREFIX = '/loop'
 const STALL_PREFIX = '/stall'
 const THINK_PREFIX = '/think'
 const GROUNDED_PREFIX = '/grounded'
+const TABLE_PREFIX = '/table'
+const STUB_TABLE: TableProps = {
+  title: 'Average monthly rent, one-bedroom',
+  columns: [
+    { label: 'City', align: null, format: null },
+    { label: 'Rent (JPY)', align: null, format: 'currency' },
+    { label: 'Change', align: null, format: 'percent' },
+  ],
+  rows: [
+    { cells: ['Tokyo', 152000, 4.5] },
+    { cells: ['Yokohama', 118000, 3.1] },
+    { cells: ['Osaka', 98000, 2.8] },
+    { cells: ['Nagoya', 86000, 1.9] },
+    { cells: ['Fukuoka', 79000, 3.6] },
+    { cells: ['Sapporo', 68000, null] },
+  ],
+  caption: 'Year-on-year change; Sapporo has no data for last year.',
+}
 const STUB_SEARCH_SUGGESTIONS =
   '<style>.container{align-items:center;border-radius:8px;display:flex;font-family:Roboto,Arial,sans-serif;' +
   'font-size:14px;line-height:20px;padding:8px 12px;background-color:#fafafa;box-shadow:0 0 0 1px #0000000f}' +
@@ -59,6 +79,10 @@ export class StubModelAdapter implements ModelAdapter {
       )
       return
     }
+    if (req.userMessage.startsWith(TABLE_PREFIX)) {
+      yield* this.tableReply(req)
+      return
+    }
     if (req.userMessage.startsWith(THINK_PREFIX)) {
       if (req.reasoning?.summaries) {
         yield { type: 'reasoning.delta', text: '**Weighing the question** I compare the options ' }
@@ -106,6 +130,25 @@ export class StubModelAdapter implements ModelAdapter {
       return
     }
     yield { type: 'text.delta', text: ' Here is the follow-up answer.' }
+    yield this.end()
+  }
+
+  private async *tableReply(req: StepRequest): AsyncIterable<StepEvent> {
+    if (!req.tools.some((tool) => tool.name === 'render_table')) {
+      yield { type: 'text.delta', text: `Here are the rents.\n\n${tableFallbackText(STUB_TABLE)}` }
+      yield this.end()
+      return
+    }
+    if (req.previousSteps.length === 0) {
+      yield { type: 'text.delta', text: 'Here are the rents.' }
+      yield {
+        type: 'tool_call',
+        call: { callId: 'stub-table', name: 'render_table', args: STUB_TABLE },
+      }
+      yield this.end('tool_calls')
+      return
+    }
+    yield { type: 'text.delta', text: 'Tokyo is the most expensive.' }
     yield this.end()
   }
 
