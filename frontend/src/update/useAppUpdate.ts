@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { UpdateSource } from './swClient'
 import { saveDraft } from './draft'
+import { handlePreloadError } from './preloadError'
 
 export const SILENT_RELOAD_WINDOW_MS = 5_000
 export const VISIBLE_CHECK_THROTTLE_MS = 300_000
@@ -102,6 +103,22 @@ export function useAppUpdate(options: AppUpdateOptions): {
       window.clearInterval(hourly)
     }
   }, [now, reload, trySilent])
+
+  useEffect(() => {
+    function onPreloadError(event: Event) {
+      handlePreloadError(event, {
+        canReload: () => !latest.current.isBusy(),
+        reload: () => {
+          saveDraft(latest.current.getDraft())
+          reload()
+        },
+        storage: window.sessionStorage,
+        now: now(),
+      })
+    }
+    window.addEventListener('vite:preloadError', onPreloadError)
+    return () => window.removeEventListener('vite:preloadError', onPreloadError)
+  }, [now, reload])
 
   return { updateReady, reloadNow: apply }
 }

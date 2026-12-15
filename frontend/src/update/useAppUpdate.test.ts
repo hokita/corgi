@@ -212,4 +212,32 @@ describe('useAppUpdate', () => {
     becomeVisible(0)
     expect(source.check).not.toHaveBeenCalled()
   })
+
+  it('reloads on vite:preloadError when idle, saving the draft first', () => {
+    const { reload } = setup({ getDraft: () => '  ' })
+    const event = new Event('vite:preloadError', { cancelable: true })
+    act(() => {
+      window.dispatchEvent(event)
+    })
+    expect(event.defaultPrevented).toBe(true)
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
+  it('leaves vite:preloadError to the error boundary while busy', () => {
+    const { reload } = setup({ isBusy: () => true })
+    const event = new Event('vite:preloadError', { cancelable: true })
+    act(() => {
+      window.dispatchEvent(event)
+    })
+    expect(event.defaultPrevented).toBe(false)
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('handles vite:preloadError even without a service worker', () => {
+    const { reload } = setup({ source: null })
+    act(() => {
+      window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))
+    })
+    expect(reload).toHaveBeenCalledOnce()
+  })
 })

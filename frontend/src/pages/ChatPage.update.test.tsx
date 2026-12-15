@@ -23,21 +23,29 @@ vi.mock('../api', () => ({
     deleteConversation: vi.fn(),
   },
 }))
+vi.mock('../components/ui/UiPartView', () => {
+  throw new TypeError('Failed to fetch dynamically imported module')
+})
 vi.mock('../firebase', () => ({ auth: {} }))
 vi.mock('firebase/auth', () => ({ signOut: vi.fn() }))
 
 import ChatPage from './ChatPage'
+import { api } from '../api'
 
 const fakeUser = { displayName: 'User', photoURL: null, email: 't@example.com' } as unknown as User
 const updateReady = () => act(() => handlers.current!.onUpdateReady())
 
+const swallowCaughtError = (event: ErrorEvent) => event.preventDefault()
+
 beforeEach(() => {
   vi.clearAllMocks()
+  window.addEventListener('error', swallowCaughtError)
   sessionStorage.clear()
   vi.stubGlobal('location', { reload: vi.fn() })
 })
 
 afterEach(() => {
+  window.removeEventListener('error', swallowCaughtError)
   vi.unstubAllGlobals()
 })
 
@@ -78,5 +86,39 @@ describe('ChatPage app updates', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
     expect(source.activate).toHaveBeenCalledOnce()
     expect(sessionStorage.getItem('corgi:draft')).toBe('half a thought')
+  })
+
+  it('the stale-chunk card reloads through the app update path, keeping the draft', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(api.listConversations).mockResolvedValue([
+      { id: 'c1', title: 'Rents', lastMessage: '', updatedAt: '' },
+    ])
+    vi.mocked(api.getMessages).mockResolvedValue([
+      { role: 'user', content: '/table', createdAt: '' },
+      {
+        role: 'assistant',
+        content: 'Here are the rents.',
+        createdAt: '',
+        parts: [
+          { id: 'p0', index: 0, type: 'text', text: 'Here are the rents.' },
+          {
+            id: 'p1',
+            index: 1,
+            type: 'ui',
+            component: 'table',
+            version: 1,
+            props: {},
+            fallbackText: 'Rents',
+          },
+        ],
+      },
+    ])
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    fireEvent.click(await screen.findByText('Rents'))
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'follow-up draft' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Reload to show it' }))
+    expect(window.location.reload).toHaveBeenCalledOnce()
+    expect(sessionStorage.getItem('corgi:draft')).toBe('follow-up draft')
   })
 })
