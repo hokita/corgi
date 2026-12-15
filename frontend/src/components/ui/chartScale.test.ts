@@ -85,3 +85,25 @@ describe('xPositions', () => {
     ).toEqual([15, 45])
   })
 })
+
+describe('niceTicks domain', () => {
+  function assertUsable(ticks: number[]) {
+    expect(ticks.length).toBeGreaterThanOrEqual(2)
+    expect(ticks.every(Number.isFinite)).toBe(true)
+    ticks.slice(1).forEach((tick, i) => expect(tick).toBeGreaterThan(ticks[i]))
+  }
+
+  it('keeps full precision for large values with a tiny spread', () => {
+    const ticks = niceTicks(1e12, 1e12 + 1)
+    assertUsable(ticks)
+    expect(ticks[0]).toBeLessThanOrEqual(1e12)
+    expect(ticks[ticks.length - 1]).toBeGreaterThanOrEqual(1e12 + 1)
+  })
+
+  it.each([0, 5, -3, 1e12, 1e20, 1e-9])('widens an all-equal range around %s', (value) => {
+    const ticks = niceTicks(value, value)
+    assertUsable(ticks)
+    expect(ticks[0]).toBeLessThan(value)
+    expect(ticks[ticks.length - 1]).toBeGreaterThan(value)
+  })
+})

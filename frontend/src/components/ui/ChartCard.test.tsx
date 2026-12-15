@@ -150,4 +150,21 @@ describe('ChartCard', () => {
     expect(screen.getAllByTestId('chart-line')).toHaveLength(1)
     expect(screen.queryAllByTestId('chart-marker')).toHaveLength(0)
   })
+
+  it.each([
+    [
+      'a line with a tiny spread at 1e12',
+      { ...line, series: [{ label: 'a', values: [1e12, 1e12 + 1, null] }] },
+    ],
+    ['an all-equal line', { ...line, series: [{ label: 'a', values: [1e12, 1e12, 1e12] }] }],
+    ['an all-equal bar chart', { ...bar, series: [{ label: 'a', values: [1e20, 1e20, 1e20] }] }],
+    ['an all-zero bar chart', { ...bar, series: [{ label: 'a', values: [0, 0, 0] }] }],
+  ])('draws valid SVG for %s', (_, props) => {
+    render(<UiPartView part={part(props)} />)
+    const svg = screen.getByRole('img', { name: 'Average rent' })
+    const attributes = Array.from(svg.querySelectorAll('*')).flatMap((el) =>
+      Array.from(el.attributes).map((a) => a.value)
+    )
+    expect(attributes.filter((v) => /NaN|Infinity/.test(v))).toEqual([])
+  })
 })

@@ -2,9 +2,14 @@ import type { ChartProps } from '../../ui/catalog'
 
 const STEPS = [1, 2, 5, 10]
 
+function widened(min: number, max: number): [number, number] {
+  if (max > min) return [min, max]
+  const pad = Math.max(Math.abs(min) * 0.1, 1)
+  return [min - pad, max + pad]
+}
+
 export function niceTicks(min: number, max: number, count = 5): number[] {
-  const low = min === max ? min - 1 : min
-  const high = min === max ? max + 1 : max
+  const [low, high] = widened(min, max)
   const raw = (high - low) / count
   const magnitude = 10 ** Math.floor(Math.log10(raw))
   const step = magnitude * (STEPS.find((s) => s * magnitude >= raw) ?? 10)
@@ -12,9 +17,10 @@ export function niceTicks(min: number, max: number, count = 5): number[] {
   const end = Math.ceil(high / step) * step
   const ticks: number[] = []
   for (let i = 0; start + i * step <= end + step / 2; i++) {
-    ticks.push(Number((start + i * step).toPrecision(12)))
+    const tick = start + i * step
+    if (ticks.length === 0 || tick > ticks[ticks.length - 1]) ticks.push(tick)
   }
-  return ticks
+  return ticks.length >= 2 ? ticks : [low, high]
 }
 
 export function valueRange(props: ChartProps): [number, number] {
