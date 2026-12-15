@@ -63,7 +63,7 @@ function Swatch({
 
 export default function ChartCard({ props }: { props: ChartProps }) {
   const data = chronological(props)
-  const [selected, setSelected] = useState<number | null>(null)
+  const [selected, setSelected] = useState<number[] | null>(null)
   const [showTable, setShowTable] = useState(false)
   const patternId = `chart${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const [min, max] = valueRange(data)
@@ -87,9 +87,14 @@ export default function ChartCard({ props }: { props: ChartProps }) {
   const readout =
     selected === null
       ? null
-      : `${data.x.values[selected]}: ${data.series
-          .map((s) => `${s.label} ${formatValue(s.values[selected] ?? null, data.unit)}`)
-          .join(' · ')}`
+      : selected
+          .map(
+            (i) =>
+              `${data.x.values[i]}: ${data.series
+                .map((s) => `${s.label} ${formatValue(s.values[i] ?? null, data.unit)}`)
+                .join(' · ')}`
+          )
+          .join('; ')
   return (
     <div
       data-testid="chart-card"
@@ -164,8 +169,8 @@ export default function ChartCard({ props }: { props: ChartProps }) {
           )}
           {selected !== null && (
             <line
-              x1={xCenter(selected)}
-              x2={xCenter(selected)}
+              x1={xCenter(selected[0])}
+              x2={xCenter(selected[0])}
               y1={plot.top}
               y2={plot.bottom}
               stroke="#6b7280"

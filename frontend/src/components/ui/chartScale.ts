@@ -140,3 +140,9 @@ export function xPositions(props: ChartProps, left: number, right: number): numb
   if (max === min) return even
   return times.map((t) => left + ((t - min) / (max - min)) * width)
 }
+
+export function positionGroups(xs: number[]): number[][] {
+  const groups = new Map<number, number[]>()
+  xs.forEach((x, i) => groups.set(x, [...(groups.get(x) ?? []), i]))
+  return [...groups.entries()].sort(([a], [b]) => a - b).map(([, indexes]) => indexes)
+}

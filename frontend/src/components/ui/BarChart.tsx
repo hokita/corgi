@@ -6,7 +6,7 @@ interface Props {
   props: ChartProps
   plot: Plot
   patternId: string
-  onSelect: (index: number) => void
+  onSelect: (indexes: number[]) => void
 }
 
 export default function BarChart({ props, plot, patternId, onSelect }: Props) {
@@ -57,7 +57,7 @@ export default function BarChart({ props, plot, patternId, onSelect }: Props) {
           width={band}
           height={plot.bottom - plot.top}
           fill="transparent"
-          onClick={() => onSelect(i)}
+          onClick={() => onSelect([i])}
         />
       ))}
     </g>

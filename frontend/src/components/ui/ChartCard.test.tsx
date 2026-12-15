@@ -231,4 +231,22 @@ describe('ChartCard', () => {
     )
     expect(screen.getAllByTestId('chart-y-label')[0]).toHaveTextContent('+0')
   })
+
+  it('groups observations that share a time into one tap target that lists them all', () => {
+    const duplicates: ChartProps = {
+      ...line,
+      x: { label: 'Year', type: 'time', values: [2020, 2021, 2020] },
+      series: [{ label: 'Tokyo', values: [1, 3, 2] }],
+    }
+    render(<UiPartView part={part(duplicates)} />)
+    const hits = screen.getAllByTestId('chart-hit')
+    expect(hits).toHaveLength(2)
+    expect(hits.every((h) => Number(h.getAttribute('width')) > 0)).toBe(true)
+    fireEvent.click(hits[0])
+    expect(screen.getByTestId('chart-readout')).toHaveTextContent(
+      '2020: Tokyo 1 JPY; 2020: Tokyo 2 JPY'
+    )
+    fireEvent.click(hits[1])
+    expect(screen.getByTestId('chart-readout')).toHaveTextContent('2021: Tokyo 3 JPY')
+  })
 })

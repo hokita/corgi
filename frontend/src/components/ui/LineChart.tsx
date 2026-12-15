@@ -1,6 +1,7 @@
 import type { ChartProps } from '../../ui/catalog'
 import { COLORS, DASHES, SHAPES, isOpenShape, markerPath } from './chartStyle'
 import type { Plot } from './chartStyle'
+import { positionGroups } from './chartScale'
 
 const MAX_MARKED_POINTS = 40
 
@@ -8,10 +9,11 @@ interface Props {
   props: ChartProps
   plot: Plot
   xs: number[]
-  onSelect: (index: number) => void
+  onSelect: (indexes: number[]) => void
 }
 
-function hitBounds(xs: number[], i: number): [number, number] {
+function hitBounds(xs: number[], i: number, plot: Plot): [number, number] {
+  if (xs.length === 1) return [plot.left, plot.right]
   const before = i > 0 ? (xs[i - 1] + xs[i]) / 2 : xs[i] - (xs[i + 1] - xs[i]) / 2
   const after = i < xs.length - 1 ? (xs[i] + xs[i + 1]) / 2 : xs[i] + (xs[i] - xs[i - 1]) / 2
   return [Math.min(before, after), Math.max(before, after)]
@@ -34,6 +36,8 @@ export default function LineChart({ props, plot, xs, onSelect }: Props) {
   const count = props.x.values.length
   const xAt = (i: number) => xs[i]
   const marked = count <= MAX_MARKED_POINTS
+  const groups = positionGroups(xs)
+  const centers = groups.map((group) => xs[group[0]])
   return (
     <g>
       {props.series.map((series, s) => {
@@ -75,18 +79,18 @@ export default function LineChart({ props, plot, xs, onSelect }: Props) {
           </g>
         )
       })}
-      {props.x.values.map((_, i) => {
-        const [from, to] = hitBounds(xs, i)
+      {groups.map((group, g) => {
+        const [from, to] = hitBounds(centers, g, plot)
         return (
           <rect
-            key={i}
+            key={group[0]}
             data-testid="chart-hit"
             x={from}
             y={plot.top}
             width={to - from}
             height={plot.bottom - plot.top}
             fill="transparent"
-            onClick={() => onSelect(i)}
+            onClick={() => onSelect(group)}
           />
         )
       })}
