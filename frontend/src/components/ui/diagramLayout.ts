@@ -1,0 +1,132 @@
+import type { DiagramProps } from '../../ui/catalog'
+
+export interface Point {
+  x: number
+  y: number
+}
+
+export interface LaidOutNode {
+  id: string
+  x: number
+  y: number
+  width: number
+  height: number
+  lines: string[]
+}
+
+export interface LaidOutEdge {
+  from: string
+  to: string
+  label: string | null
+  points: Point[]
+  labelAt: Point | null
+}
+
+export interface DiagramLayout {
+  width: number
+  height: number
+  nodes: LaidOutNode[]
+  edges: LaidOutEdge[]
+}
+
+const MAX_LINE_CHARS = 22
+const CHAR_WIDTH = 7
+const LINE_HEIGHT = 16
+const PADDING_X = 12
+const PADDING_Y = 8
+const DECISION_EXTRA = 24
+const MIN_NODE_WIDTH = 60
+const DOT_SIZE = 18
+const LABEL_CHAR_WIDTH = 6
+const LABEL_HEIGHT = 16
+
+function shorten(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`
+}
+
+export function wrapLabel(label: string, maxChars: number): string[] {
+  const lines: string[] = []
+  for (const word of label.trim().split(/\s+/)) {
+    const last = lines[lines.length - 1]
+    if (last !== undefined && `${last} ${word}`.length <= maxChars) {
+      lines[lines.length - 1] = `${last} ${word}`
+    } else {
+      lines.push(word)
+    }
+  }
+  const fitted = lines.map((line) => shorten(line, maxChars))
+  if (fitted.length <= 2) return fitted
+  return [fitted[0], `${fitted[1].slice(0, maxChars - 1)}…`]
+}
+
+function isDot(props: DiagramProps, shape: DiagramProps['nodes'][number]['shape']): boolean {
+  return props.kind === 'state' && (shape === 'start' || shape === 'end')
+}
+
+function nodeSize(props: DiagramProps, node: DiagramProps['nodes'][number]) {
+  if (isDot(props, node.shape)) return { width: DOT_SIZE, height: DOT_SIZE, lines: [] }
+  const lines = wrapLabel(node.label, MAX_LINE_CHARS)
+  const longest = Math.max(...lines.map((line) => line.length))
+  const extra = node.shape === 'decision' ? DECISION_EXTRA : 0
+  return {
+    width: Math.max(MIN_NODE_WIDTH, longest * CHAR_WIDTH + PADDING_X * 2 + extra),
+    height: lines.length * LINE_HEIGHT + PADDING_Y * 2,
+    lines,
+  }
+}
+
+export async function layoutDiagram(props: DiagramProps): Promise<DiagramLayout> {
+  const { default: dagre } = await import('@dagrejs/dagre')
+  const graph = new dagre.graphlib.Graph({ multigraph: true })
+  graph.setGraph({
+    rankdir: props.direction === 'right' ? 'LR' : 'TB',
+    nodesep: 24,
+    ranksep: 36,
+    edgesep: 12,
+    marginx: 8,
+    marginy: 8,
+  })
+  graph.setDefaultEdgeLabel(() => ({}))
+  const sizes = new Map(props.nodes.map((node) => [node.id, nodeSize(props, node)]))
+  for (const node of props.nodes) {
+    const { width, height } = sizes.get(node.id)!
+    graph.setNode(node.id, { width, height })
+  }
+  props.edges.forEach((edge, index) => {
+    const label = edge.label ?? ''
+    graph.setEdge(
+      edge.from,
+      edge.to,
+      {
+        width: label ? label.length * LABEL_CHAR_WIDTH + 8 : 0,
+        height: label ? LABEL_HEIGHT : 0,
+        labelpos: 'c',
+      },
+      `e${index}`
+    )
+  })
+  dagre.layout(graph)
+  const size = graph.graph()
+  return {
+    width: size.width ?? 0,
+    height: size.height ?? 0,
+    nodes: props.nodes.map((node) => {
+      const placed = graph.node(node.id)
+      const { width, height, lines } = sizes.get(node.id)!
+      return { id: node.id, x: placed.x ?? 0, y: placed.y ?? 0, width, height, lines }
+    }),
+    edges: props.edges.map((edge, index) => {
+      const placed = graph.edge({ v: edge.from, w: edge.to, name: `e${index}` })
+      return {
+        from: edge.from,
+        to: edge.to,
+        label: edge.label,
+        points: placed.points ?? [],
+        labelAt:
+          edge.label && placed.x !== undefined && placed.y !== undefined
+            ? { x: placed.x, y: placed.y }
+            : null,
+      }
+    }),
+  }
+}

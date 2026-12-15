@@ -1,0 +1,95 @@
+import { describe, it, expect } from 'vitest'
+import { layoutDiagram, wrapLabel } from './diagramLayout'
+import type { DiagramProps } from '../../ui/catalog'
+
+const flow: DiagramProps = {
+  kind: 'flowchart',
+  title: 'Deploy',
+  direction: null,
+  nodes: [
+    { id: 'build', label: 'Build the bundle', shape: 'start', tone: null },
+    { id: 'ok', label: 'Tests pass?', shape: 'decision', tone: null },
+    { id: 'fix', label: 'Fix the failing test first', shape: 'step', tone: 'warn' },
+    { id: 'ship', label: 'Ship', shape: 'end', tone: 'good' },
+  ],
+  edges: [
+    { from: 'build', to: 'ok', label: null },
+    { from: 'ok', to: 'ship', label: 'yes' },
+    { from: 'ok', to: 'fix', label: 'no' },
+    { from: 'fix', to: 'build', label: 'again' },
+    { from: 'ship', to: 'ship', label: 'hotfix' },
+  ],
+  caption: null,
+}
+
+function finite(n: number) {
+  return Number.isFinite(n)
+}
+
+describe('wrapLabel', () => {
+  it('keeps a short label on one line', () => {
+    expect(wrapLabel('Validate props', 22)).toEqual(['Validate props'])
+  })
+
+  it('wraps at spaces into at most two lines and ends an overflow with …', () => {
+    expect(wrapLabel('Search or data tool ran this turn?', 22)).toEqual([
+      'Search or data tool',
+      'ran this turn?',
+    ])
+    expect(wrapLabel('one two three four five six seven eight nine ten', 12)).toEqual([
+      'one two',
+      'three four…',
+    ])
+  })
+
+  it('cuts a single word that is longer than a line', () => {
+    expect(wrapLabel('Supercalifragilisticexpialidocious', 10)).toEqual(['Supercali…'])
+  })
+})
+
+describe('layoutDiagram', () => {
+  it('places every node and routes every edge, including a cycle and a self-loop', async () => {
+    const layout = await layoutDiagram(flow)
+    expect(layout.nodes.map((n) => n.id)).toEqual(['build', 'ok', 'fix', 'ship'])
+    expect(layout.edges).toHaveLength(5)
+    for (const node of layout.nodes) {
+      expect([node.x, node.y, node.width, node.height].every(finite)).toBe(true)
+      expect(node.x - node.width / 2).toBeGreaterThanOrEqual(0)
+      expect(node.x + node.width / 2).toBeLessThanOrEqual(layout.width)
+    }
+    for (const edge of layout.edges) {
+      expect(edge.points.length).toBeGreaterThanOrEqual(2)
+      expect(edge.points.every((p) => finite(p.x) && finite(p.y))).toBe(true)
+    }
+    expect(layout.edges.find((e) => e.label === 'yes')?.labelAt).not.toBeNull()
+    expect(layout.edges.find((e) => e.label === null)?.labelAt).toBeNull()
+  })
+
+  it('lays out top to bottom by default and left to right for direction right', async () => {
+    const chain: DiagramProps = {
+      ...flow,
+      nodes: flow.nodes.slice(0, 2),
+      edges: [{ from: 'build', to: 'ok', label: null }],
+    }
+    const down = await layoutDiagram(chain)
+    expect(down.nodes[1].y).toBeGreaterThan(down.nodes[0].y)
+    const right = await layoutDiagram({ ...chain, direction: 'right' })
+    expect(right.nodes[1].x).toBeGreaterThan(right.nodes[0].x)
+  })
+
+  it('sizes nodes from their wrapped label and keeps state start and end as small dots', async () => {
+    const layout = await layoutDiagram(flow)
+    const ship = layout.nodes.find((n) => n.id === 'ship')!
+    const fix = layout.nodes.find((n) => n.id === 'fix')!
+    expect(fix.lines).toEqual(['Fix the failing test', 'first'])
+    expect(fix.width).toBeGreaterThan(ship.width)
+    expect(fix.height).toBeGreaterThan(ship.height)
+    const states = await layoutDiagram({
+      ...flow,
+      kind: 'state',
+      nodes: flow.nodes.map((n) => ({ ...n, shape: n.shape === 'decision' ? 'state' : n.shape })),
+    })
+    const start = states.nodes.find((n) => n.id === 'build')!
+    expect(start).toMatchObject({ width: 18, height: 18, lines: [] })
+  })
+})
