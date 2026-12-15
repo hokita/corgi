@@ -57,7 +57,7 @@ describe('api.getMessages', () => {
     mockResponse([])
     await api.getMessages('c1')
     expect(mockFetch.mock.calls[0][0]).toMatch(
-      /\/api\/conversations\/c1\/messages\?components=table$/
+      /\/api\/conversations\/c1\/messages\?components=table,bar_chart,line_chart$/
     )
   })
 })
@@ -79,7 +79,11 @@ describe('api.createConversation', () => {
       expect.stringContaining('/api/conversations'),
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ message: 'Hello', protocol: 2, components: ['table'] }),
+        body: JSON.stringify({
+          message: 'Hello',
+          protocol: 2,
+          components: ['table', 'bar_chart', 'line_chart'],
+        }),
       })
     )
     expect(onMeta).toHaveBeenCalledWith({ conversationId: 'c1', title: 'Hello' })
@@ -169,12 +173,20 @@ describe('protocol v2 streams', () => {
   it('asks the server for protocol 2 and declares the components it can render', async () => {
     mockStreamResponse([{ type: 'done' }])
     await api.sendMessage('c1', 'hi', { onChunk: vi.fn(), onDone: vi.fn(), onError: vi.fn() })
-    expect(requestBody()).toEqual({ message: 'hi', protocol: 2, components: ['table'] })
+    expect(requestBody()).toEqual({
+      message: 'hi',
+      protocol: 2,
+      components: ['table', 'bar_chart', 'line_chart'],
+    })
 
     mockStreamResponse([{ type: 'done' }])
     mockFetch.mockClear()
     await api.createConversation('hello', { onChunk: vi.fn(), onDone: vi.fn(), onError: vi.fn() })
-    expect(requestBody()).toEqual({ message: 'hello', protocol: 2, components: ['table'] })
+    expect(requestBody()).toEqual({
+      message: 'hello',
+      protocol: 2,
+      components: ['table', 'bar_chart', 'line_chart'],
+    })
   })
 
   it('reports message.start, part events and message.end, then finishes', async () => {

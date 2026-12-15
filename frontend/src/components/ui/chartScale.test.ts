@@ -1,0 +1,59 @@
+import { describe, it, expect } from 'vitest'
+import { formatValue, labelIndexes, niceTicks, valueRange } from './chartScale'
+import type { ChartProps } from '../../ui/catalog'
+
+const base: ChartProps = {
+  kind: 'bar',
+  title: 't',
+  x: { label: 'x', type: 'category', values: ['a', 'b'] },
+  series: [
+    { label: 's1', values: [3, -2] },
+    { label: 's2', values: [4, null] },
+  ],
+  yLabel: null,
+  unit: null,
+  stacked: null,
+}
+
+describe('niceTicks', () => {
+  it('covers the range with 1, 2 or 5 steps', () => {
+    expect(niceTicks(0, 152000)).toEqual([0, 50000, 100000, 150000, 200000])
+    expect(niceTicks(-3, 7)).toEqual([-4, -2, 0, 2, 4, 6, 8])
+  })
+
+  it('widens a flat range so the axis is not empty', () => {
+    expect(niceTicks(5, 5)).toEqual([4, 4.5, 5, 5.5, 6])
+  })
+})
+
+describe('valueRange', () => {
+  it('includes zero for bars', () => {
+    expect(valueRange({ ...base, series: [{ label: 's', values: [3, 5] }] })).toEqual([0, 5])
+  })
+
+  it('sums positive and negative stacks separately', () => {
+    expect(valueRange({ ...base, stacked: true })).toEqual([-2, 7])
+  })
+
+  it('fits lines to their data without forcing zero', () => {
+    expect(
+      valueRange({ ...base, kind: 'line', series: [{ label: 's', values: [140, null, 152] }] })
+    ).toEqual([140, 152])
+  })
+})
+
+describe('labelIndexes', () => {
+  it('labels every point when few, and evenly spaced points when many', () => {
+    expect(labelIndexes(3)).toEqual([0, 1, 2])
+    expect(labelIndexes(500)).toEqual([0, 84, 168, 252, 336, 420])
+  })
+})
+
+describe('formatValue', () => {
+  it('groups digits and appends the unit', () => {
+    expect(formatValue(152000.456, 'JPY')).toBe('152,000.46 JPY')
+    expect(formatValue(4.5, '%')).toBe('4.5%')
+    expect(formatValue(null, 'JPY')).toBe('no value')
+    expect(formatValue(7, null)).toBe('7')
+  })
+})
