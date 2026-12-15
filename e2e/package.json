@@ -3,9 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "playwright test",
+    "test": "playwright test && playwright test -c playwright.sw.config.ts",
     "test:ui": "playwright test --ui",
-    "report": "playwright show-report"
+    "report": "playwright show-report",
+    "test:sw": "playwright test -c playwright.sw.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.48.0",

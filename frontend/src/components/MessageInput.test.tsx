@@ -24,3 +24,19 @@ describe('MessageInput stop button', () => {
     expect(screen.getByRole('textbox')).toBeDisabled()
   })
 })
+
+describe('MessageInput draft', () => {
+  it('starts with initialText', () => {
+    render(<MessageInput onSend={vi.fn()} disabled={false} initialText="restored draft" />)
+    expect(screen.getByRole('textbox')).toHaveValue('restored draft')
+  })
+
+  it('reports every edit through onDraftChange, and an empty draft after send', () => {
+    const onDraftChange = vi.fn()
+    render(<MessageInput onSend={vi.fn()} disabled={false} onDraftChange={onDraftChange} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hi' } })
+    expect(onDraftChange).toHaveBeenLastCalledWith('hi')
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    expect(onDraftChange).toHaveBeenLastCalledWith('')
+  })
+})

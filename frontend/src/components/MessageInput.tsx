@@ -7,10 +7,24 @@ interface Props {
   disabled: boolean
   stoppable?: boolean
   onStop?: () => void
+  initialText?: string
+  onDraftChange?: (text: string) => void
 }
 
-export default function MessageInput({ onSend, disabled, stoppable = false, onStop }: Props) {
-  const [text, setText] = useState('')
+export default function MessageInput({
+  onSend,
+  disabled,
+  stoppable = false,
+  onStop,
+  initialText = '',
+  onDraftChange,
+}: Props) {
+  const [text, setText] = useState(initialText)
+
+  function updateText(next: string) {
+    setText(next)
+    onDraftChange?.(next)
+  }
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
@@ -36,7 +50,7 @@ export default function MessageInput({ onSend, disabled, stoppable = false, onSt
     const trimmed = text.trim()
     if (!trimmed || disabled) return
     onSend(trimmed)
-    setText('')
+    updateText('')
   }
 
   return (
@@ -44,7 +58,7 @@ export default function MessageInput({ onSend, disabled, stoppable = false, onSt
       <textarea
         ref={textareaRef}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => updateText(e.target.value)}
         onKeyDown={handleKeyDown}
         disabled={disabled}
         placeholder="Message..."

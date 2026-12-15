@@ -1,0 +1,34 @@
+import { renameSync, symlinkSync } from 'node:fs'
+import path from 'node:path'
+import { expect, type Page } from '@playwright/test'
+import { SITE_DIR } from './ports'
+import { signIn } from '../fixtures/auth'
+
+export function deploy(build: 'a' | 'b') {
+  const next = path.join(SITE_DIR, 'current.next')
+  symlinkSync(build, next)
+  renameSync(next, path.join(SITE_DIR, 'current'))
+}
+
+export async function runningBuild(page: Page): Promise<string> {
+  const avatar = page.getByRole('img', { name: 'user' })
+  await avatar.click()
+  const text = await page.getByText(/^Build /).textContent()
+  await avatar.click()
+  return text!.replace('Build ', '')
+}
+
+export async function waitForControlledPage(page: Page) {
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await expect
+    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+    .toBe(true)
+}
+
+export async function openControlled(page: Page) {
+  await signIn(page)
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.reload()
+  await expect(page.getByText('Start a conversation')).toBeVisible()
+  await waitForControlledPage(page)
+}

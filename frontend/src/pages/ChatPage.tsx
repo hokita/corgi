@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import type { User } from 'firebase/auth'
 import { api } from '../api'
 import type { Conversation, Message } from '../types'
@@ -10,6 +10,10 @@ import MorningBriefingButton from '../components/MorningBriefingButton'
 import ClaudeCodeNewsButton from '../components/ClaudeCodeNewsButton'
 import { useToast } from '../hooks/useToast'
 import { useChatStream } from '../hooks/useChatStream'
+import { useAppUpdate } from '../update/useAppUpdate'
+import { serviceWorkerUpdateSource } from '../update/swClient'
+import { takeDraft } from '../update/draft'
+import UpdateBar from '../update/UpdateBar'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faBars, faPenToSquare } from '@fortawesome/free-solid-svg-icons'
 
@@ -36,6 +40,19 @@ export default function ChatPage({ user }: Props) {
     setMessages,
     setConversations,
     showToast,
+  })
+
+  const [initialDraft] = useState(takeDraft)
+  const draftRef = useRef(initialDraft)
+  const sendingRef = useRef(sending)
+  useEffect(() => {
+    sendingRef.current = sending
+  }, [sending])
+  const [updateSource] = useState(serviceWorkerUpdateSource)
+  const { updateReady, reloadNow } = useAppUpdate({
+    source: updateSource,
+    isBusy: () => sendingRef.current || draftRef.current.trim() !== '',
+    getDraft: () => draftRef.current,
   })
 
   useEffect(() => {
@@ -127,7 +144,13 @@ export default function ChatPage({ user }: Props) {
         />
       )}
 
+      {updateReady && <UpdateBar onReload={reloadNow} />}
+
       <MessageInput
+        initialText={initialDraft}
+        onDraftChange={(text) => {
+          draftRef.current = text
+        }}
         onSend={handleSend}
         disabled={sending}
         stoppable={stoppable}
