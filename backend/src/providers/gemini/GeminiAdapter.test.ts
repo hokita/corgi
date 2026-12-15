@@ -15,7 +15,15 @@ vi.mock('@google/genai', () => ({
   }),
 }))
 
+import { GoogleGenAI } from '@google/genai'
 import { GeminiAdapter } from './GeminiAdapter'
+
+describe('GeminiAdapter client', () => {
+  it('uses the v1beta Gemini API, which supports JSON mode, system instructions and tools', () => {
+    new GeminiAdapter('test-key')
+    expect(GoogleGenAI).toHaveBeenLastCalledWith({ apiKey: 'test-key', apiVersion: 'v1beta' })
+  })
+})
 
 interface StreamCall {
   model: string
