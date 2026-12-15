@@ -1,6 +1,6 @@
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import type { EnglishMistakeData, EnglishMistakeDoc, GetMistakesParams } from '../models/api'
-import type { MessageStatus, Part } from '../core/parts'
+import type { AssistantMessageData, MessageStatus, Part } from '../core/parts'
 
 export interface ConversationDoc {
   id: string
@@ -21,12 +21,7 @@ export interface FirestoreMessage {
   replyId?: string
 }
 
-export interface AssistantMessageData {
-  content: string
-  parts: Part[]
-  status: MessageStatus
-  suggestions?: string[]
-}
+export type { AssistantMessageData } from '../core/parts'
 
 const MESSAGE_STATUSES: readonly string[] = ['complete', 'interrupted', 'error']
 
@@ -80,6 +75,16 @@ function isPart(value: unknown): value is Part {
         value.sources.every(isCitation) &&
         (!('queries' in value) ||
           (Array.isArray(value.queries) && value.queries.every((q) => typeof q === 'string')))
+      )
+    case 'ui':
+      return (
+        'component' in value &&
+        typeof value.component === 'string' &&
+        'version' in value &&
+        typeof value.version === 'number' &&
+        'props' in value &&
+        'fallbackText' in value &&
+        typeof value.fallbackText === 'string'
       )
     case 'notice':
       return (

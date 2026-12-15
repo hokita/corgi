@@ -6,7 +6,7 @@ import { AgentLoop } from './core/AgentLoop'
 import { DEFAULT_TURN_DEADLINE_MS } from './core/limits'
 import type { AgentLoopOptions } from './core/AgentLoop'
 import { ModelTitleGenerator } from './core/ModelTitleGenerator'
-import type { AIProvider, TitleGenerator } from './providers/AIProvider'
+import type { AIProvider, TitleGenerator, UiComponent } from './providers/AIProvider'
 import { createConversationsRouter } from './routes/conversations'
 
 interface CreateAppOptions {
@@ -19,8 +19,16 @@ function positiveInteger(value: string | undefined): number | undefined {
   return Number(value)
 }
 
+const UI_COMPONENTS: readonly UiComponent[] = ['table']
+
+export function uiComponents(value: string | undefined): UiComponent[] {
+  const requested = (value ?? '').split(',').map((name) => name.trim())
+  return UI_COMPONENTS.filter((component) => requested.includes(component))
+}
+
 export function agentLoopOptions(webSearch: boolean): AgentLoopOptions {
   const maxSteps = positiveInteger(process.env.AGENT_MAX_STEPS)
+  const components = uiComponents(process.env.GENUI_UI_COMPONENTS)
   const base: AgentLoopOptions = {
     webSearch,
     ...(process.env.GENUI_REASONING === 'true' && { reasoning: true }),
@@ -30,6 +38,7 @@ export function agentLoopOptions(webSearch: boolean): AgentLoopOptions {
     ...base,
     maxSteps,
     turnDeadlineMs: positiveInteger(process.env.AGENT_TURN_DEADLINE_MS) ?? DEFAULT_TURN_DEADLINE_MS,
+    ...(components.length > 0 && { uiComponents: components }),
   }
 }
 
@@ -50,6 +59,7 @@ export function createApp(options: CreateAppOptions = {}) {
       activity: process.env.GENUI_ACTIVITY === 'true',
       reasoning: process.env.GENUI_REASONING === 'true',
       sources: process.env.GENUI_SOURCES === 'true',
+      ui: uiComponents(process.env.GENUI_UI_COMPONENTS).length > 0,
     })
   )
   return app

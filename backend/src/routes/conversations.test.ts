@@ -104,6 +104,14 @@ appActivity.use(
   createConversationsRouter(mockAI, mockTitleGen, { protocolV2: true, activity: true })
 )
 
+const appUi = express()
+appUi.use(express.json())
+appUi.use(
+  '/api/conversations',
+  mockAuth,
+  createConversationsRouter(mockAI, mockTitleGen, { protocolV2: true, ui: true })
+)
+
 const appReasoningSources = express()
 appReasoningSources.use(express.json())
 appReasoningSources.use(
@@ -1370,5 +1378,222 @@ describe('reasoning and sources parts (GENUI_REASONING, GENUI_SOURCES)', () => {
     expect(parseSSE(res.text).filter((e) => e.type === 'chunk')).toEqual([
       { type: 'chunk', text: 'Answer' },
     ])
+  })
+})
+
+describe('ui parts (GENUI_UI_COMPONENTS)', () => {
+  const props = {
+    title: 'Rent',
+    columns: [
+      { label: 'City', align: null, format: null },
+      { label: 'Yen', align: null, format: 'currency' as const },
+    ],
+    rows: [{ cells: ['Tokyo', 152000] }],
+    caption: null,
+  }
+  const uiItem: StreamItem = {
+    type: 'ui',
+    component: 'table',
+    version: 1,
+    props,
+    fallbackText: '| City | Yen |',
+  }
+
+  it('streams and stores a ui part, keeping its fallback in content', async () => {
+    replyStream('Here:', uiItem, 'Done.')
+    const res = await request(appUi)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2, components: ['table'] })
+      .buffer(true)
+    const uiStart = parseSSE(res.text).find(
+      (e) => e.type === 'part.start' && (e.part as { type: string }).type === 'ui'
+    )
+    expect(uiStart).toEqual({
+      type: 'part.start',
+      index: 1,
+      part: {
+        id: 'p1',
+        index: 1,
+        type: 'ui',
+        component: 'table',
+        version: 1,
+        props,
+        fallbackText: '| City | Yen |',
+      },
+    })
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.objectContaining({
+        content: 'Here:\n\n| City | Yen |\n\nDone.',
+        parts: [
+          expect.objectContaining({ type: 'text', text: 'Here:' }),
+          expect.objectContaining({ type: 'ui', component: 'table', props }),
+          expect.objectContaining({ type: 'text', text: 'Done.' }),
+        ],
+      })
+    )
+  })
+
+  it('sends the fallback as text to a v2 client when ui parts are off', async () => {
+    replyStream('Here:', uiItem)
+    const res = await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    const partTypes = parseSSE(res.text)
+      .filter((e) => e.type === 'part.start')
+      .map((e) => (e.part as { type: string }).type)
+    expect(partTypes).toEqual(['text'])
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.objectContaining({ content: 'Here:\n\n| City | Yen |\n\n' })
+    )
+  })
+
+  it('sends the fallback as text to a v2 client that did not declare table support', async () => {
+    replyStream('Here:', uiItem)
+    const res = await request(appUi)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2, components: ['bar_chart'] })
+      .buffer(true)
+    const partTypes = parseSSE(res.text)
+      .filter((e) => e.type === 'part.start')
+      .map((e) => (e.part as { type: string }).type)
+    expect(partTypes).toEqual(['text'])
+  })
+
+  it('sends the fallback as a chunk to a v1 client', async () => {
+    replyStream('Here:', uiItem)
+    const res = await request(appUi).post('/api/conversations').send({ message: 'Hi' }).buffer(true)
+    expect(parseSSE(res.text).filter((e) => e.type === 'chunk')).toEqual([
+      { type: 'chunk', text: 'Here:' },
+      { type: 'chunk', text: '\n\n| City | Yen |\n\n' },
+    ])
+  })
+
+  it('replays earlier ui parts to the model as a stand-in plus the fallback table', async () => {
+    const at = new Date(Date.now() - 5 * 60_000).toISOString()
+    vi.mocked(firestoreService.getMessages).mockResolvedValue([
+      { role: 'user', content: 'Rents?', createdAt: at },
+      {
+        role: 'assistant',
+        content: 'Here:\n\n| City | Yen |\n\n',
+        createdAt: at,
+        status: 'complete',
+        parts: [
+          { id: 'p0', index: 0, type: 'text', text: 'Here:' },
+          {
+            id: 'p1',
+            index: 1,
+            type: 'ui',
+            component: 'table',
+            version: 1,
+            props,
+            fallbackText: '| City | Yen |',
+          },
+        ],
+      },
+    ])
+    replyStream('Answer')
+    await request(appUi)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'And Osaka?', protocol: 2, components: ['table'] })
+      .buffer(true)
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][0]).toEqual([
+      { role: 'user', content: 'Rents?' },
+      {
+        role: 'assistant',
+        content: 'Here:\n\n[table "Rent": columns City, Yen; 1 rows]\n| City | Yen |\n\n',
+      },
+    ])
+  })
+})
+
+describe('GET /api/conversations/:id/messages with ui parts', () => {
+  const uiPart = {
+    id: 'p1',
+    index: 1,
+    type: 'ui' as const,
+    component: 'table',
+    version: 1,
+    props: { title: null, columns: [], rows: [], caption: null },
+    fallbackText: '| City | Yen |',
+  }
+  const chartPart = { ...uiPart, id: 'p2', index: 2, component: 'bar_chart', fallbackText: '| x |' }
+  const stored = () => [
+    {
+      role: 'assistant' as const,
+      content: 'Here:\n\n| City | Yen |\n\n',
+      createdAt: '2026-12-15T00:00:00.000Z',
+      status: 'complete' as const,
+      parts: [{ id: 'p0', index: 0, type: 'text' as const, text: 'Here:' }, uiPart, chartPart],
+    },
+  ]
+
+  it('replaces ui parts with their fallback text, in place, for a client that declares no components', async () => {
+    vi.mocked(firestoreService.getMessages).mockResolvedValueOnce(stored())
+    const res = await request(app).get('/api/conversations/conv123/messages')
+    expect(res.body[0].parts).toEqual([
+      { id: 'p0', index: 0, type: 'text', text: 'Here:' },
+      { id: 'p1', index: 1, type: 'text', text: '| City | Yen |' },
+      { id: 'p2', index: 2, type: 'text', text: '| x |' },
+    ])
+  })
+
+  it('keeps only the ui parts whose component the client declares', async () => {
+    vi.mocked(firestoreService.getMessages).mockResolvedValueOnce(stored())
+    const res = await request(app).get('/api/conversations/conv123/messages?components=table')
+    expect(res.body[0].parts).toEqual([
+      { id: 'p0', index: 0, type: 'text', text: 'Here:' },
+      uiPart,
+      { id: 'p2', index: 2, type: 'text', text: '| x |' },
+    ])
+  })
+
+  it('accepts a comma-separated list of components', async () => {
+    vi.mocked(firestoreService.getMessages).mockResolvedValueOnce(stored())
+    const res = await request(app).get(
+      '/api/conversations/conv123/messages?components=bar_chart,table'
+    )
+    expect(res.body[0].parts).toEqual([
+      { id: 'p0', index: 0, type: 'text', text: 'Here:' },
+      uiPart,
+      chartPart,
+    ])
+  })
+})
+
+describe('assistant message that cannot be stored', () => {
+  it('stores a degraded plain-text copy instead of losing the answer', async () => {
+    vi.mocked(firestoreService.addAssistantMessage)
+      .mockRejectedValueOnce(new Error('Document exceeds the maximum allowed size'))
+      .mockResolvedValueOnce(undefined)
+    replyStream('Here:', {
+      type: 'ui',
+      component: 'table',
+      version: 1,
+      props: { title: null, columns: [], rows: [], caption: null },
+      fallbackText: '| big |',
+    })
+    const res = await request(appUi)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2, components: ['table'] })
+      .buffer(true)
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(firestoreService.addAssistantMessage).mock.calls[1][2]).toEqual({
+      content: 'Here:\n\n⚠️ A table here was too large to save.\n\n',
+      parts: [
+        {
+          id: 'p0',
+          index: 0,
+          type: 'text',
+          text: 'Here:\n\n⚠️ A table here was too large to save.\n\n',
+        },
+      ],
+      status: 'complete',
+    })
+    expect(parseSSE(res.text).at(-1)).toEqual({ type: 'message.end', status: 'complete' })
   })
 })

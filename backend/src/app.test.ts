@@ -51,6 +51,7 @@ describe('createApp', () => {
       activity: false,
       reasoning: false,
       sources: false,
+      ui: false,
     })
 
     process.env.GENUI_PROTOCOL_V2 = '1'
@@ -60,6 +61,7 @@ describe('createApp', () => {
       activity: false,
       reasoning: false,
       sources: false,
+      ui: false,
     })
 
     process.env.GENUI_PROTOCOL_V2 = 'true'
@@ -69,6 +71,7 @@ describe('createApp', () => {
       activity: false,
       reasoning: false,
       sources: false,
+      ui: false,
     })
     delete process.env.GENUI_PROTOCOL_V2
   })
@@ -129,9 +132,24 @@ describe('createApp', () => {
     expect(mockCreateConversationsRouter.mock.calls[1][2]).toMatchObject({
       reasoning: false,
       sources: false,
+      ui: false,
     })
     delete process.env.GENUI_REASONING
     delete process.env.GENUI_SOURCES
+  })
+
+  it('enables ui components from GENUI_UI_COMPONENTS, keeping only known ones', () => {
+    process.env.AGENT_MAX_STEPS = '5'
+    process.env.GENUI_UI_COMPONENTS = ' table, chart '
+    createApp()
+    expect(mockAgentLoop.mock.calls[0][1]).toMatchObject({ maxSteps: 5, uiComponents: ['table'] })
+    expect(mockCreateConversationsRouter.mock.calls[0][2]).toMatchObject({ ui: true })
+    process.env.GENUI_UI_COMPONENTS = ''
+    createApp()
+    expect(mockAgentLoop.mock.calls[1][1]).not.toHaveProperty('uiComponents')
+    expect(mockCreateConversationsRouter.mock.calls[1][2]).toMatchObject({ ui: false })
+    delete process.env.AGENT_MAX_STEPS
+    delete process.env.GENUI_UI_COMPONENTS
   })
 
   it('uses provided overrides instead of constructing Gemini providers', () => {
@@ -146,6 +164,7 @@ describe('createApp', () => {
       activity: false,
       reasoning: false,
       sources: false,
+      ui: false,
     })
   })
 })

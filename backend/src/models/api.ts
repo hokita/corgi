@@ -3,11 +3,13 @@ import type { EndReason, MessageStatus, Part, PartEvent } from '../core/parts'
 export interface CreateConversationRequest {
   message: string
   protocol?: number
+  components?: unknown
 }
 
 export interface SendMessageRequest {
   message: string
   protocol?: number
+  components?: unknown
 }
 
 export interface ConversationSummary {

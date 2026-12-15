@@ -14,7 +14,14 @@ import { createFunctionExecutor } from '../tools/registry'
 import { requireUid } from '../middleware/auth'
 import { startActiveObservation, propagateAttributes } from '@langfuse/tracing'
 import { flushLangfuse, errorMessage, toTraceValue } from '../config/langfuse'
-import { PartAssembler } from '../core/parts'
+import {
+  PartAssembler,
+  degradedForStorage,
+  historyText,
+  uiFallbackText,
+  withUiFallbacks,
+} from '../core/parts'
+import type { AssistantMessageData } from '../core/parts'
 import type { EndReason, PartEvent } from '../core/parts'
 import type { NoticeKind } from '../core/notices'
 import { inlineNotice } from '../core/notices'
@@ -30,6 +37,7 @@ export interface ConversationsRouterOptions {
   activity?: boolean
   reasoning?: boolean
   sources?: boolean
+  ui?: boolean
   pendingReply?: PendingReplyWait
 }
 
@@ -75,6 +83,7 @@ interface PartFeatures {
   activity: boolean
   reasoning: boolean
   sources: boolean
+  ui: boolean
 }
 
 interface SSEStream {
@@ -84,7 +93,24 @@ interface SSEStream {
   send(event: SSEEvent): void
 }
 
-function openSSE(res: Response, v2: boolean, features: PartFeatures): SSEStream {
+function declaredComponents(value: unknown): string[] {
+  if (typeof value !== 'string') return []
+  return value
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean)
+}
+
+function rendersTables(components: unknown): boolean {
+  return Array.isArray(components) && components.includes('table')
+}
+
+function openSSE(
+  res: Response,
+  v2: boolean,
+  features: PartFeatures,
+  components: unknown
+): SSEStream {
   let seq = 0
   return {
     v2,
@@ -93,6 +119,7 @@ function openSSE(res: Response, v2: boolean, features: PartFeatures): SSEStream 
       activity: v2 && features.activity,
       reasoning: v2 && features.reasoning,
       sources: v2 && features.sources,
+      ui: v2 && features.ui && rendersTables(components),
     },
     send(event) {
       if (res.writableEnded || res.destroyed) return
@@ -124,6 +151,7 @@ function clientDisconnectSignal(res: Response): AbortSignal {
 function inlineText(item: StreamItem): string | undefined {
   if (typeof item === 'string') return item
   if (item.type === 'notice') return inlineNotice(item.text)
+  if (item.type === 'ui') return uiFallbackText(item.fallbackText)
   return undefined
 }
 
@@ -137,6 +165,7 @@ function partEvents(parts: PartAssembler, item: StreamItem, features: PartFeatur
   if (typeof item !== 'string') {
     if (item.type === 'reasoning') return features.reasoning ? parts.reasoning(item.text) : []
     if (item.type === 'sources') return features.sources ? parts.sources(item) : []
+    if (item.type === 'ui' && features.ui) return parts.ui(item)
   }
   if (features.activity && typeof item !== 'string') {
     if (item.type === 'activity') return parts.activity(item)
@@ -175,6 +204,22 @@ async function streamV1(
   return { content: fullText }
 }
 
+async function storeAssistantMessage(
+  conversationId: string,
+  messageId: string,
+  message: AssistantMessageData
+): Promise<AssistantMessageData> {
+  try {
+    await db.addAssistantMessage(conversationId, messageId, message)
+    return message
+  } catch (err) {
+    console.error('[conversations] storing the reply failed; storing a plain-text copy', err)
+    const degraded = degradedForStorage(message)
+    await db.addAssistantMessage(conversationId, messageId, degraded)
+    return degraded
+  }
+}
+
 async function streamV2(
   sse: SSEStream,
   ai: AIProvider,
@@ -201,7 +246,7 @@ async function streamV2(
     }
   } catch (err) {
     parts.close('error')
-    await db.addAssistantMessage(turn.conversationId, messageId, {
+    await storeAssistantMessage(turn.conversationId, messageId, {
       content: parts.content,
       parts: parts.storedParts,
       status: 'error',
@@ -211,13 +256,13 @@ async function streamV2(
   const unfinished = signal.aborted || endReason === 'deadline' ? 'error' : 'done'
   for (const event of parts.close(unfinished)) sse.send(event)
   const status = signal.aborted ? 'interrupted' : 'complete'
-  await db.addAssistantMessage(turn.conversationId, messageId, {
+  const stored = await storeAssistantMessage(turn.conversationId, messageId, {
     content: parts.content,
     parts: parts.storedParts,
     status,
     ...(suggestions && { suggestions }),
   })
-  await db.updateConversationLastMessage(turn.conversationId, parts.content)
+  await db.updateConversationLastMessage(turn.conversationId, stored.content)
   const reason: EndReason | undefined = signal.aborted ? 'cancelled' : endReason
   sse.send({ type: 'message.end', status, ...(reason && { reason }) })
   return { content: parts.content }
@@ -315,17 +360,18 @@ export function createConversationsRouter(
     activity: options.activity ?? false,
     reasoning: options.reasoning ?? false,
     sources: options.sources ?? false,
+    ui: options.ui ?? false,
   }
 
   router.post<Record<string, never>, unknown, CreateConversationRequest>('/', async (req, res) => {
     const disconnected = clientDisconnectSignal(res)
-    const { message, protocol } = req.body
+    const { message, protocol, components } = req.body
     if (!message?.trim()) {
       res.status(400).json({ error: 'message is required' } as ErrorResponse)
       return
     }
     const title = await titleGen.generateTitle(message)
-    const sse = openSSE(res, wantsV2(protocol), features)
+    const sse = openSSE(res, wantsV2(protocol), features, components)
     await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
       const conversationId = await db.createConversation(uid, title)
@@ -349,13 +395,13 @@ export function createConversationsRouter(
 
   router.post<{ id: string }, unknown, SendMessageRequest>('/:id/messages', async (req, res) => {
     const disconnected = clientDisconnectSignal(res)
-    const { message, protocol } = req.body
+    const { message, protocol, components } = req.body
     const { id } = req.params
     if (!message?.trim()) {
       res.status(400).json({ error: 'message is required' } as ErrorResponse)
       return
     }
-    const sse = openSSE(res, wantsV2(protocol), features)
+    const sse = openSSE(res, wantsV2(protocol), features, components)
     await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
       const conversation = await db.getConversation(id, uid)
@@ -366,7 +412,10 @@ export function createConversationsRouter(
       const history = await settledHistory(id, pendingReply)
       const aiHistory = history
         .filter((m) => m.role === 'user' || m.content.trim() !== '')
-        .map(({ role, content }) => ({ role, content }))
+        .map(({ role, content, parts }) => ({
+          role,
+          content: parts?.some((p) => p.type === 'ui') ? historyText(parts) : content,
+        }))
       const replyId = await addUserTurn(id, message, sse.v2)
 
       beginSSE(res)
@@ -409,7 +458,10 @@ export function createConversationsRouter(
         res.status(404).json({ error: 'Conversation not found' })
         return
       }
-      const messages: MessageResponse[] = await db.getMessages(id)
+      const components = declaredComponents(req.query.components)
+      const messages: MessageResponse[] = (await db.getMessages(id)).map((message) =>
+        message.parts ? { ...message, parts: withUiFallbacks(message.parts, components) } : message
+      )
       res.json(messages)
     })
   )

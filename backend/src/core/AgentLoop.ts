@@ -1,5 +1,11 @@
 import { startObservation } from '@langfuse/tracing'
-import type { AIProvider, FunctionExecutor, Message, StreamItem } from '../providers/AIProvider'
+import type {
+  AIProvider,
+  FunctionExecutor,
+  Message,
+  StreamItem,
+  UiComponent,
+} from '../providers/AIProvider'
 import { errorMessage, toTraceValue } from '../config/langfuse'
 import { CHAT_SYSTEM_PROMPT } from '../prompts/chat'
 import { SUGGESTION_SYSTEM_PROMPT, buildSuggestionPrompt } from '../prompts/suggestions'
@@ -10,6 +16,8 @@ import { RepetitionGuard } from './repetitionGuard'
 import { cleanSources } from './sources'
 import { DEFAULT_TOOL_TIMEOUT_MS, DEFAULT_TURN_DEADLINE_MS } from './limits'
 import { ActivityTracker } from './activities'
+import { RenderSession } from './renderTools'
+import { uiFallbackText } from './parts'
 import { NOTICE_TEXT, deadlineNotice, inlineNotice, stepLimitNotice } from './notices'
 import type { NoticeKind } from './notices'
 import {
@@ -27,6 +35,7 @@ export interface AgentLoopOptions {
   maxSteps?: number
   turnDeadlineMs?: number
   toolTimeoutMs?: number
+  uiComponents?: UiComponent[]
 }
 
 const TOOL_TIMEOUT_RESULT = { error: 'Tool timed out' }
@@ -152,6 +161,7 @@ export class AgentLoop implements AIProvider {
       abort.abort()
     }, deadlineMs)
     const previousSteps: CompletedStep[] = []
+    const render = new RenderSession(this.options.uiComponents ?? [])
     let tools = new ActivityTracker()
     let builtins = new ActivityTracker()
     try {
@@ -161,7 +171,11 @@ export class AgentLoop implements AIProvider {
         let outcome: StepOutcome | undefined
         try {
           outcome = yield* this.runStep(
-            { ...baseRequest, previousSteps: [...previousSteps] },
+            {
+              ...baseRequest,
+              previousSteps: [...previousSteps],
+              tools: [...baseRequest.tools, ...render.tools],
+            },
             'collect',
             executeFn,
             state,
@@ -173,6 +187,7 @@ export class AgentLoop implements AIProvider {
           if (!abort.signal.aborted) throw err
         }
         if (!outcome || state.stopped || abort.signal.aborted || outcome.calls.length === 0) break
+        const rendered = yield* this.renderCalls(outcome.calls, render, state)
         if (step === maxSteps) {
           for (const call of outcome.calls) {
             const ended = tools.end(call.callId, 'error')
@@ -181,12 +196,15 @@ export class AgentLoop implements AIProvider {
           yield this.notice(state, 'step_limit', stepLimitNotice(maxSteps))
           break
         }
-        const results = await this.runTools(outcome.calls, executeFn, abort.signal)
-        if (!results) break
-        for (const r of results) {
+        const pending = outcome.calls.filter((call) => !rendered.has(call.callId))
+        const executed = await this.runTools(pending, executeFn, abort.signal)
+        if (!executed) break
+        for (const r of executed) {
           const ended = tools.end(r.callId, 'error' in r.result ? 'error' : 'done')
           if (ended) yield ended
+          rendered.set(r.callId, r)
         }
+        const results = outcome.calls.flatMap((call) => rendered.get(call.callId) ?? [])
         previousSteps.push({ providerState: outcome.completed.providerState, results })
       }
     } finally {
@@ -197,6 +215,28 @@ export class AgentLoop implements AIProvider {
       yield* builtins.endAll('error')
     }
     if (state.deadlineHit) yield this.notice(state, 'deadline', deadlineNotice(deadlineMs))
+  }
+
+  private *renderCalls(
+    calls: ToolCall[],
+    render: RenderSession,
+    state: TurnState
+  ): Generator<StreamItem, Map<string, ToolResult>> {
+    const results = new Map<string, ToolResult>()
+    for (const call of calls) {
+      if (!render.handles(call.name)) continue
+      const outcome = render.handle(call)
+      results.set(call.callId, { callId: call.callId, name: call.name, result: outcome.result })
+      if (outcome.item) {
+        state.reply += uiFallbackText(outcome.item.fallbackText)
+        yield outcome.item
+      } else if (outcome.fallbackText) {
+        const fallback = uiFallbackText(outcome.fallbackText)
+        state.reply += fallback
+        yield fallback
+      }
+    }
+    return results
   }
 
   private notice(state: TurnState, kind: NoticeKind, text: string): StreamItem {

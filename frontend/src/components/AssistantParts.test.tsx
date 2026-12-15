@@ -243,3 +243,16 @@ describe('AssistantParts sources', () => {
     )
   })
 })
+
+describe('AssistantParts forward compatibility', () => {
+  it('renders the fallback text of a part type it does not know', () => {
+    const parts: Part[] = JSON.parse(
+      JSON.stringify([
+        { id: 'p0', index: 0, type: 'text', text: 'Before' },
+        { id: 'p1', index: 1, type: 'map', fallbackText: '**Fallback** for a map' },
+      ])
+    )
+    render(<AssistantParts parts={parts} />)
+    expect(screen.getByTestId('part-fallback')).toHaveTextContent('Fallback for a map')
+  })
+})

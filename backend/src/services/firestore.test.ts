@@ -417,3 +417,55 @@ describe('getMessages with reasoning and sources parts', () => {
     expect(msg.parts).toEqual([{ id: 'p0', index: 0, type: 'text', text: 'Answer' }])
   })
 })
+
+describe('getMessages with ui parts', () => {
+  function storedWith(parts: unknown[]) {
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [
+          {
+            data: () => ({
+              role: 'assistant',
+              content: 'A',
+              schemaVersion: 2,
+              parts,
+              createdAt: { toDate: () => new Date('2026-12-15T00:00:00Z') },
+            }),
+          },
+        ],
+      }),
+    })
+  }
+
+  it('returns stored ui parts, including components this server does not know', async () => {
+    const parts = [
+      {
+        id: 'p0',
+        index: 0,
+        type: 'ui',
+        component: 'table',
+        version: 1,
+        props: { title: null, columns: [], rows: [], caption: null },
+        fallbackText: '| a |',
+      },
+      {
+        id: 'p1',
+        index: 1,
+        type: 'ui',
+        component: 'line_chart',
+        version: 2,
+        props: { anything: true },
+        fallbackText: '| b |',
+      },
+    ]
+    storedWith(parts)
+    const [msg] = await getMessages('conv1')
+    expect(msg.parts).toEqual(parts)
+  })
+
+  it('falls back to a text part when a ui part has no fallback text', async () => {
+    storedWith([{ id: 'p0', index: 0, type: 'ui', component: 'table', version: 1, props: {} }])
+    const [msg] = await getMessages('conv1')
+    expect(msg.parts).toEqual([{ id: 'p0', index: 0, type: 'text', text: 'A' }])
+  })
+})

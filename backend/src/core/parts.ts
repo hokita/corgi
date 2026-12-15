@@ -1,8 +1,14 @@
-import type { ActivityEnd, ActivityStart } from '../providers/AIProvider'
+import type { ActivityEnd, ActivityStart, UiItem } from '../providers/AIProvider'
+import { validateTable } from '../ui/catalog'
 import type { Attribution, Citation } from './model'
 import type { NoticeKind } from './notices'
+import { MAX_DEGRADED_TEXT_BYTES } from './limits'
 
 export const MAX_REASONING_SUMMARY = 8000
+
+export function uiFallbackText(fallbackText: string): string {
+  return `\n\n${fallbackText}\n\n`
+}
 
 export interface TextPart {
   id: string
@@ -46,7 +52,85 @@ export interface SourcesPart {
   attribution?: Attribution
 }
 
-export type Part = TextPart | ActivityPart | NoticePart | ReasoningPart | SourcesPart
+export interface UiPart {
+  id: string
+  index: number
+  type: 'ui'
+  component: string
+  version: number
+  props: unknown
+  fallbackText: string
+}
+
+export type Part = TextPart | ActivityPart | NoticePart | ReasoningPart | SourcesPart | UiPart
+
+function uiStandIn(part: UiPart): string {
+  const table = part.component === 'table' ? validateTable(part.props) : undefined
+  if (!table?.ok) return uiFallbackText(part.fallbackText)
+  const { title, columns, rows } = table.props
+  const name = title ? `table "${title}"` : 'table'
+  const labels = columns.map((column) => column.label).join(', ')
+  return `\n\n[${name}: columns ${labels}; ${rows.length} rows]\n${part.fallbackText}\n\n`
+}
+
+export interface AssistantMessageData {
+  content: string
+  parts: Part[]
+  status: MessageStatus
+  suggestions?: string[]
+}
+
+const UI_NOT_SAVED = '⚠️ A table here was too large to save.'
+const SHORTENED = '\n\n⚠️ This answer was too large to save in full.'
+
+function capUtf8(text: string, maxBytes: number): string {
+  if (Buffer.byteLength(text, 'utf8') <= maxBytes) return text
+  const room = maxBytes - Buffer.byteLength(SHORTENED, 'utf8')
+  let kept = ''
+  let used = 0
+  for (const char of text) {
+    const size = Buffer.byteLength(char, 'utf8')
+    if (used + size > room) break
+    kept += char
+    used += size
+  }
+  return kept + SHORTENED
+}
+
+export function degradedForStorage(message: AssistantMessageData): AssistantMessageData {
+  const flat = message.parts
+    .map((part) => {
+      if (part.type === 'text') return part.text
+      if (part.type === 'ui') return uiFallbackText(UI_NOT_SAVED)
+      return ''
+    })
+    .join('')
+  const text = capUtf8(flat, MAX_DEGRADED_TEXT_BYTES)
+  return {
+    content: text,
+    parts: [{ id: 'p0', index: 0, type: 'text', text }],
+    status: message.status,
+    ...(message.suggestions && { suggestions: message.suggestions }),
+  }
+}
+
+export function withUiFallbacks(parts: Part[], components: string[]): Part[] {
+  return parts.map((part) => {
+    if (part.type !== 'ui' || components.includes(part.component)) return part
+    const text: TextPart = { id: part.id, index: part.index, type: 'text', text: part.fallbackText }
+    return text
+  })
+}
+
+export function historyText(parts: Part[]): string {
+  return parts
+    .map((part) => {
+      if (part.type === 'text') return part.text
+      if (part.type === 'ui') return uiStandIn(part)
+      return ''
+    })
+    .join('')
+}
 
 export interface SourcesInput {
   queries?: string[]
@@ -156,6 +240,22 @@ export class PartAssembler {
     return [{ type: 'part.end', index: part.index, part: { ...part } }]
   }
 
+  ui(item: UiItem): PartEvent[] {
+    const events = this.closeOpen()
+    const part: UiPart = {
+      ...this.slot(),
+      type: 'ui',
+      component: item.component,
+      version: item.version,
+      props: item.props,
+      fallbackText: item.fallbackText,
+    }
+    this.assembled.push(part)
+    events.push({ type: 'part.start', index: part.index, part: { ...part } })
+    events.push({ type: 'part.end', index: part.index, part: { ...part } })
+    return events
+  }
+
   notice(kind: NoticeKind, text: string): PartEvent[] {
     const events = this.closeOpen()
     const part: NoticePart = { ...this.slot(), type: 'notice', kind, text }
@@ -194,7 +294,13 @@ export class PartAssembler {
   }
 
   get content(): string {
-    return this.assembled.map((p) => (p.type === 'text' ? p.text : '')).join('')
+    return this.assembled
+      .map((p) => {
+        if (p.type === 'text') return p.text
+        if (p.type === 'ui') return uiFallbackText(p.fallbackText)
+        return ''
+      })
+      .join('')
   }
 
   private closeOpen(): PartEvent[] {

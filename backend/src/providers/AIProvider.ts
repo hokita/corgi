@@ -5,6 +5,7 @@ export interface Message {
 
 import type { NoticeKind } from '../core/notices'
 import type { Attribution, Citation } from '../core/model'
+import type { TableProps } from '../ui/catalog'
 
 export interface ActivityStart {
   type: 'activity'
@@ -24,6 +25,16 @@ export interface ActivityEnd {
   durationMs: number
 }
 
+export type UiComponent = 'table'
+
+export interface UiItem {
+  type: 'ui'
+  component: UiComponent
+  version: number
+  props: TableProps
+  fallbackText: string
+}
+
 export type StreamItem =
   | string
   | { type: 'suggestions'; items: string[] }
@@ -32,6 +43,7 @@ export type StreamItem =
   | { type: 'sources'; queries?: string[]; sources: Citation[]; attribution?: Attribution }
   | ActivityStart
   | ActivityEnd
+  | UiItem
 
 export type FunctionExecutor = (name: string, args: unknown) => Promise<Record<string, unknown>>
 

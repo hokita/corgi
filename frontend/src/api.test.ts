@@ -52,6 +52,16 @@ describe('api.listConversations', () => {
   })
 })
 
+describe('api.getMessages', () => {
+  it('declares the components it can render when loading history', async () => {
+    mockResponse([])
+    await api.getMessages('c1')
+    expect(mockFetch.mock.calls[0][0]).toMatch(
+      /\/api\/conversations\/c1\/messages\?components=table$/
+    )
+  })
+})
+
 describe('api.createConversation', () => {
   it('calls onMeta, onChunk for each chunk, and onDone', async () => {
     mockStreamResponse([
@@ -69,7 +79,7 @@ describe('api.createConversation', () => {
       expect.stringContaining('/api/conversations'),
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ message: 'Hello', protocol: 2 }),
+        body: JSON.stringify({ message: 'Hello', protocol: 2, components: ['table'] }),
       })
     )
     expect(onMeta).toHaveBeenCalledWith({ conversationId: 'c1', title: 'Hello' })
@@ -156,15 +166,15 @@ describe('protocol v2 streams', () => {
     return JSON.parse(init.body)
   }
 
-  it('asks the server for protocol 2', async () => {
+  it('asks the server for protocol 2 and declares the components it can render', async () => {
     mockStreamResponse([{ type: 'done' }])
     await api.sendMessage('c1', 'hi', { onChunk: vi.fn(), onDone: vi.fn(), onError: vi.fn() })
-    expect(requestBody()).toEqual({ message: 'hi', protocol: 2 })
+    expect(requestBody()).toEqual({ message: 'hi', protocol: 2, components: ['table'] })
 
     mockStreamResponse([{ type: 'done' }])
     mockFetch.mockClear()
     await api.createConversation('hello', { onChunk: vi.fn(), onDone: vi.fn(), onError: vi.fn() })
-    expect(requestBody()).toEqual({ message: 'hello', protocol: 2 })
+    expect(requestBody()).toEqual({ message: 'hello', protocol: 2, components: ['table'] })
   })
 
   it('reports message.start, part events and message.end, then finishes', async () => {

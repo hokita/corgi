@@ -1,2 +1,5 @@
 export const DEFAULT_TURN_DEADLINE_MS = 90_000
 export const DEFAULT_TOOL_TIMEOUT_MS = 15_000
+export const MAX_UI_PARTS = 4
+export const MAX_UI_STORAGE_BYTES = 384 * 1024
+export const MAX_DEGRADED_TEXT_BYTES = 300 * 1024

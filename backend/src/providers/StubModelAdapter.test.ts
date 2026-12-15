@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { StepEvent } from '../core/model'
 import { StubModelAdapter } from './StubModelAdapter'
+import { validateTable } from '../ui/catalog'
 
 const request = {
   system: '',
@@ -188,5 +189,42 @@ describe('StubModelAdapter reasoning and grounding scripts', () => {
     const citations = events[3]
     expect(citations.type === 'citations' && citations.sources).toHaveLength(2)
     expect(citations.type === 'citations' && citations.attribution?.provider).toBe('google')
+  })
+})
+
+describe('StubModelAdapter /table', () => {
+  async function run(step: number, toolNames: string[]): Promise<StepEvent[]> {
+    const events: StepEvent[] = []
+    const previousSteps = Array.from({ length: step }, () => ({
+      providerState: { adapter: 'stub', data: null },
+      results: [],
+    }))
+    const tools = toolNames.map((name) => ({ name, description: '', inputSchema: {} }))
+    for await (const e of new StubModelAdapter().streamStep({
+      ...request,
+      userMessage: '/table',
+      previousSteps,
+      tools,
+    })) {
+      events.push(e)
+    }
+    return events
+  }
+
+  it('calls render_table with a valid table when the tool is offered, then follows up', async () => {
+    const first = await run(0, ['render_table'])
+    const call = first.find((e) => e.type === 'tool_call')
+    expect(call?.type === 'tool_call' && call.call.name).toBe('render_table')
+    expect(call?.type === 'tool_call' && validateTable(call.call.args).ok).toBe(true)
+    expect(first[first.length - 1]).toMatchObject({ type: 'step.end', reason: 'tool_calls' })
+    const second = await run(1, ['render_table'])
+    expect(second.map((e) => e.type)).toEqual(['text.delta', 'step.end'])
+  })
+
+  it('writes a markdown table when render_table is not offered', async () => {
+    const events = await run(0, [])
+    expect(events.some((e) => e.type === 'tool_call')).toBe(false)
+    const textOut = events.flatMap((e) => (e.type === 'text.delta' ? [e.text] : [])).join('')
+    expect(textOut).toContain('| City | Rent (JPY) | Change |')
   })
 })
