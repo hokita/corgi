@@ -530,3 +530,48 @@ export function sequenceMermaid(props: SequenceProps): string {
   })
   return ['sequenceDiagram', ...participants, ...messages].join('\n')
 }
+
+export const MAX_FLASHCARDS = 30
+
+export const flashcardsProps = z
+  .object({
+    title: z.string().min(1).max(120).describe('Short title of the deck'),
+    cards: z
+      .array(
+        z.object({
+          front: z
+            .string()
+            .min(1)
+            .max(200)
+            .describe('The prompt, for example the saved sentence with the mistake blanked as ___'),
+          back: z.string().min(1).max(200).describe('The answer, for example the correct form'),
+          note: z
+            .string()
+            .max(200)
+            .nullable()
+            .describe('Shown with the answer, for example what the user wrote and when'),
+          tag: z.string().max(40).nullable().describe('Short category, for example "article"'),
+        })
+      )
+      .min(1)
+      .max(MAX_FLASHCARDS),
+  })
+  .superRefine((value, ctx) => {
+    if (propsBytes(value) > MAX_UI_PROPS_BYTES) {
+      ctx.addIssue({ code: 'custom', message: `props are larger than ${MAX_UI_PROPS_BYTES} bytes` })
+    }
+  })
+
+export type FlashcardsProps = z.infer<typeof flashcardsProps>
+
+export function validateFlashcards(value: unknown): Validation<FlashcardsProps> {
+  return validate(flashcardsProps, value)
+}
+
+export function flashcardsFallbackText(props: FlashcardsProps): string {
+  const cards = props.cards.map((card, index) => {
+    const note = card.note ? ` (${plainMarkdown(card.note)})` : ''
+    return `${index + 1}. ${plainMarkdown(card.front)} → **${plainMarkdown(card.back)}**${note}`
+  })
+  return [`**${plainMarkdown(props.title)}**`, '', ...cards].join('\n')
+}
