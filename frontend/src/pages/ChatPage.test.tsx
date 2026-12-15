@@ -122,7 +122,9 @@ describe('ChatPage switching conversations while a message is streaming', () => 
     mockApi.listConversations.mockResolvedValue([
       { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
     ])
-    mockApi.getMessages.mockResolvedValue([{ role: 'assistant', content: 'existing answer' }])
+    mockApi.getMessages.mockResolvedValue([
+      { id: 'assistant:existing-answer', role: 'assistant', content: 'existing answer' },
+    ])
 
     render(<ChatPage user={fakeUser} />)
 
@@ -144,7 +146,9 @@ describe('ChatPage switching conversations while a message is streaming', () => 
     mockApi.listConversations.mockResolvedValue([
       { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
     ])
-    mockApi.getMessages.mockResolvedValue([{ role: 'assistant', content: 'existing answer' }])
+    mockApi.getMessages.mockResolvedValue([
+      { id: 'assistant:existing-answer', role: 'assistant', content: 'existing answer' },
+    ])
     mockApi.sendMessage.mockImplementation(
       (_id: string, _msg: string, callbacks: StreamCallbacks) => {
         capturedCallbacks = callbacks
@@ -182,7 +186,9 @@ describe('ChatPage switching conversations while a message is streaming', () => 
     mockApi.listConversations.mockResolvedValue([
       { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
     ])
-    mockApi.getMessages.mockResolvedValue([{ role: 'assistant', content: 'existing answer' }])
+    mockApi.getMessages.mockResolvedValue([
+      { id: 'assistant:existing-answer', role: 'assistant', content: 'existing answer' },
+    ])
 
     render(<ChatPage user={fakeUser} />)
 
@@ -211,15 +217,17 @@ describe('ChatPage switching conversations while a message is streaming', () => 
       if (id === 'c1') {
         c1FetchCount += 1
         if (c1FetchCount < 3) {
-          return Promise.resolve([{ role: 'user', content: 'question' }])
+          return Promise.resolve([{ id: 'user:question', role: 'user', content: 'question' }])
         }
         return Promise.resolve([
-          { role: 'user', content: 'question' },
-          { role: 'user', content: 'follow up' },
-          { role: 'assistant', content: 'the final answer' },
+          { id: 'user:question', role: 'user', content: 'question' },
+          { id: 'user:follow-up', role: 'user', content: 'follow up' },
+          { id: 'assistant:the-final-answer', role: 'assistant', content: 'the final answer' },
         ])
       }
-      return Promise.resolve([{ role: 'assistant', content: 'chat 2 answer' }])
+      return Promise.resolve([
+        { id: 'assistant:chat-2-answer', role: 'assistant', content: 'chat 2 answer' },
+      ])
     })
     mockApi.sendMessage.mockImplementation(
       (_id: string, _msg: string, callbacks: StreamCallbacks) => {
@@ -270,14 +278,19 @@ describe('ChatPage switching conversations while a message is streaming', () => 
       if (id === 'c1') {
         c1FetchCount += 1
         if (c1FetchCount < 3) {
-          return Promise.resolve([{ role: 'user', content: 'question' }])
+          return Promise.resolve([{ id: 'user:question', role: 'user', content: 'question' }])
         }
         return new Promise((resolve) => {
           resolveRefetch = resolve
         })
       }
-      if (id === 'c2') return Promise.resolve([{ role: 'assistant', content: 'chat 2 answer' }])
-      return Promise.resolve([{ role: 'assistant', content: 'chat 3 answer' }])
+      if (id === 'c2')
+        return Promise.resolve([
+          { id: 'assistant:chat-2-answer', role: 'assistant', content: 'chat 2 answer' },
+        ])
+      return Promise.resolve([
+        { id: 'assistant:chat-3-answer', role: 'assistant', content: 'chat 3 answer' },
+      ])
     })
     mockApi.sendMessage.mockImplementation(
       (_id: string, _msg: string, callbacks: StreamCallbacks) => {
@@ -318,9 +331,9 @@ describe('ChatPage switching conversations while a message is streaming', () => 
 
     await act(async () => {
       resolveRefetch([
-        { role: 'user', content: 'question' },
-        { role: 'user', content: 'follow up' },
-        { role: 'assistant', content: 'the final answer' },
+        { id: 'user:question', role: 'user', content: 'question' },
+        { id: 'user:follow-up', role: 'user', content: 'follow up' },
+        { id: 'assistant:the-final-answer', role: 'assistant', content: 'the final answer' },
       ])
     })
 
@@ -340,13 +353,15 @@ describe('ChatPage switching conversations while a message is streaming', () => 
       if (id === 'c1') {
         c1FetchCount += 1
         if (c1FetchCount < 3) {
-          return Promise.resolve([{ role: 'user', content: 'question' }])
+          return Promise.resolve([{ id: 'user:question', role: 'user', content: 'question' }])
         }
         return new Promise((resolve) => {
           resolveRefetch = resolve
         })
       }
-      return Promise.resolve([{ role: 'assistant', content: 'chat 2 answer' }])
+      return Promise.resolve([
+        { id: 'assistant:chat-2-answer', role: 'assistant', content: 'chat 2 answer' },
+      ])
     })
     mockApi.sendMessage.mockImplementation(
       (_id: string, _msg: string, callbacks: StreamCallbacks) => {
@@ -387,9 +402,9 @@ describe('ChatPage switching conversations while a message is streaming', () => 
 
     await act(async () => {
       resolveRefetch([
-        { role: 'user', content: 'question' },
-        { role: 'user', content: 'follow up' },
-        { role: 'assistant', content: 'the final answer' },
+        { id: 'user:question', role: 'user', content: 'question' },
+        { id: 'user:follow-up', role: 'user', content: 'follow up' },
+        { id: 'assistant:the-final-answer', role: 'assistant', content: 'the final answer' },
       ])
     })
 
@@ -466,6 +481,27 @@ describe('ChatPage protocol v2 streams', () => {
     })
     await waitFor(() => expect(screen.getByRole('textbox')).not.toBeDisabled())
     expect(screen.queryByRole('button', { name: 'Stop response' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the sent and streaming messages mounted when the server message id arrives', async () => {
+    const captured = captureCreate()
+    await sendHello()
+    await waitFor(() => expect(captured.callbacks).toBeDefined())
+    const sent = screen.getByText('hello')
+    act(() => {
+      captured.callbacks!.onMeta?.({ conversationId: 'c1', title: 'Hello' })
+      captured.callbacks!.onPart?.({ type: 'part.start', index: 0, part: textStart })
+      captured.callbacks!.onPart?.({ type: 'part.delta', index: 0, delta: { text: 'Hi' } })
+    })
+    const reply = screen.getByText('Hi')
+    act(() => {
+      captured.callbacks!.onMessageStart?.('server-m1')
+      captured.callbacks!.onMessageEnd?.({ status: 'complete' })
+      captured.callbacks!.onDone()
+    })
+    await waitFor(() => expect(screen.getByRole('textbox')).not.toBeDisabled())
+    expect(screen.getByText('hello')).toBe(sent)
+    expect(screen.getByText('Hi')).toBe(reply)
   })
 
   it('shows Stop after message.start and keeps the partial answer when stopped', async () => {
@@ -701,5 +737,135 @@ describe('ChatPage thinking indicator', () => {
     })
     await waitFor(() => expect(screen.getByRole('textbox')).not.toBeDisabled())
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+})
+
+describe('ChatPage switching between conversations with diagrams', () => {
+  function diagramReply(id: string, title: string, kind: 'flowchart' | 'state', nodeIds: string[]) {
+    return {
+      id,
+      role: 'assistant',
+      content: title,
+      createdAt: '2026-12-15T00:00:00.000Z',
+      parts: [
+        {
+          id: 'p0',
+          index: 0,
+          type: 'ui',
+          component: kind === 'flowchart' ? 'flowchart' : 'state_diagram',
+          version: 1,
+          props: {
+            kind,
+            title,
+            direction: null,
+            nodes: nodeIds.map((nodeId) => ({
+              id: nodeId,
+              label: nodeId.toUpperCase(),
+              shape: null,
+              tone: null,
+            })),
+            edges: [{ from: nodeIds[0], to: nodeIds[1], label: null }],
+            caption: null,
+          },
+          fallbackText: title,
+        },
+      ],
+    }
+  }
+
+  it('draws the other conversation diagram when both sit at the same message index and part id', async () => {
+    mockApi.listConversations.mockResolvedValue([
+      { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
+      { id: 'c2', title: 'Chat 2', lastMessage: '', updatedAt: '' },
+    ])
+    mockApi.getMessages.mockImplementation((id: string) =>
+      Promise.resolve(
+        id === 'c1'
+          ? [
+              { id: 'c1-u', role: 'user', content: 'flow please', createdAt: '' },
+              diagramReply('c1-a', 'Release', 'flowchart', ['open', 'merged']),
+            ]
+          : [
+              { id: 'c2-u', role: 'user', content: 'states please', createdAt: '' },
+              diagramReply('c2-a', 'Lights', 'state', ['green', 'red']),
+            ]
+      )
+    )
+
+    render(<ChatPage user={fakeUser} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    fireEvent.click(await screen.findByText('Chat 1'))
+    await screen.findByRole('img', { name: 'Flowchart: Release' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    fireEvent.click(await screen.findByText('Chat 2'))
+
+    const image = await screen.findByRole('img', { name: 'State diagram: Lights' })
+    expect(
+      [...image.querySelectorAll('[data-node]')].map((n) => n.getAttribute('data-node'))
+    ).toEqual(['green', 'red'])
+  })
+})
+
+describe('ChatPage switching between conversations with charts', () => {
+  function chartReply(id: string, title: string) {
+    return {
+      id,
+      role: 'assistant',
+      content: title,
+      createdAt: '2026-12-15T00:00:00.000Z',
+      parts: [
+        {
+          id: 'p0',
+          index: 0,
+          type: 'ui',
+          component: 'line_chart',
+          version: 1,
+          props: {
+            kind: 'line',
+            title,
+            x: { label: 'Month', type: 'category', values: ['Jan', 'Feb', 'Mar'] },
+            series: [{ label: title, values: [1, 2, 3] }],
+            yLabel: null,
+            unit: null,
+            stacked: null,
+          },
+          fallbackText: title,
+        },
+      ],
+    }
+  }
+
+  it('does not carry an opened chart table over to the chart at the same position in another conversation', async () => {
+    mockApi.listConversations.mockResolvedValue([
+      { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
+      { id: 'c2', title: 'Chat 2', lastMessage: '', updatedAt: '' },
+    ])
+    mockApi.getMessages.mockImplementation((id: string) =>
+      Promise.resolve(
+        id === 'c1'
+          ? [
+              { id: 'c1-u', role: 'user', content: 'rain', createdAt: '' },
+              chartReply('c1-a', 'Rain'),
+            ]
+          : [{ id: 'c2-u', role: 'user', content: 'sun', createdAt: '' }, chartReply('c2-a', 'Sun')]
+      )
+    )
+
+    render(<ChatPage user={fakeUser} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    fireEvent.click(await screen.findByText('Chat 1'))
+    await screen.findByRole('img', { name: 'Rain' })
+    fireEvent.click(screen.getByRole('button', { name: 'Show table' }))
+    expect(screen.getByRole('button', { name: 'Hide table' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    fireEvent.click(await screen.findByText('Chat 2'))
+    await screen.findByRole('img', { name: 'Sun' })
+
+    expect(screen.getByRole('button', { name: 'Show table' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hide table' })).not.toBeInTheDocument()
   })
 })

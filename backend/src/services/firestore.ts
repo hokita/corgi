@@ -12,6 +12,7 @@ export interface ConversationDoc {
 }
 
 export interface FirestoreMessage {
+  id: string
   role: 'user' | 'assistant'
   content: string
   createdAt: string
@@ -194,7 +195,7 @@ export async function getMessages(conversationId: string): Promise<FirestoreMess
   return snap.docs.map((d) => {
     const data = d.data() as Omit<
       FirestoreMessage,
-      'createdAt' | 'suggestions' | 'parts' | 'status'
+      'id' | 'createdAt' | 'suggestions' | 'parts' | 'status'
     > & {
       createdAt: Timestamp
       suggestions?: unknown
@@ -204,6 +205,7 @@ export async function getMessages(conversationId: string): Promise<FirestoreMess
       replyId?: unknown
     }
     const msg: FirestoreMessage = {
+      id: d.id,
       role: data.role,
       content: data.content,
       createdAt: data.createdAt.toDate().toISOString(),

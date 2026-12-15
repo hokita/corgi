@@ -26,16 +26,16 @@ export default function MessageList({
   streaming = false,
 }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null)
-  const [copiedIndex, setCopiedIndex] = useState<number | null>(null)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, currentStep])
 
-  async function handleCopy(content: string, index: number) {
+  async function handleCopy(content: string, id: string) {
     await navigator.clipboard.writeText(content)
-    setCopiedIndex(index)
-    setTimeout(() => setCopiedIndex(null), 2000)
+    setCopiedId(id)
+    setTimeout(() => setCopiedId(null), 2000)
   }
 
   return (
@@ -56,7 +56,7 @@ export default function MessageList({
         const width = richParts?.some((p) => p.type === 'ui') ? 'w-full' : 'max-w-[80%]'
         return (
           <div
-            key={i}
+            key={m.id}
             className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
           >
             <div
@@ -74,11 +74,11 @@ export default function MessageList({
               {thinking && <ThinkingProgress step={currentStep} />}
               {m.role === 'assistant' && m.content !== '' && (
                 <button
-                  onClick={() => handleCopy(m.content, i)}
+                  onClick={() => handleCopy(m.content, m.id)}
                   className="mt-1 flex items-center gap-1 px-2 py-0.5 text-xs text-gray-400 hover:text-gray-600 transition-opacity duration-150 rounded opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
                   title="Copy answer"
                 >
-                  {copiedIndex === i ? (
+                  {copiedId === m.id ? (
                     <>
                       <FontAwesomeIcon icon={faCheck} className="w-3.5 h-3.5" />
                       Copied!
