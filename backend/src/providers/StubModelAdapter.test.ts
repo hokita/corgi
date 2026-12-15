@@ -274,3 +274,42 @@ describe('StubModelAdapter /chart', () => {
     expect(out).toContain('| Year | Tokyo (JPY) | Osaka (JPY) |')
   })
 })
+
+describe('StubModelAdapter ponder mode', () => {
+  async function collect(previousSteps: number): Promise<StepEvent[]> {
+    vi.useFakeTimers()
+    const events: StepEvent[] = []
+    const done = (async () => {
+      for await (const e of new StubModelAdapter().streamStep({
+        ...request,
+        userMessage: '/ponder',
+        previousSteps: Array.from({ length: previousSteps }, () => ({
+          providerState: { adapter: 'stub', data: null },
+          results: [],
+        })),
+      })) {
+        events.push(e)
+      }
+    })()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(events).toEqual([])
+    await vi.advanceTimersByTimeAsync(2000)
+    await done
+    vi.useRealTimers()
+    return events
+  }
+
+  it('waits before calling a hidden tool in the first step', async () => {
+    const events = await collect(0)
+    expect(events.map((e) => e.type)).toEqual(['tool_call', 'step.end'])
+    expect(events[0]).toMatchObject({ call: { name: 'save_english_mistake' } })
+  })
+
+  it('waits again before the reply text in the next step', async () => {
+    const events = await collect(1)
+    expect(events).toEqual([
+      { type: 'text.delta', text: 'Here is my answer after pondering.' },
+      { type: 'step.end', reason: 'complete', providerState: { adapter: 'stub', data: null } },
+    ])
+  })
+})

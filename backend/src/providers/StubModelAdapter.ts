@@ -12,6 +12,8 @@ const THINK_PREFIX = '/think'
 const GROUNDED_PREFIX = '/grounded'
 const TABLE_PREFIX = '/table'
 const CHART_PREFIX = '/chart'
+const PONDER_PREFIX = '/ponder'
+const PONDER_DELAY_MS = 1500
 const STUB_CHART: ChartProps = {
   kind: 'line',
   title: 'Average monthly rent, one-bedroom',
@@ -90,6 +92,10 @@ export class StubModelAdapter implements ModelAdapter {
       await new Promise<void>((resolve) =>
         req.signal.addEventListener('abort', () => resolve(), { once: true })
       )
+      return
+    }
+    if (req.userMessage.startsWith(PONDER_PREFIX)) {
+      yield* this.ponderReply(req.previousSteps.length)
       return
     }
     if (req.userMessage.startsWith(CHART_PREFIX)) {
@@ -192,6 +198,31 @@ export class StubModelAdapter implements ModelAdapter {
       return
     }
     yield { type: 'text.delta', text: 'Tokyo is the most expensive.' }
+    yield this.end()
+  }
+
+  private async *ponderReply(step: number): AsyncIterable<StepEvent> {
+    await delay(PONDER_DELAY_MS)
+    if (step === 0) {
+      yield {
+        type: 'tool_call',
+        call: {
+          callId: 'stub-ponder',
+          name: 'save_english_mistake',
+          args: {
+            originalText: 'Explain what cpu is',
+            correctedText: 'Explain what a CPU is',
+            category: 'article',
+            severity: 'low',
+            patternKey: 'article_before_countable_noun',
+            type: 'mistake',
+          },
+        },
+      }
+      yield this.end('tool_calls')
+      return
+    }
+    yield { type: 'text.delta', text: 'Here is my answer after pondering.' }
     yield this.end()
   }
 
