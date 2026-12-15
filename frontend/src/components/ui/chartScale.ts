@@ -46,11 +46,48 @@ export function labelIndexes(count: number, max = 6): number[] {
   return Array.from({ length: Math.ceil(count / step) }, (_, i) => i * step)
 }
 
-const grouped = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+const MAX_PLAIN_LABEL = 10
+const COMPACT = [0, 1, 2, 3].map(
+  (digits) => new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: digits })
+)
+
+function plain(fractionDigits: number): Intl.NumberFormat {
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: fractionDigits })
+}
+
+function allDistinct(labels: string[]): boolean {
+  return new Set(labels).size === labels.length
+}
+
+function decimalsFor(step: number): number {
+  return step >= 1 ? 0 : Math.min(12, Math.ceil(-Math.log10(step) - 1e-9))
+}
+
+export function tickLabels(ticks: number[]): string[] {
+  for (const format of COMPACT) {
+    const labels = ticks.map((tick) => format.format(tick))
+    if (allDistinct(labels)) return labels
+  }
+  const step = ticks.length > 1 ? (ticks[ticks.length - 1] - ticks[0]) / (ticks.length - 1) : 1
+  const digits = plain(decimalsFor(step))
+  const labels = ticks.map((tick) => digits.format(tick))
+  if (allDistinct(labels) && labels.every((label) => label.length <= MAX_PLAIN_LABEL)) {
+    return labels
+  }
+  return ticks.map((tick, i) =>
+    i === 0 ? COMPACT[COMPACT.length - 1].format(tick) : `+${digits.format(i * step)}`
+  )
+}
+
+function significantDecimals(value: number): number {
+  const size = Math.abs(value)
+  if (size === 0 || size >= 1) return 2
+  return Math.min(20, Math.ceil(-Math.log10(size)) + 2)
+}
 
 export function formatValue(value: number | null, unit: string | null): string {
   if (value === null) return 'no value'
-  const number = grouped.format(value)
+  const number = plain(significantDecimals(value)).format(value)
   if (!unit) return number
   return unit === '%' ? `${number}%` : `${number} ${unit}`
 }

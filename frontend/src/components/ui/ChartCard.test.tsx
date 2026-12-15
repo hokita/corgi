@@ -193,4 +193,16 @@ describe('ChartCard', () => {
         .map((r) => r.firstChild?.textContent)
     ).toEqual(['2020', '2026', '2021'])
   })
+
+  it('gives every y-axis tick a distinct label for small fractions', () => {
+    const small: ChartProps = {
+      ...line,
+      unit: null,
+      series: [{ label: 'a', values: [0.01, 0.015, 0.02] }],
+    }
+    render(<UiPartView part={part(small)} />)
+    const labels = screen.getAllByTestId('chart-y-label').map((t) => t.textContent)
+    expect(labels.length).toBeGreaterThan(2)
+    expect(new Set(labels).size).toBe(labels.length)
+  })
 })

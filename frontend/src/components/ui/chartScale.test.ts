@@ -4,6 +4,7 @@ import {
   formatValue,
   labelIndexes,
   niceTicks,
+  tickLabels,
   valueRange,
   xPositions,
 } from './chartScale'
@@ -147,5 +148,50 @@ describe('chronological', () => {
     expect(chronological(category)).toEqual(category)
     const quarters = chart('time', ['Q4', 'Q1'])
     expect(chronological(quarters)).toEqual(quarters)
+  })
+})
+
+describe('tickLabels', () => {
+  const domains: Array<[number, number]> = [
+    [0, 152000],
+    [0.01, 0.02],
+    [0, 0.001],
+    [0.0001, 0.0003],
+    [1e12, 1e12 + 1],
+    [1e9, 1e9 + 0.5],
+    [1e15, 1e15 + 10],
+    [-0.03, -0.01],
+    [-0.5, 0.25],
+    [-2e12, 3e12],
+    [-1234567, -1234500],
+    [5, 5],
+    [1e12, 1e12],
+    [99990, 100010],
+  ]
+
+  it.each(domains)('gives every tick of [%s, %s] a distinct, short label', (min, max) => {
+    const labels = tickLabels(niceTicks(min, max))
+    expect(new Set(labels).size).toBe(labels.length)
+    expect(labels.every((label) => label.length <= 12)).toBe(true)
+  })
+
+  it('keeps compact units when they already tell ticks apart', () => {
+    expect(tickLabels(niceTicks(0, 152000))).toEqual(['0', '50K', '100K', '150K', '200K'])
+  })
+
+  it('adds decimals for small steps', () => {
+    expect(tickLabels([0.01, 0.012, 0.014])).toEqual(['0.01', '0.012', '0.014'])
+  })
+
+  it('labels a large baseline with a tiny spread as offsets from the first tick', () => {
+    expect(tickLabels([1e12, 1e12 + 0.5, 1e12 + 1])).toEqual(['1T', '+0.5', '+1'])
+  })
+})
+
+describe('formatValue precision', () => {
+  it('keeps three significant digits for small values', () => {
+    expect(formatValue(0.0123, null)).toBe('0.0123')
+    expect(formatValue(-0.000456, '%')).toBe('-0.000456%')
+    expect(formatValue(1e12 + 0.2, null)).toBe('1,000,000,000,000.2')
   })
 })

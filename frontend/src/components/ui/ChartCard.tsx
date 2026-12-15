@@ -9,6 +9,7 @@ import {
   formatValue,
   labelIndexes,
   niceTicks,
+  tickLabels,
   valueRange,
   xPositions,
 } from './chartScale'
@@ -23,11 +24,6 @@ import {
   seriesFill,
 } from './chartStyle'
 import type { Plot } from './chartStyle'
-
-const axisNumber = new Intl.NumberFormat('en-US', {
-  notation: 'compact',
-  maximumFractionDigits: 1,
-})
 
 function Swatch({
   props,
@@ -72,6 +68,7 @@ export default function ChartCard({ props }: { props: ChartProps }) {
   const patternId = `chart${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const [min, max] = valueRange(data)
   const ticks = niceTicks(min, max)
+  const labels = tickLabels(ticks)
   const low = ticks[0]
   const high = ticks[ticks.length - 1]
   const plot: Plot = {
@@ -126,7 +123,7 @@ export default function ChartCard({ props }: { props: ChartProps }) {
               )
             )}
           </defs>
-          {ticks.map((tick) => (
+          {ticks.map((tick, n) => (
             <g key={tick}>
               <line
                 x1={plot.left}
@@ -136,6 +133,7 @@ export default function ChartCard({ props }: { props: ChartProps }) {
                 stroke="#e5e7eb"
               />
               <text
+                data-testid="chart-y-label"
                 x={plot.left - 4}
                 y={plot.y(tick)}
                 textAnchor="end"
@@ -143,7 +141,7 @@ export default function ChartCard({ props }: { props: ChartProps }) {
                 fontSize="9"
                 fill="#4b5563"
               >
-                {axisNumber.format(tick)}
+                {labels[n]}
               </text>
             </g>
           ))}
