@@ -1,3 +1,4 @@
+import { StrictMode } from 'react'
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from 'firebase/auth'
@@ -150,5 +151,33 @@ describe('ChatPage app updates', () => {
     updateReady()
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
     expect(sessionStorage.getItem('corgi:open-conversation')).toBe('c1')
+  })
+
+  it('restores the draft under StrictMode and clears it after mount', () => {
+    sessionStorage.setItem('corgi:draft', 'unsent thought')
+    render(
+      <StrictMode>
+        <ChatPage user={fakeUser} />
+      </StrictMode>
+    )
+    expect(screen.getByRole('textbox')).toHaveValue('unsent thought')
+    expect(sessionStorage.getItem('corgi:draft')).toBeNull()
+  })
+
+  it('reopens the conversation once under StrictMode and clears it after mount', async () => {
+    sessionStorage.setItem('corgi:open-conversation', 'c7')
+    vi.mocked(api.getMessages).mockResolvedValue([
+      { role: 'user', content: 'what was I reading', createdAt: '' },
+      { role: 'assistant', content: 'this answer', createdAt: '' },
+    ])
+    render(
+      <StrictMode>
+        <ChatPage user={fakeUser} />
+      </StrictMode>
+    )
+    expect(await screen.findByText('this answer')).toBeInTheDocument()
+    expect(api.getMessages).toHaveBeenCalledTimes(1)
+    expect(api.getMessages).toHaveBeenCalledWith('c7')
+    expect(sessionStorage.getItem('corgi:open-conversation')).toBeNull()
   })
 })

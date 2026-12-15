@@ -15,8 +15,10 @@ import { serviceWorkerUpdateSource } from '../update/swClient'
 import {
   saveDraft,
   saveOpenConversation,
-  takeDraft,
-  takeOpenConversation,
+  readDraft,
+  readOpenConversation,
+  clearDraft,
+  clearOpenConversation,
 } from '../update/reloadState'
 import UpdateBar from '../update/UpdateBar'
 import { AppUpdateContext } from '../update/AppUpdateContext'
@@ -48,8 +50,12 @@ export default function ChatPage({ user }: Props) {
     showToast,
   })
 
-  const [initialDraft] = useState(takeDraft)
-  const [conversationToReopen] = useState(takeOpenConversation)
+  const [initialDraft] = useState(readDraft)
+  const [conversationToReopen] = useState(readOpenConversation)
+  useEffect(() => {
+    clearDraft()
+    clearOpenConversation()
+  }, [])
   const activeIdRef = useRef(activeId)
   useEffect(() => {
     activeIdRef.current = activeId

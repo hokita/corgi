@@ -1,41 +1,43 @@
 const DRAFT_KEY = 'corgi:draft'
-
-export function saveDraft(text: string): void {
-  try {
-    if (text.trim() === '') sessionStorage.removeItem(DRAFT_KEY)
-    else sessionStorage.setItem(DRAFT_KEY, text)
-  } catch {
-    return
-  }
-}
-
-export function takeDraft(): string {
-  try {
-    const draft = sessionStorage.getItem(DRAFT_KEY) ?? ''
-    sessionStorage.removeItem(DRAFT_KEY)
-    return draft
-  } catch {
-    return ''
-  }
-}
-
 const OPEN_CONVERSATION_KEY = 'corgi:open-conversation'
 
-export function saveOpenConversation(id: string | null): void {
+function read(key: string): string | null {
   try {
-    if (id === null) sessionStorage.removeItem(OPEN_CONVERSATION_KEY)
-    else sessionStorage.setItem(OPEN_CONVERSATION_KEY, id)
-  } catch {
-    return
-  }
-}
-
-export function takeOpenConversation(): string | null {
-  try {
-    const id = sessionStorage.getItem(OPEN_CONVERSATION_KEY)
-    sessionStorage.removeItem(OPEN_CONVERSATION_KEY)
-    return id
+    return sessionStorage.getItem(key)
   } catch {
     return null
   }
+}
+
+function write(key: string, value: string | null): void {
+  try {
+    if (value === null) sessionStorage.removeItem(key)
+    else sessionStorage.setItem(key, value)
+  } catch {
+    return
+  }
+}
+
+export function saveDraft(text: string): void {
+  write(DRAFT_KEY, text.trim() === '' ? null : text)
+}
+
+export function readDraft(): string {
+  return read(DRAFT_KEY) ?? ''
+}
+
+export function clearDraft(): void {
+  write(DRAFT_KEY, null)
+}
+
+export function saveOpenConversation(id: string | null): void {
+  write(OPEN_CONVERSATION_KEY, id)
+}
+
+export function readOpenConversation(): string | null {
+  return read(OPEN_CONVERSATION_KEY)
+}
+
+export function clearOpenConversation(): void {
+  write(OPEN_CONVERSATION_KEY, null)
 }
