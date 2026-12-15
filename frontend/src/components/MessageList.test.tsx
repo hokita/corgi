@@ -3,8 +3,11 @@ import { describe, it, expect, vi } from 'vitest'
 import MessageList from './MessageList'
 import type { Message } from '../types'
 
+let nextId = 0
+
 function msg(role: 'user' | 'assistant', content: string, suggestions?: string[]): Message {
-  return { role, content, createdAt: new Date().toISOString(), suggestions }
+  nextId += 1
+  return { id: `m${nextId}`, role, content, createdAt: new Date().toISOString(), suggestions }
 }
 
 describe('MessageList', () => {
@@ -86,10 +89,24 @@ describe('MessageList empty stored replies', () => {
     render(
       <MessageList
         messages={[
-          { role: 'user', content: 'First', createdAt: '' },
-          { role: 'assistant', content: '', createdAt: '', status: 'interrupted', parts: [] },
-          { role: 'user', content: 'Second', createdAt: '' },
-          { role: 'assistant', content: '', createdAt: '', status: 'error', parts: [] },
+          { id: 'user:First', role: 'user', content: 'First', createdAt: '' },
+          {
+            id: 'assistant:interrupted',
+            role: 'assistant',
+            content: '',
+            createdAt: '',
+            status: 'interrupted',
+            parts: [],
+          },
+          { id: 'user:Second', role: 'user', content: 'Second', createdAt: '' },
+          {
+            id: 'assistant:error',
+            role: 'assistant',
+            content: '',
+            createdAt: '',
+            status: 'error',
+            parts: [],
+          },
         ]}
       />
     )
@@ -105,6 +122,7 @@ describe('MessageList with activity parts', () => {
       <MessageList
         messages={[
           {
+            id: 'reply',
             role: 'assistant',
             content: 'Answer',
             createdAt: '',
@@ -130,6 +148,7 @@ describe('MessageList with activity parts', () => {
 
   it('gives a message with a table the full width', async () => {
     const message: Message = {
+      id: 'reply',
       role: 'assistant',
       content: 'Here:',
       createdAt: '2026-12-15T00:00:00Z',
@@ -161,6 +180,7 @@ describe('MessageList with activity parts', () => {
 describe('MessageList forward compatibility', () => {
   it('shows the message content when a part of an unknown type has no fallback text', () => {
     const message: Message = {
+      id: 'reply',
       role: 'assistant',
       content: 'Whole answer as text',
       createdAt: '2026-12-15T00:00:00Z',
@@ -179,8 +199,14 @@ describe('MessageList forward compatibility', () => {
 })
 
 describe('MessageList thinking indicator', () => {
-  const user: Message = { role: 'user', content: 'Explain what cpu is', createdAt: '' }
+  const user: Message = {
+    id: 'user:Explain-what-cpu-is',
+    role: 'user',
+    content: 'Explain what cpu is',
+    createdAt: '',
+  }
   const reply = (parts?: Message['parts'], content = ''): Message => ({
+    id: 'reply',
     role: 'assistant',
     content,
     createdAt: '',

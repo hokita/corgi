@@ -56,7 +56,7 @@ export default function MessageList({
         const width = richParts?.some((p) => p.type === 'ui') ? 'w-full' : 'max-w-[80%]'
         return (
           <div
-            key={i}
+            key={m.id}
             className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
           >
             <div

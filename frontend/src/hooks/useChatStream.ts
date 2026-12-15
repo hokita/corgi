@@ -49,8 +49,14 @@ export function useChatStream({
     const controller = new AbortController()
     setCurrentStep(null)
     setSending(true)
-    const userMsg: Message = { role: 'user', content: text, createdAt: new Date().toISOString() }
+    const userMsg: Message = {
+      id: crypto.randomUUID(),
+      role: 'user',
+      content: text,
+      createdAt: new Date().toISOString(),
+    }
     const placeholder: Message = {
+      id: crypto.randomUUID(),
       role: 'assistant',
       content: '',
       createdAt: new Date().toISOString(),

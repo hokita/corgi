@@ -229,6 +229,19 @@ describe('getMessages', () => {
     expect(msg.parts).toEqual([{ id: 'p0', index: 0, type: 'text', text: 'Text' }])
   })
 
+  it('returns each message with its Firestore document id', async () => {
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [
+          { id: 'm1', ...storedDoc({ role: 'user', content: 'Hi' }) },
+          { id: 'm2', ...storedDoc({ role: 'assistant', content: 'Hello' }) },
+        ],
+      }),
+    })
+    const messages = await getMessages('conv1')
+    expect(messages.map((m) => m.id)).toEqual(['m1', 'm2'])
+  })
+
   it('returns no parts for an empty legacy assistant message', async () => {
     messagesCollection({
       get: vi.fn().mockResolvedValue({ docs: [storedDoc({ role: 'assistant', content: '' })] }),
