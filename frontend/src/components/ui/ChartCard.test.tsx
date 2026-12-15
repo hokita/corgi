@@ -219,6 +219,34 @@ describe('ChartCard', () => {
     expect(within(table).getByRole('cell', { name: '0.002' })).toBeInTheDocument()
   })
 
+  it('does not repeat the unit when the y label already names it', () => {
+    render(<UiPartView part={part({ ...line, yLabel: 'Inflation Rate (%)', unit: '%' })} />)
+    expect(screen.getByTestId('chart-readout')).toHaveTextContent(/^Inflation Rate \(%\)$/)
+  })
+
+  it('does not repeat a unit the y label already names in other words or case', () => {
+    render(<UiPartView part={part({ ...line, yLabel: 'Rent in jpy', unit: 'JPY' })} />)
+    expect(screen.getByTestId('chart-readout')).toHaveTextContent(/^Rent in jpy$/)
+  })
+
+  it.each([
+    ['Weight', 'g', 'Weight (g)'],
+    ['Response time', 's', 'Response time (s)'],
+    ['Inflation Rate (%)', '%', 'Inflation Rate (%)'],
+    ['Rent in jpy', 'JPY', 'Rent in jpy'],
+    ['Mass [kg]', 'kg', 'Mass [kg]'],
+    ['Speed (km/h)', 'km/h', 'Speed (km/h)'],
+    ['Background', 'g', 'Background (g)'],
+  ])('reads %s with unit %s as "%s"', (yLabel, unit, expected) => {
+    render(<UiPartView part={part({ ...line, yLabel, unit })} />)
+    expect(screen.getByTestId('chart-readout').textContent).toBe(expected)
+  })
+
+  it('adds the unit to a y label that does not name it', () => {
+    render(<UiPartView part={part({ ...line, yLabel: 'Monthly rent', unit: 'JPY' })} />)
+    expect(screen.getByTestId('chart-readout')).toHaveTextContent(/^Monthly rent \(JPY\)$/)
+  })
+
   it('states an exact baseline under the chart when tick labels are offsets', () => {
     const flat: ChartProps = {
       ...line,

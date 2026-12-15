@@ -35,6 +35,7 @@ const SERVER_SIDE_TOOL_CONFIG: ToolConfig = { includeServerSideToolInvocations: 
 interface GeminiStepState {
   modelContent: Content
   nativeCallIds: string[]
+  searched: boolean
 }
 
 function isGeminiStepState(data: unknown): data is GeminiStepState {
@@ -188,6 +189,7 @@ export class GeminiAdapter implements ModelAdapter {
     let lastFinishReason: string | undefined
     let callCount = 0
     let searchReported = false
+    const searchedEarlier = req.previousSteps.some((step) => stepState(step.providerState).searched)
     let grounding: GroundingMetadata | undefined
     let failure: string | undefined
 
@@ -197,7 +199,11 @@ export class GeminiAdapter implements ModelAdapter {
       ...(usage && { usage }),
       providerState: {
         adapter: ADAPTER_NAME,
-        data: { modelContent: { role: 'model', parts: modelParts }, nativeCallIds },
+        data: {
+          modelContent: { role: 'model', parts: modelParts },
+          nativeCallIds,
+          searched: searchReported || searchedEarlier,
+        },
       },
       ...(stopReason && { raw: { stopReason } }),
     })
@@ -235,7 +241,7 @@ export class GeminiAdapter implements ModelAdapter {
         const searches = webSearchEvents(parts)
         if (searches.length > 0) searchReported = true
         yield* searches
-        if (!searchReported && groundedSearch(chunk)) {
+        if (!searchReported && !searchedEarlier && groundedSearch(chunk)) {
           searchReported = true
           const callId = `web_search-${stepIndex}`
           yield { type: 'builtin_tool', tool: 'web_search', phase: 'start', callId }

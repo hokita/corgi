@@ -192,6 +192,7 @@ export class StubModelAdapter implements ModelAdapter {
   }
 
   private async *groundedChartReply(req: StepRequest): AsyncIterable<StepEvent> {
+    yield* this.stepThought(req)
     if (req.previousSteps.length > 0) {
       yield { type: 'text.delta', text: 'Tokyo rose fastest.' }
       yield this.end()
@@ -204,12 +205,23 @@ export class StubModelAdapter implements ModelAdapter {
     }
     yield {
       type: 'tool_call',
-      call: { callId: 'stub-chart', name: 'render_chart', args: STUB_CHART },
+      call: {
+        callId: 'stub-chart',
+        name: 'render_chart',
+        args: { ...STUB_CHART, yLabel: 'Monthly rent (JPY)' },
+      },
     }
     yield this.end('tool_calls')
   }
 
+  private async *stepThought(req: StepRequest): AsyncIterable<StepEvent> {
+    if (!req.reasoning?.summaries) return
+    const heading = req.previousSteps.length === 0 ? 'Planning the answer' : 'Wrapping up'
+    yield { type: 'reasoning.delta', text: `**${heading}** step ${req.previousSteps.length + 1}.` }
+  }
+
   private async *tableReply(req: StepRequest): AsyncIterable<StepEvent> {
+    yield* this.stepThought(req)
     if (!req.tools.some((tool) => tool.name === 'render_table')) {
       yield { type: 'text.delta', text: `Here are the rents.\n\n${tableFallbackText(STUB_TABLE)}` }
       yield this.end()

@@ -1,4 +1,4 @@
-import type { Message, Part, PartEvent } from './types'
+import type { Message, Part, PartEvent, ReasoningPart } from './types'
 
 export function applyPartEvent(parts: Part[], event: PartEvent): Part[] {
   switch (event.type) {
@@ -55,6 +55,27 @@ export function textOf(parts: Part[]): string {
     .join('')
 }
 
+export function foldReasoning(parts: Part[]): Part[] {
+  const sorted = [...parts].sort((a, b) => a.index - b.index)
+  const thoughts = sorted.filter((p): p is ReasoningPart => p.type === 'reasoning')
+  if (thoughts.length < 2) return parts
+  const [first] = thoughts
+  const folded: ReasoningPart = {
+    ...first,
+    summary: thoughts
+      .map((p) => p.summary)
+      .filter((summary) => summary.trim() !== '')
+      .join('\n\n'),
+  }
+  if (first.durationMs !== undefined) {
+    folded.durationMs = thoughts.reduce((sum, p) => sum + (p.durationMs ?? 0), 0)
+  }
+  return sorted.flatMap((p): Part[] => {
+    if (p === first) return [folded]
+    return p.type === 'reasoning' ? [] : [p]
+  })
+}
+
 function showsSomething(part: Part): boolean {
   if (part.type === 'text') return part.text.trim() !== ''
   if (part.type === 'sources') return part.sources.length > 0 || part.attribution !== undefined
@@ -67,5 +88,6 @@ export function awaitsContent(message: Message): boolean {
   const last = shown[shown.length - 1]
   if (!last) return true
   if (last.type === 'activity') return last.status !== 'running'
+  if (last.type === 'reasoning') return shown.find((p) => p.type === 'reasoning') !== last
   return last.type === 'ui'
 }

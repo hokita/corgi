@@ -36,6 +36,8 @@ test.describe('ui parts inside the answer bubble', () => {
     await expect(bubble.getByTestId('table-card')).toBeVisible()
     await expect(bubble).toHaveCount(1)
     await expect(bubble.getByTestId('assistant-text')).toHaveCount(2)
+    await expect(page.getByTestId('reasoning-row')).toHaveCount(1)
+    await expect(page.getByTestId('reasoning-row')).toHaveText(/^Thought for \d+s/)
 
     await reopenFirstConversation(page)
     await expect(bubble.getByTestId('table-card')).toBeVisible()
@@ -54,6 +56,9 @@ test.describe('ui parts inside the answer bubble', () => {
     await expect(bubbles.first()).toHaveText('Rents rose in both cities, faster in Tokyo.')
     await expect(bubbles.first().getByTestId('chart-card')).toHaveCount(0)
     await expect(bubbles.nth(1).getByTestId('assistant-text')).toHaveText('Tokyo rose fastest.')
+    await expect(page.getByTestId('reasoning-row')).toHaveCount(1)
+    await expect(page.getByTestId('activity-row')).toHaveCount(1)
+    await expect(bubbles.nth(1).getByTestId('chart-readout')).toHaveText('Monthly rent (JPY)')
     await expect(page.getByRole('region', { name: 'Google Search Suggestions' })).toBeVisible()
     expect(
       await isBefore(page, '[data-testid="message-balloon-assistant"]', '[data-testid="sources"]')
