@@ -150,3 +150,41 @@ describe('chart table precision', () => {
     expect(chartFallbackText(small)).toContain('| b | 0.002 |')
   })
 })
+
+describe('chart validation edge cases', () => {
+  it.each([
+    ['NaN in a series', { ...rents, series: [{ label: 'a', values: [NaN, 1, 2] }] }],
+    ['Infinity in a series', { ...rents, series: [{ label: 'a', values: [1, Infinity, 2] }] }],
+    ['-Infinity on the x axis', { ...rents, x: { ...rents.x, values: [1, -Infinity, 3] } }],
+    ['NaN on the x axis', { ...rents, x: { ...rents.x, values: [NaN, 2, 3] } }],
+  ])('rejects %s', (_, chart) => {
+    expect(validateChart(chart).ok).toBe(false)
+  })
+
+  it('rejects a single point and series of different lengths', () => {
+    expect(validateChart({ ...rents, x: { ...rents.x, values: [2022] } }).ok).toBe(false)
+    expect(
+      validateChart({
+        ...rents,
+        series: [
+          { label: 'a', values: [1, 2, 3] },
+          { label: 'b', values: [1, 2] },
+        ],
+      }).ok
+    ).toBe(false)
+  })
+
+  it('accepts duplicate x values, negative-only and mixed-sign series', () => {
+    expect(
+      validateChart({
+        ...rents,
+        kind: 'bar',
+        x: { ...rents.x, values: [2022, 2022, 2023] },
+        series: [
+          { label: 'down', values: [-1, -2, -3] },
+          { label: 'mixed', values: [-1, 0, 2] },
+        ],
+      }).ok
+    ).toBe(true)
+  })
+})

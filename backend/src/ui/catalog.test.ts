@@ -87,6 +87,13 @@ describe('Firestore compatibility', () => {
   })
 })
 
+describe('table validation edge cases', () => {
+  it('rejects NaN and Infinity cells', () => {
+    expect(validateTable({ ...rents, rows: [{ cells: ['Tokyo', NaN, 1] }] }).ok).toBe(false)
+    expect(validateTable({ ...rents, rows: [{ cells: ['Tokyo', 1, -Infinity] }] }).ok).toBe(false)
+  })
+})
+
 describe('formatCell', () => {
   it('formats numbers by column format and leaves plain numbers ungrouped', () => {
     expect(formatCell(152000, 'currency')).toBe('152,000')
