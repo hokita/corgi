@@ -1,7 +1,13 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { StepEvent } from '../core/model'
 import { StubModelAdapter } from './StubModelAdapter'
-import { validateChart, validateDiagram, validateSequence, validateTable } from '../ui/catalog'
+import {
+  validateChart,
+  validateDiagram,
+  validateFlashcards,
+  validateSequence,
+  validateTable,
+} from '../ui/catalog'
 
 const request = {
   system: '',
@@ -423,6 +429,58 @@ describe('StubModelAdapter /sequence', () => {
   it('writes the outline as text when render_sequence is not offered', async () => {
     const out = (await run([])).flatMap((e) => (e.type === 'text.delta' ? [e.text] : [])).join('')
     expect(out).toContain('1. Browser → Backend: POST message')
+  })
+})
+
+describe('StubModelAdapter /quiz and /flashcards', () => {
+  async function run(message: string, toolNames: string[], step = 0) {
+    const events: StepEvent[] = []
+    const previousSteps = Array.from({ length: step }, () => ({
+      providerState: { adapter: 'stub', data: null },
+      results: [],
+    }))
+    const tools = toolNames.map((name) => ({ name, description: '', inputSchema: {} }))
+    for await (const e of new StubModelAdapter().streamStep({
+      ...request,
+      userMessage: message,
+      previousSteps,
+      tools,
+    })) {
+      events.push(e)
+    }
+    return events
+  }
+  const calls = (events: StepEvent[]) =>
+    events.flatMap((e) => (e.type === 'tool_call' ? [e.call] : []))
+
+  it('/quiz fetches the mistakes, then calls render_flashcards with a valid deck, then closes', async () => {
+    expect(calls(await run('/quiz', ['render_flashcards'])).map((c) => c.name)).toEqual([
+      'get_english_mistakes',
+    ])
+    const cards = calls(await run('/quiz', ['render_flashcards'], 1))
+    expect(cards.map((c) => c.name)).toEqual(['render_flashcards'])
+    expect(validateFlashcards(cards[0].args).ok).toBe(true)
+    expect(await run('/quiz', ['render_flashcards'], 2)).toContainEqual({
+      type: 'text.delta',
+      text: '3 cards from your saved mistakes.',
+    })
+  })
+
+  it('/flashcards asks for cards without fetching anything, then explains', async () => {
+    expect(calls(await run('/flashcards', ['render_flashcards'])).map((c) => c.name)).toEqual([
+      'render_flashcards',
+    ])
+    expect(await run('/flashcards', ['render_flashcards'], 1)).toContainEqual({
+      type: 'text.delta',
+      text: 'I need your saved mistakes or notes to make flashcards.',
+    })
+  })
+
+  it('/quiz writes the card list as text when render_flashcards is not offered', async () => {
+    const out = (await run('/quiz', [], 1))
+      .flatMap((e) => (e.type === 'text.delta' ? [e.text] : []))
+      .join('')
+    expect(out).toContain('→ **seeing**')
   })
 })
 

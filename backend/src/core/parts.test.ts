@@ -496,3 +496,23 @@ describe('historyText for sequence diagrams', () => {
     )
   })
 })
+
+describe('historyText for flashcards', () => {
+  it('replays a deck as a short stand-in followed by its card list', () => {
+    const part: Part = {
+      id: 'p0',
+      index: 0,
+      type: 'ui',
+      component: 'flashcards',
+      version: 1,
+      props: {
+        title: 'Mistakes',
+        cards: [{ front: 'She is ___ honest person.', back: 'an', note: null, tag: null }],
+      },
+      fallbackText: '1. She is ___ honest person. → **an**',
+    }
+    expect(historyText([part])).toBe(
+      '\n\n[flashcards "Mistakes": 1 cards]\n1. She is ___ honest person. → **an**\n\n'
+    )
+  })
+})

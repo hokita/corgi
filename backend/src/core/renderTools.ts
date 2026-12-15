@@ -6,12 +6,15 @@ import {
   chartProps,
   diagramFallbackText,
   diagramProps,
+  flashcardsFallbackText,
+  flashcardsProps,
   sequenceFallbackText,
   sequenceProps,
   tableFallbackText,
   tableProps,
   validateChart,
   validateDiagram,
+  validateFlashcards,
   validateSequence,
   validateTable,
 } from '../ui/catalog'
@@ -23,18 +26,27 @@ import { firestoreSize } from './storageSize'
 import { uiFallbackText } from './parts'
 
 const MAX_INVALID_CALLS = 2
+const NO_DATA =
+  'No data for a chart: no tool or web search returned data earlier in this turn, and the user wrote no numbers.'
+const NO_STUDY_MATERIAL =
+  'No material for flashcards: call get_english_mistakes first, or ask the user to paste what to study.'
+
+interface Refusal {
+  errors: string[]
+  next: string
+}
 
 interface RenderTool {
   component: UiComponent
   spec: ToolSpec
-  needsData: boolean
+  missingData(context: RenderContext): Refusal | undefined
   giveUp: string
   build(args: unknown): Validation<UiItem>
 }
 
 const RENDER_TABLE: RenderTool = {
   component: 'table',
-  needsData: false,
+  missingData: () => undefined,
   giveUp:
     'Do not call render_table again. Write the table as a markdown table in your reply instead.',
   spec: {
@@ -63,7 +75,13 @@ const RENDER_TABLE: RenderTool = {
 
 const RENDER_CHART: RenderTool = {
   component: 'chart',
-  needsData: true,
+  missingData: (context) =>
+    context.hasData
+      ? undefined
+      : {
+          errors: [NO_DATA],
+          next: 'Do not chart numbers from memory. Answer in text, or fetch the data first and then call render_chart.',
+        },
   giveUp: 'Do not call render_chart again. Describe the numbers in your reply instead.',
   spec: {
     name: 'render_chart',
@@ -91,7 +109,7 @@ const RENDER_CHART: RenderTool = {
 
 const RENDER_DIAGRAM: RenderTool = {
   component: 'diagram',
-  needsData: false,
+  missingData: () => undefined,
   giveUp:
     'Do not call render_diagram again. Describe the steps as a numbered list in your reply instead.',
   spec: {
@@ -120,7 +138,7 @@ const RENDER_DIAGRAM: RenderTool = {
 
 const RENDER_SEQUENCE: RenderTool = {
   component: 'sequence',
-  needsData: false,
+  missingData: () => undefined,
   giveUp:
     'Do not call render_sequence again. List the messages as a numbered list in your reply instead.',
   spec: {
@@ -147,15 +165,48 @@ const RENDER_SEQUENCE: RenderTool = {
   },
 }
 
+const RENDER_FLASHCARDS: RenderTool = {
+  component: 'flashcards',
+  missingData: (context) =>
+    context.studyMaterial
+      ? undefined
+      : {
+          errors: [NO_STUDY_MATERIAL],
+          next: 'Do not make flashcards from memory. Call get_english_mistakes first, or ask the user to paste what to study.',
+        },
+  giveUp:
+    'Do not call render_flashcards again. List the cards as a numbered list in your reply instead.',
+  spec: {
+    name: 'render_flashcards',
+    description:
+      'Show study flashcards the user can flip and mark as known. Only use material from get_english_mistakes called earlier in this turn, or material the user pasted; never cards from memory. ' +
+      'For saved mistakes, use the saved sentence verbatim as the front with the mistake blanked as ___, the correction as the back, and what the user wrote and when as the note. ' +
+      'After calling it, add at most one sentence.',
+    inputSchema: portableSchema(z.toJSONSchema(flashcardsProps)),
+  },
+  build(args) {
+    const deck = validateFlashcards(args)
+    if (!deck.ok) return deck
+    return {
+      ok: true,
+      props: {
+        type: 'ui',
+        component: 'flashcards',
+        version: UI_COMPONENT_VERSION,
+        props: deck.props,
+        fallbackText: flashcardsFallbackText(deck.props),
+      },
+    }
+  },
+}
+
 const RENDER_TOOLS: readonly RenderTool[] = [
   RENDER_TABLE,
   RENDER_CHART,
   RENDER_DIAGRAM,
   RENDER_SEQUENCE,
+  RENDER_FLASHCARDS,
 ]
-
-const NO_DATA =
-  'No data for a chart: no tool or web search returned data earlier in this turn, and the user wrote no numbers.'
 
 function enabledTools(components: UiComponent[]): RenderTool[] {
   return RENDER_TOOLS.filter((tool) => components.includes(tool.component))
@@ -173,6 +224,7 @@ function storedCost(item: UiItem, asPart: boolean): number {
 
 export interface RenderContext {
   hasData: boolean
+  studyMaterial?: boolean
 }
 
 export interface RenderOutcome {
@@ -206,15 +258,8 @@ export class RenderSession {
     if (!tool) return { result: { ok: false, errors: [`Unknown render tool ${call.name}.`] } }
     const name = tool.spec.name
     if (this.withdrawn(tool)) return { result: { ok: false, errors: [], next: tool.giveUp } }
-    if (tool.needsData && !context.hasData) {
-      return {
-        result: {
-          ok: false,
-          errors: [NO_DATA],
-          next: `Do not chart numbers from memory. Answer in text, or fetch the data first and then call ${name}.`,
-        },
-      }
-    }
+    const missing = tool.missingData(context)
+    if (missing) return { result: { ok: false, ...missing } }
     const built = tool.build(call.args)
     if (!built.ok) {
       const invalid = (this.invalidCalls.get(name) ?? 0) + 1

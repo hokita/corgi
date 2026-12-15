@@ -2,10 +2,17 @@ import type { ModelAdapter, StepEvent, StepRequest } from '../core/model'
 import {
   chartFallbackText,
   diagramFallbackText,
+  flashcardsFallbackText,
   sequenceFallbackText,
   tableFallbackText,
 } from '../ui/catalog'
-import type { ChartProps, DiagramProps, SequenceProps, TableProps } from '../ui/catalog'
+import type {
+  ChartProps,
+  DiagramProps,
+  FlashcardsProps,
+  SequenceProps,
+  TableProps,
+} from '../ui/catalog'
 
 const SLOW_PREFIX = '/slow'
 const SEARCH_PREFIX = '/search'
@@ -22,6 +29,8 @@ const PONDER_PREFIX = '/ponder'
 const DIAGRAM_PREFIX = '/diagram'
 const STATE_PREFIX = '/state'
 const SEQUENCE_PREFIX = '/sequence'
+const QUIZ_PREFIX = '/quiz'
+const FLASHCARDS_PREFIX = '/flashcards'
 const PONDER_DELAY_MS = 1500
 const STUB_CHART: ChartProps = {
   kind: 'line',
@@ -125,6 +134,29 @@ const STUB_SEQUENCE: SequenceProps = {
   ],
   caption: null,
 }
+const STUB_DECK: FlashcardsProps = {
+  title: "This week's mistakes",
+  cards: [
+    {
+      front: "I'm looking forward to ___ you on Friday.",
+      back: 'seeing',
+      note: 'You wrote: "looking forward to see you" · Dec 11',
+      tag: 'verb form',
+    },
+    {
+      front: 'She is ___ honest person.',
+      back: 'an',
+      note: 'You wrote: "a honest person" · Dec 12',
+      tag: 'article',
+    },
+    {
+      front: "I'm good ___ cooking.",
+      back: 'at',
+      note: 'You wrote: "good in cooking" · Dec 14',
+      tag: 'preposition',
+    },
+  ],
+}
 const STUB_SEARCH_SUGGESTIONS =
   '<style>.container{align-items:center;border-radius:8px;display:flex;font-family:Roboto,Arial,sans-serif;' +
   'font-size:14px;line-height:20px;padding:8px 12px;background-color:#fafafa;box-shadow:0 0 0 1px #0000000f}' +
@@ -191,6 +223,23 @@ export class StubModelAdapter implements ModelAdapter {
         'Here are the states.',
         'An interrupted reply is saved and refetched.'
       )
+      return
+    }
+    if (req.userMessage.startsWith(QUIZ_PREFIX)) {
+      yield* this.quizReply(req)
+      return
+    }
+    if (req.userMessage.startsWith(FLASHCARDS_PREFIX)) {
+      if (req.previousSteps.length === 0) {
+        yield {
+          type: 'tool_call',
+          call: { callId: 'stub-cards', name: 'render_flashcards', args: STUB_DECK },
+        }
+        yield this.end('tool_calls')
+        return
+      }
+      yield { type: 'text.delta', text: 'I need your saved mistakes or notes to make flashcards.' }
+      yield this.end()
       return
     }
     if (req.userMessage.startsWith(SEQUENCE_PREFIX)) {
@@ -339,6 +388,33 @@ export class StubModelAdapter implements ModelAdapter {
       return
     }
     yield { type: 'text.delta', text: closing }
+    yield this.end()
+  }
+
+  private async *quizReply(req: StepRequest): AsyncIterable<StepEvent> {
+    const step = req.previousSteps.length
+    if (step === 0) {
+      yield {
+        type: 'tool_call',
+        call: { callId: 'stub-quiz-mistakes', name: 'get_english_mistakes', args: {} },
+      }
+      yield this.end('tool_calls')
+      return
+    }
+    if (step === 1) {
+      if (!req.tools.some((tool) => tool.name === 'render_flashcards')) {
+        yield { type: 'text.delta', text: flashcardsFallbackText(STUB_DECK) }
+        yield this.end()
+        return
+      }
+      yield {
+        type: 'tool_call',
+        call: { callId: 'stub-quiz-cards', name: 'render_flashcards', args: STUB_DECK },
+      }
+      yield this.end('tool_calls')
+      return
+    }
+    yield { type: 'text.delta', text: '3 cards from your saved mistakes.' }
     yield this.end()
   }
 

@@ -48,9 +48,13 @@ interface TurnState {
   userWroteNumbers: boolean
   searched: boolean
   fetchedData: boolean
+  fetchedMistakes: boolean
+  pastedMaterial: boolean
 }
 
 const DIGIT = /\d/
+const MIN_PASTED_CHARS = 200
+const MISTAKES_TOOL = 'get_english_mistakes'
 
 function userWroteNumbers(history: Message[], newMessage: string): boolean {
   return DIGIT.test(newMessage) || history.some((m) => m.role === 'user' && DIGIT.test(m.content))
@@ -107,6 +111,8 @@ export class AgentLoop implements AIProvider {
       userWroteNumbers: userWroteNumbers(history, newMessage),
       searched: false,
       fetchedData: false,
+      fetchedMistakes: false,
+      pastedMaterial: newMessage.length >= MIN_PASTED_CHARS,
     }
     const baseRequest: StepRequest = {
       system: `The current date and time is ${currentJstDatetime()}. ` + CHAT_SYSTEM_PROMPT,
@@ -221,6 +227,7 @@ export class AgentLoop implements AIProvider {
           if (ended) yield ended
           rendered.set(r.callId, r)
           if (isDataTool(r.name) && !('error' in r.result)) state.fetchedData = true
+          if (r.name === MISTAKES_TOOL && !('error' in r.result)) state.fetchedMistakes = true
         }
         const results = outcome.calls.flatMap((call) => rendered.get(call.callId) ?? [])
         previousSteps.push({ providerState: outcome.completed.providerState, results })
@@ -245,6 +252,7 @@ export class AgentLoop implements AIProvider {
       if (!render.handles(call.name)) continue
       const outcome = render.handle(call, {
         hasData: state.userWroteNumbers || state.searched || state.fetchedData,
+        studyMaterial: state.fetchedMistakes || state.pastedMaterial,
       })
       results.set(call.callId, { callId: call.callId, name: call.name, result: outcome.result })
       if (outcome.item) {
