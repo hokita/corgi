@@ -1,5 +1,5 @@
 import type { ActivityEnd, ActivityStart, UiItem } from '../providers/AIProvider'
-import { validateTable } from '../ui/catalog'
+import { validateChart, validateTable } from '../ui/catalog'
 import type { Attribution, Citation } from './model'
 import type { NoticeKind } from './notices'
 import { MAX_DEGRADED_TEXT_BYTES } from './limits'
@@ -64,13 +64,29 @@ export interface UiPart {
 
 export type Part = TextPart | ActivityPart | NoticePart | ReasoningPart | SourcesPart | UiPart
 
+function uiSummary(part: UiPart): string | undefined {
+  if (part.component === 'table') {
+    const table = validateTable(part.props)
+    if (!table.ok) return undefined
+    const { title, columns, rows } = table.props
+    const name = title ? `table "${title}"` : 'table'
+    const labels = columns.map((column) => column.label).join(', ')
+    return `${name}: columns ${labels}; ${rows.length} rows`
+  }
+  if (part.component === 'bar_chart' || part.component === 'line_chart') {
+    const chart = validateChart(part.props)
+    if (!chart.ok) return undefined
+    const { kind, title, x, series } = chart.props
+    const labels = series.map((s) => s.label).join(', ')
+    return `${kind} chart "${title}": x ${x.label}; series ${labels}; ${x.values.length} points`
+  }
+  return undefined
+}
+
 function uiStandIn(part: UiPart): string {
-  const table = part.component === 'table' ? validateTable(part.props) : undefined
-  if (!table?.ok) return uiFallbackText(part.fallbackText)
-  const { title, columns, rows } = table.props
-  const name = title ? `table "${title}"` : 'table'
-  const labels = columns.map((column) => column.label).join(', ')
-  return `\n\n[${name}: columns ${labels}; ${rows.length} rows]\n${part.fallbackText}\n\n`
+  const summary = uiSummary(part)
+  if (!summary) return uiFallbackText(part.fallbackText)
+  return `\n\n[${summary}]\n${part.fallbackText}\n\n`
 }
 
 export interface AssistantMessageData {

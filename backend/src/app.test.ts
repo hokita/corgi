@@ -140,7 +140,7 @@ describe('createApp', () => {
 
   it('enables ui components from GENUI_UI_COMPONENTS, keeping only known ones', () => {
     process.env.AGENT_MAX_STEPS = '5'
-    process.env.GENUI_UI_COMPONENTS = ' table, chart '
+    process.env.GENUI_UI_COMPONENTS = ' table, pie '
     createApp()
     expect(mockAgentLoop.mock.calls[0][1]).toMatchObject({ maxSteps: 5, uiComponents: ['table'] })
     expect(mockCreateConversationsRouter.mock.calls[0][2]).toMatchObject({ ui: true })
@@ -148,6 +148,19 @@ describe('createApp', () => {
     createApp()
     expect(mockAgentLoop.mock.calls[1][1]).not.toHaveProperty('uiComponents')
     expect(mockCreateConversationsRouter.mock.calls[1][2]).toMatchObject({ ui: false })
+    delete process.env.AGENT_MAX_STEPS
+    delete process.env.GENUI_UI_COMPONENTS
+  })
+
+  it('enables charts with GENUI_UI_COMPONENTS=table,chart', () => {
+    process.env.AGENT_MAX_STEPS = '5'
+    process.env.GENUI_UI_COMPONENTS = 'table,chart'
+    createApp()
+    expect(mockAgentLoop.mock.calls[0][1]).toMatchObject({ uiComponents: ['table', 'chart'] })
+    process.env.GENUI_UI_COMPONENTS = 'chart'
+    createApp()
+    expect(mockAgentLoop.mock.calls[1][1]).toMatchObject({ uiComponents: ['chart'] })
+    expect(mockCreateConversationsRouter.mock.calls[1][2]).toMatchObject({ ui: true })
     delete process.env.AGENT_MAX_STEPS
     delete process.env.GENUI_UI_COMPONENTS
   })

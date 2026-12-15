@@ -90,6 +90,7 @@ interface SSEStream {
   readonly v2: boolean
   readonly activity: boolean
   readonly features: PartFeatures
+  readonly uiComponents: string[]
   send(event: SSEEvent): void
 }
 
@@ -101,8 +102,9 @@ function declaredComponents(value: unknown): string[] {
     .filter(Boolean)
 }
 
-function rendersTables(components: unknown): boolean {
-  return Array.isArray(components) && components.includes('table')
+function requestedComponents(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((name): name is string => typeof name === 'string')
 }
 
 function openSSE(
@@ -119,8 +121,9 @@ function openSSE(
       activity: v2 && features.activity,
       reasoning: v2 && features.reasoning,
       sources: v2 && features.sources,
-      ui: v2 && features.ui && rendersTables(components),
+      ui: v2 && features.ui,
     },
+    uiComponents: requestedComponents(components),
     send(event) {
       if (res.writableEnded || res.destroyed) return
       const id = v2 ? `id: ${++seq}\n` : ''
@@ -161,11 +164,18 @@ const NOTICE_END_REASON: Partial<Record<NoticeKind, EndReason>> = {
   deadline: 'deadline',
 }
 
-function partEvents(parts: PartAssembler, item: StreamItem, features: PartFeatures): PartEvent[] {
+function partEvents(
+  parts: PartAssembler,
+  item: StreamItem,
+  features: PartFeatures,
+  components: string[]
+): PartEvent[] {
   if (typeof item !== 'string') {
     if (item.type === 'reasoning') return features.reasoning ? parts.reasoning(item.text) : []
     if (item.type === 'sources') return features.sources ? parts.sources(item) : []
-    if (item.type === 'ui' && features.ui) return parts.ui(item)
+    if (item.type === 'ui' && features.ui && components.includes(item.component)) {
+      return parts.ui(item)
+    }
   }
   if (features.activity && typeof item !== 'string') {
     if (item.type === 'activity') return parts.activity(item)
@@ -242,7 +252,7 @@ async function streamV2(
         sse.send({ type: 'suggestions', items: item.items })
         continue
       }
-      for (const event of partEvents(parts, item, sse.features)) sse.send(event)
+      for (const event of partEvents(parts, item, sse.features, sse.uiComponents)) sse.send(event)
     }
   } catch (err) {
     parts.close('error')

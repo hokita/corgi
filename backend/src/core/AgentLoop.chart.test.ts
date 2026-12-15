@@ -158,7 +158,10 @@ describe('AgentLoop render_chart data provenance (Q4)', () => {
 
   it('shows no activity row for render_chart', async () => {
     const { items } = await run(
-      [[toolCall('render_chart', chart), stepEnd('tool_calls')], [text('Done.'), stepEnd()]],
+      [
+        [toolCall('render_chart', chart), stepEnd('tool_calls')],
+        [text('Done.'), stepEnd()],
+      ],
       'chart 1 and 2'
     )
     expect(items.some((i) => typeof i !== 'string' && i.type === 'activity')).toBe(false)

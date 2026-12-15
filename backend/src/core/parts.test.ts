@@ -410,3 +410,33 @@ describe('degradedForStorage', () => {
     expect(degraded.parts).toEqual([{ id: 'p0', index: 0, type: 'text', text: degraded.content }])
   })
 })
+
+describe('historyText for charts', () => {
+  it('replays a chart as a short stand-in followed by its fallback table', () => {
+    const parts: Part[] = [
+      {
+        id: 'p0',
+        index: 0,
+        type: 'ui',
+        component: 'line_chart',
+        version: 1,
+        props: {
+          kind: 'line',
+          title: 'Rent',
+          x: { label: 'Year', type: 'time', values: [2023, 2024] },
+          series: [
+            { label: 'Tokyo', values: [1, 2] },
+            { label: 'Osaka', values: [3, 4] },
+          ],
+          yLabel: null,
+          unit: null,
+          stacked: null,
+        },
+        fallbackText: '| Year | Tokyo | Osaka |',
+      },
+    ]
+    expect(historyText(parts)).toBe(
+      '\n\n[line chart "Rent": x Year; series Tokyo, Osaka; 2 points]\n| Year | Tokyo | Osaka |\n\n'
+    )
+  })
+})
