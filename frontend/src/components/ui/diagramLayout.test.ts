@@ -65,6 +65,29 @@ describe('layoutDiagram', () => {
     expect(layout.edges.find((e) => e.label === null)?.labelAt).toBeNull()
   })
 
+  it('draws a self-loop as a small loop on the right of its node, with room for the label', async () => {
+    const layout = await layoutDiagram(flow)
+    const ship = layout.nodes.find((n) => n.id === 'ship')!
+    const right = ship.x + ship.width / 2
+    const loop = layout.edges.find((e) => e.from === 'ship' && e.to === 'ship')!
+    expect(loop.points[0]).toEqual({ x: right, y: ship.y - 6 })
+    expect(loop.points[loop.points.length - 1]).toEqual({ x: right, y: ship.y + 6 })
+    for (const p of loop.points) {
+      expect(p.x).toBeGreaterThanOrEqual(right)
+      expect(Math.abs(p.y - ship.y)).toBeLessThanOrEqual(ship.height / 2)
+    }
+    const labelWidth = 'hotfix'.length * 6 + 8
+    expect(loop.labelAt!.x - labelWidth / 2).toBeGreaterThan(
+      Math.max(...loop.points.map((p) => p.x))
+    )
+    expect(loop.labelAt!.x + labelWidth / 2).toBeLessThanOrEqual(layout.width)
+    for (const other of layout.nodes.filter((n) => n.id !== 'ship')) {
+      const overlapsX = Math.abs(other.x - loop.labelAt!.x) < other.width / 2 + labelWidth / 2
+      const overlapsY = Math.abs(other.y - loop.labelAt!.y) < other.height / 2 + 8
+      expect(overlapsX && overlapsY).toBe(false)
+    }
+  })
+
   it('lays out top to bottom by default and left to right for direction right', async () => {
     const chain: DiagramProps = {
       ...flow,

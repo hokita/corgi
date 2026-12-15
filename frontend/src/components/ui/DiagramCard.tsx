@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { diagramMermaid, diagramOutline } from '../../ui/catalog'
 import type { DiagramProps } from '../../ui/catalog'
 import MarkdownMessage from '../MarkdownMessage'
-import { layoutDiagram } from './diagramLayout'
+import { labelWidth, layoutDiagram } from './diagramLayout'
 import type { DiagramLayout, LaidOutNode, Point } from './diagramLayout'
 
 type Node = DiagramProps['nodes'][number]
@@ -140,9 +140,9 @@ function Drawing({
         edge.label && edge.labelAt ? (
           <g key={`label-${i}`}>
             <rect
-              x={edge.labelAt.x - (edge.label.length * 6 + 8) / 2}
+              x={edge.labelAt.x - labelWidth(edge.label) / 2}
               y={edge.labelAt.y - 8}
-              width={edge.label.length * 6 + 8}
+              width={labelWidth(edge.label)}
               height={16}
               rx={4}
               fill="#ffffff"

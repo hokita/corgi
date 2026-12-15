@@ -39,6 +39,13 @@ const MIN_NODE_WIDTH = 60
 const DOT_SIZE = 18
 const LABEL_CHAR_WIDTH = 6
 const LABEL_HEIGHT = 16
+const LOOP_REACH = 14
+const LOOP_HALF_HEIGHT = 6
+const LOOP_LABEL_GAP = 4
+
+export function labelWidth(label: string): number {
+  return label.length * LABEL_CHAR_WIDTH + 8
+}
 
 function shorten(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`
@@ -88,17 +95,29 @@ export async function layoutDiagram(props: DiagramProps): Promise<DiagramLayout>
   })
   graph.setDefaultEdgeLabel(() => ({}))
   const sizes = new Map(props.nodes.map((node) => [node.id, nodeSize(props, node)]))
+  const loops = new Map<string, { index: number; label: string | null }[]>()
+  props.edges.forEach((edge, index) => {
+    if (edge.from !== edge.to) return
+    loops.set(edge.from, [...(loops.get(edge.from) ?? []), { index, label: edge.label }])
+  })
+  const loopRoom = (id: string): number => {
+    const own = loops.get(id)
+    if (!own) return 0
+    const widest = Math.max(0, ...own.map((loop) => (loop.label ? labelWidth(loop.label) : 0)))
+    return LOOP_REACH + (widest ? LOOP_LABEL_GAP + widest : 0)
+  }
   for (const node of props.nodes) {
     const { width, height } = sizes.get(node.id)!
-    graph.setNode(node.id, { width, height })
+    graph.setNode(node.id, { width: width + loopRoom(node.id), height })
   }
   props.edges.forEach((edge, index) => {
+    if (edge.from === edge.to) return
     const label = edge.label ?? ''
     graph.setEdge(
       edge.from,
       edge.to,
       {
-        width: label ? label.length * LABEL_CHAR_WIDTH + 8 : 0,
+        width: label ? labelWidth(label) : 0,
         height: label ? LABEL_HEIGHT : 0,
         labelpos: 'c',
       },
@@ -107,15 +126,42 @@ export async function layoutDiagram(props: DiagramProps): Promise<DiagramLayout>
   })
   dagre.layout(graph)
   const size = graph.graph()
+  const nodes = props.nodes.map((node) => {
+    const placed = graph.node(node.id)
+    const { width, height, lines } = sizes.get(node.id)!
+    const x = (placed.x ?? 0) - loopRoom(node.id) / 2
+    return { id: node.id, x, y: placed.y ?? 0, width, height, lines }
+  })
+  const byId = new Map(nodes.map((node) => [node.id, node]))
   return {
     width: size.width ?? 0,
     height: size.height ?? 0,
-    nodes: props.nodes.map((node) => {
-      const placed = graph.node(node.id)
-      const { width, height, lines } = sizes.get(node.id)!
-      return { id: node.id, x: placed.x ?? 0, y: placed.y ?? 0, width, height, lines }
-    }),
+    nodes,
     edges: props.edges.map((edge, index) => {
+      if (edge.from === edge.to) {
+        const node = byId.get(edge.from)!
+        const right = node.x + node.width / 2
+        const slot = loops.get(edge.from)!.findIndex((loop) => loop.index === index)
+        const top = node.y - LOOP_HALF_HEIGHT
+        const bottom = node.y + LOOP_HALF_HEIGHT
+        return {
+          from: edge.from,
+          to: edge.to,
+          label: edge.label,
+          points: [
+            { x: right, y: top },
+            { x: right + LOOP_REACH, y: top },
+            { x: right + LOOP_REACH, y: bottom },
+            { x: right, y: bottom },
+          ],
+          labelAt: edge.label
+            ? {
+                x: right + LOOP_REACH + LOOP_LABEL_GAP + labelWidth(edge.label) / 2,
+                y: node.y + slot * LABEL_HEIGHT,
+              }
+            : null,
+        }
+      }
       const placed = graph.edge({ v: edge.from, w: edge.to, name: `e${index}` })
       return {
         from: edge.from,
