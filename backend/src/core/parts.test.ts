@@ -471,3 +471,28 @@ describe('historyText for diagrams', () => {
     )
   })
 })
+
+describe('historyText for sequence diagrams', () => {
+  it('replays a sequence diagram as a short stand-in followed by its outline', () => {
+    const part: Part = {
+      id: 'p0',
+      index: 0,
+      type: 'ui',
+      component: 'sequence_diagram',
+      version: 1,
+      props: {
+        title: 'Sign-in',
+        participants: [
+          { id: 'app', label: 'App' },
+          { id: 'idp', label: 'Google' },
+        ],
+        messages: [{ from: 'app', to: 'idp', label: 'redirect', style: null }],
+        caption: null,
+      },
+      fallbackText: '1. App → Google: redirect',
+    }
+    expect(historyText([part])).toBe(
+      '\n\n[sequence diagram "Sign-in": 2 participants, 1 messages]\n1. App → Google: redirect\n\n'
+    )
+  })
+})

@@ -97,7 +97,12 @@ function withEllipsis(text: string, maxWidth: number, fontSize: number): string 
   return `${kept.join('')}…`
 }
 
-export function wrapLabel(label: string, maxWidth: number, fontSize = NODE_FONT_SIZE): string[] {
+export function wrapLabel(
+  label: string,
+  maxWidth: number,
+  fontSize = NODE_FONT_SIZE,
+  maxLines = 2
+): string[] {
   const lines: string[] = []
   for (const token of tokens(label)) {
     const last = lines[lines.length - 1]
@@ -112,8 +117,10 @@ export function wrapLabel(label: string, maxWidth: number, fontSize = NODE_FONT_
   const fitted = lines.map((line) =>
     textWidth(line, fontSize) <= maxWidth ? line : withEllipsis(line, maxWidth, fontSize)
   )
-  if (fitted.length <= 2) return fitted
-  return [fitted[0], withEllipsis(fitted[1], maxWidth, fontSize)]
+  if (fitted.length <= maxLines) return fitted
+  const kept = fitted.slice(0, maxLines)
+  kept[maxLines - 1] = withEllipsis(kept[maxLines - 1], maxWidth, fontSize)
+  return kept
 }
 
 function edgeLabel(label: string | null) {

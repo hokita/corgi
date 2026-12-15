@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { StepEvent } from '../core/model'
 import { StubModelAdapter } from './StubModelAdapter'
-import { validateChart, validateDiagram, validateTable } from '../ui/catalog'
+import { validateChart, validateDiagram, validateSequence, validateTable } from '../ui/catalog'
 
 const request = {
   system: '',
@@ -387,6 +387,42 @@ describe('StubModelAdapter /diagram and /state', () => {
     expect(events.some((e) => e.type === 'tool_call')).toBe(false)
     const out = events.flatMap((e) => (e.type === 'text.delta' ? [e.text] : [])).join('')
     expect(out).toContain('1. render\\_chart is called')
+  })
+})
+
+describe('StubModelAdapter /sequence', () => {
+  async function run(toolNames: string[], step = 0) {
+    const events: StepEvent[] = []
+    const previousSteps = Array.from({ length: step }, () => ({
+      providerState: { adapter: 'stub', data: null },
+      results: [],
+    }))
+    const tools = toolNames.map((name) => ({ name, description: '', inputSchema: {} }))
+    for await (const e of new StubModelAdapter().streamStep({
+      ...request,
+      userMessage: '/sequence',
+      previousSteps,
+      tools,
+    })) {
+      events.push(e)
+    }
+    return events
+  }
+
+  it('calls render_sequence with a valid sequence, then closes with text', async () => {
+    const first = await run(['render_sequence'])
+    const call = first.find((e) => e.type === 'tool_call')
+    expect(call?.type === 'tool_call' && call.call.name).toBe('render_sequence')
+    expect(call?.type === 'tool_call' && validateSequence(call.call.args).ok).toBe(true)
+    expect(await run(['render_sequence'], 1)).toContainEqual({
+      type: 'text.delta',
+      text: 'The backend saves the message once, at the end.',
+    })
+  })
+
+  it('writes the outline as text when render_sequence is not offered', async () => {
+    const out = (await run([])).flatMap((e) => (e.type === 'text.delta' ? [e.text] : [])).join('')
+    expect(out).toContain('1. Browser → Backend: POST message')
   })
 })
 

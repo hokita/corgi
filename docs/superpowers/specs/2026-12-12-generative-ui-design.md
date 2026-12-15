@@ -676,6 +676,22 @@ facts). ui components `flowchart` / `state_diagram`; fallback and history stand-
 server outline (nodes with their outgoing edges). The card lays it out with
 `@dagrejs/dagre` (lazy), draws its own SVG, offers "Show as list" and "Copy as Mermaid".
 
+Added 2026-12-15 (flag value `sequence`):
+
+```ts
+render_sequence {
+  title: string
+  participants: { id: string; label: string }[]            // 2–6, id [a-z0-9_] unique, label ≤ 30
+  messages: { from: string; to: string; label: string;     // 1–30, from/to name participants
+              style: 'call' | 'reply' | 'note' | null }[]  // from = to is a self message
+  caption: string | null
+}
+```
+
+No data provenance; ui component `sequence_diagram`; fallback and stand-in are the
+message outline. Own layout (lifelines 110 px apart, no library) in the shared diagram
+frame (list view, Mermaid copy, 75% minimum scale before scrolling).
+
 Possible later (not in v1, needs a decision): `metric_cards` (2–4 KPI tiles), `pie`.
 
 ### 7.2 Validation and limits

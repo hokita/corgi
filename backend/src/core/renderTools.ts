@@ -6,10 +6,13 @@ import {
   chartProps,
   diagramFallbackText,
   diagramProps,
+  sequenceFallbackText,
+  sequenceProps,
   tableFallbackText,
   tableProps,
   validateChart,
   validateDiagram,
+  validateSequence,
   validateTable,
 } from '../ui/catalog'
 import type { Validation } from '../ui/catalog'
@@ -115,7 +118,41 @@ const RENDER_DIAGRAM: RenderTool = {
   },
 }
 
-const RENDER_TOOLS: readonly RenderTool[] = [RENDER_TABLE, RENDER_CHART, RENDER_DIAGRAM]
+const RENDER_SEQUENCE: RenderTool = {
+  component: 'sequence',
+  needsData: false,
+  giveUp:
+    'Do not call render_sequence again. List the messages as a numbered list in your reply instead.',
+  spec: {
+    name: 'render_sequence',
+    description:
+      'Show who sends what to whom, in order, as a sequence diagram: a request flow, a protocol or an API handshake. ' +
+      "Explain; don't invent facts: if the user needs facts you don't know, search first. " +
+      'Use 2-6 participants and short message labels; after calling it, add at most one or two sentences.',
+    inputSchema: portableSchema(z.toJSONSchema(sequenceProps)),
+  },
+  build(args) {
+    const sequence = validateSequence(args)
+    if (!sequence.ok) return sequence
+    return {
+      ok: true,
+      props: {
+        type: 'ui',
+        component: 'sequence_diagram',
+        version: UI_COMPONENT_VERSION,
+        props: sequence.props,
+        fallbackText: sequenceFallbackText(sequence.props),
+      },
+    }
+  },
+}
+
+const RENDER_TOOLS: readonly RenderTool[] = [
+  RENDER_TABLE,
+  RENDER_CHART,
+  RENDER_DIAGRAM,
+  RENDER_SEQUENCE,
+]
 
 const NO_DATA =
   'No data for a chart: no tool or web search returned data earlier in this turn, and the user wrote no numbers.'

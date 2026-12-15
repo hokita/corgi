@@ -19,7 +19,7 @@ function positiveInteger(value: string | undefined): number | undefined {
   return Number(value)
 }
 
-const UI_COMPONENTS: readonly UiComponent[] = ['table', 'chart', 'diagram']
+const UI_COMPONENTS: readonly UiComponent[] = ['table', 'chart', 'diagram', 'sequence']
 
 export function uiComponents(value: string | undefined): UiComponent[] {
   const requested = (value ?? '').split(',').map((name) => name.trim())

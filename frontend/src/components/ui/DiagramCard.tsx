@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { diagramMermaid, diagramOutline } from '../../ui/catalog'
 import type { DiagramProps } from '../../ui/catalog'
-import MarkdownMessage from '../MarkdownMessage'
+import DiagramFrame, { MIN_SCALE } from './DiagramFrame'
 import { EDGE_FONT_SIZE, LABEL_LINE_HEIGHT, NODE_FONT_SIZE, layoutDiagram } from './diagramLayout'
 import type { DiagramLayout, LaidOutNode, Point } from './diagramLayout'
 
@@ -15,9 +15,7 @@ const TONES: Record<Tone, { fill: string; stroke: string }> = {
   bad: { fill: '#fef2f2', stroke: '#dc2626' },
 }
 const STEP = { fill: '#eff6ff', stroke: '#2563eb' }
-const MIN_SCALE = 0.75
 const LINE_HEIGHT = 16
-const COPIED_MS = 2000
 
 function colors(node: Node) {
   if (node.tone) return TONES[node.tone]
@@ -191,8 +189,6 @@ function Drawing({
 
 export default function DiagramCard({ props }: { props: DiagramProps }) {
   const [layout, setLayout] = useState<DiagramLayout | null>(null)
-  const [showList, setShowList] = useState(false)
-  const [copied, setCopied] = useState(false)
   const markerId = `diagram${useId().replace(/[^a-zA-Z0-9]/g, '')}`
 
   useEffect(() => {
@@ -205,51 +201,15 @@ export default function DiagramCard({ props }: { props: DiagramProps }) {
     }
   }, [props])
 
-  useEffect(() => {
-    if (!copied) return
-    const timer = setTimeout(() => setCopied(false), COPIED_MS)
-    return () => clearTimeout(timer)
-  }, [copied])
-
-  async function copy() {
-    await navigator.clipboard.writeText(diagramMermaid(props))
-    setCopied(true)
-  }
-
-  const list = showList || !layout
   return (
-    <div
-      data-testid="diagram-card"
-      className="w-full max-w-full rounded-2xl border border-gray-200 bg-white overflow-hidden"
+    <DiagramFrame
+      testId="diagram-card"
+      title={props.title}
+      caption={props.caption}
+      outline={diagramOutline(props)}
+      mermaid={diagramMermaid(props)}
     >
-      <div aria-hidden="true" className="px-3 pt-2.5 text-sm font-semibold text-gray-900">
-        {props.title}
-      </div>
-      {layout && (
-        <div className="overflow-x-auto px-2 pt-2">
-          <Drawing props={props} layout={layout} markerId={markerId} />
-        </div>
-      )}
-      {list && (
-        <div data-testid="diagram-list" className="px-3 pt-2 text-sm">
-          <MarkdownMessage content={diagramOutline(props)} />
-        </div>
-      )}
-      {props.caption && <div className="px-3 pt-1 text-xs text-gray-500">{props.caption}</div>}
-      <div className="flex gap-4 px-3 py-2 text-xs font-medium text-blue-600">
-        <button
-          type="button"
-          aria-expanded={showList}
-          disabled={!layout}
-          onClick={() => setShowList((v) => !v)}
-          className="hover:underline disabled:text-gray-400"
-        >
-          {showList ? 'Hide list' : 'Show as list'}
-        </button>
-        <button type="button" onClick={copy} className="hover:underline">
-          {copied ? 'Copied!' : 'Copy as Mermaid'}
-        </button>
-      </div>
-    </div>
+      {layout && <Drawing props={props} layout={layout} markerId={markerId} />}
+    </DiagramFrame>
   )
 }

@@ -5,7 +5,7 @@ export interface Message {
 
 import type { NoticeKind } from '../core/notices'
 import type { Attribution, Citation } from '../core/model'
-import type { ChartProps, DiagramProps, TableProps } from '../ui/catalog'
+import type { ChartProps, DiagramProps, SequenceProps, TableProps } from '../ui/catalog'
 
 export interface ActivityStart {
   type: 'activity'
@@ -25,7 +25,7 @@ export interface ActivityEnd {
   durationMs: number
 }
 
-export type UiComponent = 'table' | 'chart' | 'diagram'
+export type UiComponent = 'table' | 'chart' | 'diagram' | 'sequence'
 
 interface UiItemBase {
   type: 'ui'
@@ -37,6 +37,7 @@ export type UiItem =
   | (UiItemBase & { component: 'table'; props: TableProps })
   | (UiItemBase & { component: 'bar_chart' | 'line_chart'; props: ChartProps })
   | (UiItemBase & { component: 'flowchart' | 'state_diagram'; props: DiagramProps })
+  | (UiItemBase & { component: 'sequence_diagram'; props: SequenceProps })
 
 export type StreamItem =
   | string

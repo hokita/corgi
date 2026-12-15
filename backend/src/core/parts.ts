@@ -1,5 +1,5 @@
 import type { ActivityEnd, ActivityStart, UiItem } from '../providers/AIProvider'
-import { validateChart, validateDiagram, validateTable } from '../ui/catalog'
+import { validateChart, validateDiagram, validateSequence, validateTable } from '../ui/catalog'
 import type { Attribution, Citation } from './model'
 import type { NoticeKind } from './notices'
 import { MAX_DEGRADED_TEXT_BYTES } from './limits'
@@ -86,6 +86,12 @@ function uiSummary(part: UiPart): string | undefined {
     const { title, nodes, edges } = diagram.props
     const kind = part.component === 'flowchart' ? 'flowchart' : 'state diagram'
     return `${kind} "${title}": ${nodes.length} nodes, ${edges.length} edges`
+  }
+  if (part.component === 'sequence_diagram') {
+    const sequence = validateSequence(part.props)
+    if (!sequence.ok) return undefined
+    const { title, participants, messages } = sequence.props
+    return `sequence diagram "${title}": ${participants.length} participants, ${messages.length} messages`
   }
   return undefined
 }

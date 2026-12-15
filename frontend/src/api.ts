@@ -1,7 +1,14 @@
 import { auth } from './firebase'
 import type { Conversation, Message, MessageEnd, PartEvent } from './types'
 
-const RENDERABLE_COMPONENTS = ['table', 'bar_chart', 'line_chart', 'flowchart', 'state_diagram']
+const RENDERABLE_COMPONENTS = [
+  'table',
+  'bar_chart',
+  'line_chart',
+  'flowchart',
+  'state_diagram',
+  'sequence_diagram',
+]
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? ''
 
