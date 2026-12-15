@@ -10,6 +10,7 @@ const LOOP_PREFIX = '/loop'
 const STALL_PREFIX = '/stall'
 const THINK_PREFIX = '/think'
 const GROUNDED_PREFIX = '/grounded'
+const GROUNDED_CHART_PREFIX = '/grounded-chart'
 const TABLE_PREFIX = '/table'
 const CHART_PREFIX = '/chart'
 const PONDER_PREFIX = '/ponder'
@@ -115,19 +116,12 @@ export class StubModelAdapter implements ModelAdapter {
       yield this.end()
       return
     }
+    if (req.userMessage.startsWith(GROUNDED_CHART_PREFIX)) {
+      yield* this.groundedChartReply(req)
+      return
+    }
     if (req.userMessage.startsWith(GROUNDED_PREFIX)) {
-      yield { type: 'builtin_tool', tool: 'web_search', phase: 'start', callId: 'stub-grounded' }
-      yield { type: 'builtin_tool', tool: 'web_search', phase: 'end', callId: 'stub-grounded' }
-      yield { type: 'text.delta', text: 'Rents rose in both cities, faster in Tokyo.' }
-      yield {
-        type: 'citations',
-        queries: ['tokyo rent 2026', 'osaka rent 2026'],
-        sources: [
-          { title: 'Rent report 2026', url: 'https://example.com/rent', domain: 'example.com' },
-          { title: 'news.example', url: 'https://news.example/osaka' },
-        ],
-        attribution: { provider: 'google', html: STUB_SEARCH_SUGGESTIONS },
-      }
+      yield* this.groundedAnswer()
       yield this.end()
       return
     }
@@ -180,6 +174,39 @@ export class StubModelAdapter implements ModelAdapter {
         : 'I can only chart numbers from a search, a tool or your message.',
     }
     yield this.end()
+  }
+
+  private async *groundedAnswer(): AsyncIterable<StepEvent> {
+    yield { type: 'builtin_tool', tool: 'web_search', phase: 'start', callId: 'stub-grounded' }
+    yield { type: 'builtin_tool', tool: 'web_search', phase: 'end', callId: 'stub-grounded' }
+    yield { type: 'text.delta', text: 'Rents rose in both cities, faster in Tokyo.' }
+    yield {
+      type: 'citations',
+      queries: ['tokyo rent 2026', 'osaka rent 2026'],
+      sources: [
+        { title: 'Rent report 2026', url: 'https://example.com/rent', domain: 'example.com' },
+        { title: 'news.example', url: 'https://news.example/osaka' },
+      ],
+      attribution: { provider: 'google', html: STUB_SEARCH_SUGGESTIONS },
+    }
+  }
+
+  private async *groundedChartReply(req: StepRequest): AsyncIterable<StepEvent> {
+    if (req.previousSteps.length > 0) {
+      yield { type: 'text.delta', text: 'Tokyo rose fastest.' }
+      yield this.end()
+      return
+    }
+    yield* this.groundedAnswer()
+    if (!req.tools.some((tool) => tool.name === 'render_chart')) {
+      yield this.end()
+      return
+    }
+    yield {
+      type: 'tool_call',
+      call: { callId: 'stub-chart', name: 'render_chart', args: STUB_CHART },
+    }
+    yield this.end('tool_calls')
   }
 
   private async *tableReply(req: StepRequest): AsyncIterable<StepEvent> {

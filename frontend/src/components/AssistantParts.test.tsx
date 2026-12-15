@@ -68,7 +68,7 @@ describe('AssistantParts', () => {
     expect(screen.queryByRole('button', { name: /Used/ })).not.toBeInTheDocument()
   })
 
-  it('renders a notice as its own row outside the answer balloon', () => {
+  it('puts a notice inside the bubble, after the text', () => {
     render(
       <AssistantParts
         parts={[
@@ -77,11 +77,10 @@ describe('AssistantParts', () => {
         ]}
       />
     )
-    const notice = screen.getByTestId('notice')
+    const bubble = screen.getByTestId('message-balloon-assistant')
+    const notice = within(bubble).getByTestId('notice')
     expect(notice).toHaveTextContent('⚠️ Response truncated')
-    expect(
-      within(screen.getByTestId('message-balloon-assistant')).queryByText('⚠️ Response truncated')
-    ).not.toBeInTheDocument()
+    expect(within(bubble).getByTestId('assistant-text')).toHaveTextContent('Partial')
   })
 
   it('renders separate text parts as separate balloons', () => {
@@ -254,6 +253,155 @@ describe('AssistantParts forward compatibility', () => {
     )
     render(<AssistantParts parts={parts} />)
     expect(screen.getByTestId('part-fallback')).toHaveTextContent('Fallback for a map')
+  })
+})
+
+describe('AssistantParts bubbles', () => {
+  const table: Part = {
+    id: 'p1',
+    index: 1,
+    type: 'ui',
+    component: 'table',
+    version: 1,
+    props: {
+      title: 'Rents',
+      columns: [
+        { label: 'City', align: null, format: null },
+        { label: 'Rent', align: null, format: 'number' },
+      ],
+      rows: [{ cells: ['Tokyo', 152000] }],
+      caption: null,
+    },
+    fallbackText: '| City | Rent |',
+  }
+  const chart: Part = {
+    id: 'p2',
+    index: 2,
+    type: 'ui',
+    component: 'line_chart',
+    version: 1,
+    props: {
+      kind: 'line',
+      title: 'Rent',
+      x: { label: 'Year', type: 'time', values: [2025, 2026] },
+      series: [{ label: 'Tokyo', values: [146000, 152000] }],
+      yLabel: null,
+      unit: null,
+      stacked: null,
+    },
+    fallbackText: '| Year | Tokyo |',
+  }
+  const text = (index: number, value: string): Part => ({
+    id: `p${index}`,
+    index,
+    type: 'text',
+    text: value,
+  })
+  const precedes = (a: Node, b: Node) =>
+    (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+
+  it('keeps text, a table and closing text in one bubble, in stream order', async () => {
+    render(
+      <AssistantParts
+        parts={[text(0, 'Here are the rents.'), table, text(2, 'Tokyo is the most expensive.')]}
+      />
+    )
+    const bubble = screen.getByTestId('message-balloon-assistant')
+    const card = await within(bubble).findByTestId('table-card')
+    const texts = within(bubble).getAllByTestId('assistant-text')
+    expect(texts.map((t) => t.textContent)).toEqual([
+      'Here are the rents.',
+      'Tokyo is the most expensive.',
+    ])
+    expect(precedes(texts[0], card)).toBe(true)
+    expect(precedes(card, texts[1])).toBe(true)
+  })
+
+  it('splits the bubble at a grounded sources part, keeping the chart after the sources', async () => {
+    render(
+      <AssistantParts
+        parts={[
+          text(0, 'Rents rose in both cities.'),
+          {
+            id: 'p1',
+            index: 1,
+            type: 'sources',
+            sources: [{ title: 'Rent report', url: 'https://example.com/a' }],
+            attribution: { provider: 'google', html: '<a href="https://www.google.com/">Rent</a>' },
+          },
+          chart,
+          text(3, 'Tokyo rose fastest.'),
+        ]}
+      />
+    )
+    const bubbles = screen.getAllByTestId('message-balloon-assistant')
+    expect(bubbles).toHaveLength(2)
+    const sources = screen.getByTestId('sources')
+    const suggestions = screen.getByRole('region', { name: 'Google Search Suggestions' })
+    expect(precedes(bubbles[0], sources)).toBe(true)
+    expect(precedes(suggestions, bubbles[1])).toBe(true)
+    expect(bubbles[0]).toHaveTextContent('Rents rose in both cities.')
+    expect(within(bubbles[0]).queryByTestId('chart-card')).not.toBeInTheDocument()
+    const card = await within(bubbles[1]).findByTestId('chart-card')
+    expect(precedes(card, within(bubbles[1]).getByTestId('assistant-text'))).toBe(true)
+    expect(within(bubbles[1]).getByTestId('assistant-text')).toHaveTextContent(
+      'Tokyo rose fastest.'
+    )
+  })
+
+  it('splits the bubble at activity and reasoning rows', () => {
+    render(
+      <AssistantParts
+        parts={[
+          text(0, 'Let me check.'),
+          activity(1, 'Fetched your mistakes', 'done'),
+          { id: 'p2', index: 2, type: 'reasoning', summary: '', durationMs: 1000 },
+          text(3, 'Here is the answer.'),
+        ]}
+      />
+    )
+    const bubbles = screen.getAllByTestId('message-balloon-assistant')
+    expect(bubbles.map((b) => b.textContent)).toEqual(['Let me check.', 'Here is the answer.'])
+    expect(precedes(bubbles[0], screen.getByTestId('activity-row'))).toBe(true)
+    expect(precedes(screen.getByTestId('reasoning-row'), bubbles[1])).toBe(true)
+  })
+
+  it('renders no bubble when the text parts are empty', () => {
+    render(
+      <AssistantParts
+        parts={[text(0, ''), activity(1, 'Searched the web', 'done'), text(2, '  ')]}
+      />
+    )
+    expect(screen.queryByTestId('message-balloon-assistant')).not.toBeInTheDocument()
+  })
+
+  it('puts a reply that is only a table in one bubble', async () => {
+    render(<AssistantParts parts={[table]} />)
+    const bubble = screen.getByTestId('message-balloon-assistant')
+    expect(await within(bubble).findByTestId('table-card')).toBeInTheDocument()
+  })
+
+  it('gives a bubble with a ui part the full width, and leaves text-only bubbles narrow', () => {
+    render(
+      <AssistantParts
+        parts={[text(0, 'Intro'), activity(1, 'Searched the web', 'done'), chart, text(3, 'After')]}
+      />
+    )
+    const [plain, wide] = screen.getAllByTestId('message-balloon-assistant')
+    expect(plain).not.toHaveClass('w-full')
+    expect(wide).toHaveClass('w-full')
+  })
+
+  it("renders an unknown part's fallback inside the bubble", () => {
+    const parts: Part[] = JSON.parse(
+      JSON.stringify([
+        { id: 'p0', index: 0, type: 'text', text: 'Before' },
+        { id: 'p1', index: 1, type: 'map', fallbackText: '**Fallback** for a map' },
+      ])
+    )
+    render(<AssistantParts parts={parts} />)
+    const bubble = screen.getByTestId('message-balloon-assistant')
+    expect(within(bubble).getByTestId('part-fallback')).toHaveTextContent('Fallback for a map')
   })
 })
 

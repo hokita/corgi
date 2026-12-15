@@ -275,6 +275,55 @@ describe('StubModelAdapter /chart', () => {
   })
 })
 
+describe('StubModelAdapter /grounded-chart', () => {
+  async function run(toolNames: string[], results: unknown[] = []) {
+    const events: StepEvent[] = []
+    const previousSteps = results.map((result) => ({
+      providerState: { adapter: 'stub', data: null },
+      results: [
+        { callId: 'stub-chart', name: 'render_chart', result: result as Record<string, unknown> },
+      ],
+    }))
+    const tools = toolNames.map((name) => ({ name, description: '', inputSchema: {} }))
+    for await (const e of new StubModelAdapter().streamStep({
+      ...request,
+      userMessage: '/grounded-chart',
+      previousSteps,
+      tools,
+    })) {
+      events.push(e)
+    }
+    return events
+  }
+
+  it('writes grounded text, then citations, then a render_chart call in the first step', async () => {
+    const events = await run(['render_chart'])
+    const kinds = events.map((e) => e.type)
+    const text = kinds.indexOf('text.delta')
+    const citations = kinds.indexOf('citations')
+    const call = kinds.indexOf('tool_call')
+    expect(text).toBeGreaterThanOrEqual(0)
+    expect(citations).toBeGreaterThan(text)
+    expect(call).toBeGreaterThan(citations)
+    const chart = events[call]
+    expect(chart.type === 'tool_call' && chart.call.name).toBe('render_chart')
+    expect(chart.type === 'tool_call' && validateChart(chart.call.args).ok).toBe(true)
+    expect(events[events.length - 1]).toMatchObject({ type: 'step.end', reason: 'tool_calls' })
+  })
+
+  it('closes with text in the next step', async () => {
+    const events = await run(['render_chart'], [{ ok: true }])
+    expect(events).toContainEqual({ type: 'text.delta', text: 'Tokyo rose fastest.' })
+    expect(events.some((e) => e.type === 'citations')).toBe(false)
+  })
+
+  it('answers like /grounded when render_chart is not offered', async () => {
+    const events = await run([])
+    expect(events.some((e) => e.type === 'tool_call')).toBe(false)
+    expect(events.some((e) => e.type === 'citations')).toBe(true)
+  })
+})
+
 describe('StubModelAdapter ponder mode', () => {
   async function collect(previousSteps: number): Promise<StepEvent[]> {
     vi.useFakeTimers()

@@ -74,6 +74,7 @@ describe('UiPartView table', () => {
         .map((h) => h.textContent)
     ).toEqual(['Fallback', 'Table'])
     expect(screen.queryByTestId('table-card')).not.toBeInTheDocument()
+    expect(fallback).not.toHaveClass('bg-gray-200')
   })
 
   it('shows small numbers without rounding them to zero', () => {

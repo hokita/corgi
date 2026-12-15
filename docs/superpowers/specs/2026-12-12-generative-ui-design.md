@@ -481,8 +481,13 @@ While streaming:
   by the client's stream state, not by a server event, and goes away on the first
   content, on stop, on error and when the turn ends. With activity parts on, the server
   no longer sends the fixed "Analyzing your message..." `progress` event.
-- One assistant container instead of one balloon: text parts keep the grey balloon style;
-  `ui` parts are full-width cards (max-w 100%) so tables and charts get room on mobile.
+- One assistant container instead of one balloon. A bubble (the grey balloon) holds
+  consecutive `text`, `ui` and `notice` parts in stream order. Any other part (`sources`,
+  `reasoning`, `activity`) ends it and renders between bubbles, so most turns are one
+  bubble. A grounded turn that goes on after its sources (text, sources, chart, closing
+  text) becomes two bubbles with the chips and Search Suggestions between them: a ui part
+  never sits between grounded text and its Search Suggestions. Cards fill the bubble's
+  width, and wide content scrolls inside the card (2026-12-15).
 - Copy button copies `content` (text + table fallbacks), unchanged behaviour.
 - UI copy never names a provider ("Searched the web", not "Searched Google"), except
   where a provider's terms require attribution (open question 5).

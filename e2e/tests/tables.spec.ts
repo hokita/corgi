@@ -8,7 +8,7 @@ test.describe('tables', () => {
     await signIn(page)
   })
 
-  test('shows a full-width table card between the answer text, and keeps it after a reload', async ({
+  test('shows the table card inside the answer bubble between its texts, and keeps it after a reload', async ({
     page,
   }) => {
     await page.getByPlaceholder('Message...').fill('/table')
@@ -20,14 +20,13 @@ test.describe('tables', () => {
     await expect(table.getByRole('cell', { name: '152,000' })).toHaveCSS('text-align', 'right')
     await expect(table.getByRole('cell', { name: '4.5%' })).toBeVisible()
 
-    const balloons = page.getByTestId('message-balloon-assistant')
-    await expect(balloons).toHaveText(['Here are the rents.', 'Tokyo is the most expensive.'])
-    const card = page.getByTestId('table-card')
-    const cardBox = await card.boundingBox()
-    const firstBalloon = await balloons.first().boundingBox()
-    const lastBalloon = await balloons.last().boundingBox()
-    expect(firstBalloon!.y).toBeLessThan(cardBox!.y)
-    expect(cardBox!.y).toBeLessThan(lastBalloon!.y)
+    const bubble = page.getByTestId('message-balloon-assistant')
+    await expect(bubble).toHaveCount(1)
+    const texts = bubble.getByTestId('assistant-text')
+    await expect(texts).toHaveText(['Here are the rents.', 'Tokyo is the most expensive.'])
+    const cardBox = await bubble.getByTestId('table-card').boundingBox()
+    expect((await texts.first().boundingBox())!.y).toBeLessThan(cardBox!.y)
+    expect(cardBox!.y).toBeLessThan((await texts.last().boundingBox())!.y)
 
     await page.reload()
     await page.getByRole('button', { name: 'Toggle menu' }).click()
