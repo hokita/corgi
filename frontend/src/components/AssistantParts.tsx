@@ -11,7 +11,7 @@ import type { ActivityPart, Part, ReasoningPart, SourcesPart } from '../types'
 import MarkdownMessage from './MarkdownMessage'
 import ReasoningRow from './ReasoningRow'
 import SourcesBlock from './SourcesBlock'
-import { fallbackTextOf } from '../parts'
+import { fallbackTextOf, foldReasoning } from '../parts'
 
 const UiPartView = lazy(() => import('./ui/UiPartView'))
 
@@ -136,7 +136,7 @@ export default function AssistantParts({ parts }: { parts: Part[] }) {
     <div
       className={`flex flex-col items-start gap-1 max-w-full ${parts.some((p) => p.type === 'ui') ? 'w-full' : ''}`}
     >
-      {toBlocks(parts).map((block) => {
+      {toBlocks(foldReasoning(parts)).map((block) => {
         if (block.kind === 'activities') {
           return <ActivityGroup key={block.parts[0].id} parts={block.parts} />
         }

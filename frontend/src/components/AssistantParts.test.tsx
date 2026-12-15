@@ -405,6 +405,69 @@ describe('AssistantParts bubbles', () => {
   })
 })
 
+describe('AssistantParts later-step reasoning', () => {
+  const table: Part = {
+    id: 'p1',
+    index: 1,
+    type: 'ui',
+    component: 'table',
+    version: 1,
+    props: {
+      title: 'Rents',
+      columns: [{ label: 'City', align: null, format: null }],
+      rows: [{ cells: ['Tokyo'] }],
+      caption: null,
+    },
+    fallbackText: '| City |',
+  }
+
+  it('keeps a table turn in one bubble with one Thought row for all steps', async () => {
+    render(
+      <AssistantParts
+        parts={[
+          { id: 'p0', index: 0, type: 'reasoning', summary: '**Plan**', durationMs: 4000 },
+          table,
+          { id: 'p2', index: 2, type: 'reasoning', summary: '**Close**', durationMs: 1000 },
+          { id: 'p3', index: 3, type: 'text', text: 'Tokyo leads.' },
+        ]}
+      />
+    )
+    const bubble = screen.getByTestId('message-balloon-assistant')
+    expect(await within(bubble).findByTestId('table-card')).toBeInTheDocument()
+    expect(within(bubble).getByTestId('assistant-text')).toHaveTextContent('Tokyo leads.')
+    const rows = screen.getAllByTestId('reasoning-row')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toHaveTextContent('Thought for 5s')
+  })
+
+  it('still splits at activity and sources rows', () => {
+    render(
+      <AssistantParts
+        parts={[
+          { id: 'p0', index: 0, type: 'reasoning', summary: '', durationMs: 1000 },
+          { id: 'p1', index: 1, type: 'text', text: 'Before' },
+          { id: 'p2', index: 2, type: 'reasoning', summary: '', durationMs: 1000 },
+          activity(3, 'Searched the web', 'done'),
+          { id: 'p4', index: 4, type: 'text', text: 'After' },
+          {
+            id: 'p5',
+            index: 5,
+            type: 'sources',
+            sources: [{ title: 'S', url: 'https://example.com/s' }],
+          },
+          { id: 'p6', index: 6, type: 'text', text: 'Last' },
+        ]}
+      />
+    )
+    expect(screen.getAllByTestId('message-balloon-assistant').map((b) => b.textContent)).toEqual([
+      'Before',
+      'After',
+      'Last',
+    ])
+    expect(screen.getAllByTestId('reasoning-row')).toHaveLength(1)
+  })
+})
+
 describe('AssistantParts width', () => {
   it('fills the message width when it holds a table or chart, so the card can use it', () => {
     const { container, rerender } = render(

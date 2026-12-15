@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { applyPartEvent, awaitsContent, finishOpenParts, textOf } from './parts'
+import { applyPartEvent, awaitsContent, finishOpenParts, foldReasoning, textOf } from './parts'
 import type { Part } from './types'
 
 const start: Part = { id: 'p0', index: 0, type: 'text', text: '' }
@@ -150,6 +150,24 @@ describe('awaitsContent', () => {
     expect(awaitsContent(reply())).toBe(true)
   })
 
+  it('waits while a later step thinks, because its row is folded into the first', () => {
+    expect(
+      awaitsContent(
+        reply([
+          { id: 'p0', index: 0, type: 'reasoning', summary: 'A', durationMs: 1000 },
+          { id: 'p1', index: 1, type: 'text', text: 'Here.' },
+          { id: 'p2', index: 2, type: 'reasoning', summary: 'B' },
+        ])
+      )
+    ).toBe(true)
+  })
+
+  it('does not wait while the first step thinks, since its row shows it', () => {
+    expect(awaitsContent(reply([{ id: 'p0', index: 0, type: 'reasoning', summary: 'A' }]))).toBe(
+      false
+    )
+  })
+
   it('waits while the only parts render nothing', () => {
     expect(awaitsContent(reply([{ id: 'p0', index: 0, type: 'text', text: ' \n' }], ' \n'))).toBe(
       true
@@ -205,5 +223,61 @@ describe('awaitsContent', () => {
         reply([activity('done'), { id: 'p1', index: 1, type: 'text', text: 'Done' }], 'Done')
       )
     ).toBe(false)
+  })
+})
+
+describe('foldReasoning', () => {
+  const thought = (index: number, summary: string, durationMs?: number): Part => ({
+    id: `p${index}`,
+    index,
+    type: 'reasoning',
+    summary,
+    ...(durationMs !== undefined && { durationMs }),
+  })
+  const text = (index: number, value: string): Part => ({
+    id: `p${index}`,
+    index,
+    type: 'text',
+    text: value,
+  })
+
+  it('folds later reasoning into the first row: durations add up, summaries join in order', () => {
+    const folded = foldReasoning([
+      thought(0, '**Plan** first', 4000),
+      text(1, 'Here.'),
+      thought(2, '**Close** second', 1000),
+      text(3, 'Done.'),
+    ])
+    expect(folded).toEqual([
+      {
+        id: 'p0',
+        index: 0,
+        type: 'reasoning',
+        summary: '**Plan** first\n\n**Close** second',
+        durationMs: 5000,
+      },
+      text(1, 'Here.'),
+      text(3, 'Done.'),
+    ])
+  })
+
+  it('skips empty summaries when joining', () => {
+    const [first] = foldReasoning([thought(0, '', 1000), thought(2, 'Only this', 1000)])
+    expect(first).toMatchObject({ summary: 'Only this', durationMs: 2000 })
+  })
+
+  it('counts only finished later steps while a later step still thinks', () => {
+    const [first] = foldReasoning([thought(0, 'A', 4000), text(1, 'x'), thought(2, 'B')])
+    expect(first).toMatchObject({ summary: 'A\n\nB', durationMs: 4000 })
+  })
+
+  it('keeps the first row open while the first step still thinks', () => {
+    const [first] = foldReasoning([thought(0, 'A')])
+    expect(first).not.toHaveProperty('durationMs')
+  })
+
+  it('returns the parts unchanged when there is at most one reasoning part', () => {
+    const parts = [thought(0, 'A', 1000), text(1, 'x')]
+    expect(foldReasoning(parts)).toEqual(parts)
   })
 })

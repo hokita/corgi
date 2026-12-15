@@ -193,7 +193,7 @@ describe('StubModelAdapter reasoning and grounding scripts', () => {
 })
 
 describe('StubModelAdapter /table', () => {
-  async function run(step: number, toolNames: string[]): Promise<StepEvent[]> {
+  async function run(step: number, toolNames: string[], summaries = false): Promise<StepEvent[]> {
     const events: StepEvent[] = []
     const previousSteps = Array.from({ length: step }, () => ({
       providerState: { adapter: 'stub', data: null },
@@ -205,6 +205,7 @@ describe('StubModelAdapter /table', () => {
       userMessage: '/table',
       previousSteps,
       tools,
+      ...(summaries && { reasoning: { summaries: true } }),
     })) {
       events.push(e)
     }
@@ -219,6 +220,13 @@ describe('StubModelAdapter /table', () => {
     expect(first[first.length - 1]).toMatchObject({ type: 'step.end', reason: 'tool_calls' })
     const second = await run(1, ['render_table'])
     expect(second.map((e) => e.type)).toEqual(['text.delta', 'step.end'])
+  })
+
+  it('thinks at the start of every step when summaries are on', async () => {
+    const first = await run(0, ['render_table'], true)
+    const second = await run(1, ['render_table'], true)
+    expect(first[0]).toMatchObject({ type: 'reasoning.delta' })
+    expect(second.map((e) => e.type)).toEqual(['reasoning.delta', 'text.delta', 'step.end'])
   })
 
   it('writes a markdown table when render_table is not offered', async () => {
@@ -276,7 +284,7 @@ describe('StubModelAdapter /chart', () => {
 })
 
 describe('StubModelAdapter /grounded-chart', () => {
-  async function run(toolNames: string[], results: unknown[] = []) {
+  async function run(toolNames: string[], results: unknown[] = [], summaries = false) {
     const events: StepEvent[] = []
     const previousSteps = results.map((result) => ({
       providerState: { adapter: 'stub', data: null },
@@ -290,6 +298,7 @@ describe('StubModelAdapter /grounded-chart', () => {
       userMessage: '/grounded-chart',
       previousSteps,
       tools,
+      ...(summaries && { reasoning: { summaries: true } }),
     })) {
       events.push(e)
     }
@@ -315,6 +324,13 @@ describe('StubModelAdapter /grounded-chart', () => {
     const events = await run(['render_chart'], [{ ok: true }])
     expect(events).toContainEqual({ type: 'text.delta', text: 'Tokyo rose fastest.' })
     expect(events.some((e) => e.type === 'citations')).toBe(false)
+  })
+
+  it('thinks at the start of both steps when summaries are on', async () => {
+    const first = await run(['render_chart'], [], true)
+    const second = await run(['render_chart'], [{ ok: true }], true)
+    expect(first[0]).toMatchObject({ type: 'reasoning.delta' })
+    expect(second[0]).toMatchObject({ type: 'reasoning.delta' })
   })
 
   it('answers like /grounded when render_chart is not offered', async () => {
