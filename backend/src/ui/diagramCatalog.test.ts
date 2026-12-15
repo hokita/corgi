@@ -5,6 +5,7 @@ import {
   MAX_DIAGRAM_NODES,
   diagramFallbackText,
   diagramMermaid,
+  diagramOutline,
   diagramProps,
   validateDiagram,
 } from './catalog'
@@ -154,6 +155,13 @@ describe('diagramFallbackText', () => {
         'Charts need data from this turn.',
       ].join('\n')
     )
+  })
+
+  it('is the title, the outline and the caption', () => {
+    expect(diagramFallbackText(flow)).toBe(
+      `**When corgi may draw a chart**\n\n${diagramOutline(flow)}\n\nCharts need data from this turn.`
+    )
+    expect(diagramOutline(flow).startsWith('1. render\\_chart is called\n')).toBe(true)
   })
 
   it('escapes markdown in labels', () => {

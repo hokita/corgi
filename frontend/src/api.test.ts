@@ -57,7 +57,7 @@ describe('api.getMessages', () => {
     mockResponse([])
     await api.getMessages('c1')
     expect(mockFetch.mock.calls[0][0]).toMatch(
-      /\/api\/conversations\/c1\/messages\?components=table,bar_chart,line_chart$/
+      /\/api\/conversations\/c1\/messages\?components=table,bar_chart,line_chart,flowchart,state_diagram$/
     )
   })
 })
@@ -82,7 +82,7 @@ describe('api.createConversation', () => {
         body: JSON.stringify({
           message: 'Hello',
           protocol: 2,
-          components: ['table', 'bar_chart', 'line_chart'],
+          components: ['table', 'bar_chart', 'line_chart', 'flowchart', 'state_diagram'],
         }),
       })
     )
@@ -176,7 +176,7 @@ describe('protocol v2 streams', () => {
     expect(requestBody()).toEqual({
       message: 'hi',
       protocol: 2,
-      components: ['table', 'bar_chart', 'line_chart'],
+      components: ['table', 'bar_chart', 'line_chart', 'flowchart', 'state_diagram'],
     })
 
     mockStreamResponse([{ type: 'done' }])
@@ -185,7 +185,7 @@ describe('protocol v2 streams', () => {
     expect(requestBody()).toEqual({
       message: 'hello',
       protocol: 2,
-      components: ['table', 'bar_chart', 'line_chart'],
+      components: ['table', 'bar_chart', 'line_chart', 'flowchart', 'state_diagram'],
     })
   })
 

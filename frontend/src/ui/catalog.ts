@@ -349,19 +349,24 @@ export function validateDiagram(value: unknown): Validation<DiagramProps> {
   return validate(diagramProps, value)
 }
 
-export function diagramFallbackText(props: DiagramProps): string {
+export function diagramOutline(props: DiagramProps): string {
   const labels = new Map(props.nodes.map((node) => [node.id, node.label]))
-  const lines = props.nodes.flatMap((node, index) => [
-    `${index + 1}. ${plainMarkdown(node.label)}`,
-    ...props.edges
-      .filter((edge) => edge.from === node.id)
-      .map((edge) => {
-        const target = plainMarkdown(labels.get(edge.to) ?? edge.to)
-        return edge.label ? `   - ${plainMarkdown(edge.label)} → ${target}` : `   - → ${target}`
-      }),
-  ])
+  return props.nodes
+    .flatMap((node, index) => [
+      `${index + 1}. ${plainMarkdown(node.label)}`,
+      ...props.edges
+        .filter((edge) => edge.from === node.id)
+        .map((edge) => {
+          const target = plainMarkdown(labels.get(edge.to) ?? edge.to)
+          return edge.label ? `   - ${plainMarkdown(edge.label)} → ${target}` : `   - → ${target}`
+        }),
+    ])
+    .join('\n')
+}
+
+export function diagramFallbackText(props: DiagramProps): string {
   const caption = props.caption ? ['', plainMarkdown(props.caption)] : []
-  return [`**${plainMarkdown(props.title)}**`, '', ...lines, ...caption].join('\n')
+  return [`**${plainMarkdown(props.title)}**`, '', diagramOutline(props), ...caption].join('\n')
 }
 
 function mermaidText(text: string): string {
