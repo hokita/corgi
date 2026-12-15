@@ -41,7 +41,7 @@ export interface SequenceLayout {
   rows: SequenceRow[]
 }
 
-const MARGIN = 8
+export const SEQUENCE_MARGIN = 8
 const COLUMN_GAP = 110
 const HEADER_PADDING_X = 8
 const HEADER_LINE_HEIGHT = 16
@@ -74,7 +74,7 @@ function header(label: string) {
 
 export function layoutSequence(props: SequenceProps): SequenceLayout {
   const headers = props.participants.map((p) => header(p.label))
-  const firstX = MARGIN + Math.max(headers[0].width / 2, NOTE_OVERHANG)
+  const firstX = SEQUENCE_MARGIN + Math.max(headers[0].width / 2, NOTE_OVERHANG)
   const index = new Map(props.participants.map((p, i) => [p.id, i]))
   const columns: SequenceColumn[] = props.participants.map((p, i) => ({
     id: p.id,
@@ -82,7 +82,7 @@ export function layoutSequence(props: SequenceProps): SequenceLayout {
     header: headers[i],
   }))
   const xOf = (id: string) => columns[index.get(id) ?? 0].x
-  const lifelineTop = MARGIN + Math.max(...headers.map((h) => h.height))
+  const lifelineTop = SEQUENCE_MARGIN + Math.max(...headers.map((h) => h.height))
   let cursor = lifelineTop + ROW_GAP
   let right = Math.max(...columns.map((c) => c.x + c.header.width / 2))
   const rows: SequenceRow[] = props.messages.map((message) => {
@@ -99,7 +99,7 @@ export function layoutSequence(props: SequenceProps): SequenceLayout {
       )
       const width = Math.max(span, widest(lines, EDGE_FONT_SIZE) + NOTE_PADDING_X * 2)
       const height = lines.length * LABEL_LINE_HEIGHT + NOTE_PADDING_Y * 2
-      const x = Math.max(MARGIN, left - (width - span) / 2)
+      const x = Math.max(SEQUENCE_MARGIN, left - (width - span) / 2)
       const box = { x, y: cursor, width, height }
       right = Math.max(right, x + width)
       cursor += height + ROW_GAP
@@ -151,8 +151,8 @@ export function layoutSequence(props: SequenceProps): SequenceLayout {
   })
   const lifelineBottom = cursor
   return {
-    width: right + MARGIN,
-    height: lifelineBottom + MARGIN,
+    width: right + SEQUENCE_MARGIN,
+    height: lifelineBottom + SEQUENCE_MARGIN,
     lifelineTop,
     lifelineBottom,
     columns,
