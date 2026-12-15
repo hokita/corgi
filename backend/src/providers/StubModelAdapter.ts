@@ -1,6 +1,11 @@
 import type { ModelAdapter, StepEvent, StepRequest } from '../core/model'
-import { chartFallbackText, diagramFallbackText, tableFallbackText } from '../ui/catalog'
-import type { ChartProps, DiagramProps, TableProps } from '../ui/catalog'
+import {
+  chartFallbackText,
+  diagramFallbackText,
+  sequenceFallbackText,
+  tableFallbackText,
+} from '../ui/catalog'
+import type { ChartProps, DiagramProps, SequenceProps, TableProps } from '../ui/catalog'
 
 const SLOW_PREFIX = '/slow'
 const SEARCH_PREFIX = '/search'
@@ -16,6 +21,7 @@ const CHART_PREFIX = '/chart'
 const PONDER_PREFIX = '/ponder'
 const DIAGRAM_PREFIX = '/diagram'
 const STATE_PREFIX = '/state'
+const SEQUENCE_PREFIX = '/sequence'
 const PONDER_DELAY_MS = 1500
 const STUB_CHART: ChartProps = {
   kind: 'line',
@@ -98,6 +104,27 @@ const STUB_STATES: DiagramProps = {
   ],
   caption: null,
 }
+const STUB_SEQUENCE: SequenceProps = {
+  title: 'How a reply is streamed',
+  participants: [
+    { id: 'browser', label: 'Browser' },
+    { id: 'backend', label: 'Backend' },
+    { id: 'gemini', label: 'Gemini' },
+    { id: 'firestore', label: 'Firestore' },
+  ],
+  messages: [
+    { from: 'browser', to: 'backend', label: 'POST message', style: 'call' },
+    { from: 'backend', to: 'firestore', label: 'save user message', style: 'call' },
+    { from: 'backend', to: 'gemini', label: 'streamStep', style: 'call' },
+    { from: 'gemini', to: 'backend', label: 'text / tool calls', style: 'reply' },
+    { from: 'backend', to: 'backend', label: 'validate render call', style: 'call' },
+    { from: 'backend', to: 'browser', label: 'part.delta (SSE)', style: 'reply' },
+    { from: 'backend', to: 'firestore', label: 'save parts', style: 'call' },
+    { from: 'backend', to: 'browser', label: 'message.end', style: 'reply' },
+    { from: 'browser', to: 'backend', label: 'Stop aborts both streams', style: 'note' },
+  ],
+  caption: null,
+}
 const STUB_SEARCH_SUGGESTIONS =
   '<style>.container{align-items:center;border-radius:8px;display:flex;font-family:Roboto,Arial,sans-serif;' +
   'font-size:14px;line-height:20px;padding:8px 12px;background-color:#fafafa;box-shadow:0 0 0 1px #0000000f}' +
@@ -164,6 +191,10 @@ export class StubModelAdapter implements ModelAdapter {
         'Here are the states.',
         'An interrupted reply is saved and refetched.'
       )
+      return
+    }
+    if (req.userMessage.startsWith(SEQUENCE_PREFIX)) {
+      yield* this.sequenceReply(req)
       return
     }
     if (req.userMessage.startsWith(CHART_PREFIX)) {
@@ -308,6 +339,26 @@ export class StubModelAdapter implements ModelAdapter {
       return
     }
     yield { type: 'text.delta', text: closing }
+    yield this.end()
+  }
+
+  private async *sequenceReply(req: StepRequest): AsyncIterable<StepEvent> {
+    const intro = 'Here is the request flow.'
+    if (!req.tools.some((tool) => tool.name === 'render_sequence')) {
+      yield { type: 'text.delta', text: `${intro}\n\n${sequenceFallbackText(STUB_SEQUENCE)}` }
+      yield this.end()
+      return
+    }
+    if (req.previousSteps.length === 0) {
+      yield { type: 'text.delta', text: intro }
+      yield {
+        type: 'tool_call',
+        call: { callId: 'stub-sequence', name: 'render_sequence', args: STUB_SEQUENCE },
+      }
+      yield this.end('tool_calls')
+      return
+    }
+    yield { type: 'text.delta', text: 'The backend saves the message once, at the end.' }
     yield this.end()
   }
 
