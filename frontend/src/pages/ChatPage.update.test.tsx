@@ -121,4 +121,34 @@ describe('ChatPage app updates', () => {
     expect(window.location.reload).toHaveBeenCalledOnce()
     expect(sessionStorage.getItem('corgi:draft')).toBe('follow-up draft')
   })
+
+  it('reopens the conversation that was open before a reload', async () => {
+    sessionStorage.setItem('corgi:open-conversation', 'c7')
+    vi.mocked(api.getMessages).mockResolvedValue([
+      { role: 'user', content: 'what was I reading', createdAt: '' },
+      { role: 'assistant', content: 'this answer', createdAt: '' },
+    ])
+    render(<ChatPage user={fakeUser} />)
+    expect(await screen.findByText('this answer')).toBeInTheDocument()
+    expect(api.getMessages).toHaveBeenCalledWith('c7')
+    expect(sessionStorage.getItem('corgi:open-conversation')).toBeNull()
+  })
+
+  it('Reload stores the open conversation', async () => {
+    vi.mocked(api.listConversations).mockResolvedValue([
+      { id: 'c1', title: 'Rents', lastMessage: '', updatedAt: '' },
+    ])
+    vi.mocked(api.getMessages).mockResolvedValue([
+      { role: 'user', content: 'hi', createdAt: '' },
+      { role: 'assistant', content: 'hello', createdAt: '' },
+    ])
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    fireEvent.click(await screen.findByText('Rents'))
+    await screen.findByText('hello')
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'keep me' } })
+    updateReady()
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
+    expect(sessionStorage.getItem('corgi:open-conversation')).toBe('c1')
+  })
 })

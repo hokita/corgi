@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { UpdateSource } from './swClient'
-import { saveDraft } from './draft'
 import { handlePreloadError } from './preloadError'
 
 export const SILENT_RELOAD_WINDOW_MS = 5_000
@@ -10,7 +9,7 @@ export const PERIODIC_CHECK_MS = 3_600_000
 export interface AppUpdateOptions {
   source: UpdateSource | null
   isBusy: () => boolean
-  getDraft: () => string
+  beforeReload: () => void
   reload?: () => void
   now?: () => number
 }
@@ -37,8 +36,8 @@ export function useAppUpdate(options: AppUpdateOptions): {
   const reload = useCallback(() => (latest.current.reload ?? reloadPage)(), [])
 
   const apply = useCallback(() => {
-    const { source, getDraft } = latest.current
-    saveDraft(getDraft())
+    const { source, beforeReload } = latest.current
+    beforeReload()
     if (pending.current === 'waiting' && source?.activate()) {
       reloadRequested.current = true
       return
@@ -109,7 +108,7 @@ export function useAppUpdate(options: AppUpdateOptions): {
       handlePreloadError(event, {
         canReload: () => !latest.current.isBusy(),
         reload: () => {
-          saveDraft(latest.current.getDraft())
+          latest.current.beforeReload()
           reload()
         },
         storage: window.sessionStorage,

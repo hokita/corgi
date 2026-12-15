@@ -12,7 +12,12 @@ import { useToast } from '../hooks/useToast'
 import { useChatStream } from '../hooks/useChatStream'
 import { useAppUpdate } from '../update/useAppUpdate'
 import { serviceWorkerUpdateSource } from '../update/swClient'
-import { takeDraft } from '../update/draft'
+import {
+  saveDraft,
+  saveOpenConversation,
+  takeDraft,
+  takeOpenConversation,
+} from '../update/reloadState'
 import UpdateBar from '../update/UpdateBar'
 import { AppUpdateContext } from '../update/AppUpdateContext'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -44,6 +49,11 @@ export default function ChatPage({ user }: Props) {
   })
 
   const [initialDraft] = useState(takeDraft)
+  const [conversationToReopen] = useState(takeOpenConversation)
+  const activeIdRef = useRef(activeId)
+  useEffect(() => {
+    activeIdRef.current = activeId
+  }, [activeId])
   const draftRef = useRef(initialDraft)
   const sendingRef = useRef(sending)
   useEffect(() => {
@@ -53,7 +63,10 @@ export default function ChatPage({ user }: Props) {
   const { updateReady, reloadNow } = useAppUpdate({
     source: updateSource,
     isBusy: () => sendingRef.current || draftRef.current.trim() !== '',
-    getDraft: () => draftRef.current,
+    beforeReload: () => {
+      saveDraft(draftRef.current)
+      saveOpenConversation(activeIdRef.current)
+    },
   })
 
   useEffect(() => {
@@ -77,6 +90,13 @@ export default function ChatPage({ user }: Props) {
     },
     [showToast, abandonStream]
   )
+
+  const reopened = useRef(false)
+  useEffect(() => {
+    if (reopened.current || !conversationToReopen) return
+    reopened.current = true
+    void loadConversation(conversationToReopen)
+  }, [conversationToReopen, loadConversation])
 
   async function handleDelete(id: string) {
     try {

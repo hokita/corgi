@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useAppUpdate } from './useAppUpdate'
 import type { AppUpdateOptions } from './useAppUpdate'
 import type { UpdateHandlers, UpdateSource } from './swClient'
-import { takeDraft } from './draft'
 
 function fakeSource(hasWaiting = true) {
   let handlers: UpdateHandlers | undefined
@@ -32,7 +31,7 @@ function setup(overrides: Partial<AppUpdateOptions> = {}) {
   const options: AppUpdateOptions = {
     source,
     isBusy: () => false,
-    getDraft: () => '',
+    beforeReload: vi.fn(),
     reload,
     now: () => clock,
     ...overrides,
@@ -176,20 +175,28 @@ describe('useAppUpdate', () => {
     expect(source.activate).not.toHaveBeenCalled()
   })
 
-  it('reloadNow saves the draft and waits for the new worker to take control', () => {
-    const { source, reload, hook } = setup({ isBusy: () => true, getDraft: () => 'my draft' })
+  it('reloadNow saves the page state and waits for the new worker to take control', () => {
+    const beforeReload = vi.fn()
+    const { source, reload, hook } = setup({ isBusy: () => true, beforeReload })
     source.ready()
     act(() => hook.result.current.reloadNow())
+    expect(beforeReload).toHaveBeenCalledOnce()
     expect(source.activate).toHaveBeenCalledOnce()
     expect(reload).not.toHaveBeenCalled()
     source.controllerChanged()
     expect(reload).toHaveBeenCalledOnce()
-    expect(takeDraft()).toBe('my draft')
+  })
+
+  it('a silent reload saves the page state first', () => {
+    const beforeReload = vi.fn()
+    const { source } = setup({ beforeReload })
+    source.ready()
+    expect(beforeReload).toHaveBeenCalledOnce()
   })
 
   it('reloadNow reloads at once when no waiting worker is left', () => {
     const source = fakeSource(false)
-    const { reload, hook } = setup({ source, isBusy: () => true, getDraft: () => 'x' })
+    const { reload, hook } = setup({ source, isBusy: () => true })
     source.ready()
     act(() => hook.result.current.reloadNow())
     expect(reload).toHaveBeenCalledOnce()
@@ -213,13 +220,15 @@ describe('useAppUpdate', () => {
     expect(source.check).not.toHaveBeenCalled()
   })
 
-  it('reloads on vite:preloadError when idle, saving the draft first', () => {
-    const { reload } = setup({ getDraft: () => '  ' })
+  it('reloads on vite:preloadError when idle, saving the page state first', () => {
+    const beforeReload = vi.fn()
+    const { reload } = setup({ beforeReload })
     const event = new Event('vite:preloadError', { cancelable: true })
     act(() => {
       window.dispatchEvent(event)
     })
     expect(event.defaultPrevented).toBe(true)
+    expect(beforeReload).toHaveBeenCalledOnce()
     expect(reload).toHaveBeenCalledOnce()
   })
 
