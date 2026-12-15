@@ -4,7 +4,7 @@ import type { ChartProps } from '../../ui/catalog'
 import BarChart from './BarChart'
 import LineChart from './LineChart'
 import TableCard from './TableCard'
-import { formatValue, labelIndexes, niceTicks, valueRange } from './chartScale'
+import { formatValue, labelIndexes, niceTicks, valueRange, xPositions } from './chartScale'
 import {
   COLORS,
   DASHES,
@@ -77,10 +77,8 @@ export default function ChartCard({ props }: { props: ChartProps }) {
       ((value - low) / (high - low)) * (VIEW.height - VIEW.bottom - VIEW.top),
   }
   const count = props.x.values.length
-  const xCenter = (i: number) =>
-    props.kind === 'bar'
-      ? plot.left + ((plot.right - plot.left) / count) * (i + 0.5)
-      : plot.left + ((plot.right - plot.left) / Math.max(count - 1, 1)) * i
+  const xs = xPositions(props, plot.left, plot.right)
+  const xCenter = (i: number) => xs[i]
   const readout =
     selected === null
       ? null
@@ -156,7 +154,7 @@ export default function ChartCard({ props }: { props: ChartProps }) {
           {props.kind === 'bar' ? (
             <BarChart props={props} plot={plot} patternId={patternId} onSelect={setSelected} />
           ) : (
-            <LineChart props={props} plot={plot} onSelect={setSelected} />
+            <LineChart props={props} plot={plot} xs={xs} onSelect={setSelected} />
           )}
           {selected !== null && (
             <line

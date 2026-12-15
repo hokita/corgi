@@ -111,4 +111,19 @@ describe('ChartCard', () => {
     expect(screen.getByTestId('ui-fallback')).toBeInTheDocument()
     expect(screen.queryByTestId('chart-card')).not.toBeInTheDocument()
   })
+
+  it('spaces line points by time and sizes the tap targets to match', () => {
+    const uneven: ChartProps = {
+      ...line,
+      x: { label: 'Year', type: 'time', values: [2020, 2021, 2026] },
+      series: [{ label: 'Tokyo', values: [1, 2, 3] }],
+    }
+    render(<UiPartView part={part(uneven)} />)
+    const xs = screen
+      .getAllByTestId('chart-marker')
+      .map((m) => Number(/^M([-\d.]+),/.exec(m.getAttribute('d') ?? '')?.[1]) + 3)
+    expect(xs[1] - xs[0]).toBeCloseTo((xs[2] - xs[0]) / 6)
+    const hits = screen.getAllByTestId('chart-hit').map((h) => Number(h.getAttribute('width')))
+    expect(hits[2]).toBeGreaterThan(hits[0])
+  })
 })

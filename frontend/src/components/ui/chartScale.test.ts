@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatValue, labelIndexes, niceTicks, valueRange } from './chartScale'
+import { formatValue, labelIndexes, niceTicks, valueRange, xPositions } from './chartScale'
 import type { ChartProps } from '../../ui/catalog'
 
 const base: ChartProps = {
@@ -55,5 +55,33 @@ describe('formatValue', () => {
     expect(formatValue(4.5, '%')).toBe('4.5%')
     expect(formatValue(null, 'JPY')).toBe('no value')
     expect(formatValue(7, null)).toBe('7')
+  })
+})
+
+describe('xPositions', () => {
+  const line = (type: 'time' | 'category', values: (string | number)[]): ChartProps => ({
+    ...base,
+    kind: 'line',
+    x: { label: 'x', type, values },
+    series: [{ label: 's', values: values.map(() => 1) }],
+  })
+
+  it('places line points on a time axis by their time value', () => {
+    expect(xPositions(line('time', [2020, 2021, 2026]), 0, 60)).toEqual([0, 10, 60])
+    expect(xPositions(line('time', ['2024-01-01', '2024-01-02', '2024-01-11']), 0, 60)).toEqual([
+      0, 6, 60,
+    ])
+  })
+
+  it('spaces categories, unparseable times and a zero time span evenly', () => {
+    expect(xPositions(line('category', [2020, 2021, 2026]), 0, 60)).toEqual([0, 30, 60])
+    expect(xPositions(line('time', ['Q1', 'Q2', 'Q4']), 0, 60)).toEqual([0, 30, 60])
+    expect(xPositions(line('time', [2024, 2024]), 0, 60)).toEqual([0, 60])
+  })
+
+  it('centres bars in equal bands', () => {
+    expect(
+      xPositions({ ...base, x: { label: 'x', type: 'time', values: [2020, 2026] } }, 0, 60)
+    ).toEqual([15, 45])
   })
 })

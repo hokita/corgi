@@ -52,3 +52,21 @@ export function formatValue(value: number | null, unit: string | null): string {
 export function formatX(value: string | number): string {
   return String(value)
 }
+
+function timeValue(value: string | number): number {
+  return typeof value === 'number' ? value : Date.parse(value)
+}
+
+export function xPositions(props: ChartProps, left: number, right: number): number[] {
+  const values = props.x.values
+  const width = right - left
+  if (props.kind === 'bar') return values.map((_, i) => left + (width / values.length) * (i + 0.5))
+  const even = values.map((_, i) => left + (width / Math.max(values.length - 1, 1)) * i)
+  if (props.x.type !== 'time') return even
+  const times = values.map(timeValue)
+  if (times.some((t) => !Number.isFinite(t))) return even
+  const min = Math.min(...times)
+  const max = Math.max(...times)
+  if (max === min) return even
+  return times.map((t) => left + ((t - min) / (max - min)) * width)
+}

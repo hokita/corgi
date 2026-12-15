@@ -7,7 +7,14 @@ const MAX_MARKED_POINTS = 40
 interface Props {
   props: ChartProps
   plot: Plot
+  xs: number[]
   onSelect: (index: number) => void
+}
+
+function hitBounds(xs: number[], i: number): [number, number] {
+  const before = i > 0 ? (xs[i - 1] + xs[i]) / 2 : xs[i] - (xs[i + 1] - xs[i]) / 2
+  const after = i < xs.length - 1 ? (xs[i] + xs[i + 1]) / 2 : xs[i] + (xs[i] - xs[i - 1]) / 2
+  return [Math.min(before, after), Math.max(before, after)]
 }
 
 function segments(values: (number | null)[]): number[][] {
@@ -19,10 +26,9 @@ function segments(values: (number | null)[]): number[][] {
   return runs.filter((run) => run.length > 0)
 }
 
-export default function LineChart({ props, plot, onSelect }: Props) {
+export default function LineChart({ props, plot, xs, onSelect }: Props) {
   const count = props.x.values.length
-  const step = (plot.right - plot.left) / Math.max(count - 1, 1)
-  const xAt = (i: number) => plot.left + step * i
+  const xAt = (i: number) => xs[i]
   const marked = count <= MAX_MARKED_POINTS
   return (
     <g>
@@ -66,18 +72,21 @@ export default function LineChart({ props, plot, onSelect }: Props) {
           </g>
         )
       })}
-      {props.x.values.map((_, i) => (
-        <rect
-          key={i}
-          data-testid="chart-hit"
-          x={xAt(i) - step / 2}
-          y={plot.top}
-          width={step}
-          height={plot.bottom - plot.top}
-          fill="transparent"
-          onClick={() => onSelect(i)}
-        />
-      ))}
+      {props.x.values.map((_, i) => {
+        const [from, to] = hitBounds(xs, i)
+        return (
+          <rect
+            key={i}
+            data-testid="chart-hit"
+            x={from}
+            y={plot.top}
+            width={to - from}
+            height={plot.bottom - plot.top}
+            fill="transparent"
+            onClick={() => onSelect(i)}
+          />
+        )
+      })}
     </g>
   )
 }
