@@ -49,6 +49,15 @@ describe('DiagramCard', () => {
     expect(screen.getByText('How a release goes out.')).toBeVisible()
   })
 
+  it('shrinks the drawing to at most 75% of its size, then lets it scroll', async () => {
+    render(<UiPartView part={part(flow)} />)
+    const image = await screen.findByRole('img', { name: 'Flowchart: Deploy' })
+    const width = Number(image.getAttribute('viewBox')!.split(' ')[2])
+    expect(image.style.width).toBe('100%')
+    expect(image.style.maxWidth).toBe(`${width}px`)
+    expect(image.style.minWidth).toBe(`${width * 0.75}px`)
+  })
+
   it('names a state diagram as such', async () => {
     const states = {
       ...flow,

@@ -15,7 +15,7 @@ const TONES: Record<Tone, { fill: string; stroke: string }> = {
   bad: { fill: '#fef2f2', stroke: '#dc2626' },
 }
 const STEP = { fill: '#eff6ff', stroke: '#2563eb' }
-const MIN_DRAWN_WIDTH = 360
+const MIN_SCALE = 0.75
 const LINE_HEIGHT = 16
 const COPIED_MS = 2000
 
@@ -110,7 +110,7 @@ function Drawing({
       style={{
         width: '100%',
         maxWidth: layout.width,
-        minWidth: Math.min(layout.width, MIN_DRAWN_WIDTH),
+        minWidth: layout.width * MIN_SCALE,
       }}
     >
       <defs>
