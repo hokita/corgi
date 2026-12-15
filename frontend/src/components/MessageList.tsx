@@ -17,6 +17,7 @@ interface Props {
 
 const BALLOON_BASE = 'px-3.5 py-2.5 text-sm leading-relaxed break-words max-w-full'
 const BALLOON_USER = 'bg-[#0084ff] text-white rounded-[18px_18px_4px_18px] whitespace-pre-wrap'
+const AT_BOTTOM_PX = 40
 const BALLOON_ASSISTANT = 'bg-gray-200 text-gray-900 rounded-[18px_18px_18px_4px]'
 
 export default function MessageList({
@@ -28,9 +29,31 @@ export default function MessageList({
   const bottomRef = useRef<HTMLDivElement>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
+  const atBottomRef = useRef(true)
+  const userCount = messages.filter((m) => m.role === 'user').length
+  const userCountRef = useRef(userCount)
+
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, currentStep])
+    const sent = userCount > userCountRef.current
+    userCountRef.current = userCount
+    bottomRef.current?.scrollIntoView({ block: 'end', behavior: sent ? 'instant' : 'smooth' })
+  }, [messages, currentStep, userCount])
+
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    function repin() {
+      if (atBottomRef.current)
+        bottomRef.current?.scrollIntoView({ block: 'end', behavior: 'instant' })
+    }
+    viewport.addEventListener('resize', repin)
+    return () => viewport.removeEventListener('resize', repin)
+  }, [])
+
+  function trackBottom(e: React.UIEvent<HTMLDivElement>) {
+    const list = e.currentTarget
+    atBottomRef.current = list.scrollHeight - list.scrollTop - list.clientHeight <= AT_BOTTOM_PX
+  }
 
   async function handleCopy(content: string, id: string) {
     await navigator.clipboard.writeText(content)
@@ -39,7 +62,11 @@ export default function MessageList({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
+    <div
+      data-testid="message-list"
+      onScroll={trackBottom}
+      className="flex-1 overflow-y-auto p-4 flex flex-col gap-3"
+    >
       {messages.map((m, i) => {
         const nextMsg = messages[i + 1]
         const hasFollowUp = nextMsg?.role === 'user'

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { Router } from 'express'
+import request from 'supertest'
 
 const { mockGeminiAdapter, mockAgentLoop, mockModelTitleGenerator, mockCreateConversationsRouter } =
   vi.hoisted(() => ({
@@ -199,5 +200,31 @@ describe('createApp', () => {
       sources: false,
       ui: false,
     })
+  })
+
+  it('allows X-Corgi-Build in a CORS preflight', async () => {
+    process.env.FRONTEND_URL = 'https://corgi.example'
+    const res = await request(createApp())
+      .options('/api/conversations')
+      .set('Origin', 'https://corgi.example')
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'x-corgi-build,authorization,content-type')
+    expect(res.headers['access-control-allow-headers']).toContain('x-corgi-build')
+    delete process.env.FRONTEND_URL
+  })
+
+  it('logs the client build of API requests', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    await request(createApp()).get('/api/conversations').set('X-Corgi-Build', 'b1')
+    const lines = log.mock.calls.map((call) => JSON.parse(String(call[0])))
+    expect(lines).toContainEqual(expect.objectContaining({ clientBuild: 'b1' }))
+    log.mockRestore()
+  })
+
+  it('does not log health checks', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    await request(createApp()).get('/health')
+    expect(log).not.toHaveBeenCalled()
+    log.mockRestore()
   })
 })

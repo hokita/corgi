@@ -21,6 +21,12 @@ export default tseslint.config(
     },
   },
   {
+    files: ['sw/**/*.ts'],
+    languageOptions: {
+      globals: globals.serviceworker,
+    },
+  },
+  {
     ignores: ['dist/**'],
   }
 )

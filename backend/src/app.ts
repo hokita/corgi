@@ -1,6 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import { authMiddleware } from './middleware/auth'
+import { clientBuildLogger } from './middleware/clientBuild'
 import { GeminiAdapter } from './providers/gemini/GeminiAdapter'
 import { AgentLoop } from './core/AgentLoop'
 import { DEFAULT_TURN_DEADLINE_MS } from './core/limits'
@@ -53,6 +54,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use(cors({ origin: process.env.FRONTEND_URL }))
   app.use(express.json())
   app.get('/health', (_req, res) => res.json({ ok: true }))
+  app.use('/api', clientBuildLogger)
   let adapter: GeminiAdapter | undefined
   const model = () => (adapter ??= new GeminiAdapter(process.env.GEMINI_API_KEY!))
   const ai = options.ai ?? new AgentLoop(model(), agentLoopOptions(true))

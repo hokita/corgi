@@ -12,6 +12,8 @@ import MarkdownMessage from './MarkdownMessage'
 import ReasoningRow from './ReasoningRow'
 import SourcesBlock from './SourcesBlock'
 import { fallbackTextOf, foldReasoning } from '../parts'
+import StaleChunkBoundary from '../update/StaleChunkBoundary'
+import { uiNoun } from '../update/uiNoun'
 
 const UiPartView = lazy(() => import('./ui/UiPartView'))
 
@@ -62,9 +64,11 @@ function BubbleContent({ part }: { part: Part }) {
   }
   if (part.type === 'ui') {
     return (
-      <Suspense fallback={null}>
-        <UiPartView part={part} />
-      </Suspense>
+      <StaleChunkBoundary noun={uiNoun(part.component)}>
+        <Suspense fallback={null}>
+          <UiPartView part={part} />
+        </Suspense>
+      </StaleChunkBoundary>
     )
   }
   if (part.type === 'notice') {

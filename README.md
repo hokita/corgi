@@ -48,11 +48,15 @@ cd frontend && npm test
 
 Both packages run Vitest; CI runs lint, typecheck, and tests on every PR.
 
+`cd e2e && npm test` runs Playwright in two projects. `dev` runs against the Vite dev server. `sw` builds the app twice, serves the builds with the Firebase Hosting emulator, and swaps them to test service-worker updates. Both need Java for the Firebase emulators.
+
 ## Deploy
 
 See [`docs/deploy-task15.md`](docs/deploy-task15.md) for Cloud Run deployment steps.
 
 Frontend deploys to Firebase Hosting via `firebase deploy`.
+
+Backend changes must stay compatible with the previous frontend for one release, and clients pick up new frontends through the service worker. See [`docs/deploy-compat.md`](docs/deploy-compat.md).
 
 ## Environment variables (backend)
 

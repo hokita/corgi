@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import type { User } from 'firebase/auth'
 import { api } from '../api'
 import type { Conversation, Message } from '../types'
@@ -10,6 +10,18 @@ import MorningBriefingButton from '../components/MorningBriefingButton'
 import ClaudeCodeNewsButton from '../components/ClaudeCodeNewsButton'
 import { useToast } from '../hooks/useToast'
 import { useChatStream } from '../hooks/useChatStream'
+import { useAppUpdate } from '../update/useAppUpdate'
+import { serviceWorkerUpdateSource } from '../update/swClient'
+import {
+  saveDraft,
+  saveOpenConversation,
+  readDraft,
+  readOpenConversation,
+  clearDraft,
+  clearOpenConversation,
+} from '../update/reloadState'
+import UpdateBar from '../update/UpdateBar'
+import { AppUpdateContext } from '../update/AppUpdateContext'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faBars, faPenToSquare } from '@fortawesome/free-solid-svg-icons'
 
@@ -27,7 +39,7 @@ export default function ChatPage({ user }: Props) {
     sending,
     currentStep,
     stoppable,
-    send: handleSend,
+    send: startSend,
     abandon: abandonStream,
     stop: stopStream,
   } = useChatStream({
@@ -38,6 +50,31 @@ export default function ChatPage({ user }: Props) {
     showToast,
   })
 
+  const [initialDraft] = useState(readDraft)
+  const [conversationToReopen] = useState(readOpenConversation)
+  useEffect(() => {
+    clearDraft()
+    clearOpenConversation()
+  }, [])
+  const activeIdRef = useRef(activeId)
+  useEffect(() => {
+    activeIdRef.current = activeId
+  }, [activeId])
+  const draftRef = useRef(initialDraft)
+  const sendingRef = useRef(sending)
+  useEffect(() => {
+    sendingRef.current = sending
+  }, [sending])
+  const [updateSource] = useState(serviceWorkerUpdateSource)
+  const { updateReady, reloadNow } = useAppUpdate({
+    source: updateSource,
+    isBusy: () => sendingRef.current || draftRef.current.trim() !== '',
+    beforeReload: () => {
+      saveDraft(draftRef.current)
+      saveOpenConversation(activeIdRef.current)
+    },
+  })
+
   useEffect(() => {
     api
       .listConversations()
@@ -45,26 +82,45 @@ export default function ChatPage({ user }: Props) {
       .catch(() => showToast('Failed to load conversations'))
   }, [showToast])
 
+  const historyLoad = useRef(0)
+  function invalidateHistoryLoads() {
+    historyLoad.current += 1
+  }
+
+  function handleSend(text: string) {
+    invalidateHistoryLoads()
+    void startSend(text)
+  }
+
   const loadConversation = useCallback(
     async (id: string) => {
+      const ticket = ++historyLoad.current
       abandonStream()
       setActiveId(id)
       setDrawerOpen(false)
       try {
         const msgs = await api.getMessages(id)
-        setMessages(msgs)
+        if (ticket === historyLoad.current) setMessages(msgs)
       } catch {
-        showToast('Failed to load messages')
+        if (ticket === historyLoad.current) showToast('Failed to load messages')
       }
     },
     [showToast, abandonStream]
   )
+
+  const reopened = useRef(false)
+  useEffect(() => {
+    if (reopened.current || !conversationToReopen) return
+    reopened.current = true
+    void loadConversation(conversationToReopen)
+  }, [conversationToReopen, loadConversation])
 
   async function handleDelete(id: string) {
     try {
       await api.deleteConversation(id)
       setConversations((prev) => prev.filter((c) => c.id !== id))
       if (activeId === id) {
+        invalidateHistoryLoads()
         abandonStream()
         setActiveId(null)
         setMessages([])
@@ -75,6 +131,7 @@ export default function ChatPage({ user }: Props) {
   }
 
   function handleNewChat() {
+    invalidateHistoryLoads()
     abandonStream()
     setActiveId(null)
     setMessages([])
@@ -82,74 +139,82 @@ export default function ChatPage({ user }: Props) {
   }
 
   return (
-    <div className="flex flex-col h-dvh max-w-[600px] mx-auto relative">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 bg-white">
-        <button
-          onClick={() => setDrawerOpen(true)}
-          className="bg-transparent border-none text-xl cursor-pointer p-1 leading-none"
-          aria-label="Toggle menu"
-        >
-          <FontAwesomeIcon icon={faBars} />
-        </button>
-        <button
-          onClick={() => window.location.reload()}
-          className="font-bold bg-transparent border-none cursor-pointer p-0 text-base"
-        >
-          corgi
-        </button>
-        <div className="flex items-center gap-1">
+    <AppUpdateContext.Provider value={reloadNow}>
+      <div className="flex flex-col h-dvh max-w-[600px] mx-auto relative">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 bg-white">
           <button
-            onClick={handleNewChat}
-            disabled={sending}
-            className="bg-transparent border-none text-xl cursor-pointer p-1 leading-none disabled:opacity-50 disabled:cursor-not-allowed"
-            aria-label="New chat"
+            onClick={() => setDrawerOpen(true)}
+            className="bg-transparent border-none text-xl cursor-pointer p-1 leading-none"
+            aria-label="Toggle menu"
           >
-            <FontAwesomeIcon icon={faPenToSquare} />
+            <FontAwesomeIcon icon={faBars} />
           </button>
-          <UserMenu user={user} />
-        </div>
-      </div>
-
-      {messages.length === 0 && !sending ? (
-        <div className="flex-1 flex flex-col items-center justify-center gap-4 text-gray-400">
-          Start a conversation
-          <div className="flex gap-2">
-            <MorningBriefingButton onSend={handleSend} disabled={sending} />
-            <ClaudeCodeNewsButton onSend={handleSend} disabled={sending} />
+          <button
+            onClick={() => window.location.reload()}
+            className="font-bold bg-transparent border-none cursor-pointer p-0 text-base"
+          >
+            corgi
+          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={handleNewChat}
+              disabled={sending}
+              className="bg-transparent border-none text-xl cursor-pointer p-1 leading-none disabled:opacity-50 disabled:cursor-not-allowed"
+              aria-label="New chat"
+            >
+              <FontAwesomeIcon icon={faPenToSquare} />
+            </button>
+            <UserMenu user={user} />
           </div>
         </div>
-      ) : (
-        <MessageList
-          messages={messages}
-          onSuggestionClick={handleSend}
-          currentStep={currentStep}
-          streaming={sending}
+
+        {messages.length === 0 && !sending ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-gray-400">
+            Start a conversation
+            <div className="flex gap-2">
+              <MorningBriefingButton onSend={handleSend} disabled={sending} />
+              <ClaudeCodeNewsButton onSend={handleSend} disabled={sending} />
+            </div>
+          </div>
+        ) : (
+          <MessageList
+            messages={messages}
+            onSuggestionClick={handleSend}
+            currentStep={currentStep}
+            streaming={sending}
+          />
+        )}
+
+        {updateReady && <UpdateBar onReload={reloadNow} />}
+
+        <MessageInput
+          initialText={initialDraft}
+          onDraftChange={(text) => {
+            draftRef.current = text
+          }}
+          onSend={handleSend}
+          disabled={sending}
+          stoppable={stoppable}
+          onStop={stopStream}
         />
-      )}
 
-      <MessageInput
-        onSend={handleSend}
-        disabled={sending}
-        stoppable={stoppable}
-        onStop={stopStream}
-      />
+        {drawerOpen && (
+          <HistoryDrawer
+            conversations={conversations}
+            activeId={activeId}
+            onSelect={loadConversation}
+            onDelete={handleDelete}
+            onNewChat={handleNewChat}
+            onClose={() => setDrawerOpen(false)}
+          />
+        )}
 
-      {drawerOpen && (
-        <HistoryDrawer
-          conversations={conversations}
-          activeId={activeId}
-          onSelect={loadConversation}
-          onDelete={handleDelete}
-          onNewChat={handleNewChat}
-          onClose={() => setDrawerOpen(false)}
-        />
-      )}
-
-      {toast !== null && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-red-600 text-white px-4 py-2 rounded-lg shadow-lg z-50 text-sm whitespace-nowrap">
-          {toast}
-        </div>
-      )}
-    </div>
+        {toast !== null && (
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-red-600 text-white px-4 py-2 rounded-lg shadow-lg z-50 text-sm whitespace-nowrap">
+            {toast}
+          </div>
+        )}
+      </div>
+    </AppUpdateContext.Provider>
   )
 }
