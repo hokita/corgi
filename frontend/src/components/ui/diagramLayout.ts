@@ -82,6 +82,38 @@ function nodeSize(props: DiagramProps, node: DiagramProps['nodes'][number]) {
   }
 }
 
+interface Box {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+function within(box: Box, p: Point): boolean {
+  return Math.abs(p.x - box.x) <= box.width / 2 && Math.abs(p.y - box.y) <= box.height / 2
+}
+
+function boundaryToward(box: Box, p: Point): Point {
+  const dx = p.x - box.x
+  const dy = p.y - box.y
+  const halfWidth = box.width / 2
+  const halfHeight = box.height / 2
+  if (dx === 0 && dy === 0) return { x: box.x, y: box.y + halfHeight }
+  if (Math.abs(dy) * halfWidth > Math.abs(dx) * halfHeight) {
+    const sy = dy < 0 ? -halfHeight : halfHeight
+    return { x: box.x + (sy * dx) / dy, y: box.y + sy }
+  }
+  const sx = dx < 0 ? -halfWidth : halfWidth
+  return { x: box.x + sx, y: box.y + (sx * dy) / dx }
+}
+
+function clipToNodes(points: Point[], from: Box, fromRoom: Box, to: Box, toRoom: Box): Point[] {
+  const middle = points.filter((p) => !within(fromRoom, p) && !within(toRoom, p))
+  const first = boundaryToward(from, middle[0] ?? to)
+  const last = boundaryToward(to, middle[middle.length - 1] ?? from)
+  return [first, ...middle, last]
+}
+
 export async function layoutDiagram(props: DiagramProps): Promise<DiagramLayout> {
   const { default: dagre } = await import('@dagrejs/dagre')
   const graph = new dagre.graphlib.Graph({ multigraph: true })
@@ -126,11 +158,14 @@ export async function layoutDiagram(props: DiagramProps): Promise<DiagramLayout>
   })
   dagre.layout(graph)
   const size = graph.graph()
+  const rooms = new Map<string, Box>()
   const nodes = props.nodes.map((node) => {
     const placed = graph.node(node.id)
     const { width, height, lines } = sizes.get(node.id)!
+    const y = placed.y ?? 0
+    rooms.set(node.id, { x: placed.x ?? 0, y, width: placed.width, height: placed.height })
     const x = (placed.x ?? 0) - loopRoom(node.id) / 2
-    return { id: node.id, x, y: placed.y ?? 0, width, height, lines }
+    return { id: node.id, x, y, width, height, lines }
   })
   const byId = new Map(nodes.map((node) => [node.id, node]))
   return {
@@ -167,7 +202,13 @@ export async function layoutDiagram(props: DiagramProps): Promise<DiagramLayout>
         from: edge.from,
         to: edge.to,
         label: edge.label,
-        points: placed.points ?? [],
+        points: clipToNodes(
+          placed.points ?? [],
+          byId.get(edge.from)!,
+          rooms.get(edge.from)!,
+          byId.get(edge.to)!,
+          rooms.get(edge.to)!
+        ),
         labelAt:
           edge.label && placed.x !== undefined && placed.y !== undefined
             ? { x: placed.x, y: placed.y }

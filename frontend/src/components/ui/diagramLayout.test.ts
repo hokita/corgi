@@ -88,6 +88,39 @@ describe('layoutDiagram', () => {
     }
   })
 
+  it('starts and ends every other edge on the drawn boundary of a node that has a self-loop', async () => {
+    const node = (id: string, label: string) => ({ id, label, shape: null, tone: null })
+    const chain: DiagramProps = {
+      ...flow,
+      direction: 'right',
+      nodes: [node('a', 'Queued'), node('b', 'Running'), node('c', 'Finished')],
+      edges: [
+        { from: 'a', to: 'b', label: 'start' },
+        { from: 'b', to: 'b', label: 'heartbeat every minute' },
+        { from: 'b', to: 'c', label: 'done' },
+        { from: 'c', to: 'b', label: 'retry' },
+      ],
+    }
+    for (const props of [chain, { ...chain, direction: null }]) {
+      const layout = await layoutDiagram(props)
+      const box = new Map(layout.nodes.map((n) => [n.id, n]))
+      const onBoundary = (p: { x: number; y: number }, id: string) => {
+        const n = box.get(id)!
+        const dx = Math.abs(p.x - n.x)
+        const dy = Math.abs(p.y - n.y)
+        const near = (a: number, b: number) => Math.abs(a - b) < 0.5
+        return (
+          (near(dx, n.width / 2) && dy <= n.height / 2 + 0.5) ||
+          (near(dy, n.height / 2) && dx <= n.width / 2 + 0.5)
+        )
+      }
+      for (const edge of layout.edges.filter((e) => e.from !== e.to)) {
+        expect(onBoundary(edge.points[0], edge.from)).toBe(true)
+        expect(onBoundary(edge.points[edge.points.length - 1], edge.to)).toBe(true)
+      }
+    }
+  })
+
   it('lays out top to bottom by default and left to right for direction right', async () => {
     const chain: DiagramProps = {
       ...flow,
