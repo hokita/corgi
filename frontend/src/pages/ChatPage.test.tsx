@@ -694,6 +694,14 @@ describe('ChatPage thinking indicator', () => {
     return captured.callbacks!
   }
 
+  it('shows Thinking… synchronously on send while the API never resolves', () => {
+    mockApi.createConversation.mockReturnValue(new Promise(() => {}))
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Explain what cpu is' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Thinking…')
+  })
+
   it('shows Thinking… from the moment the message is sent until the first text', async () => {
     const callbacks = await sendQuestion()
     expect(screen.getByRole('status')).toHaveTextContent('Thinking…')
