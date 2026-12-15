@@ -58,6 +58,36 @@ describe('SequenceCard', () => {
     expect(screen.getByText('OpenID Connect sign-in.')).toBeVisible()
   })
 
+  it('redraws from the new props when the same card instance gets another sequence', () => {
+    const other: SequenceProps = {
+      title: 'Webhook',
+      participants: [
+        { id: 'stripe', label: 'Stripe' },
+        { id: 'server', label: 'Server' },
+        { id: 'queue', label: 'Queue' },
+      ],
+      messages: [
+        { from: 'stripe', to: 'server', label: 'event', style: 'call' },
+        { from: 'server', to: 'queue', label: 'enqueue', style: 'call' },
+      ],
+      caption: null,
+    }
+    const { rerender } = render(<UiPartView part={part(login)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show as list' }))
+    rerender(<UiPartView part={part(other)} />)
+    const image = screen.getByRole('img', { name: 'Sequence diagram: Webhook' })
+    expect([...image.querySelectorAll('[data-participant]')].map((n) => n.textContent)).toEqual([
+      'Stripe',
+      'Server',
+      'Queue',
+    ])
+    expect(image.querySelectorAll('[data-message]')).toHaveLength(2)
+    expect(
+      within(screen.getByTestId('diagram-list')).getByText('Server → Queue: enqueue')
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Sign-in')).not.toBeInTheDocument()
+  })
+
   it('shows the messages as a list and copies them as Mermaid', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
