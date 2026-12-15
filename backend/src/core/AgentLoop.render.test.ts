@@ -3,6 +3,8 @@ import type { FunctionExecutor, StreamItem } from '../providers/AIProvider'
 import { AgentLoop } from './AgentLoop'
 import type { AgentLoopOptions } from './AgentLoop'
 import { MAX_UI_PARTS } from './limits'
+import { PartAssembler } from './parts'
+import { firestoreSize } from './storageSize'
 import { ScriptedAdapter, stepEnd, text, toolCall } from './testing/ScriptedAdapter'
 import { tableFallbackText } from '../ui/catalog'
 import type { TableProps } from '../ui/catalog'
@@ -168,5 +170,29 @@ describe('AgentLoop render tools', () => {
     ])
     const items = await run(adapter)
     expect(items.some((i) => typeof i !== 'string' && i.type === 'activity')).toBe(false)
+  })
+})
+
+describe('AgentLoop render tools and Firestore document size', () => {
+  it('keeps a message with 4 tables of 120 rows of 500-character cells under 1 MiB', async () => {
+    const big: TableProps = {
+      title: null,
+      columns: [{ label: 'Note', align: null, format: null }],
+      rows: Array.from({ length: 120 }, () => ({ cells: ['*'.repeat(500)] })),
+      caption: null,
+    }
+    const calls = Array.from({ length: 4 }, (_, i) => toolCall('render_table', big, `big${i}`))
+    const adapter = new ScriptedAdapter([
+      [text('Here.'), ...calls, stepEnd('tool_calls')],
+      [text('Summary instead.'), stepEnd()],
+    ])
+    const parts = new PartAssembler()
+    for (const item of await run(adapter)) {
+      if (typeof item === 'string') parts.text(item)
+      else if (item.type === 'ui') parts.ui(item)
+    }
+    expect(firestoreSize({ content: parts.content, parts: parts.storedParts })).toBeLessThan(
+      1024 * 1024
+    )
   })
 })

@@ -14,7 +14,14 @@ import { createFunctionExecutor } from '../tools/registry'
 import { requireUid } from '../middleware/auth'
 import { startActiveObservation, propagateAttributes } from '@langfuse/tracing'
 import { flushLangfuse, errorMessage, toTraceValue } from '../config/langfuse'
-import { PartAssembler, historyText, uiFallbackText, withUiFallbacks } from '../core/parts'
+import {
+  PartAssembler,
+  degradedForStorage,
+  historyText,
+  uiFallbackText,
+  withUiFallbacks,
+} from '../core/parts'
+import type { AssistantMessageData } from '../core/parts'
 import type { EndReason, PartEvent } from '../core/parts'
 import type { NoticeKind } from '../core/notices'
 import { inlineNotice } from '../core/notices'
@@ -197,6 +204,22 @@ async function streamV1(
   return { content: fullText }
 }
 
+async function storeAssistantMessage(
+  conversationId: string,
+  messageId: string,
+  message: AssistantMessageData
+): Promise<AssistantMessageData> {
+  try {
+    await db.addAssistantMessage(conversationId, messageId, message)
+    return message
+  } catch (err) {
+    console.error('[conversations] storing the reply failed; storing a plain-text copy', err)
+    const degraded = degradedForStorage(message)
+    await db.addAssistantMessage(conversationId, messageId, degraded)
+    return degraded
+  }
+}
+
 async function streamV2(
   sse: SSEStream,
   ai: AIProvider,
@@ -223,7 +246,7 @@ async function streamV2(
     }
   } catch (err) {
     parts.close('error')
-    await db.addAssistantMessage(turn.conversationId, messageId, {
+    await storeAssistantMessage(turn.conversationId, messageId, {
       content: parts.content,
       parts: parts.storedParts,
       status: 'error',
@@ -233,13 +256,13 @@ async function streamV2(
   const unfinished = signal.aborted || endReason === 'deadline' ? 'error' : 'done'
   for (const event of parts.close(unfinished)) sse.send(event)
   const status = signal.aborted ? 'interrupted' : 'complete'
-  await db.addAssistantMessage(turn.conversationId, messageId, {
+  const stored = await storeAssistantMessage(turn.conversationId, messageId, {
     content: parts.content,
     parts: parts.storedParts,
     status,
     ...(suggestions && { suggestions }),
   })
-  await db.updateConversationLastMessage(turn.conversationId, parts.content)
+  await db.updateConversationLastMessage(turn.conversationId, stored.content)
   const reason: EndReason | undefined = signal.aborted ? 'cancelled' : endReason
   sse.send({ type: 'message.end', status, ...(reason && { reason }) })
   return { content: parts.content }

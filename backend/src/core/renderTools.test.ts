@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { z } from 'zod'
 import { RenderSession, renderToolSpecs } from './renderTools'
-import { MAX_UI_PARTS } from './limits'
+import { MAX_UI_PARTS, MAX_UI_STORAGE_BYTES } from './limits'
 import { portableSchema } from '../ui/portableSchema'
+import { firestoreSize } from './storageSize'
 import { tableFallbackText, tableProps } from '../ui/catalog'
 import type { TableProps } from '../ui/catalog'
 
@@ -93,5 +94,57 @@ describe('RenderSession', () => {
     expect(session.handles('render_table')).toBe(false)
     expect(session.handles('get_english_mistakes')).toBe(false)
     expect(session.tools).toEqual([])
+  })
+})
+
+describe('RenderSession storage budget', () => {
+  const bigTable: TableProps = {
+    title: null,
+    columns: [{ label: 'Note', align: null, format: null }],
+    rows: Array.from({ length: 120 }, () => ({ cells: ['*'.repeat(500)] })),
+    caption: null,
+  }
+  const inContent = (props: TableProps) =>
+    Buffer.byteLength(`\n\n${tableFallbackText(props)}\n\n`, 'utf8')
+  const storedCost = (props: TableProps) =>
+    inContent(props) +
+    firestoreSize({
+      type: 'ui',
+      component: 'table',
+      version: 1,
+      props,
+      fallbackText: tableFallbackText(props),
+    })
+
+  it('rejects a table that would push the message past its storage budget, without a fallback', () => {
+    const session = new RenderSession(['table'])
+    const outcomes = Array.from({ length: 4 }, (_, i) => session.handle(call(bigTable, `b${i}`)))
+    const accepted = outcomes.filter((o) => o.item)
+    expect(accepted.length).toBeGreaterThan(0)
+    expect(accepted.length).toBeLessThan(4)
+    expect(accepted.length * storedCost(bigTable)).toBeLessThanOrEqual(MAX_UI_STORAGE_BYTES)
+    const rejected = outcomes[accepted.length]
+    expect(rejected.item).toBeUndefined()
+    expect(rejected.fallbackText).toBeUndefined()
+    expect(rejected.result).toEqual({
+      ok: false,
+      errors: [expect.stringMatching(/^The table is too large to show/)],
+      next: 'Do not call render_table for this data again. Summarise it in a few sentences or a short markdown table instead.',
+    })
+  })
+
+  it('does not count a too-large table as an invalid call', () => {
+    const session = new RenderSession(['table'])
+    for (let i = 0; i < 4; i++) session.handle(call(bigTable, `b${i}`))
+    expect(session.tools.map((t) => t.name)).toEqual(['render_table'])
+  })
+
+  it('also budgets tables shown as markdown beyond the part limit', () => {
+    const session = new RenderSession(['table'], 0)
+    const outcomes = Array.from({ length: 4 }, (_, i) => session.handle(call(bigTable, `b${i}`)))
+    const shown = outcomes.filter((o) => o.fallbackText)
+    expect(shown.length).toBeLessThan(4)
+    const markdownCost = inContent(bigTable) + firestoreSize(tableFallbackText(bigTable))
+    expect(shown.length * markdownCost).toBeLessThanOrEqual(MAX_UI_STORAGE_BYTES)
   })
 })

@@ -1564,3 +1564,36 @@ describe('GET /api/conversations/:id/messages with ui parts', () => {
     ])
   })
 })
+
+describe('assistant message that cannot be stored', () => {
+  it('stores a degraded plain-text copy instead of losing the answer', async () => {
+    vi.mocked(firestoreService.addAssistantMessage)
+      .mockRejectedValueOnce(new Error('Document exceeds the maximum allowed size'))
+      .mockResolvedValueOnce(undefined)
+    replyStream('Here:', {
+      type: 'ui',
+      component: 'table',
+      version: 1,
+      props: { title: null, columns: [], rows: [], caption: null },
+      fallbackText: '| big |',
+    })
+    const res = await request(appUi)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2, components: ['table'] })
+      .buffer(true)
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(firestoreService.addAssistantMessage).mock.calls[1][2]).toEqual({
+      content: 'Here:\n\n⚠️ A table here was too large to save.\n\n',
+      parts: [
+        {
+          id: 'p0',
+          index: 0,
+          type: 'text',
+          text: 'Here:\n\n⚠️ A table here was too large to save.\n\n',
+        },
+      ],
+      status: 'complete',
+    })
+    expect(parseSSE(res.text).at(-1)).toEqual({ type: 'message.end', status: 'complete' })
+  })
+})

@@ -1,6 +1,6 @@
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import type { EnglishMistakeData, EnglishMistakeDoc, GetMistakesParams } from '../models/api'
-import type { MessageStatus, Part } from '../core/parts'
+import type { AssistantMessageData, MessageStatus, Part } from '../core/parts'
 
 export interface ConversationDoc {
   id: string
@@ -21,12 +21,7 @@ export interface FirestoreMessage {
   replyId?: string
 }
 
-export interface AssistantMessageData {
-  content: string
-  parts: Part[]
-  status: MessageStatus
-  suggestions?: string[]
-}
+export type { AssistantMessageData } from '../core/parts'
 
 const MESSAGE_STATUSES: readonly string[] = ['complete', 'interrupted', 'error']
 

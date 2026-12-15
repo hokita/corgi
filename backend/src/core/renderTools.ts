@@ -2,8 +2,10 @@ import { z } from 'zod'
 import type { UiComponent, UiItem } from '../providers/AIProvider'
 import { UI_COMPONENT_VERSION, tableFallbackText, tableProps, validateTable } from '../ui/catalog'
 import { portableSchema } from '../ui/portableSchema'
-import { MAX_UI_PARTS } from './limits'
+import { MAX_UI_PARTS, MAX_UI_STORAGE_BYTES } from './limits'
 import type { ToolCall, ToolSpec } from './model'
+import { firestoreSize } from './storageSize'
+import { uiFallbackText } from './parts'
 
 const RENDER_TABLE = 'render_table'
 const MAX_INVALID_CALLS = 2
@@ -18,10 +20,18 @@ const RENDER_TABLE_SPEC: ToolSpec = {
 }
 
 const RETRY = `Fix these errors and call ${RENDER_TABLE} once more.`
+const TOO_LARGE =
+  'Do not call render_table for this data again. Summarise it in a few sentences or a short markdown table instead.'
 const GIVE_UP = `Do not call ${RENDER_TABLE} again. Write the table as a markdown table in your reply instead.`
 
 export function renderToolSpecs(components: UiComponent[]): ToolSpec[] {
   return components.includes('table') ? [RENDER_TABLE_SPEC] : []
+}
+
+function storedCost(item: UiItem, asPart: boolean): number {
+  const inContent = Buffer.byteLength(uiFallbackText(item.fallbackText), 'utf8')
+  const inParts = asPart ? firestoreSize(item) : firestoreSize(item.fallbackText)
+  return inContent + inParts
 }
 
 export interface RenderOutcome {
@@ -33,6 +43,7 @@ export interface RenderOutcome {
 export class RenderSession {
   private shown = 0
   private invalidCalls = 0
+  private storedBytes = 0
 
   constructor(
     private readonly components: UiComponent[],
@@ -58,7 +69,29 @@ export class RenderSession {
       return { result: { ok: false, errors: validation.errors, next } }
     }
     const fallbackText = tableFallbackText(validation.props)
-    if (this.shown >= this.maxParts) {
+    const item: UiItem = {
+      type: 'ui',
+      component: 'table',
+      version: UI_COMPONENT_VERSION,
+      props: validation.props,
+      fallbackText,
+    }
+    const asPart = this.shown < this.maxParts
+    const cost = storedCost(item, asPart)
+    if (this.storedBytes + cost > MAX_UI_STORAGE_BYTES) {
+      const left = Math.max(0, MAX_UI_STORAGE_BYTES - this.storedBytes)
+      return {
+        result: {
+          ok: false,
+          errors: [
+            `The table is too large to show (${Math.ceil(cost / 1024)} KB; ${Math.floor(left / 1024)} KB left in this message).`,
+          ],
+          next: TOO_LARGE,
+        },
+      }
+    }
+    this.storedBytes += cost
+    if (!asPart) {
       return {
         result: {
           ok: true,
@@ -68,15 +101,6 @@ export class RenderSession {
       }
     }
     this.shown++
-    return {
-      result: { ok: true },
-      item: {
-        type: 'ui',
-        component: 'table',
-        version: UI_COMPONENT_VERSION,
-        props: validation.props,
-        fallbackText,
-      },
-    }
+    return { result: { ok: true }, item }
   }
 }

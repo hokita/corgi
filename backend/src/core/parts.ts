@@ -2,6 +2,7 @@ import type { ActivityEnd, ActivityStart, UiItem } from '../providers/AIProvider
 import { validateTable } from '../ui/catalog'
 import type { Attribution, Citation } from './model'
 import type { NoticeKind } from './notices'
+import { MAX_DEGRADED_TEXT_BYTES } from './limits'
 
 export const MAX_REASONING_SUMMARY = 8000
 
@@ -70,6 +71,47 @@ function uiStandIn(part: UiPart): string {
   const name = title ? `table "${title}"` : 'table'
   const labels = columns.map((column) => column.label).join(', ')
   return `\n\n[${name}: columns ${labels}; ${rows.length} rows]\n${part.fallbackText}\n\n`
+}
+
+export interface AssistantMessageData {
+  content: string
+  parts: Part[]
+  status: MessageStatus
+  suggestions?: string[]
+}
+
+const UI_NOT_SAVED = '⚠️ A table here was too large to save.'
+const SHORTENED = '\n\n⚠️ This answer was too large to save in full.'
+
+function capUtf8(text: string, maxBytes: number): string {
+  if (Buffer.byteLength(text, 'utf8') <= maxBytes) return text
+  const room = maxBytes - Buffer.byteLength(SHORTENED, 'utf8')
+  let kept = ''
+  let used = 0
+  for (const char of text) {
+    const size = Buffer.byteLength(char, 'utf8')
+    if (used + size > room) break
+    kept += char
+    used += size
+  }
+  return kept + SHORTENED
+}
+
+export function degradedForStorage(message: AssistantMessageData): AssistantMessageData {
+  const flat = message.parts
+    .map((part) => {
+      if (part.type === 'text') return part.text
+      if (part.type === 'ui') return uiFallbackText(UI_NOT_SAVED)
+      return ''
+    })
+    .join('')
+  const text = capUtf8(flat, MAX_DEGRADED_TEXT_BYTES)
+  return {
+    content: text,
+    parts: [{ id: 'p0', index: 0, type: 'text', text }],
+    status: message.status,
+    ...(message.suggestions && { suggestions: message.suggestions }),
+  }
 }
 
 export function withUiFallbacks(parts: Part[], components: string[]): Part[] {
