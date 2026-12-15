@@ -1510,3 +1510,57 @@ describe('ui parts (GENUI_UI_COMPONENTS)', () => {
     ])
   })
 })
+
+describe('GET /api/conversations/:id/messages with ui parts', () => {
+  const uiPart = {
+    id: 'p1',
+    index: 1,
+    type: 'ui' as const,
+    component: 'table',
+    version: 1,
+    props: { title: null, columns: [], rows: [], caption: null },
+    fallbackText: '| City | Yen |',
+  }
+  const chartPart = { ...uiPart, id: 'p2', index: 2, component: 'bar_chart', fallbackText: '| x |' }
+  const stored = () => [
+    {
+      role: 'assistant' as const,
+      content: 'Here:\n\n| City | Yen |\n\n',
+      createdAt: '2026-12-15T00:00:00.000Z',
+      status: 'complete' as const,
+      parts: [{ id: 'p0', index: 0, type: 'text' as const, text: 'Here:' }, uiPart, chartPart],
+    },
+  ]
+
+  it('replaces ui parts with their fallback text, in place, for a client that declares no components', async () => {
+    vi.mocked(firestoreService.getMessages).mockResolvedValueOnce(stored())
+    const res = await request(app).get('/api/conversations/conv123/messages')
+    expect(res.body[0].parts).toEqual([
+      { id: 'p0', index: 0, type: 'text', text: 'Here:' },
+      { id: 'p1', index: 1, type: 'text', text: '| City | Yen |' },
+      { id: 'p2', index: 2, type: 'text', text: '| x |' },
+    ])
+  })
+
+  it('keeps only the ui parts whose component the client declares', async () => {
+    vi.mocked(firestoreService.getMessages).mockResolvedValueOnce(stored())
+    const res = await request(app).get('/api/conversations/conv123/messages?components=table')
+    expect(res.body[0].parts).toEqual([
+      { id: 'p0', index: 0, type: 'text', text: 'Here:' },
+      uiPart,
+      { id: 'p2', index: 2, type: 'text', text: '| x |' },
+    ])
+  })
+
+  it('accepts a comma-separated list of components', async () => {
+    vi.mocked(firestoreService.getMessages).mockResolvedValueOnce(stored())
+    const res = await request(app).get(
+      '/api/conversations/conv123/messages?components=bar_chart,table'
+    )
+    expect(res.body[0].parts).toEqual([
+      { id: 'p0', index: 0, type: 'text', text: 'Here:' },
+      uiPart,
+      chartPart,
+    ])
+  })
+})

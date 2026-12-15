@@ -52,6 +52,16 @@ describe('api.listConversations', () => {
   })
 })
 
+describe('api.getMessages', () => {
+  it('declares the components it can render when loading history', async () => {
+    mockResponse([])
+    await api.getMessages('c1')
+    expect(mockFetch.mock.calls[0][0]).toMatch(
+      /\/api\/conversations\/c1\/messages\?components=table$/
+    )
+  })
+})
+
 describe('api.createConversation', () => {
   it('calls onMeta, onChunk for each chunk, and onDone', async () => {
     mockStreamResponse([

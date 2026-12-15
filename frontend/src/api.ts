@@ -138,7 +138,9 @@ export const api = {
   listConversations: () => request<Conversation[]>('/api/conversations'),
 
   getMessages: (conversationId: string) =>
-    request<Message[]>(`/api/conversations/${conversationId}/messages`),
+    request<Message[]>(
+      `/api/conversations/${conversationId}/messages?components=${RENDERABLE_COMPONENTS.join(',')}`
+    ),
 
   createConversation: (message: string, callbacks: StreamCallbacks, signal?: AbortSignal) =>
     streamRequest(

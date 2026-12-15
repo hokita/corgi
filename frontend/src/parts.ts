@@ -25,6 +25,25 @@ export function finishOpenParts(parts: Part[]): Part[] {
   })
 }
 
+const KNOWN_PART_TYPES = new Set<string>([
+  'text',
+  'activity',
+  'notice',
+  'reasoning',
+  'sources',
+  'ui',
+])
+
+export function fallbackTextOf(part: object): string | undefined {
+  return 'fallbackText' in part && typeof part.fallbackText === 'string'
+    ? part.fallbackText
+    : undefined
+}
+
+export function canRenderParts(parts: Part[]): boolean {
+  return parts.every((p) => KNOWN_PART_TYPES.has(p.type) || fallbackTextOf(p) !== undefined)
+}
+
 export function textOf(parts: Part[]): string {
   return [...parts]
     .sort((a, b) => a.index - b.index)

@@ -14,7 +14,7 @@ import { createFunctionExecutor } from '../tools/registry'
 import { requireUid } from '../middleware/auth'
 import { startActiveObservation, propagateAttributes } from '@langfuse/tracing'
 import { flushLangfuse, errorMessage, toTraceValue } from '../config/langfuse'
-import { PartAssembler, historyText, uiFallbackText } from '../core/parts'
+import { PartAssembler, historyText, uiFallbackText, withUiFallbacks } from '../core/parts'
 import type { EndReason, PartEvent } from '../core/parts'
 import type { NoticeKind } from '../core/notices'
 import { inlineNotice } from '../core/notices'
@@ -84,6 +84,14 @@ interface SSEStream {
   readonly activity: boolean
   readonly features: PartFeatures
   send(event: SSEEvent): void
+}
+
+function declaredComponents(value: unknown): string[] {
+  if (typeof value !== 'string') return []
+  return value
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean)
 }
 
 function rendersTables(components: unknown): boolean {
@@ -427,7 +435,10 @@ export function createConversationsRouter(
         res.status(404).json({ error: 'Conversation not found' })
         return
       }
-      const messages: MessageResponse[] = await db.getMessages(id)
+      const components = declaredComponents(req.query.components)
+      const messages: MessageResponse[] = (await db.getMessages(id)).map((message) =>
+        message.parts ? { ...message, parts: withUiFallbacks(message.parts, components) } : message
+      )
       res.json(messages)
     })
   )

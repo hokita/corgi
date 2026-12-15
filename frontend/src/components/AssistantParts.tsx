@@ -11,6 +11,7 @@ import type { ActivityPart, Part } from '../types'
 import MarkdownMessage from './MarkdownMessage'
 import ReasoningRow from './ReasoningRow'
 import SourcesBlock from './SourcesBlock'
+import { fallbackTextOf } from '../parts'
 
 const UiPartView = lazy(() => import('./ui/UiPartView'))
 
@@ -73,7 +74,7 @@ function ActivityGroup({ parts }: { parts: ActivityPart[] }) {
 export default function AssistantParts({ parts }: { parts: Part[] }) {
   return (
     <div className="flex flex-col items-start gap-1 max-w-full">
-      {toBlocks(parts).map((block) => {
+      {toBlocks(parts).map((block, position) => {
         if (block.kind === 'activities') {
           return <ActivityGroup key={block.parts[0].id} parts={block.parts} />
         }
@@ -102,7 +103,13 @@ export default function AssistantParts({ parts }: { parts: Part[] }) {
             </div>
           )
         }
-        return null
+        const fallback = fallbackTextOf(part)
+        if (!fallback) return null
+        return (
+          <div key={`fallback-${position}`} data-testid="part-fallback" className={BALLOON}>
+            <MarkdownMessage content={fallback} />
+          </div>
+        )
       })}
     </div>
   )

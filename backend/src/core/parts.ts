@@ -72,6 +72,14 @@ function uiStandIn(part: UiPart): string {
   return `\n\n[${name}: columns ${labels}; ${rows.length} rows]\n${part.fallbackText}\n\n`
 }
 
+export function withUiFallbacks(parts: Part[], components: string[]): Part[] {
+  return parts.map((part) => {
+    if (part.type !== 'ui' || components.includes(part.component)) return part
+    const text: TextPart = { id: part.id, index: part.index, type: 'text', text: part.fallbackText }
+    return text
+  })
+}
+
 export function historyText(parts: Part[]): string {
   return parts
     .map((part) => {

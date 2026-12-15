@@ -228,3 +228,23 @@ describe('MessageList ui parts', () => {
     expect(card.closest('.group')).not.toHaveClass('max-w-[80%]')
   })
 })
+
+describe('MessageList forward compatibility', () => {
+  it('shows the message content when a part of an unknown type has no fallback text', () => {
+    const message: Message = {
+      role: 'assistant',
+      content: 'Whole answer as text',
+      createdAt: '2026-12-15T00:00:00Z',
+      parts: JSON.parse(
+        JSON.stringify([
+          { id: 'p0', index: 0, type: 'text', text: 'Part one' },
+          { id: 'p1', index: 1, type: 'widget', data: {} },
+        ])
+      ),
+    }
+    render(<MessageList messages={[message]} />)
+    expect(screen.getByTestId('message-balloon-assistant')).toHaveTextContent(
+      'Whole answer as text'
+    )
+  })
+})
