@@ -1,4 +1,4 @@
-export const VIEW = { width: 320, height: 200, left: 44, right: 8, top: 8, bottom: 28 }
+export const VIEW = { width: 320, height: 200, left: 44, right: 16, top: 8, bottom: 28 }
 
 export const COLORS = ['#2563eb', '#d97706', '#059669', '#dc2626', '#7c3aed', '#0891b2']
 export const DASHES = ['none', '6 3', '2 3', '8 3 2 3', '1 3', '10 4']
