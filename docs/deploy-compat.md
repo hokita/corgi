@@ -16,7 +16,16 @@ The frontend (Firebase Hosting) and the backend (Cloud Run) deploy separately. F
   - `/assets/**` is `public, max-age=31536000, immutable`, because file names are content-hashed;
   - `/`, `/login`, `/index.html` and `/sw.js` are `no-cache`.
 
-The first deploy of this setup still activates immediately: the service worker already installed on devices has `skipWaiting` built in. The behaviour above applies from the deploy after that.
+### The switch from the old service worker
+
+The first deploy of this setup behaves like before: load 1 after the deploy still runs the old bundle, and load 2 runs the new one.
+
+- A new service worker cannot replace the old autoUpdate one by waiting. The old worker serves its precached `index.html` cache-first, and the waiting worker would only activate once every tab is closed.
+- So the new `sw.js` imports `sw-legacy-takeover.js`. On activate, it writes a `corgi-sw-prompt-v1` marker to Cache Storage.
+- On install, a new worker that finds no marker (the active worker predates prompt mode) calls `skipWaiting()` once.
+- From the next deploy, the marker exists and the full flow above applies.
+
+Clearing site data removes the marker as well, which only causes one more immediate takeover.
 
 ## Rule for backend changes: one release of backward compatibility
 
