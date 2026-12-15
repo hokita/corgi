@@ -47,6 +47,35 @@ test.describe('diagrams', () => {
     await expect(image.getByText('message.end')).toBeVisible()
   })
 
+  test('switches between two conversations whose diagrams sit at the same position', async ({
+    page,
+  }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    const flowchart = page.getByRole('img', { name: 'Flowchart: When corgi may draw a chart' })
+    const states = page.getByRole('img', { name: 'State diagram: Reply stream states' })
+
+    await send(page, '/diagram')
+    await expect(flowchart).toBeVisible()
+    await page.getByRole('button', { name: 'New chat', exact: true }).click()
+    await send(page, '/state')
+    await expect(states).toBeVisible()
+
+    const rows = page.locator('[data-testid^="conversation-row-"]')
+    for (const [row, shown, hidden] of [
+      [1, flowchart, states],
+      [0, states, flowchart],
+      [1, flowchart, states],
+    ] as const) {
+      await page.getByRole('button', { name: 'Toggle menu' }).click()
+      await rows.nth(row).click()
+      await expect(shown).toBeVisible()
+      await expect(hidden).toHaveCount(0)
+    }
+    await expect(flowchart.locator('[data-node]')).toHaveCount(8)
+    expect(errors).toEqual([])
+  })
+
   test('has no page-level horizontal scroll at 375 px', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await send(page, '/diagram')
