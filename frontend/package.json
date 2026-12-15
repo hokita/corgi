@@ -6,13 +6,14 @@
   "scripts": {
     "dev": "vite",
     "dev:e2e": "vite --mode e2e --port 5174 --strictPort",
-    "build": "tsc && vite build",
+    "build": "tsc && tsc -p sw && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint src",
+    "lint": "eslint src sw",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p sw"
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.1.4",
@@ -48,7 +49,9 @@
     "typescript-eslint": "^8.61.1",
     "vite": "^6.4.6",
     "vite-plugin-pwa": "^1.3.0",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1"
   },
   "volta": {
     "node": "26.15.0"

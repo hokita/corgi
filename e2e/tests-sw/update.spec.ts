@@ -134,4 +134,42 @@ test.describe('service worker updates', () => {
     expect(await runningBuild(offline)).toBe('sw-b')
     await context.setOffline(false)
   })
+
+  test('a stalled navigation falls back to the precached shell within 3.5 s', async ({
+    context,
+    page,
+  }) => {
+    await openControlled(page)
+    await outlastStartupWindow(page)
+    await page.getByPlaceholder('Message...').fill('busy, so this tab stays on A')
+    deploy('b')
+    await installUpdate(page)
+    await activateWaitingWorker(page)
+
+    let stalledAt: number | undefined
+    await context.route(
+      (url) => url.pathname === '/',
+      async (route) => {
+        stalledAt ??= Date.now()
+        await new Promise((resolve) => setTimeout(resolve, 8_000))
+        await route.continue().catch(() => {})
+      }
+    )
+    const fresh = await context.newPage()
+    const started = Date.now()
+    await fresh.goto('/', { waitUntil: 'commit' })
+    const committed = Date.now()
+    await expect(fresh.getByRole('button', { name: 'corgi' })).toBeVisible()
+    expect(stalledAt).toBeDefined()
+    const shellMs = committed - stalledAt!
+    test.info().annotations.push({
+      type: 'stalled-navigation-ms',
+      description: `shell after the stalled request ${shellMs}, page load ${committed - started}`,
+    })
+
+    expect(shellMs).toBeGreaterThan(2_500)
+    expect(shellMs).toBeLessThan(3_500)
+    expect(await runningBuild(fresh)).toBe('sw-b')
+    await context.unrouteAll({ behavior: 'ignoreErrors' })
+  })
 })

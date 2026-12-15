@@ -4,7 +4,7 @@ import { deploy } from '../sw/site'
 test.describe('hosting cache headers', () => {
   test.beforeEach(() => deploy('a'))
 
-  for (const path of ['/', '/login', '/index.html', '/sw.js', '/sw-lifecycle.js']) {
+  for (const path of ['/', '/login', '/index.html', '/sw.js']) {
     test(`${path} is revalidated on every load`, async ({ request }) => {
       const res = await request.get(path)
       expect(res.status()).toBe(200)
