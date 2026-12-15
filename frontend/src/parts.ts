@@ -1,4 +1,4 @@
-import type { Part, PartEvent } from './types'
+import type { Message, Part, PartEvent } from './types'
 
 export function applyPartEvent(parts: Part[], event: PartEvent): Part[] {
   switch (event.type) {
@@ -53,4 +53,19 @@ export function textOf(parts: Part[]): string {
       return ''
     })
     .join('')
+}
+
+function showsSomething(part: Part): boolean {
+  if (part.type === 'text') return part.text.trim() !== ''
+  if (part.type === 'sources') return part.sources.length > 0 || part.attribution !== undefined
+  return true
+}
+
+export function awaitsContent(message: Message): boolean {
+  if (!message.parts?.length) return message.content.trim() === ''
+  const shown = [...message.parts].sort((a, b) => a.index - b.index).filter(showsSomething)
+  const last = shown[shown.length - 1]
+  if (!last) return true
+  if (last.type === 'activity') return last.status !== 'running'
+  return last.type === 'ui'
 }

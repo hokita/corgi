@@ -475,8 +475,12 @@ While streaming:
   is not expandable.
 - Activity: one line per tool call; consecutive activities collapse into a group
   ("Used 2 tools"). Hidden tools produce no part.
-- The single `ThinkingProgress` line stays for the time before the first part
-  ("Analyzing your message…").
+- While the turn streams and the reply shows nothing to wait on (nothing visible yet, or
+  the last visible part is a finished activity or a table/chart while the next step
+  thinks), a `role="status"` row with the activity spinner says "Thinking…". It is driven
+  by the client's stream state, not by a server event, and goes away on the first
+  content, on stop, on error and when the turn ends. With activity parts on, the server
+  no longer sends the fixed "Analyzing your message..." `progress` event.
 - One assistant container instead of one balloon: text parts keep the grey balloon style;
   `ui` parts are full-width cards (max-w 100%) so tables and charts get room on mobile.
 - Copy button copies `content` (text + table fallbacks), unchanged behaviour.

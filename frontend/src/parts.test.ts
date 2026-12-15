@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { applyPartEvent, finishOpenParts, textOf } from './parts'
+import { applyPartEvent, awaitsContent, finishOpenParts, textOf } from './parts'
 import type { Part } from './types'
 
 const start: Part = { id: 'p0', index: 0, type: 'text', text: '' }
@@ -127,5 +127,83 @@ describe('textOf with ui parts', () => {
       { id: 'p2', index: 2, type: 'text', text: 'Done.' },
     ]
     expect(textOf(parts)).toBe('Here:\n\n| a |\n\nDone.')
+  })
+})
+
+describe('awaitsContent', () => {
+  const reply = (parts?: Part[], content = '') => ({
+    role: 'assistant' as const,
+    content,
+    createdAt: '',
+    ...(parts && { parts }),
+  })
+  const activity = (status: 'running' | 'done' | 'error'): Part => ({
+    id: 'a0',
+    index: 0,
+    type: 'activity',
+    tool: 'web_search',
+    label: 'Searched the web',
+    status,
+  })
+
+  it('waits while the reply has no content and no parts', () => {
+    expect(awaitsContent(reply())).toBe(true)
+  })
+
+  it('waits while the only parts render nothing', () => {
+    expect(awaitsContent(reply([{ id: 'p0', index: 0, type: 'text', text: ' \n' }], ' \n'))).toBe(
+      true
+    )
+    expect(awaitsContent(reply([{ id: 'p0', index: 0, type: 'sources', sources: [] }]))).toBe(true)
+  })
+
+  it('stops waiting once text, reasoning or a notice shows', () => {
+    expect(awaitsContent(reply(undefined, 'Hello'))).toBe(false)
+    expect(awaitsContent(reply([{ id: 'p0', index: 0, type: 'text', text: 'Hi' }], 'Hi'))).toBe(
+      false
+    )
+    expect(awaitsContent(reply([{ id: 'p0', index: 0, type: 'reasoning', summary: '' }]))).toBe(
+      false
+    )
+    expect(
+      awaitsContent(
+        reply([{ id: 'p0', index: 0, type: 'reasoning', summary: '', durationMs: 2000 }])
+      )
+    ).toBe(false)
+    expect(
+      awaitsContent(
+        reply([{ id: 'p0', index: 0, type: 'notice', kind: 'truncated', text: 'Cut short' }])
+      )
+    ).toBe(false)
+  })
+
+  it('leaves a running activity to show its own progress', () => {
+    expect(awaitsContent(reply([activity('running')]))).toBe(false)
+  })
+
+  it('waits again when the next step has shown nothing after a finished tool or a table', () => {
+    expect(awaitsContent(reply([activity('done')]))).toBe(true)
+    expect(awaitsContent(reply([activity('error')]))).toBe(true)
+    expect(
+      awaitsContent(
+        reply([
+          { id: 'p0', index: 0, type: 'text', text: 'Here' },
+          {
+            id: 'p1',
+            index: 1,
+            type: 'ui',
+            component: 'table',
+            version: 1,
+            props: {},
+            fallbackText: '| a |',
+          },
+        ])
+      )
+    ).toBe(true)
+    expect(
+      awaitsContent(
+        reply([activity('done'), { id: 'p1', index: 1, type: 'text', text: 'Done' }], 'Done')
+      )
+    ).toBe(false)
   })
 })

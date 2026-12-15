@@ -1055,7 +1055,7 @@ describe('activity and notice parts (GENUI_ACTIVITY)', () => {
     })
   })
 
-  it('does not send tool progress events when activity parts are on', async () => {
+  it('sends no progress events when activity parts are on', async () => {
     vi.mocked(mockAI.chatStream).mockImplementation((_h, _m, executeFn) =>
       (async function* () {
         await executeFn('get_hacker_news_briefing', {})
@@ -1066,8 +1066,7 @@ describe('activity and notice parts (GENUI_ACTIVITY)', () => {
       .post('/api/conversations')
       .send({ message: 'Hi', protocol: 2 })
       .buffer(true)
-    const progress = parseSSE(res.text).filter((e) => e.type === 'progress')
-    expect(progress).toEqual([{ type: 'progress', message: 'Analyzing your message...' }])
+    expect(parseSSE(res.text).filter((e) => e.type === 'progress')).toEqual([])
   })
 
   it('keeps tool progress events on v2 streams without the activity flag', async () => {
