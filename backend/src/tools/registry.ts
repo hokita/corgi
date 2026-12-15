@@ -138,6 +138,7 @@ const ACTIVITY_LABELS: Record<string, ToolActivityLabels | null> = {
   save_english_mistake: null,
   render_table: null,
   render_chart: null,
+  render_diagram: null,
   get_english_mistakes: { running: 'Fetching your mistakes', done: 'Fetched your mistakes' },
   get_hacker_news_briefing: {
     running: 'Fetching Hacker News front page',

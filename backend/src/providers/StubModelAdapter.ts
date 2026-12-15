@@ -1,6 +1,6 @@
 import type { ModelAdapter, StepEvent, StepRequest } from '../core/model'
-import { chartFallbackText, tableFallbackText } from '../ui/catalog'
-import type { ChartProps, TableProps } from '../ui/catalog'
+import { chartFallbackText, diagramFallbackText, tableFallbackText } from '../ui/catalog'
+import type { ChartProps, DiagramProps, TableProps } from '../ui/catalog'
 
 const SLOW_PREFIX = '/slow'
 const SEARCH_PREFIX = '/search'
@@ -14,6 +14,8 @@ const GROUNDED_CHART_PREFIX = '/grounded-chart'
 const TABLE_PREFIX = '/table'
 const CHART_PREFIX = '/chart'
 const PONDER_PREFIX = '/ponder'
+const DIAGRAM_PREFIX = '/diagram'
+const STATE_PREFIX = '/state'
 const PONDER_DELAY_MS = 1500
 const STUB_CHART: ChartProps = {
   kind: 'line',
@@ -43,6 +45,58 @@ const STUB_TABLE: TableProps = {
     { cells: ['Sapporo', 68000, null] },
   ],
   caption: 'Year-on-year change; Sapporo has no data for last year.',
+}
+const STUB_FLOWCHART: DiagramProps = {
+  kind: 'flowchart',
+  title: 'When corgi may draw a chart',
+  direction: null,
+  nodes: [
+    { id: 'called', label: 'render_chart is called', shape: 'start', tone: null },
+    { id: 'searched', label: 'Search or data tool ran this turn?', shape: 'decision', tone: null },
+    { id: 'number', label: 'User wrote a number?', shape: 'decision', tone: null },
+    { id: 'validate', label: 'Validate props', shape: 'step', tone: null },
+    { id: 'refuse', label: 'Refuse with a tool error', shape: 'end', tone: 'bad' },
+    { id: 'valid', label: 'Valid?', shape: 'decision', tone: null },
+    { id: 'show', label: 'Show the chart', shape: 'end', tone: 'good' },
+    { id: 'retry', label: 'Ask the model to fix it', shape: 'step', tone: 'warn' },
+  ],
+  edges: [
+    { from: 'called', to: 'searched', label: null },
+    { from: 'searched', to: 'validate', label: 'yes' },
+    { from: 'searched', to: 'number', label: 'no' },
+    { from: 'number', to: 'validate', label: 'yes' },
+    { from: 'number', to: 'refuse', label: 'no' },
+    { from: 'validate', to: 'valid', label: null },
+    { from: 'valid', to: 'show', label: 'yes' },
+    { from: 'valid', to: 'retry', label: 'no' },
+    { from: 'retry', to: 'validate', label: 'once' },
+  ],
+  caption: 'Charts only use numbers fetched this turn or written by the user.',
+}
+const STUB_STATES: DiagramProps = {
+  kind: 'state',
+  title: 'Reply stream states',
+  direction: null,
+  nodes: [
+    { id: 'start', label: 'Start', shape: 'start', tone: null },
+    { id: 'idle', label: 'Idle', shape: 'state', tone: null },
+    { id: 'streaming', label: 'Streaming', shape: 'state', tone: null },
+    { id: 'complete', label: 'Complete', shape: 'state', tone: 'good' },
+    { id: 'interrupted', label: 'Interrupted', shape: 'state', tone: 'warn' },
+    { id: 'error', label: 'Error', shape: 'state', tone: 'bad' },
+    { id: 'end', label: 'End', shape: 'end', tone: null },
+  ],
+  edges: [
+    { from: 'start', to: 'idle', label: null },
+    { from: 'idle', to: 'streaming', label: 'send' },
+    { from: 'streaming', to: 'streaming', label: 'part.delta' },
+    { from: 'streaming', to: 'complete', label: 'message.end' },
+    { from: 'streaming', to: 'interrupted', label: 'Stop' },
+    { from: 'streaming', to: 'error', label: 'error' },
+    { from: 'interrupted', to: 'idle', label: 'refetch' },
+    { from: 'complete', to: 'end', label: null },
+  ],
+  caption: null,
 }
 const STUB_SEARCH_SUGGESTIONS =
   '<style>.container{align-items:center;border-radius:8px;display:flex;font-family:Roboto,Arial,sans-serif;' +
@@ -97,6 +151,19 @@ export class StubModelAdapter implements ModelAdapter {
     }
     if (req.userMessage.startsWith(PONDER_PREFIX)) {
       yield* this.ponderReply(req.previousSteps.length)
+      return
+    }
+    if (req.userMessage.startsWith(DIAGRAM_PREFIX)) {
+      yield* this.diagramReply(req, STUB_FLOWCHART, 'Here is the flow.', 'Charts need data first.')
+      return
+    }
+    if (req.userMessage.startsWith(STATE_PREFIX)) {
+      yield* this.diagramReply(
+        req,
+        STUB_STATES,
+        'Here are the states.',
+        'An interrupted reply is saved and refetched.'
+      )
       return
     }
     if (req.userMessage.startsWith(CHART_PREFIX)) {
@@ -218,6 +285,30 @@ export class StubModelAdapter implements ModelAdapter {
     if (!req.reasoning?.summaries) return
     const heading = req.previousSteps.length === 0 ? 'Planning the answer' : 'Wrapping up'
     yield { type: 'reasoning.delta', text: `**${heading}** step ${req.previousSteps.length + 1}.` }
+  }
+
+  private async *diagramReply(
+    req: StepRequest,
+    diagram: DiagramProps,
+    intro: string,
+    closing: string
+  ): AsyncIterable<StepEvent> {
+    if (!req.tools.some((tool) => tool.name === 'render_diagram')) {
+      yield { type: 'text.delta', text: `${intro}\n\n${diagramFallbackText(diagram)}` }
+      yield this.end()
+      return
+    }
+    if (req.previousSteps.length === 0) {
+      yield { type: 'text.delta', text: intro }
+      yield {
+        type: 'tool_call',
+        call: { callId: 'stub-diagram', name: 'render_diagram', args: diagram },
+      }
+      yield this.end('tool_calls')
+      return
+    }
+    yield { type: 'text.delta', text: closing }
+    yield this.end()
   }
 
   private async *tableReply(req: StepRequest): AsyncIterable<StepEvent> {

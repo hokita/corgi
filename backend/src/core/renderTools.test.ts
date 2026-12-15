@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { toolActivity } from '../tools/registry'
 import { z } from 'zod'
 import { RenderSession, renderToolSpecs } from './renderTools'
 import { MAX_UI_PARTS, MAX_UI_STORAGE_BYTES } from './limits'
@@ -83,7 +84,7 @@ describe('RenderSession', () => {
     expect(outcome).toEqual({
       result: {
         ok: true,
-        next: `This message already shows ${MAX_UI_PARTS} tables or charts, so this one was shown as a markdown table.`,
+        next: `This message already shows ${MAX_UI_PARTS} tables, charts or diagrams, so this one was shown as text.`,
       },
       fallbackText: tableFallbackText(table),
     })
@@ -146,5 +147,13 @@ describe('RenderSession storage budget', () => {
     expect(shown.length).toBeLessThan(4)
     const markdownCost = inContent(bigTable) + firestoreSize(tableFallbackText(bigTable))
     expect(shown.length * markdownCost).toBeLessThanOrEqual(MAX_UI_STORAGE_BYTES)
+  })
+})
+
+describe('render tools and activity rows', () => {
+  it('never show an activity row for any render tool', () => {
+    const names = renderToolSpecs(['table', 'chart', 'diagram']).map((spec) => spec.name)
+    expect(names.length).toBeGreaterThan(0)
+    expect(names.filter((name) => toolActivity(name) !== undefined)).toEqual([])
   })
 })

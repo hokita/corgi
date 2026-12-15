@@ -1,5 +1,5 @@
 import type { ActivityEnd, ActivityStart, UiItem } from '../providers/AIProvider'
-import { validateChart, validateTable } from '../ui/catalog'
+import { validateChart, validateDiagram, validateTable } from '../ui/catalog'
 import type { Attribution, Citation } from './model'
 import type { NoticeKind } from './notices'
 import { MAX_DEGRADED_TEXT_BYTES } from './limits'
@@ -79,6 +79,13 @@ function uiSummary(part: UiPart): string | undefined {
     const { kind, title, x, series } = chart.props
     const labels = series.map((s) => s.label).join(', ')
     return `${kind} chart "${title}": x ${x.label}; series ${labels}; ${x.values.length} points`
+  }
+  if (part.component === 'flowchart' || part.component === 'state_diagram') {
+    const diagram = validateDiagram(part.props)
+    if (!diagram.ok) return undefined
+    const { title, nodes, edges } = diagram.props
+    const kind = part.component === 'flowchart' ? 'flowchart' : 'state diagram'
+    return `${kind} "${title}": ${nodes.length} nodes, ${edges.length} edges`
   }
   return undefined
 }

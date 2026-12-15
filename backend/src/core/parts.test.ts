@@ -440,3 +440,34 @@ describe('historyText for charts', () => {
     )
   })
 })
+
+describe('historyText for diagrams', () => {
+  it('replays a flowchart or state diagram as a short stand-in followed by its outline', () => {
+    const props = {
+      kind: 'flowchart',
+      title: 'Deploy',
+      direction: null,
+      nodes: [
+        { id: 'a', label: 'Build', shape: null, tone: null },
+        { id: 'b', label: 'Ship', shape: null, tone: null },
+      ],
+      edges: [{ from: 'a', to: 'b', label: null }],
+      caption: null,
+    }
+    const part = (component: string, kind: string): Part => ({
+      id: 'p0',
+      index: 0,
+      type: 'ui',
+      component,
+      version: 1,
+      props: { ...props, kind },
+      fallbackText: '1. Build',
+    })
+    expect(historyText([part('flowchart', 'flowchart')])).toBe(
+      '\n\n[flowchart "Deploy": 2 nodes, 1 edges]\n1. Build\n\n'
+    )
+    expect(historyText([part('state_diagram', 'state')])).toBe(
+      '\n\n[state diagram "Deploy": 2 nodes, 1 edges]\n1. Build\n\n'
+    )
+  })
+})

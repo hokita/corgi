@@ -656,6 +656,26 @@ The stored `ui.props` is corgi's component schema, normalised by the server from
 validated args (nulls dropped, keys assigned), so stored props do not change if a
 provider needs a different argument encoding later.
 
+Added 2026-12-15 (plan `docs/superpowers/plans/2026-12-15-genui-next.md`, flag value `diagram`):
+
+```ts
+render_diagram {
+  kind: 'flowchart' | 'state'
+  title: string                        // ≤ 120, accessible name
+  direction: 'down' | 'right' | null
+  nodes: { id: string; label: string;  // id [a-z0-9_] unique, label ≤ 60; 2–24 nodes
+           shape: 'step'|'decision'|'start'|'end'|'state' | null
+           tone: 'neutral'|'good'|'warn'|'bad' | null }[]
+  edges: { from: string; to: string; label: string | null }[]   // 1–40, must name node ids
+  caption: string | null
+}
+```
+
+No data provenance is needed (a diagram explains, the description says not to invent
+facts). ui components `flowchart` / `state_diagram`; fallback and history stand-in are the
+server outline (nodes with their outgoing edges). The card lays it out with
+`@dagrejs/dagre` (lazy), draws its own SVG, offers "Show as list" and "Copy as Mermaid".
+
 Possible later (not in v1, needs a decision): `metric_cards` (2–4 KPI tiles), `pie`.
 
 ### 7.2 Validation and limits
