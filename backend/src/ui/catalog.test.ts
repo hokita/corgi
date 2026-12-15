@@ -9,7 +9,7 @@ import {
   tableFallbackText,
   validateTable,
 } from './catalog'
-import type { TableProps } from './catalog'
+import type { ColumnFormat, TableProps } from './catalog'
 
 const rents: TableProps = {
   title: 'Average rent',
@@ -84,6 +84,26 @@ describe('Firestore compatibility', () => {
   it('normalised props never put an array directly inside an array, which Firestore cannot store', () => {
     const result = validateTable(rents)
     expect(result.ok && hasArrayInArray(result.props)).toBe(false)
+  })
+})
+
+describe('formatCell for tiny values', () => {
+  it.each([3e-30, -1e-300, 4.56e-9, 5e-7])(
+    'never shows %s as zero or as a long expansion',
+    (value) => {
+      const formats: Array<ColumnFormat | null> = ['number', 'currency', 'percent', 'text', null]
+      for (const format of formats) {
+        const text = formatCell(value, format).replace('%', '')
+        expect(Number(text)).not.toBe(0)
+        expect(Math.abs(Number(text) - value) / Math.abs(value)).toBeLessThan(0.01)
+        expect(text.length).toBeLessThanOrEqual(12)
+      }
+    }
+  )
+
+  it('keeps ordinary small values in decimal form', () => {
+    expect(formatCell(0.0000123, 'number')).toBe('0.0000123')
+    expect(formatCell(3e-30, 'number')).toBe('3E-30')
   })
 })
 

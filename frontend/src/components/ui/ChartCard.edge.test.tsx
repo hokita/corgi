@@ -115,4 +115,14 @@ describe('chart edge cases', () => {
     )
     expect(screen.getByTestId('ui-fallback')).toBeInTheDocument()
   })
+
+  it('shows tiny values in the tap readout instead of zero', () => {
+    render(
+      <UiPartView
+        part={part({ ...base, series: [{ label: 's', values: [3e-30, 6e-30, 9e-30] }] })}
+      />
+    )
+    fireEvent.click(screen.getAllByTestId('chart-hit')[0])
+    expect(screen.getByTestId('chart-readout')).toHaveTextContent('a: s 3E-30')
+  })
 })

@@ -101,7 +101,14 @@ const NUMBER_FORMATS = {
   plain: { small: numberFormat(false, true), large: numberFormat(false, false) },
 }
 
+const SCIENTIFIC_BELOW = 1e-6
+const SCIENTIFIC = new Intl.NumberFormat('en-US', {
+  notation: 'scientific',
+  maximumSignificantDigits: 4,
+})
+
 function formatNumber(value: number, useGrouping: boolean): string {
+  if (value !== 0 && Math.abs(value) < SCIENTIFIC_BELOW) return SCIENTIFIC.format(value)
   const formats = useGrouping ? NUMBER_FORMATS.grouped : NUMBER_FORMATS.plain
   const small = value !== 0 && Math.abs(value) < 1
   return (small ? formats.small : formats.large).format(value)

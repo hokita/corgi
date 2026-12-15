@@ -231,3 +231,19 @@ describe('formatValue precision', () => {
     expect(formatValue(1e12 + 0.2, null)).toBe('1,000,000,000,000.2')
   })
 })
+
+describe('formatValue for tiny values', () => {
+  const tiny = [3e-30, 9e-30, -4.56e-9, 1e-300, 5e-7, -2e-12]
+
+  it.each(tiny)('never shows %s as zero and keeps its value', (value) => {
+    const text = formatValue(value, null)
+    expect(Number(text)).not.toBe(0)
+    expect(Math.abs(Number(text) - value) / Math.abs(value)).toBeLessThan(0.01)
+    expect(text.length).toBeLessThanOrEqual(12)
+  })
+
+  it('uses scientific form only when decimals would hide the value', () => {
+    expect(formatValue(3e-30, 'JPY')).toBe('3E-30 JPY')
+    expect(formatValue(0.0123, null)).toBe('0.0123')
+  })
+})

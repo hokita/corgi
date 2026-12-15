@@ -102,9 +102,20 @@ function significantDecimals(value: number): number {
   return Math.min(20, Math.ceil(-Math.log10(size)) + 2)
 }
 
+const SCIENTIFIC_BELOW = 1e-6
+const SCIENTIFIC_VALUE = new Intl.NumberFormat('en-US', {
+  notation: 'scientific',
+  maximumSignificantDigits: 3,
+})
+
+function formatNumber(value: number): string {
+  if (value !== 0 && Math.abs(value) < SCIENTIFIC_BELOW) return SCIENTIFIC_VALUE.format(value)
+  return plain(significantDecimals(value)).format(value)
+}
+
 export function formatValue(value: number | null, unit: string | null): string {
   if (value === null) return 'no value'
-  const number = plain(significantDecimals(value)).format(value)
+  const number = formatNumber(value)
   if (!unit) return number
   return unit === '%' ? `${number}%` : `${number} ${unit}`
 }
