@@ -126,4 +126,28 @@ describe('ChartCard', () => {
     const hits = screen.getAllByTestId('chart-hit').map((h) => Number(h.getAttribute('width')))
     expect(hits[2]).toBeGreaterThan(hits[0])
   })
+
+  it('always marks an isolated point, even when a long series hides its other markers', () => {
+    const values = Array.from({ length: 41 }, (_, i) => i)
+    const alternating: ChartProps = {
+      ...line,
+      x: { label: 'Day', type: 'category', values },
+      series: [{ label: 'Tokyo', values: values.map((v) => (v % 2 === 0 ? v : null)) }],
+    }
+    render(<UiPartView part={part(alternating)} />)
+    expect(screen.queryAllByTestId('chart-line')).toHaveLength(0)
+    expect(screen.getAllByTestId('chart-marker')).toHaveLength(21)
+  })
+
+  it('hides markers inside runs of a long series', () => {
+    const values = Array.from({ length: 41 }, (_, i) => i)
+    const dense: ChartProps = {
+      ...line,
+      x: { label: 'Day', type: 'category', values },
+      series: [{ label: 'Tokyo', values }],
+    }
+    render(<UiPartView part={part(dense)} />)
+    expect(screen.getAllByTestId('chart-line')).toHaveLength(1)
+    expect(screen.queryAllByTestId('chart-marker')).toHaveLength(0)
+  })
 })

@@ -17,6 +17,10 @@ function hitBounds(xs: number[], i: number): [number, number] {
   return [Math.min(before, after), Math.max(before, after)]
 }
 
+function isolated(values: (number | null)[], i: number): boolean {
+  return (values[i - 1] ?? null) === null && (values[i + 1] ?? null) === null
+}
+
 function segments(values: (number | null)[]): number[][] {
   const runs: number[][] = [[]]
   values.forEach((value, i) => {
@@ -51,24 +55,23 @@ export default function LineChart({ props, plot, xs, onSelect }: Props) {
                   strokeDasharray={DASHES[s]}
                 />
               ))}
-            {marked &&
-              series.values.flatMap((value, i) =>
-                value === null
-                  ? []
-                  : [
-                      <path
-                        key={i}
-                        data-testid="chart-marker"
-                        data-shape={shape}
-                        d={markerPath(shape, xAt(i), pointY(i), 3)}
-                        fill={isOpenShape(shape) ? 'none' : color}
-                        stroke={color}
-                        strokeWidth={1.5}
-                      >
-                        <title>{`${series.label}: ${value}`}</title>
-                      </path>,
-                    ]
-              )}
+            {series.values.flatMap((value, i) =>
+              value === null || !(marked || isolated(series.values, i))
+                ? []
+                : [
+                    <path
+                      key={i}
+                      data-testid="chart-marker"
+                      data-shape={shape}
+                      d={markerPath(shape, xAt(i), pointY(i), 3)}
+                      fill={isOpenShape(shape) ? 'none' : color}
+                      stroke={color}
+                      strokeWidth={1.5}
+                    >
+                      <title>{`${series.label}: ${value}`}</title>
+                    </path>,
+                  ]
+            )}
           </g>
         )
       })}
