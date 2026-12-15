@@ -99,6 +99,25 @@ describe('formatCell', () => {
   })
 })
 
+describe('formatCell precision', () => {
+  it('keeps small values instead of rounding them away', () => {
+    expect(formatCell(0.0123, 'number')).toBe('0.0123')
+    expect(formatCell(0.014, 'number')).toBe('0.014')
+    expect(formatCell(0.123456, 'number')).toBe('0.1235')
+    expect(formatCell(-0.00456, 'currency')).toBe('-0.00456')
+    expect(formatCell(0.5, 'percent')).toBe('0.5%')
+    expect(formatCell(0.0123, null)).toBe('0.0123')
+  })
+
+  it('leaves integers exact and drops float noise', () => {
+    expect(formatCell(152000, 'number')).toBe('152,000')
+    expect(formatCell(2026, null)).toBe('2026')
+    expect(formatCell(0.1 + 0.2, null)).toBe('0.3')
+    expect(formatCell(1234.5678, null)).toBe('1234.57')
+    expect(formatCell(1.005 + 1e-12, 'text')).toBe('1.01')
+  })
+})
+
 describe('columnAlign', () => {
   it('uses the explicit align, then numeric formats, then numeric cells', () => {
     expect(columnAlign(rents, 0)).toBe('left')

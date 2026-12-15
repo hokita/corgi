@@ -89,14 +89,31 @@ export function validateTable(value: unknown): Validation<TableProps> {
   return validate(tableProps, value)
 }
 
-const grouped = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+function numberFormat(useGrouping: boolean, small: boolean): Intl.NumberFormat {
+  return new Intl.NumberFormat(
+    'en-US',
+    small ? { useGrouping, maximumSignificantDigits: 4 } : { useGrouping, maximumFractionDigits: 2 }
+  )
+}
+
+const NUMBER_FORMATS = {
+  grouped: { small: numberFormat(true, true), large: numberFormat(true, false) },
+  plain: { small: numberFormat(false, true), large: numberFormat(false, false) },
+}
+
+function formatNumber(value: number, useGrouping: boolean): string {
+  const formats = useGrouping ? NUMBER_FORMATS.grouped : NUMBER_FORMATS.plain
+  const small = value !== 0 && Math.abs(value) < 1
+  return (small ? formats.small : formats.large).format(value)
+}
 
 export function formatCell(value: Cell, format: ColumnFormat | null): string {
   if (value === null) return ''
   if (typeof value === 'string') return value
-  if (format === 'number' || format === 'currency') return grouped.format(value)
-  if (format === 'percent') return `${grouped.format(value)}%`
-  return String(value)
+  if (format === 'number' || format === 'currency') return formatNumber(value, true)
+  if (format === 'percent') return `${formatNumber(value, true)}%`
+  if (Number.isInteger(value)) return String(value)
+  return formatNumber(value, false)
 }
 
 export function columnAlign(props: TableProps, index: number): 'left' | 'right' {
