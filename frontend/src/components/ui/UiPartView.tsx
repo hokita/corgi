@@ -4,9 +4,6 @@ import MarkdownMessage from '../MarkdownMessage'
 import TableCard from './TableCard'
 import ChartCard from './ChartCard'
 
-const FALLBACK =
-  'px-3.5 py-2.5 text-sm leading-relaxed break-words max-w-full bg-gray-200 text-gray-900 rounded-[18px_18px_18px_4px]'
-
 export default function UiPartView({ part }: { part: UiPart }) {
   if (part.component === 'table' && part.version === UI_COMPONENT_VERSION) {
     const table = validateTable(part.props)
@@ -21,7 +18,7 @@ export default function UiPartView({ part }: { part: UiPart }) {
     if (chart.ok && chart.props.kind === kind) return <ChartCard props={chart.props} />
   }
   return (
-    <div data-testid="ui-fallback" className={FALLBACK}>
+    <div data-testid="ui-fallback" className="max-w-full">
       <MarkdownMessage content={part.fallbackText} />
     </div>
   )
