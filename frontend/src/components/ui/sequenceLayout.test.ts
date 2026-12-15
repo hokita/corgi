@@ -72,7 +72,7 @@ describe('layoutSequence', () => {
     const layout = layoutSequence(japanese)
     for (const column of layout.columns) {
       for (const line of column.header.lines) {
-        expect(textWidth(line, 12)).toBeLessThanOrEqual(column.header.width - 16)
+        expect(textWidth(line, 11)).toBeLessThanOrEqual(column.header.width - 12)
       }
       expect(column.x + column.header.width / 2).toBeLessThanOrEqual(layout.width)
     }
@@ -86,5 +86,59 @@ describe('layoutSequence', () => {
     const arrow = layout.rows[0]
     const span = Math.abs(arrow.toX - arrow.fromX)
     for (const line of arrow.lines) expect(textWidth(line, 11)).toBeLessThanOrEqual(span)
+  })
+
+  it('fits four lanes into a 390 px phone card (about 312 px) without overlapping headers', () => {
+    const four: SequenceProps = {
+      ...stream,
+      participants: [
+        { id: 'browser', label: 'Browser' },
+        { id: 'backend', label: 'Backend' },
+        { id: 'gemini', label: 'Gemini' },
+        { id: 'firestore', label: 'Firestore' },
+      ],
+      messages: [
+        { from: 'browser', to: 'backend', label: 'POST message', style: 'call' },
+        { from: 'backend', to: 'firestore', label: 'save user message', style: 'call' },
+        { from: 'backend', to: 'backend', label: 'validate render call', style: 'call' },
+        { from: 'backend', to: 'browser', label: 'part.delta (SSE)', style: 'reply' },
+      ],
+    }
+    const layout = layoutSequence(four)
+    expect(layout.width).toBeLessThanOrEqual(312)
+    for (let i = 1; i < layout.columns.length; i++) {
+      const left = layout.columns[i - 1]
+      const right = layout.columns[i]
+      expect(left.x + left.header.width / 2).toBeLessThanOrEqual(right.x - right.header.width / 2)
+    }
+    for (const column of layout.columns) expect(column.header.lines.join('')).not.toContain('…')
+  })
+
+  it('keeps a long Japanese message between neighbouring lanes whole, in up to three lines', () => {
+    const label = 'メッセージを送信してストリームを開始'
+    const layout = layoutSequence({
+      ...stream,
+      participants: [...stream.participants, { id: 'db', label: 'DB' }],
+      messages: [{ from: 'browser', to: 'backend', label, style: 'call' }],
+    })
+    const row = layout.rows[0]
+    expect(row.lines.length).toBeLessThanOrEqual(3)
+    expect(row.lines.join('')).toBe(label)
+    for (const line of row.lines) {
+      expect(textWidth(line, 11)).toBeLessThanOrEqual(Math.abs(row.toX - row.fromX))
+    }
+  })
+
+  it('never cuts a single long word between neighbouring lanes', () => {
+    const layout = layoutSequence({
+      ...stream,
+      participants: [...stream.participants, { id: 'db', label: 'DB' }],
+      messages: [{ from: 'backend', to: 'browser', label: 'message.end', style: 'reply' }],
+    })
+    const row = layout.rows[0]
+    expect(row.lines).toEqual(['message.end'])
+    const width = textWidth('message.end', 11)
+    expect(row.labelAt.x - width / 2).toBeGreaterThanOrEqual(0)
+    expect(row.labelAt.x + width / 2).toBeLessThanOrEqual(layout.width)
   })
 })

@@ -1,17 +1,17 @@
 import { useId } from 'react'
 import { sequenceMermaid, sequenceOutline } from '../../ui/catalog'
 import type { SequenceProps } from '../../ui/catalog'
-import DiagramFrame, { MIN_SCALE } from './DiagramFrame'
-import { EDGE_FONT_SIZE, LABEL_LINE_HEIGHT, NODE_FONT_SIZE } from './diagramLayout'
+import DiagramFrame from './DiagramFrame'
+import { LABEL_LINE_HEIGHT } from './diagramLayout'
 import type { Point } from './diagramLayout'
 import {
+  HEADER_LINE_HEIGHT,
   SELF_LOOP_HEIGHT,
   SELF_LOOP_WIDTH,
+  SEQUENCE_FONT_SIZE,
   SEQUENCE_MARGIN,
   layoutSequence,
 } from './sequenceLayout'
-
-const HEADER_LINE_HEIGHT = 16
 
 function Lines({
   lines,
@@ -57,7 +57,7 @@ export default function SequenceCard({ props }: { props: SequenceProps }) {
         aria-label={`Sequence diagram: ${props.title}`}
         viewBox={`0 0 ${layout.width} ${layout.height}`}
         className="block h-auto"
-        style={{ width: '100%', maxWidth: layout.width, minWidth: layout.width * MIN_SCALE }}
+        style={{ width: layout.width, minWidth: layout.width }}
       >
         <defs>
           <marker
@@ -98,7 +98,7 @@ export default function SequenceCard({ props }: { props: SequenceProps }) {
               lines={column.header.lines}
               at={{ x: column.x, y: SEQUENCE_MARGIN + column.header.height / 2 }}
               anchor="middle"
-              fontSize={NODE_FONT_SIZE}
+              fontSize={SEQUENCE_FONT_SIZE}
               lineHeight={HEADER_LINE_HEIGHT}
               fill="#111827"
             />
@@ -141,7 +141,7 @@ export default function SequenceCard({ props }: { props: SequenceProps }) {
               lines={row.lines}
               at={row.labelAt}
               anchor={row.kind === 'self' ? 'start' : 'middle'}
-              fontSize={EDGE_FONT_SIZE}
+              fontSize={SEQUENCE_FONT_SIZE}
               lineHeight={LABEL_LINE_HEIGHT}
               fill="#111827"
             />

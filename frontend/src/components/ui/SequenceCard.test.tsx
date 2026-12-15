@@ -78,12 +78,17 @@ describe('SequenceCard', () => {
     expect(container.querySelector('b')).toBeNull()
   })
 
-  it('shrinks the drawing to at most 75% of its size, then lets it scroll', () => {
+  it('never scales text below its own size: no shrinking, and every font is at least 11 px', () => {
     render(<UiPartView part={part(login)} />)
     const image = screen.getByRole('img', { name: 'Sequence diagram: Sign-in' })
     const width = Number(image.getAttribute('viewBox')!.split(' ')[2])
-    expect(image.style.maxWidth).toBe(`${width}px`)
-    expect(image.style.minWidth).toBe(`${width * 0.75}px`)
+    expect(image.style.width).toBe(`${width}px`)
+    expect(image.style.minWidth).toBe(`${width}px`)
+    const sizes = [...image.querySelectorAll('text')].map((t) =>
+      Number(t.getAttribute('font-size'))
+    )
+    expect(sizes.length).toBeGreaterThan(0)
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(11)
   })
 
   it.each([
