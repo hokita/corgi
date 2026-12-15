@@ -119,7 +119,12 @@ export default function ChatPage({ user }: Props) {
           </div>
         </div>
       ) : (
-        <MessageList messages={messages} onSuggestionClick={handleSend} currentStep={currentStep} />
+        <MessageList
+          messages={messages}
+          onSuggestionClick={handleSend}
+          currentStep={currentStep}
+          streaming={sending}
+        />
       )}
 
       <MessageInput

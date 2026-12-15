@@ -295,7 +295,7 @@ async function streamAndPersist(opts: {
   replyId: string | undefined
 }): Promise<void> {
   const { disconnected, sse, ai, uid, conversationId, history, message, replyId } = opts
-  sse.send({ type: 'progress', message: 'Analyzing your message...' })
+  if (!sse.activity) sse.send({ type: 'progress', message: 'Analyzing your message...' })
 
   const executeFn = makeExecutor(uid, conversationId, sse)
   const turn = { conversationId, history, message, executeFn }

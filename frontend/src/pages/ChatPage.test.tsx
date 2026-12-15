@@ -632,3 +632,74 @@ describe('ChatPage activities of an unfinished turn', () => {
     expect(screen.getByText('Partial')).toBeInTheDocument()
   })
 })
+
+describe('ChatPage thinking indicator', () => {
+  const textStart = { id: 'p0', index: 0, type: 'text' as const, text: '' }
+
+  function captureCreate() {
+    const captured: { callbacks?: StreamCallbacks } = {}
+    mockApi.createConversation.mockImplementation(
+      (_msg: string, callbacks: StreamCallbacks, signal?: AbortSignal) => {
+        captured.callbacks = callbacks
+        return new Promise<void>((resolve) =>
+          signal?.addEventListener('abort', () => resolve(), { once: true })
+        )
+      }
+    )
+    return captured
+  }
+
+  async function sendQuestion() {
+    const captured = captureCreate()
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Explain what cpu is' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await waitFor(() => expect(captured.callbacks).toBeDefined())
+    return captured.callbacks!
+  }
+
+  it('shows Thinking… from the moment the message is sent until the first text', async () => {
+    const callbacks = await sendQuestion()
+    expect(screen.getByRole('status')).toHaveTextContent('Thinking…')
+    act(() => {
+      callbacks.onMeta?.({ conversationId: 'c1', title: 'CPU' })
+      callbacks.onMessageStart?.('m1')
+      callbacks.onPart?.({ type: 'part.start', index: 0, part: textStart })
+    })
+    expect(screen.getByRole('status')).toHaveTextContent('Thinking…')
+    expect(screen.getByRole('button', { name: 'Stop response' })).toBeInTheDocument()
+    act(() => {
+      callbacks.onPart?.({ type: 'part.delta', index: 0, delta: { text: 'A CPU is' } })
+    })
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('disappears when the user stops before any content', async () => {
+    const callbacks = await sendQuestion()
+    act(() => callbacks.onMessageStart?.('m1'))
+    fireEvent.click(screen.getByRole('button', { name: 'Stop response' }))
+    await waitFor(() => expect(screen.getByRole('textbox')).not.toBeDisabled())
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('disappears when the stream fails before any content', async () => {
+    const callbacks = await sendQuestion()
+    act(() => {
+      callbacks.onMessageStart?.('m1')
+      callbacks.onError('Internal server error')
+    })
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.getByText('Internal server error')).toBeInTheDocument()
+  })
+
+  it('disappears when the turn completes', async () => {
+    const callbacks = await sendQuestion()
+    act(() => {
+      callbacks.onMessageStart?.('m1')
+      callbacks.onMessageEnd?.({ status: 'complete' })
+      callbacks.onDone()
+    })
+    await waitFor(() => expect(screen.getByRole('textbox')).not.toBeDisabled())
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+})

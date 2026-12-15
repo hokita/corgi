@@ -74,51 +74,10 @@ describe('MessageList', () => {
     expect(screen.getByText('No').closest('button')!.className).toContain('text-gray-400')
   })
 
-  it('renders the current thinking step above the last assistant message when content is empty', () => {
-    render(
-      <MessageList messages={[msg('assistant', '')]} currentStep="Fetching your mistakes..." />
-    )
-    expect(screen.getByText('Fetching your mistakes...')).toBeInTheDocument()
-  })
-
-  it('does not render thinking step when assistant message has content', () => {
-    render(
-      <MessageList
-        messages={[msg('assistant', 'Hello there')]}
-        currentStep="Analyzing your message..."
-      />
-    )
-    expect(screen.queryByText('Analyzing your message...')).toBeNull()
-  })
-
-  it('does not render a thinking step when currentStep is null', () => {
-    render(<MessageList messages={[msg('assistant', 'Hello')]} currentStep={null} />)
-    expect(screen.queryByText('Analyzing your message...')).toBeNull()
-  })
-
-  it('does not render a balloon when content is empty but currentStep is set', () => {
-    render(
-      <MessageList messages={[msg('assistant', '')]} currentStep="Analyzing your message..." />
-    )
-    expect(screen.getByText('Analyzing your message...')).toBeInTheDocument()
-    expect(screen.queryByTestId('message-balloon-assistant')).toBeNull()
-    expect(screen.queryByRole('button', { name: /copy/i })).toBeNull()
-  })
-
   it('distinguishes user and assistant balloons via data-testid', () => {
     render(<MessageList messages={[msg('user', 'hi'), msg('assistant', 'hello')]} />)
     expect(screen.getByTestId('message-balloon-user')).toHaveTextContent('hi')
     expect(screen.getByTestId('message-balloon-assistant')).toHaveTextContent('hello')
-  })
-
-  it('renders the thinking step only above the last assistant message', () => {
-    render(
-      <MessageList
-        messages={[msg('assistant', 'First reply'), msg('user', 'Follow up'), msg('assistant', '')]}
-        currentStep="Analyzing your message..."
-      />
-    )
-    expect(screen.getAllByText('Analyzing your message...')).toHaveLength(1)
   })
 })
 
@@ -169,36 +128,6 @@ describe('MessageList with activity parts', () => {
     expect(screen.getByTitle('Copy answer')).toBeInTheDocument()
   })
 
-  it('hides the analysing line once the streaming message has a part', () => {
-    render(
-      <MessageList
-        currentStep="Analyzing your message..."
-        messages={[
-          { role: 'user', content: 'Hi', createdAt: '' },
-          {
-            role: 'assistant',
-            content: '',
-            createdAt: '',
-            parts: [
-              {
-                id: 'p0',
-                index: 0,
-                type: 'activity',
-                tool: 'web_search',
-                label: 'Searching the web',
-                status: 'running',
-              },
-            ],
-          },
-        ]}
-      />
-    )
-    expect(screen.queryByText('Analyzing your message...')).not.toBeInTheDocument()
-    expect(screen.getByTestId('activity-row')).toHaveTextContent('Searching the web…')
-  })
-})
-
-describe('MessageList ui parts', () => {
   it('gives a message with a table the full width', async () => {
     const message: Message = {
       role: 'assistant',
@@ -246,5 +175,98 @@ describe('MessageList forward compatibility', () => {
     expect(screen.getByTestId('message-balloon-assistant')).toHaveTextContent(
       'Whole answer as text'
     )
+  })
+})
+
+describe('MessageList thinking indicator', () => {
+  const user: Message = { role: 'user', content: 'Explain what cpu is', createdAt: '' }
+  const reply = (parts?: Message['parts'], content = ''): Message => ({
+    role: 'assistant',
+    content,
+    createdAt: '',
+    ...(parts && { parts }),
+  })
+
+  it('shows Thinking… as a status while the streaming reply is still empty', () => {
+    render(<MessageList messages={[user, reply()]} streaming />)
+    expect(screen.getByRole('status')).toHaveTextContent('Thinking…')
+    expect(screen.queryByTestId('message-balloon-assistant')).toBeNull()
+    expect(screen.queryByTitle('Copy answer')).toBeNull()
+  })
+
+  it('labels the indicator with the current step when the server sends one', () => {
+    render(
+      <MessageList messages={[user, reply()]} streaming currentStep="Fetching your mistakes..." />
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Fetching your mistakes...')
+  })
+
+  it('keeps showing while the reply only has parts that render nothing', () => {
+    render(
+      <MessageList
+        messages={[user, reply([{ id: 'p0', index: 0, type: 'text', text: '' }])]}
+        streaming
+      />
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Thinking…')
+  })
+
+  it('hides once the first text arrives', () => {
+    render(
+      <MessageList
+        messages={[user, reply([{ id: 'p0', index: 0, type: 'text', text: 'A CPU' }], 'A CPU')]}
+        streaming
+      />
+    )
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('hides once a thought-for row arrives', () => {
+    render(
+      <MessageList
+        messages={[
+          user,
+          reply([{ id: 'p0', index: 0, type: 'reasoning', summary: '', durationMs: 3000 }]),
+        ]}
+        streaming
+      />
+    )
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByTestId('reasoning-row')).toHaveTextContent('Thought for 3s')
+  })
+
+  it('gives way to a running activity row and comes back below it when the tool is done', () => {
+    const activity = (status: 'running' | 'done') =>
+      reply([
+        {
+          id: 'p0',
+          index: 0,
+          type: 'activity',
+          tool: 'web_search',
+          label: status === 'running' ? 'Searching the web' : 'Searched the web',
+          status,
+        },
+      ])
+    const { rerender } = render(<MessageList messages={[user, activity('running')]} streaming />)
+    expect(screen.queryByRole('status')).toBeNull()
+    rerender(<MessageList messages={[user, activity('done')]} streaming />)
+    const row = screen.getByTestId('activity-row')
+    const status = screen.getByRole('status')
+    expect(row.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('is not shown when the reply is not streaming', () => {
+    render(<MessageList messages={[user, reply()]} currentStep="Analyzing your message..." />)
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('is only shown for the last assistant message', () => {
+    render(
+      <MessageList
+        messages={[user, reply(undefined, 'First'), { ...user, content: 'More' }, reply()]}
+        streaming
+      />
+    )
+    expect(screen.getAllByRole('status')).toHaveLength(1)
   })
 })

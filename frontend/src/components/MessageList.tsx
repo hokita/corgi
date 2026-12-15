@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Message } from '../types'
-import { canRenderParts } from '../parts'
+import { awaitsContent, canRenderParts } from '../parts'
 import MarkdownMessage from './MarkdownMessage'
 import AssistantParts from './AssistantParts'
 import SuggestionButtons from './SuggestionButtons'
@@ -12,13 +12,19 @@ interface Props {
   messages: Message[]
   onSuggestionClick?: (text: string) => void
   currentStep?: string | null
+  streaming?: boolean
 }
 
 const BALLOON_BASE = 'px-3.5 py-2.5 text-sm leading-relaxed break-words max-w-full'
 const BALLOON_USER = 'bg-[#0084ff] text-white rounded-[18px_18px_4px_18px] whitespace-pre-wrap'
 const BALLOON_ASSISTANT = 'bg-gray-200 text-gray-900 rounded-[18px_18px_18px_4px]'
 
-export default function MessageList({ messages, onSuggestionClick, currentStep }: Props) {
+export default function MessageList({
+  messages,
+  onSuggestionClick,
+  currentStep,
+  streaming = false,
+}: Props) {
   const bottomRef = useRef<HTMLDivElement>(null)
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null)
 
@@ -40,6 +46,7 @@ export default function MessageList({ messages, onSuggestionClick, currentStep }
         const selectedItem =
           hasFollowUp && m.suggestions?.includes(nextMsg.content) ? nextMsg.content : undefined
         const isLastAssistant = i === messages.length - 1 && m.role === 'assistant'
+        const thinking = streaming && isLastAssistant && awaitsContent(m)
         const richParts =
           m.role === 'assistant' &&
           m.parts?.some((p) => p.type !== 'text') &&
@@ -52,9 +59,6 @@ export default function MessageList({ messages, onSuggestionClick, currentStep }
             key={i}
             className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
           >
-            {isLastAssistant && currentStep && m.content === '' && !m.parts?.length && (
-              <ThinkingProgress step={currentStep} />
-            )}
             <div
               className={`${width} group relative ${m.role === 'assistant' ? 'flex flex-col items-start' : ''}`}
             >
@@ -67,6 +71,7 @@ export default function MessageList({ messages, onSuggestionClick, currentStep }
                   {m.role === 'user' ? m.content : <MarkdownMessage content={m.content} />}
                 </div>
               )}
+              {thinking && <ThinkingProgress step={currentStep} />}
               {m.role === 'assistant' && m.content !== '' && (
                 <button
                   onClick={() => handleCopy(m.content, i)}
