@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { clearFirestore } from '../fixtures/firestore'
 import {
+  activateWaitingWorker,
   becomeVisible,
   countNavigations,
   deploy,
@@ -110,6 +111,27 @@ test.describe('service worker updates', () => {
     await page.reload()
     await expect(page.getByRole('button', { name: 'corgi' })).toBeVisible()
     expect(Date.now() - started).toBeLessThan(5_000)
+    await context.setOffline(false)
+  })
+
+  test('offline after an update, the app opens the new build, not an older cached page', async ({
+    context,
+    page,
+  }) => {
+    await openControlled(page)
+    await outlastStartupWindow(page)
+    await page.getByPlaceholder('Message...').fill('busy, so this tab stays on A')
+
+    deploy('b')
+    await installUpdate(page)
+    await activateWaitingWorker(page)
+    expect(await runningBuild(page)).toBe('sw-a')
+
+    await context.setOffline(true)
+    const offline = await context.newPage()
+    await offline.goto('/')
+    await expect(offline.getByRole('button', { name: 'corgi' })).toBeVisible()
+    expect(await runningBuild(offline)).toBe('sw-b')
     await context.setOffline(false)
   })
 })

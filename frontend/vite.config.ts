@@ -40,7 +40,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
-        importScripts: ['sw-legacy-takeover.js'],
+        importScripts: ['sw-lifecycle.js'],
         navigateFallback: null,
         directoryIndex: null,
         runtimeCaching: [

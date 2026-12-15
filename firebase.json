@@ -50,7 +50,7 @@
         ]
       },
       {
-        "source": "/sw-legacy-takeover.js",
+        "source": "/sw-lifecycle.js",
         "headers": [
           {
             "key": "Cache-Control",

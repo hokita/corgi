@@ -12,16 +12,17 @@ The frontend (Firebase Hosting) and the backend (Cloud Run) deploy separately. F
 - **Stale lazy chunk.** If an old page still fails to load a chunk the new deploy removed, the app does one of two things.
   - It reloads once by itself when idle; a `sessionStorage` guard allows at most one automatic reload per 60 s.
   - Otherwise the table, chart or diagram shows a "Reload to show it" card instead of blanking the app.
+- **Offline.** Navigations that fail or take longer than 3 s get the cached copy from the `pages` cache. If there is none, they get the active worker's precached `index.html`. A newly activated worker deletes `pages` (`sw-lifecycle.js`), so offline never returns HTML from an older build whose hashed assets are gone.
 - **Caching on Firebase Hosting** (`firebase.json`):
   - `/assets/**` is `public, max-age=31536000, immutable`, because file names are content-hashed;
-  - `/`, `/login`, `/index.html`, `/sw.js` and `/sw-legacy-takeover.js` are `no-cache`.
+  - `/`, `/login`, `/index.html`, `/sw.js` and `/sw-lifecycle.js` are `no-cache`.
 
 ### The switch from the old service worker
 
 The first deploy of this setup behaves like before: load 1 after the deploy still runs the old bundle, and load 2 runs the new one.
 
 - A new service worker cannot replace the old autoUpdate one by waiting. The old worker serves its precached `index.html` cache-first, and the waiting worker would only activate once every tab is closed.
-- So the new `sw.js` imports `sw-legacy-takeover.js`. On activate, it writes a `corgi-sw-prompt-v1` marker to Cache Storage.
+- So the new `sw.js` imports `sw-lifecycle.js`. On activate, it writes a `corgi-sw-prompt-v1` marker to Cache Storage.
 - On install, a new worker that finds no marker (the active worker predates prompt mode) calls `skipWaiting()` once.
 - From the next deploy, the marker exists and the full flow above applies.
 

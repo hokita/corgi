@@ -1,4 +1,5 @@
 const PROMPT_MARKER = 'corgi-sw-prompt-v1'
+const PAGES_CACHE = 'pages'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -9,5 +10,5 @@ self.addEventListener('install', (event) => {
 })
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.open(PROMPT_MARKER))
+  event.waitUntil(Promise.all([caches.open(PROMPT_MARKER), caches.delete(PAGES_CACHE)]))
 })

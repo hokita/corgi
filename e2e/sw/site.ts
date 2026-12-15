@@ -56,3 +56,14 @@ export async function installUpdate(page: Page) {
     while (!registration!.waiting) await new Promise((resolve) => setTimeout(resolve, 50))
   })
 }
+
+export async function activateWaitingWorker(page: Page) {
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration()
+    const switched = new Promise((resolve) =>
+      navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true })
+    )
+    registration!.waiting!.postMessage({ type: 'SKIP_WAITING' })
+    await switched
+  })
+}
