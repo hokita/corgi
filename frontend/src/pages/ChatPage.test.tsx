@@ -807,3 +807,65 @@ describe('ChatPage switching between conversations with diagrams', () => {
     ).toEqual(['green', 'red'])
   })
 })
+
+describe('ChatPage switching between conversations with charts', () => {
+  function chartReply(id: string, title: string) {
+    return {
+      id,
+      role: 'assistant',
+      content: title,
+      createdAt: '2026-12-15T00:00:00.000Z',
+      parts: [
+        {
+          id: 'p0',
+          index: 0,
+          type: 'ui',
+          component: 'line_chart',
+          version: 1,
+          props: {
+            kind: 'line',
+            title,
+            x: { label: 'Month', type: 'category', values: ['Jan', 'Feb', 'Mar'] },
+            series: [{ label: title, values: [1, 2, 3] }],
+            yLabel: null,
+            unit: null,
+            stacked: null,
+          },
+          fallbackText: title,
+        },
+      ],
+    }
+  }
+
+  it('does not carry an opened chart table over to the chart at the same position in another conversation', async () => {
+    mockApi.listConversations.mockResolvedValue([
+      { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
+      { id: 'c2', title: 'Chat 2', lastMessage: '', updatedAt: '' },
+    ])
+    mockApi.getMessages.mockImplementation((id: string) =>
+      Promise.resolve(
+        id === 'c1'
+          ? [
+              { id: 'c1-u', role: 'user', content: 'rain', createdAt: '' },
+              chartReply('c1-a', 'Rain'),
+            ]
+          : [{ id: 'c2-u', role: 'user', content: 'sun', createdAt: '' }, chartReply('c2-a', 'Sun')]
+      )
+    )
+
+    render(<ChatPage user={fakeUser} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    fireEvent.click(await screen.findByText('Chat 1'))
+    await screen.findByRole('img', { name: 'Rain' })
+    fireEvent.click(screen.getByRole('button', { name: 'Show table' }))
+    expect(screen.getByRole('button', { name: 'Hide table' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    fireEvent.click(await screen.findByText('Chat 2'))
+    await screen.findByRole('img', { name: 'Sun' })
+
+    expect(screen.getByRole('button', { name: 'Show table' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hide table' })).not.toBeInTheDocument()
+  })
+})
