@@ -296,3 +296,24 @@ describe('MessageList thinking indicator', () => {
     expect(screen.getAllByRole('status')).toHaveLength(1)
   })
 })
+
+describe('MessageList copy feedback', () => {
+  it('does not show Copied! on another conversation message at the same position', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const first: Message[] = [
+      { id: 'a-u', role: 'user', content: 'Q1', createdAt: '' },
+      { id: 'a-a', role: 'assistant', content: 'Answer one', createdAt: '' },
+    ]
+    const second: Message[] = [
+      { id: 'b-u', role: 'user', content: 'Q2', createdAt: '' },
+      { id: 'b-a', role: 'assistant', content: 'Answer two', createdAt: '' },
+    ]
+    const { rerender } = render(<MessageList messages={first} />)
+    fireEvent.click(screen.getByTitle('Copy answer'))
+    expect(await screen.findByText('Copied!')).toBeInTheDocument()
+
+    rerender(<MessageList messages={second} />)
+    expect(screen.queryByText('Copied!')).not.toBeInTheDocument()
+  })
+})
