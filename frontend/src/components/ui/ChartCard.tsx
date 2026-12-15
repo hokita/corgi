@@ -68,7 +68,7 @@ export default function ChartCard({ props }: { props: ChartProps }) {
   const patternId = `chart${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const [min, max] = valueRange(data)
   const ticks = niceTicks(min, max)
-  const labels = tickLabels(ticks)
+  const { labels, caption } = tickLabels(ticks)
   const low = ticks[0]
   const high = ticks[ticks.length - 1]
   const plot: Plot = {
@@ -175,6 +175,11 @@ export default function ChartCard({ props }: { props: ChartProps }) {
           )}
         </svg>
       </div>
+      {caption && (
+        <div data-testid="chart-axis-caption" className="px-3 text-xs text-gray-500">
+          {caption}
+        </div>
+      )}
       <ul
         aria-label="Legend"
         className="flex flex-wrap gap-x-3 gap-y-1 px-3 pt-1 text-xs text-gray-700"

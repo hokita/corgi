@@ -46,7 +46,7 @@ export function labelIndexes(count: number, max = 6): number[] {
   return Array.from({ length: Math.ceil(count / step) }, (_, i) => i * step)
 }
 
-const MAX_PLAIN_LABEL = 10
+const MAX_TICK_LABEL = 9
 const COMPACT = [0, 1, 2, 3].map(
   (digits) => new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: digits })
 )
@@ -63,20 +63,28 @@ function decimalsFor(step: number): number {
   return step >= 1 ? 0 : Math.min(12, Math.ceil(-Math.log10(step) - 1e-9))
 }
 
-export function tickLabels(ticks: number[]): string[] {
+export interface AxisLabels {
+  labels: string[]
+  caption?: string
+}
+
+function fits(labels: string[]): boolean {
+  return labels.every((label) => label.length <= MAX_TICK_LABEL)
+}
+
+export function tickLabels(ticks: number[]): AxisLabels {
   for (const format of COMPACT) {
     const labels = ticks.map((tick) => format.format(tick))
-    if (allDistinct(labels)) return labels
+    if (allDistinct(labels) && fits(labels)) return { labels }
   }
   const step = ticks.length > 1 ? (ticks[ticks.length - 1] - ticks[0]) / (ticks.length - 1) : 1
   const digits = plain(decimalsFor(step))
   const labels = ticks.map((tick) => digits.format(tick))
-  if (allDistinct(labels) && labels.every((label) => label.length <= MAX_PLAIN_LABEL)) {
-    return labels
-  }
-  return ticks.map((tick, i) =>
-    i === 0 ? COMPACT[COMPACT.length - 1].format(tick) : `+${digits.format(i * step)}`
-  )
+  if (allDistinct(labels) && fits(labels)) return { labels }
+  const offsets = ticks.map((_, i) => `+${digits.format(i * step)}`)
+  const baseline = digits.format(ticks[0])
+  if (baseline.length <= MAX_TICK_LABEL) return { labels: [baseline, ...offsets.slice(1)] }
+  return { labels: offsets, caption: `Offsets from ${baseline}` }
 }
 
 function significantDecimals(value: number): number {

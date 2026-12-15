@@ -167,24 +167,57 @@ describe('tickLabels', () => {
     [5, 5],
     [1e12, 1e12],
     [99990, 100010],
+    [1234567, 1234568],
   ]
 
-  it.each(domains)('gives every tick of [%s, %s] a distinct, short label', (min, max) => {
-    const labels = tickLabels(niceTicks(min, max))
-    expect(new Set(labels).size).toBe(labels.length)
-    expect(labels.every((label) => label.length <= 12)).toBe(true)
-  })
+  it.each(domains)(
+    'gives every tick of [%s, %s] a distinct label that fits the axis',
+    (min, max) => {
+      const { labels } = tickLabels(niceTicks(min, max))
+      expect(new Set(labels).size).toBe(labels.length)
+      expect(labels.every((label) => label.length <= 9)).toBe(true)
+    }
+  )
+
+  it.each(domains)(
+    'lets [%s, %s] offset labels rebuild each tick from an exact baseline',
+    (min, max) => {
+      const ticks = niceTicks(min, max)
+      const { labels, caption } = tickLabels(ticks)
+      if (!labels[1].startsWith('+')) return
+      const baseText = caption ? /^Offsets from (.+)$/.exec(caption)?.[1] : labels[0]
+      const base = Number((baseText ?? '').replace(/,/g, ''))
+      const step = (ticks[ticks.length - 1] - ticks[0]) / (ticks.length - 1)
+      ticks.forEach((tick, i) => {
+        const offset = caption || i > 0 ? Number(labels[i].slice(1).replace(/,/g, '')) : 0
+        expect(Math.abs(base + offset - tick)).toBeLessThanOrEqual(
+          step / 1000 + Math.abs(tick) * 1e-15
+        )
+      })
+    }
+  )
 
   it('keeps compact units when they already tell ticks apart', () => {
-    expect(tickLabels(niceTicks(0, 152000))).toEqual(['0', '50K', '100K', '150K', '200K'])
+    expect(tickLabels(niceTicks(0, 152000))).toEqual({
+      labels: ['0', '50K', '100K', '150K', '200K'],
+    })
   })
 
   it('adds decimals for small steps', () => {
-    expect(tickLabels([0.01, 0.012, 0.014])).toEqual(['0.01', '0.012', '0.014'])
+    expect(tickLabels([0.01, 0.012, 0.014])).toEqual({ labels: ['0.01', '0.012', '0.014'] })
   })
 
-  it('labels a large baseline with a tiny spread as offsets from the first tick', () => {
-    expect(tickLabels([1e12, 1e12 + 0.5, 1e12 + 1])).toEqual(['1T', '+0.5', '+1'])
+  it('shows an exact baseline on the first tick when it fits, then offsets', () => {
+    const { labels, caption } = tickLabels(niceTicks(1234567, 1234568))
+    expect(labels.slice(0, 3)).toEqual(['1,234,567', '+0.2', '+0.4'])
+    expect(caption).toBeUndefined()
+  })
+
+  it('moves a baseline too long for the axis into a caption', () => {
+    expect(tickLabels([1e12, 1e12 + 0.5, 1e12 + 1])).toEqual({
+      labels: ['+0', '+0.5', '+1'],
+      caption: 'Offsets from 1,000,000,000,000',
+    })
   })
 })
 

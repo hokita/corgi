@@ -218,4 +218,17 @@ describe('ChartCard', () => {
     expect(within(table).getByRole('cell', { name: '0.001' })).toBeInTheDocument()
     expect(within(table).getByRole('cell', { name: '0.002' })).toBeInTheDocument()
   })
+
+  it('states an exact baseline under the chart when tick labels are offsets', () => {
+    const flat: ChartProps = {
+      ...line,
+      unit: null,
+      series: [{ label: 'a', values: [1e12, 1e12 + 0.5, 1e12 + 1] }],
+    }
+    render(<UiPartView part={part(flat)} />)
+    expect(screen.getByTestId('chart-axis-caption')).toHaveTextContent(
+      'Offsets from 1,000,000,000,000'
+    )
+    expect(screen.getAllByTestId('chart-y-label')[0]).toHaveTextContent('+0')
+  })
 })
