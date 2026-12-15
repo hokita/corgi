@@ -14,7 +14,7 @@ The frontend (Firebase Hosting) and the backend (Cloud Run) deploy separately. F
   - Otherwise the table, chart or diagram shows a "Reload to show it" card instead of blanking the app.
 - **Caching on Firebase Hosting** (`firebase.json`):
   - `/assets/**` is `public, max-age=31536000, immutable`, because file names are content-hashed;
-  - `/`, `/login`, `/index.html` and `/sw.js` are `no-cache`.
+  - `/`, `/login`, `/index.html`, `/sw.js` and `/sw-legacy-takeover.js` are `no-cache`.
 
 ### The switch from the old service worker
 
