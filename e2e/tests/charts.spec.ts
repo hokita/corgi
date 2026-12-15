@@ -8,7 +8,7 @@ test.describe('charts', () => {
     await signIn(page)
   })
 
-  test('shows a line chart between the answer text, with a table view, and keeps it after a reload', async ({
+  test('shows a line chart inside the answer bubble between its texts, with a table view, and keeps it after a reload', async ({
     page,
   }) => {
     await page.getByPlaceholder('Message...').fill('/chart rents 2022-2026')
@@ -20,11 +20,13 @@ test.describe('charts', () => {
       'Tokyo',
       'Osaka',
     ])
-    const balloons = page.getByTestId('message-balloon-assistant')
-    await expect(balloons).toHaveText(['Here is how rents changed.', 'Tokyo rose fastest.'])
-    const card = await page.getByTestId('chart-card').boundingBox()
-    expect((await balloons.first().boundingBox())!.y).toBeLessThan(card!.y)
-    expect(card!.y).toBeLessThan((await balloons.last().boundingBox())!.y)
+    const bubble = page.getByTestId('message-balloon-assistant')
+    await expect(bubble).toHaveCount(1)
+    const texts = bubble.getByTestId('assistant-text')
+    await expect(texts).toHaveText(['Here is how rents changed.', 'Tokyo rose fastest.'])
+    const card = await bubble.getByTestId('chart-card').boundingBox()
+    expect((await texts.first().boundingBox())!.y).toBeLessThan(card!.y)
+    expect(card!.y).toBeLessThan((await texts.last().boundingBox())!.y)
     expect(card!.width).toBeLessThanOrEqual(page.viewportSize()!.width)
 
     await page.getByTestId('chart-hit').nth(4).click()

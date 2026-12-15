@@ -26,14 +26,13 @@ test.describe('activity and notices', () => {
     await expect(page.getByTestId('activity-row')).toHaveText('Searched the web')
   })
 
-  test('shows the truncation notice as its own row', async ({ page }) => {
+  test('shows the truncation notice inside the bubble, after the text', async ({ page }) => {
     await page.getByPlaceholder('Message...').fill('/truncate please')
     await page.getByRole('button', { name: 'Send message' }).click()
 
-    await expect(page.getByTestId('message-balloon-assistant')).toHaveText(
-      'This reply was cut short'
-    )
-    await expect(page.getByTestId('notice')).toHaveText(
+    const bubble = page.getByTestId('message-balloon-assistant')
+    await expect(bubble.getByTestId('assistant-text')).toHaveText('This reply was cut short')
+    await expect(bubble.getByTestId('notice')).toHaveText(
       '⚠️ Response truncated — output token limit reached.'
     )
   })
