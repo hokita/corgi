@@ -32,3 +32,19 @@ export async function openControlled(page: Page) {
   await expect(page.getByText('Start a conversation')).toBeVisible()
   await waitForControlledPage(page)
 }
+
+export async function becomeVisible(page: Page) {
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+}
+
+export async function outlastStartupWindow(page: Page) {
+  await page.waitForTimeout(5_500)
+}
+
+export function countNavigations(page: Page): () => number {
+  let count = 0
+  page.on('framenavigated', (frame) => {
+    if (frame === page.mainFrame()) count += 1
+  })
+  return () => count
+}
