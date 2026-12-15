@@ -7,6 +7,7 @@ import {
   chartAsTable,
   chartFallbackText,
   chartProps,
+  formatCell,
   tableFallbackText,
   validateChart,
 } from './catalog'
@@ -129,5 +130,23 @@ describe('chart Firestore compatibility', () => {
   it('normalised chart props never put an array directly inside an array', () => {
     const result = validateChart(rents)
     expect(result.ok && hasArrayInArray(result.props)).toBe(false)
+  })
+})
+
+describe('chart table precision', () => {
+  it('keeps small chart values in the table view and the markdown fallback', () => {
+    const small: ChartProps = {
+      ...rents,
+      unit: null,
+      x: { label: 'Day', type: 'category', values: ['a', 'b'] },
+      series: [{ label: 'Rate', values: [0.001, 0.002] }],
+    }
+    const table = chartAsTable(small)
+    expect(table.rows.map((row) => formatCell(row.cells[1], table.columns[1].format))).toEqual([
+      '0.001',
+      '0.002',
+    ])
+    expect(chartFallbackText(small)).toContain('| a | 0.001 |')
+    expect(chartFallbackText(small)).toContain('| b | 0.002 |')
   })
 })

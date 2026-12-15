@@ -205,4 +205,17 @@ describe('ChartCard', () => {
     expect(labels.length).toBeGreaterThan(2)
     expect(new Set(labels).size).toBe(labels.length)
   })
+
+  it('keeps small values in the Show table view', () => {
+    const small: ChartProps = {
+      ...line,
+      unit: null,
+      series: [{ label: 'Rate', values: [0.001, 0.002, 0.003] }],
+    }
+    render(<UiPartView part={part(small)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show table' }))
+    const table = screen.getByRole('table')
+    expect(within(table).getByRole('cell', { name: '0.001' })).toBeInTheDocument()
+    expect(within(table).getByRole('cell', { name: '0.002' })).toBeInTheDocument()
+  })
 })
