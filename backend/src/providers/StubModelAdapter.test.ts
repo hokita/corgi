@@ -318,6 +318,10 @@ describe('StubModelAdapter /grounded-chart', () => {
     expect(chart.type === 'tool_call' && chart.call.name).toBe('render_chart')
     expect(chart.type === 'tool_call' && validateChart(chart.call.args).ok).toBe(true)
     expect(events[events.length - 1]).toMatchObject({ type: 'step.end', reason: 'tool_calls' })
+    expect(chart.type === 'tool_call' && chart.call.args).toMatchObject({
+      yLabel: 'Monthly rent (JPY)',
+      unit: 'JPY',
+    })
   })
 
   it('closes with text in the next step', async () => {

@@ -205,7 +205,11 @@ export class StubModelAdapter implements ModelAdapter {
     }
     yield {
       type: 'tool_call',
-      call: { callId: 'stub-chart', name: 'render_chart', args: STUB_CHART },
+      call: {
+        callId: 'stub-chart',
+        name: 'render_chart',
+        args: { ...STUB_CHART, yLabel: 'Monthly rent (JPY)' },
+      },
     }
     yield this.end('tool_calls')
   }

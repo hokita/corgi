@@ -58,6 +58,7 @@ test.describe('ui parts inside the answer bubble', () => {
     await expect(bubbles.nth(1).getByTestId('assistant-text')).toHaveText('Tokyo rose fastest.')
     await expect(page.getByTestId('reasoning-row')).toHaveCount(1)
     await expect(page.getByTestId('activity-row')).toHaveCount(1)
+    await expect(bubbles.nth(1).getByTestId('chart-readout')).toHaveText('Monthly rent (JPY)')
     await expect(page.getByRole('region', { name: 'Google Search Suggestions' })).toBeVisible()
     expect(
       await isBefore(page, '[data-testid="message-balloon-assistant"]', '[data-testid="sources"]')
