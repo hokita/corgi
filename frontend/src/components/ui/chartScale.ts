@@ -51,6 +51,11 @@ const COMPACT = [0, 1, 2, 3].map(
   (digits) => new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: digits })
 )
 
+const SCIENTIFIC = [0, 1, 2, 3].map(
+  (digits) =>
+    new Intl.NumberFormat('en-US', { notation: 'scientific', maximumFractionDigits: digits })
+)
+
 function plain(fractionDigits: number): Intl.NumberFormat {
   return new Intl.NumberFormat('en-US', { maximumFractionDigits: fractionDigits })
 }
@@ -81,6 +86,10 @@ export function tickLabels(ticks: number[]): AxisLabels {
   const digits = plain(decimalsFor(step))
   const labels = ticks.map((tick) => digits.format(tick))
   if (allDistinct(labels) && fits(labels)) return { labels }
+  for (const format of SCIENTIFIC) {
+    const scientific = ticks.map((tick) => format.format(tick))
+    if (allDistinct(scientific) && fits(scientific)) return { labels: scientific }
+  }
   const offsets = ticks.map((_, i) => `+${digits.format(i * step)}`)
   const baseline = digits.format(ticks[0])
   if (baseline.length <= MAX_TICK_LABEL) return { labels: [baseline, ...offsets.slice(1)] }
