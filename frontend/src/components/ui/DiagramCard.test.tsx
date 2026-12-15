@@ -107,3 +107,44 @@ describe('DiagramCard', () => {
     expect(screen.queryByTestId('diagram-card')).not.toBeInTheDocument()
   })
 })
+
+describe('DiagramCard given new props', () => {
+  const lights: DiagramProps = {
+    kind: 'state',
+    title: 'Lights',
+    direction: null,
+    nodes: [
+      { id: 'green', label: 'Green', shape: null, tone: 'good' },
+      { id: 'red', label: 'Red', shape: null, tone: 'bad' },
+    ],
+    edges: [
+      { from: 'green', to: 'red', label: 'timer' },
+      { from: 'red', to: 'green', label: 'timer' },
+    ],
+    caption: null,
+  }
+
+  function nodeIds(image: HTMLElement) {
+    return [...image.querySelectorAll('[data-node]')].map((n) => n.getAttribute('data-node'))
+  }
+
+  it('never draws the layout of the previous diagram', async () => {
+    const { rerender } = render(<UiPartView part={part(flow)} />)
+    await screen.findByRole('img', { name: 'Flowchart: Deploy' })
+
+    rerender(<UiPartView part={part(lights, 'state_diagram')} />)
+    expect(screen.queryByRole('img', { name: 'Flowchart: Deploy' })).not.toBeInTheDocument()
+
+    const image = await screen.findByRole('img', { name: 'State diagram: Lights' })
+    expect(nodeIds(image)).toEqual(['green', 'red'])
+  })
+
+  it('keeps the drawing when the same diagram arrives as a new object', async () => {
+    const { rerender } = render(<UiPartView part={part(flow)} />)
+    const image = await screen.findByRole('img', { name: 'Flowchart: Deploy' })
+
+    rerender(<UiPartView part={part(structuredClone(flow))} />)
+    expect(screen.getByRole('img', { name: 'Flowchart: Deploy' })).toBe(image)
+    expect(screen.queryByTestId('diagram-list')).not.toBeInTheDocument()
+  })
+})

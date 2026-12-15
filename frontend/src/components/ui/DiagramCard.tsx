@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { diagramMermaid, diagramOutline } from '../../ui/catalog'
 import type { DiagramProps } from '../../ui/catalog'
 import DiagramFrame, { MIN_SCALE } from './DiagramFrame'
@@ -188,18 +188,20 @@ function Drawing({
 }
 
 export default function DiagramCard({ props }: { props: DiagramProps }) {
-  const [layout, setLayout] = useState<DiagramLayout | null>(null)
+  const signature = useMemo(() => JSON.stringify(props), [props])
+  const [laidOut, setLaidOut] = useState<{ signature: string; layout: DiagramLayout } | null>(null)
+  const layout = laidOut?.signature === signature ? laidOut.layout : null
   const markerId = `diagram${useId().replace(/[^a-zA-Z0-9]/g, '')}`
 
   useEffect(() => {
     let current = true
     layoutDiagram(props).then((result) => {
-      if (current) setLayout(result)
+      if (current) setLaidOut({ signature, layout: result })
     })
     return () => {
       current = false
     }
-  }, [props])
+  }, [props, signature])
 
   return (
     <DiagramFrame
