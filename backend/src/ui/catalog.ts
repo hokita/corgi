@@ -35,10 +35,15 @@ export const tableProps = z
       .min(1)
       .max(MAX_TABLE_COLUMNS),
     rows: z
-      .array(z.array(cell))
+      .array(
+        z.object({
+          cells: z
+            .array(cell)
+            .describe('One cell per column, in column order; null for an empty cell'),
+        })
+      )
       .min(1)
-      .max(MAX_TABLE_ROWS)
-      .describe('One array per row, one cell per column, in column order; null for an empty cell'),
+      .max(MAX_TABLE_ROWS),
     caption: z
       .string()
       .max(300)
@@ -47,11 +52,11 @@ export const tableProps = z
   })
   .superRefine((value, ctx) => {
     value.rows.forEach((row, index) => {
-      if (row.length !== value.columns.length) {
+      if (row.cells.length !== value.columns.length) {
         ctx.addIssue({
           code: 'custom',
           path: ['rows', index],
-          message: `row has ${row.length} cells but there are ${value.columns.length} columns`,
+          message: `row has ${row.cells.length} cells but there are ${value.columns.length} columns`,
         })
       }
     })
@@ -90,7 +95,7 @@ export function columnAlign(props: TableProps, index: number): 'left' | 'right' 
   if (column.format === 'number' || column.format === 'percent' || column.format === 'currency') {
     return 'right'
   }
-  const values = props.rows.map((row) => row[index]).filter((value) => value !== null)
+  const values = props.rows.map((row) => row.cells[index]).filter((value) => value !== null)
   return values.length > 0 && values.every((value) => typeof value === 'number') ? 'right' : 'left'
 }
 
@@ -103,7 +108,7 @@ export function tableFallbackText(props: TableProps): string {
   const lines = [
     row(props.columns.map((column) => plainMarkdown(column.label))),
     row(props.columns.map((_, i) => (columnAlign(props, i) === 'right' ? '---:' : ':---'))),
-    ...props.rows.map((cells) =>
+    ...props.rows.map(({ cells }) =>
       row(cells.map((value, i) => plainMarkdown(formatCell(value, props.columns[i].format))))
     ),
   ]

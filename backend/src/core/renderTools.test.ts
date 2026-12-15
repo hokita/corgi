@@ -12,11 +12,11 @@ const table: TableProps = {
     { label: 'City', align: null, format: null },
     { label: 'Yen', align: null, format: 'currency' },
   ],
-  rows: [['Tokyo', 152000]],
+  rows: [{ cells: ['Tokyo', 152000] }],
   caption: null,
 }
 
-const invalid = { ...table, rows: [['Tokyo']] }
+const invalid = { ...table, rows: [{ cells: ['Tokyo'] }] }
 
 function call(args: unknown, callId = 'c1') {
   return { callId, name: 'render_table', args }

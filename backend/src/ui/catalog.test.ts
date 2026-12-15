@@ -18,10 +18,7 @@ const rents: TableProps = {
     { label: '2025', align: null, format: 'currency' },
     { label: 'Change', align: null, format: 'percent' },
   ],
-  rows: [
-    ['Tokyo', 152000, 4.5],
-    ['Osaka', 98000, null],
-  ],
+  rows: [{ cells: ['Tokyo', 152000, 4.5] }, { cells: ['Osaka', 98000, null] }],
   caption: 'Monthly rent in JPY',
 }
 
@@ -37,13 +34,13 @@ describe('validateTable', () => {
   })
 
   it('rejects a row whose length differs from the number of columns', () => {
-    expect(errorsOf({ ...rents, rows: [['Tokyo', 1]] })).toEqual([
+    expect(errorsOf({ ...rents, rows: [{ cells: ['Tokyo', 1] }] })).toEqual([
       'rows.0: row has 2 cells but there are 3 columns',
     ])
   })
 
   it(`rejects more than ${MAX_TABLE_ROWS} rows`, () => {
-    const rows = Array.from({ length: MAX_TABLE_ROWS + 1 }, (_, i) => [`r${i}`, i, i])
+    const rows = Array.from({ length: MAX_TABLE_ROWS + 1 }, (_, i) => ({ cells: [`r${i}`, i, i] }))
     expect(errorsOf({ ...rents, rows })).toEqual([
       `rows: Too big: expected array to have <=${MAX_TABLE_ROWS} items`,
     ])
@@ -51,7 +48,7 @@ describe('validateTable', () => {
 
   it('rejects props larger than 64 KB', () => {
     const big = 'x'.repeat(400)
-    const rows = Array.from({ length: MAX_TABLE_ROWS }, () => [big, 1, 1])
+    const rows = Array.from({ length: MAX_TABLE_ROWS }, () => ({ cells: [big, 1, 1] }))
     expect(JSON.stringify({ ...rents, rows }).length).toBeGreaterThan(MAX_UI_PROPS_BYTES)
     expect(errorsOf({ ...rents, rows })).toEqual([
       `props are larger than ${MAX_UI_PROPS_BYTES} bytes`,
@@ -59,15 +56,34 @@ describe('validateTable', () => {
   })
 
   it('rejects non-finite numbers and missing nullable keys', () => {
-    expect(errorsOf({ ...rents, rows: [['Tokyo', Infinity, 1]], caption: undefined })).toEqual([
-      'rows.0.1: Invalid input',
+    expect(
+      errorsOf({ ...rents, rows: [{ cells: ['Tokyo', Infinity, 1] }], caption: undefined })
+    ).toEqual([
+      'rows.0.cells.1: Invalid input',
       'caption: Invalid input: expected string, received undefined',
     ])
   })
 
   it('reports at most 5 errors', () => {
-    const rows = Array.from({ length: 8 }, () => ['only one cell'])
+    const rows = Array.from({ length: 8 }, () => ({ cells: ['only one cell'] }))
     expect(errorsOf({ ...rents, rows })).toHaveLength(5)
+  })
+})
+
+function hasArrayInArray(value: unknown, insideArray = false): boolean {
+  if (Array.isArray(value)) {
+    return insideArray || value.some((item) => hasArrayInArray(item, true))
+  }
+  if (typeof value === 'object' && value !== null) {
+    return Object.values(value).some((item) => hasArrayInArray(item))
+  }
+  return false
+}
+
+describe('Firestore compatibility', () => {
+  it('normalised props never put an array directly inside an array, which Firestore cannot store', () => {
+    const result = validateTable(rents)
+    expect(result.ok && hasArrayInArray(result.props)).toBe(false)
   })
 })
 
@@ -95,7 +111,7 @@ describe('columnAlign', () => {
         {
           ...rents,
           columns: [{ label: 'Year', align: null, format: null }],
-          rows: [[2025], [null], [2026]],
+          rows: [{ cells: [2025] }, { cells: [null] }, { cells: [2026] }],
         },
         0
       )
@@ -123,7 +139,7 @@ describe('tableFallbackText', () => {
     const text = tableFallbackText({
       title: null,
       columns: [{ label: 'a|b', align: null, format: null }],
-      rows: [['<b>*x*</b>\n[y](z)']],
+      rows: [{ cells: ['<b>*x*</b>\n[y](z)'] }],
       caption: null,
     })
     expect(text).toBe(['| a\\|b |', '| :--- |', '| \\<b\\>\\*x\\*\\</b\\> \\[y\\](z) |'].join('\n'))

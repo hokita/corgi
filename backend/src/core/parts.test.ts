@@ -280,7 +280,7 @@ describe('PartAssembler ui parts', () => {
       { label: 'City', align: null, format: null },
       { label: 'Yen', align: null, format: 'currency' as const },
     ],
-    rows: [['Tokyo', 152000]],
+    rows: [{ cells: ['Tokyo', 152000] }],
     caption: null,
   }
   const item = {
@@ -336,10 +336,7 @@ describe('historyText', () => {
             { label: 'City', align: null, format: null },
             { label: 'Yen', align: null, format: 'currency' },
           ],
-          rows: [
-            ['Tokyo', 152000],
-            ['Osaka', 98000],
-          ],
+          rows: [{ cells: ['Tokyo', 152000] }, { cells: ['Osaka', 98000] }],
           caption: null,
         },
         fallbackText: '| City | Yen |',

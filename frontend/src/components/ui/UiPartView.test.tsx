@@ -10,10 +10,7 @@ const props: TableProps = {
     { label: 'City', align: null, format: null },
     { label: 'Rent (JPY)', align: null, format: 'currency' },
   ],
-  rows: [
-    ['Tokyo', 152000],
-    ['Osaka', 98000],
-  ],
+  rows: [{ cells: ['Tokyo', 152000] }, { cells: ['Osaka', 98000] }],
   caption: 'Monthly rent for a one-bedroom flat',
 }
 
@@ -51,7 +48,7 @@ describe('UiPartView table', () => {
   })
 
   it('shows the first 20 rows and a button that shows all of them', () => {
-    const rows = Array.from({ length: 25 }, (_, i) => [`City ${i + 1}`, i])
+    const rows = Array.from({ length: 25 }, (_, i) => ({ cells: [`City ${i + 1}`, i] }))
     render(<UiPartView part={part({ props: { ...props, rows } })} />)
     expect(screen.getAllByRole('row')).toHaveLength(21)
     fireEvent.click(screen.getByRole('button', { name: 'Show all 25 rows' }))
@@ -65,7 +62,7 @@ describe('UiPartView table', () => {
   })
 
   it.each([
-    ['invalid props', part({ props: { ...props, rows: [['only one cell']] } })],
+    ['invalid props', part({ props: { ...props, rows: [{ cells: ['only one cell'] }] } })],
     ['an unknown component', part({ component: 'pie_chart' })],
     ['a newer version', part({ version: 2 })],
   ])('renders the fallback markdown for %s', (_, uiPart) => {

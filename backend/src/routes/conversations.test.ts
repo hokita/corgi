@@ -1388,7 +1388,7 @@ describe('ui parts (GENUI_UI_COMPONENTS)', () => {
       { label: 'City', align: null, format: null },
       { label: 'Yen', align: null, format: 'currency' as const },
     ],
-    rows: [['Tokyo', 152000]],
+    rows: [{ cells: ['Tokyo', 152000] }],
     caption: null,
   }
   const uiItem: StreamItem = {

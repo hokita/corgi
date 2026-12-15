@@ -215,7 +215,7 @@ describe('MessageList ui parts', () => {
           props: {
             title: null,
             columns: [{ label: 'City', align: null, format: null }],
-            rows: [['Tokyo']],
+            rows: [{ cells: ['Tokyo'] }],
             caption: null,
           },
           fallbackText: '| City |',

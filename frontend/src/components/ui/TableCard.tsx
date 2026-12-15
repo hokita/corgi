@@ -41,7 +41,7 @@ export default function TableCard({ props }: { props: TableProps }) {
           <tbody>
             {rows.map((row, r) => (
               <tr key={r}>
-                {row.map((value, i) => (
+                {row.cells.map((value, i) => (
                   <td
                     key={i}
                     className={`${align[i]} ${i === 0 ? 'sticky left-0 bg-white' : ''} px-3 py-1.5 border-b border-gray-100 align-top`}

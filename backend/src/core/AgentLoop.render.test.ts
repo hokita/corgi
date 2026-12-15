@@ -13,10 +13,10 @@ const table: TableProps = {
     { label: 'City', align: null, format: null },
     { label: 'Yen', align: null, format: 'currency' },
   ],
-  rows: [['Tokyo', 152000]],
+  rows: [{ cells: ['Tokyo', 152000] }],
   caption: null,
 }
-const invalid = { ...table, rows: [['Tokyo']] }
+const invalid = { ...table, rows: [{ cells: ['Tokyo'] }] }
 
 const options: AgentLoopOptions = { webSearch: false, maxSteps: 5, uiComponents: ['table'] }
 
