@@ -692,6 +692,22 @@ No data provenance; ui component `sequence_diagram`; fallback and stand-in are t
 message outline. Own layout (lifelines 110 px apart, no library) in the shared diagram
 frame (list view, Mermaid copy, 75% minimum scale before scrolling).
 
+Added 2026-12-15 (flag value `flashcards`):
+
+```ts
+render_flashcards {
+  title: string                                   // ≤ 120
+  cards: { front: string; back: string;           // 1–200 each; 1–30 cards
+           note: string | null; tag: string | null }[]
+}
+```
+
+Study material required: `get_english_mistakes` returned without error earlier in the
+turn, or the user's message has ≥ 200 characters (pasted notes). Numbers, searches and
+other data tools do not count. ui component `flashcards`; fallback and stand-in are the
+card list. The card flips, announces the answer, and has Again / Got it / Shuffle /
+Start again; progress is session-only (not stored).
+
 Possible later (not in v1, needs a decision): `metric_cards` (2–4 KPI tiles), `pie`.
 
 ### 7.2 Validation and limits

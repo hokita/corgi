@@ -8,6 +8,7 @@ const RENDERABLE_COMPONENTS = [
   'flowchart',
   'state_diagram',
   'sequence_diagram',
+  'flashcards',
 ]
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? ''

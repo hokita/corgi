@@ -1,5 +1,11 @@
 import type { ActivityEnd, ActivityStart, UiItem } from '../providers/AIProvider'
-import { validateChart, validateDiagram, validateSequence, validateTable } from '../ui/catalog'
+import {
+  validateChart,
+  validateDiagram,
+  validateFlashcards,
+  validateSequence,
+  validateTable,
+} from '../ui/catalog'
 import type { Attribution, Citation } from './model'
 import type { NoticeKind } from './notices'
 import { MAX_DEGRADED_TEXT_BYTES } from './limits'
@@ -92,6 +98,11 @@ function uiSummary(part: UiPart): string | undefined {
     if (!sequence.ok) return undefined
     const { title, participants, messages } = sequence.props
     return `sequence diagram "${title}": ${participants.length} participants, ${messages.length} messages`
+  }
+  if (part.component === 'flashcards') {
+    const deck = validateFlashcards(part.props)
+    if (!deck.ok) return undefined
+    return `flashcards "${deck.props.title}": ${deck.props.cards.length} cards`
   }
   return undefined
 }

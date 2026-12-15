@@ -152,7 +152,7 @@ describe('RenderSession storage budget', () => {
 
 describe('render tools and activity rows', () => {
   it('never show an activity row for any render tool', () => {
-    const names = renderToolSpecs(['table', 'chart', 'diagram', 'sequence']).map(
+    const names = renderToolSpecs(['table', 'chart', 'diagram', 'sequence', 'flashcards']).map(
       (spec) => spec.name
     )
     expect(names.length).toBeGreaterThan(0)
