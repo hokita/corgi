@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { diagramMermaid, diagramOutline } from '../../ui/catalog'
 import type { DiagramProps } from '../../ui/catalog'
 import MarkdownMessage from '../MarkdownMessage'
-import { labelWidth, layoutDiagram } from './diagramLayout'
+import { EDGE_FONT_SIZE, LABEL_LINE_HEIGHT, NODE_FONT_SIZE, layoutDiagram } from './diagramLayout'
 import type { DiagramLayout, LaidOutNode, Point } from './diagramLayout'
 
 type Node = DiagramProps['nodes'][number]
@@ -136,29 +136,31 @@ function Drawing({
           markerEnd={`url(#${markerId})`}
         />
       ))}
-      {layout.edges.map((edge, i) =>
-        edge.label && edge.labelAt ? (
+      {layout.edges.map((edge, i) => {
+        if (!edge.labelAt || !edge.labelSize) return null
+        const { x, y } = edge.labelAt
+        const { width, height } = edge.labelSize
+        const firstLine = y - ((edge.labelLines.length - 1) * LABEL_LINE_HEIGHT) / 2 + 4
+        return (
           <g key={`label-${i}`}>
             <rect
-              x={edge.labelAt.x - labelWidth(edge.label) / 2}
-              y={edge.labelAt.y - 8}
-              width={labelWidth(edge.label)}
-              height={16}
+              x={x - width / 2}
+              y={y - height / 2}
+              width={width}
+              height={height}
               rx={4}
               fill="#ffffff"
             />
-            <text
-              x={edge.labelAt.x}
-              y={edge.labelAt.y + 4}
-              textAnchor="middle"
-              fontSize={11}
-              fill="#374151"
-            >
-              {edge.label}
+            <text x={x} y={firstLine} textAnchor="middle" fontSize={EDGE_FONT_SIZE} fill="#374151">
+              {edge.labelLines.map((line, j) => (
+                <tspan key={j} x={x} dy={j === 0 ? 0 : LABEL_LINE_HEIGHT}>
+                  {line}
+                </tspan>
+              ))}
             </text>
           </g>
-        ) : null
-      )}
+        )
+      })}
       {layout.nodes.map((box) => {
         const node = byId.get(box.id)!
         const firstLine = box.y - ((box.lines.length - 1) * LINE_HEIGHT) / 2 + 4
@@ -166,7 +168,13 @@ function Drawing({
           <g key={box.id} data-node={box.id}>
             <NodeShape kind={props.kind} node={node} box={box} />
             {box.lines.length > 0 && (
-              <text x={box.x} y={firstLine} textAnchor="middle" fontSize={12} fill="#111827">
+              <text
+                x={box.x}
+                y={firstLine}
+                textAnchor="middle"
+                fontSize={NODE_FONT_SIZE}
+                fill="#111827"
+              >
                 {box.lines.map((line, i) => (
                   <tspan key={i} x={box.x} dy={i === 0 ? 0 : LINE_HEIGHT}>
                     {line}

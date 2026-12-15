@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { layoutDiagram, wrapLabel } from './diagramLayout'
+import { layoutDiagram, textWidth, wrapLabel } from './diagramLayout'
 import type { DiagramProps } from '../../ui/catalog'
 
 const flow: DiagramProps = {
@@ -26,24 +26,55 @@ function finite(n: number) {
   return Number.isFinite(n)
 }
 
+describe('textWidth', () => {
+  it('counts Latin characters at about 7 px and full-width characters at 1 em at 12 px', () => {
+    expect(textWidth('abc', 12)).toBeCloseTo(21)
+    expect(textWidth('日本語', 12)).toBe(36)
+    expect(textWidth('かなカナ한글', 12)).toBe(72)
+    expect(textWidth('ＡＢ（）', 12)).toBe(48)
+    expect(textWidth('API呼び出し', 12)).toBeCloseTo(21 + 48)
+  })
+
+  it('scales with the font size', () => {
+    expect(textWidth('日本', 11)).toBe(22)
+  })
+})
+
 describe('wrapLabel', () => {
   it('keeps a short label on one line', () => {
-    expect(wrapLabel('Validate props', 22)).toEqual(['Validate props'])
+    expect(wrapLabel('Validate props', 154)).toEqual(['Validate props'])
   })
 
   it('wraps at spaces into at most two lines and ends an overflow with …', () => {
-    expect(wrapLabel('Search or data tool ran this turn?', 22)).toEqual([
+    expect(wrapLabel('Search or data tool ran this turn?', 154)).toEqual([
       'Search or data tool',
       'ran this turn?',
     ])
-    expect(wrapLabel('one two three four five six seven eight nine ten', 12)).toEqual([
+    expect(wrapLabel('one two three four five six seven eight nine ten', 84)).toEqual([
       'one two',
       'three four…',
     ])
   })
 
-  it('cuts a single word that is longer than a line', () => {
-    expect(wrapLabel('Supercalifragilisticexpialidocious', 10)).toEqual(['Supercali…'])
+  it('cuts a single word that is wider than a line', () => {
+    expect(wrapLabel('Supercalifragilisticexpialidocious', 70)).toEqual(['Supercali…'])
+  })
+
+  it('wraps a 20-character Japanese label by width, between characters', () => {
+    const label = '日本語のラベルが長すぎる場合は二行に折り返す'
+    const lines = wrapLabel(label, 154)
+    expect(lines).toHaveLength(2)
+    expect(lines.join('').replace('…', '')).toBe(
+      label.slice(0, lines.join('').replace('…', '').length)
+    )
+    for (const line of lines) expect(textWidth(line, 12)).toBeLessThanOrEqual(154)
+  })
+
+  it('wraps mixed Japanese and English without splitting English words', () => {
+    const lines = wrapLabel('Gemini APIの呼び出しが失敗したらリトライする', 154)
+    for (const line of lines) expect(textWidth(line, 12)).toBeLessThanOrEqual(154)
+    expect(lines[0].startsWith('Gemini API')).toBe(true)
+    expect(lines.join('')).not.toMatch(/Gem$|^ini/)
   })
 })
 
@@ -76,7 +107,7 @@ describe('layoutDiagram', () => {
       expect(p.x).toBeGreaterThanOrEqual(right)
       expect(Math.abs(p.y - ship.y)).toBeLessThanOrEqual(ship.height / 2)
     }
-    const labelWidth = 'hotfix'.length * 6 + 8
+    const labelWidth = loop.labelSize!.width
     expect(loop.labelAt!.x - labelWidth / 2).toBeGreaterThan(
       Math.max(...loop.points.map((p) => p.x))
     )
@@ -143,6 +174,31 @@ describe('layoutDiagram', () => {
       expect(y + 8).toBeLessThanOrEqual(layout.height)
       expect(y - 8).toBeGreaterThanOrEqual(a.y + a.height / 2)
     }
+  })
+
+  it('fits Japanese node and edge labels inside their node, their label box and the canvas', async () => {
+    const node = (id: string, label: string) => ({ id, label, shape: null, tone: null })
+    const layout = await layoutDiagram({
+      ...flow,
+      nodes: [
+        node('a', '日本語のラベルが長すぎる場合は二行に折り返す'),
+        node('b', 'Gemini APIの呼び出しが失敗したらリトライする'),
+      ],
+      edges: [{ from: 'a', to: 'b', label: 'メッセージを受信したら再接続する' }],
+    })
+    for (const n of layout.nodes) {
+      for (const line of n.lines) expect(textWidth(line, 12) + 24).toBeLessThanOrEqual(n.width)
+      expect(n.x - n.width / 2).toBeGreaterThanOrEqual(0)
+      expect(n.x + n.width / 2).toBeLessThanOrEqual(layout.width)
+    }
+    const edge = layout.edges[0]
+    expect(edge.labelLines.length).toBeGreaterThanOrEqual(1)
+    const box = edge.labelSize!
+    for (const line of edge.labelLines)
+      expect(textWidth(line, 11) + 8).toBeLessThanOrEqual(box.width)
+    expect(box.height).toBe(edge.labelLines.length * 14 + 2)
+    expect(edge.labelAt!.x - box.width / 2).toBeGreaterThanOrEqual(0)
+    expect(edge.labelAt!.x + box.width / 2).toBeLessThanOrEqual(layout.width)
   })
 
   it('lays out top to bottom by default and left to right for direction right', async () => {

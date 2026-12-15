@@ -18,6 +18,8 @@ export interface LaidOutEdge {
   from: string
   to: string
   label: string | null
+  labelLines: string[]
+  labelSize: { width: number; height: number } | null
   points: Point[]
   labelAt: Point | null
 }
@@ -29,41 +31,102 @@ export interface DiagramLayout {
   edges: LaidOutEdge[]
 }
 
-const MAX_LINE_CHARS = 22
-const CHAR_WIDTH = 7
+export const NODE_FONT_SIZE = 12
+export const EDGE_FONT_SIZE = 11
+const NODE_LINE_WIDTH = 154
+const EDGE_LINE_WIDTH = 120
+const HALF_WIDTH_EM = 7 / 12
 const LINE_HEIGHT = 16
+export const LABEL_LINE_HEIGHT = 14
+const LABEL_PADDING_X = 8
+const LABEL_PADDING_Y = 2
 const PADDING_X = 12
 const PADDING_Y = 8
 const DECISION_EXTRA = 24
 const MIN_NODE_WIDTH = 60
 const DOT_SIZE = 18
-const LABEL_CHAR_WIDTH = 6
-const LABEL_HEIGHT = 16
 const LOOP_REACH = 14
 const LOOP_HALF_HEIGHT = 6
 const LOOP_LABEL_GAP = 4
+const FULL_WIDTH = /[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꥠ-꥿가-힣豈-﫿︰-﹏＀-｠￠-￦\u{20000}-\u{3FFFD}]/u
 
-export function labelWidth(label: string): number {
-  return label.length * LABEL_CHAR_WIDTH + 8
+function isFullWidth(char: string): boolean {
+  return FULL_WIDTH.test(char)
 }
 
-function shorten(text: string, max: number): string {
-  return text.length <= max ? text : `${text.slice(0, max - 1)}…`
+export function textWidth(text: string, fontSize: number): number {
+  let width = 0
+  for (const char of text) width += isFullWidth(char) ? fontSize : fontSize * HALF_WIDTH_EM
+  return width
 }
 
-export function wrapLabel(label: string, maxChars: number): string[] {
-  const lines: string[] = []
-  for (const word of label.trim().split(/\s+/)) {
-    const last = lines[lines.length - 1]
-    if (last !== undefined && `${last} ${word}`.length <= maxChars) {
-      lines[lines.length - 1] = `${last} ${word}`
+interface Token {
+  text: string
+  spaced: boolean
+}
+
+function tokens(label: string): Token[] {
+  const result: Token[] = []
+  let word = ''
+  let spaced = false
+  const flush = () => {
+    if (word) result.push({ text: word, spaced })
+    word = ''
+    spaced = false
+  }
+  for (const char of label.trim()) {
+    if (/\s/.test(char)) {
+      flush()
+      spaced = true
+    } else if (isFullWidth(char)) {
+      const before = spaced
+      flush()
+      result.push({ text: char, spaced: before })
     } else {
-      lines.push(word)
+      word += char
     }
   }
-  const fitted = lines.map((line) => shorten(line, maxChars))
+  flush()
+  return result
+}
+
+function withEllipsis(text: string, maxWidth: number, fontSize: number): string {
+  let kept = [...text]
+  while (kept.length > 0 && textWidth(`${kept.join('')}…`, fontSize) > maxWidth)
+    kept = kept.slice(0, -1)
+  return `${kept.join('')}…`
+}
+
+export function wrapLabel(label: string, maxWidth: number, fontSize = NODE_FONT_SIZE): string[] {
+  const lines: string[] = []
+  for (const token of tokens(label)) {
+    const last = lines[lines.length - 1]
+    const joined =
+      last === undefined ? token.text : `${last}${token.spaced ? ' ' : ''}${token.text}`
+    if (last !== undefined && textWidth(joined, fontSize) <= maxWidth) {
+      lines[lines.length - 1] = joined
+    } else {
+      lines.push(token.text)
+    }
+  }
+  const fitted = lines.map((line) =>
+    textWidth(line, fontSize) <= maxWidth ? line : withEllipsis(line, maxWidth, fontSize)
+  )
   if (fitted.length <= 2) return fitted
-  return [fitted[0], `${fitted[1].slice(0, maxChars - 1)}…`]
+  return [fitted[0], withEllipsis(fitted[1], maxWidth, fontSize)]
+}
+
+function edgeLabel(label: string | null) {
+  if (!label) return { lines: [], size: null }
+  const lines = wrapLabel(label, EDGE_LINE_WIDTH, EDGE_FONT_SIZE)
+  const widest = Math.max(...lines.map((line) => textWidth(line, EDGE_FONT_SIZE)))
+  return {
+    lines,
+    size: {
+      width: widest + LABEL_PADDING_X,
+      height: lines.length * LABEL_LINE_HEIGHT + LABEL_PADDING_Y,
+    },
+  }
 }
 
 function isDot(props: DiagramProps, shape: DiagramProps['nodes'][number]['shape']): boolean {
@@ -72,11 +135,11 @@ function isDot(props: DiagramProps, shape: DiagramProps['nodes'][number]['shape'
 
 function nodeSize(props: DiagramProps, node: DiagramProps['nodes'][number]) {
   if (isDot(props, node.shape)) return { width: DOT_SIZE, height: DOT_SIZE, lines: [] }
-  const lines = wrapLabel(node.label, MAX_LINE_CHARS)
-  const longest = Math.max(...lines.map((line) => line.length))
+  const lines = wrapLabel(node.label, NODE_LINE_WIDTH)
+  const longest = Math.max(...lines.map((line) => textWidth(line, NODE_FONT_SIZE)))
   const extra = node.shape === 'decision' ? DECISION_EXTRA : 0
   return {
-    width: Math.max(MIN_NODE_WIDTH, longest * CHAR_WIDTH + PADDING_X * 2 + extra),
+    width: Math.max(MIN_NODE_WIDTH, Math.ceil(longest) + PADDING_X * 2 + extra),
     height: lines.length * LINE_HEIGHT + PADDING_Y * 2,
     lines,
   }
@@ -127,37 +190,35 @@ export async function layoutDiagram(props: DiagramProps): Promise<DiagramLayout>
   })
   graph.setDefaultEdgeLabel(() => ({}))
   const sizes = new Map(props.nodes.map((node) => [node.id, nodeSize(props, node)]))
-  const loops = new Map<string, { index: number; label: string | null }[]>()
+  const labels = props.edges.map((edge) => edgeLabel(edge.label))
+  const loops = new Map<string, number[]>()
   props.edges.forEach((edge, index) => {
     if (edge.from !== edge.to) return
-    loops.set(edge.from, [...(loops.get(edge.from) ?? []), { index, label: edge.label }])
+    loops.set(edge.from, [...(loops.get(edge.from) ?? []), index])
   })
+  const loopLabels = (id: string): number[] =>
+    (loops.get(id) ?? []).filter((index) => labels[index].size !== null)
+  const stackHeight = (id: string): number =>
+    loopLabels(id).reduce((sum, index) => sum + labels[index].size!.height, 0)
   const loopRoom = (id: string): number => {
-    const own = loops.get(id)
-    if (!own) return 0
-    const widest = Math.max(0, ...own.map((loop) => (loop.label ? labelWidth(loop.label) : 0)))
+    if (!loops.has(id)) return 0
+    const widest = Math.max(0, ...loopLabels(id).map((index) => labels[index].size!.width))
     return LOOP_REACH + (widest ? LOOP_LABEL_GAP + widest : 0)
   }
-  const loopLabels = (id: string): number[] =>
-    (loops.get(id) ?? []).filter((loop) => loop.label).map((loop) => loop.index)
   for (const node of props.nodes) {
     const { width, height } = sizes.get(node.id)!
     graph.setNode(node.id, {
       width: width + loopRoom(node.id),
-      height: Math.max(height, loopLabels(node.id).length * LABEL_HEIGHT),
+      height: Math.max(height, stackHeight(node.id)),
     })
   }
   props.edges.forEach((edge, index) => {
     if (edge.from === edge.to) return
-    const label = edge.label ?? ''
+    const size = labels[index].size
     graph.setEdge(
       edge.from,
       edge.to,
-      {
-        width: label ? labelWidth(label) : 0,
-        height: label ? LABEL_HEIGHT : 0,
-        labelpos: 'c',
-      },
+      { width: size?.width ?? 0, height: size?.height ?? 0, labelpos: 'c' },
       `e${index}`
     )
   })
@@ -173,41 +234,44 @@ export async function layoutDiagram(props: DiagramProps): Promise<DiagramLayout>
     return { id: node.id, x, y, width, height, lines }
   })
   const byId = new Map(nodes.map((node) => [node.id, node]))
+  const loopLabelAt = (id: string, index: number): Point => {
+    const node = byId.get(id)!
+    const stacked = loopLabels(id)
+    const before = stacked
+      .slice(0, stacked.indexOf(index))
+      .reduce((sum, other) => sum + labels[other].size!.height, 0)
+    const own = labels[index].size!
+    return {
+      x: node.x + node.width / 2 + LOOP_REACH + LOOP_LABEL_GAP + own.width / 2,
+      y: node.y - stackHeight(id) / 2 + before + own.height / 2,
+    }
+  }
   return {
     width: size.width ?? 0,
     height: size.height ?? 0,
     nodes,
     edges: props.edges.map((edge, index) => {
+      const { lines: labelLines, size: labelSize } = labels[index]
+      const base = { from: edge.from, to: edge.to, label: edge.label, labelLines, labelSize }
       if (edge.from === edge.to) {
         const node = byId.get(edge.from)!
         const right = node.x + node.width / 2
-        const stacked = loopLabels(edge.from)
-        const slot = stacked.indexOf(index) - (stacked.length - 1) / 2
         const top = node.y - LOOP_HALF_HEIGHT
         const bottom = node.y + LOOP_HALF_HEIGHT
         return {
-          from: edge.from,
-          to: edge.to,
-          label: edge.label,
+          ...base,
           points: [
             { x: right, y: top },
             { x: right + LOOP_REACH, y: top },
             { x: right + LOOP_REACH, y: bottom },
             { x: right, y: bottom },
           ],
-          labelAt: edge.label
-            ? {
-                x: right + LOOP_REACH + LOOP_LABEL_GAP + labelWidth(edge.label) / 2,
-                y: node.y + slot * LABEL_HEIGHT,
-              }
-            : null,
+          labelAt: labelSize ? loopLabelAt(edge.from, index) : null,
         }
       }
       const placed = graph.edge({ v: edge.from, w: edge.to, name: `e${index}` })
       return {
-        from: edge.from,
-        to: edge.to,
-        label: edge.label,
+        ...base,
         points: clipToNodes(
           placed.points ?? [],
           byId.get(edge.from)!,
@@ -216,7 +280,7 @@ export async function layoutDiagram(props: DiagramProps): Promise<DiagramLayout>
           rooms.get(edge.to)!
         ),
         labelAt:
-          edge.label && placed.x !== undefined && placed.y !== undefined
+          labelSize && placed.x !== undefined && placed.y !== undefined
             ? { x: placed.x, y: placed.y }
             : null,
       }
