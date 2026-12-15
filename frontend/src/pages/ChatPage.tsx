@@ -39,7 +39,7 @@ export default function ChatPage({ user }: Props) {
     sending,
     currentStep,
     stoppable,
-    send: handleSend,
+    send: startSend,
     abandon: abandonStream,
     stop: stopStream,
   } = useChatStream({
@@ -82,16 +82,27 @@ export default function ChatPage({ user }: Props) {
       .catch(() => showToast('Failed to load conversations'))
   }, [showToast])
 
+  const historyLoad = useRef(0)
+  function invalidateHistoryLoads() {
+    historyLoad.current += 1
+  }
+
+  function handleSend(text: string) {
+    invalidateHistoryLoads()
+    void startSend(text)
+  }
+
   const loadConversation = useCallback(
     async (id: string) => {
+      const ticket = ++historyLoad.current
       abandonStream()
       setActiveId(id)
       setDrawerOpen(false)
       try {
         const msgs = await api.getMessages(id)
-        setMessages(msgs)
+        if (ticket === historyLoad.current) setMessages(msgs)
       } catch {
-        showToast('Failed to load messages')
+        if (ticket === historyLoad.current) showToast('Failed to load messages')
       }
     },
     [showToast, abandonStream]
@@ -109,6 +120,7 @@ export default function ChatPage({ user }: Props) {
       await api.deleteConversation(id)
       setConversations((prev) => prev.filter((c) => c.id !== id))
       if (activeId === id) {
+        invalidateHistoryLoads()
         abandonStream()
         setActiveId(null)
         setMessages([])
@@ -119,6 +131,7 @@ export default function ChatPage({ user }: Props) {
   }
 
   function handleNewChat() {
+    invalidateHistoryLoads()
     abandonStream()
     setActiveId(null)
     setMessages([])

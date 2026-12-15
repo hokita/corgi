@@ -877,3 +877,87 @@ describe('ChatPage switching between conversations with charts', () => {
     expect(screen.queryByRole('button', { name: 'Hide table' })).not.toBeInTheDocument()
   })
 })
+
+describe('ChatPage history loads that arrive late', () => {
+  function deferredMessages() {
+    let resolve: (msgs: unknown[]) => void = () => {}
+    const promise = new Promise<unknown[]>((r) => (resolve = r))
+    return { promise, resolve }
+  }
+
+  async function openConversation(title: string) {
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    fireEvent.click(await screen.findByText(title))
+  }
+
+  it('switching A to B while A loads shows B, even when A answers last', async () => {
+    mockApi.listConversations.mockResolvedValue([
+      { id: 'a', title: 'Chat A', lastMessage: '', updatedAt: '' },
+      { id: 'b', title: 'Chat B', lastMessage: '', updatedAt: '' },
+    ])
+    const slowA = deferredMessages()
+    mockApi.getMessages.mockImplementation((id: string) =>
+      id === 'a'
+        ? slowA.promise
+        : Promise.resolve([
+            { role: 'user', content: 'question in B', createdAt: '' },
+            { role: 'assistant', content: 'answer in B', createdAt: '' },
+          ])
+    )
+    render(<ChatPage user={fakeUser} />)
+    await openConversation('Chat A')
+    await openConversation('Chat B')
+    expect(await screen.findByText('answer in B')).toBeInTheDocument()
+
+    await act(async () => {
+      slowA.resolve([
+        { role: 'user', content: 'question in A', createdAt: '' },
+        { role: 'assistant', content: 'answer in A', createdAt: '' },
+      ])
+    })
+
+    expect(screen.getByText('answer in B')).toBeInTheDocument()
+    expect(screen.queryByText('answer in A')).not.toBeInTheDocument()
+  })
+
+  it('New chat while a conversation loads stays empty', async () => {
+    mockApi.listConversations.mockResolvedValue([
+      { id: 'a', title: 'Chat A', lastMessage: '', updatedAt: '' },
+    ])
+    const slowA = deferredMessages()
+    mockApi.getMessages.mockReturnValue(slowA.promise)
+    render(<ChatPage user={fakeUser} />)
+    await openConversation('Chat A')
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+
+    await act(async () => {
+      slowA.resolve([{ role: 'assistant', content: 'answer in A', createdAt: '' }])
+    })
+
+    expect(screen.getByText('Start a conversation')).toBeInTheDocument()
+    expect(screen.queryByText('answer in A')).not.toBeInTheDocument()
+  })
+
+  it('a failed load that was superseded shows no error', async () => {
+    mockApi.listConversations.mockResolvedValue([
+      { id: 'a', title: 'Chat A', lastMessage: '', updatedAt: '' },
+      { id: 'b', title: 'Chat B', lastMessage: '', updatedAt: '' },
+    ])
+    let failA: (error: Error) => void = () => {}
+    mockApi.getMessages.mockImplementation((id: string) =>
+      id === 'a'
+        ? new Promise((_resolve, reject) => (failA = reject))
+        : Promise.resolve([{ role: 'assistant', content: 'answer in B', createdAt: '' }])
+    )
+    render(<ChatPage user={fakeUser} />)
+    await openConversation('Chat A')
+    await openConversation('Chat B')
+    await screen.findByText('answer in B')
+
+    await act(async () => {
+      failA(new Error('Network error'))
+    })
+
+    expect(screen.queryByText('Failed to load messages')).not.toBeInTheDocument()
+  })
+})

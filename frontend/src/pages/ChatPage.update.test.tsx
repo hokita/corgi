@@ -32,6 +32,8 @@ vi.mock('firebase/auth', () => ({ signOut: vi.fn() }))
 
 import ChatPage from './ChatPage'
 import { api } from '../api'
+import type { StreamCallbacks } from '../api'
+import type { Message } from '../types'
 
 const fakeUser = { displayName: 'User', photoURL: null, email: 't@example.com' } as unknown as User
 const updateReady = () => act(() => handlers.current!.onUpdateReady())
@@ -216,5 +218,41 @@ describe('ChatPage app updates', () => {
     controllerChanged()
     expect(window.location.reload).toHaveBeenCalledOnce()
     expect(sessionStorage.getItem('corgi:draft')).toBe('first and more')
+  })
+
+  it('a send before the restored history arrives keeps the new message and reply', async () => {
+    sessionStorage.setItem('corgi:open-conversation', 'c7')
+    sessionStorage.setItem('corgi:draft', 'sent before history')
+    let resolveHistory: (msgs: Message[]) => void = () => {}
+    vi.mocked(api.getMessages).mockReturnValue(
+      new Promise<Message[]>((resolve) => (resolveHistory = resolve))
+    )
+    const captured: { callbacks?: StreamCallbacks } = {}
+    vi.mocked(api.sendMessage).mockImplementation((_id, _text, callbacks) => {
+      captured.callbacks = callbacks
+      return new Promise<void>(() => {})
+    })
+    render(<ChatPage user={fakeUser} />)
+    await waitFor(() => expect(api.getMessages).toHaveBeenCalledWith('c7'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await waitFor(() => expect(captured.callbacks).toBeDefined())
+    expect(api.sendMessage).toHaveBeenCalledWith(
+      'c7',
+      'sent before history',
+      expect.anything(),
+      expect.anything()
+    )
+    await act(async () => {
+      resolveHistory([
+        { role: 'user', content: 'older question', createdAt: '' },
+        { role: 'assistant', content: 'older answer', createdAt: '' },
+      ])
+    })
+    act(() => captured.callbacks!.onChunk('the new reply'))
+
+    expect(screen.getByText('sent before history')).toBeInTheDocument()
+    expect(screen.getByText('the new reply')).toBeInTheDocument()
+    expect(screen.queryByText('older answer')).not.toBeInTheDocument()
   })
 })
