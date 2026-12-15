@@ -338,6 +338,15 @@ Flag: `GENUI_UI_COMPONENTS=table,chart`. Rollback: back to `table`.
 - Not enforced: the 256 KB whole-document budget; the worst case (4 tables at 64 KB props plus their fallbacks and text) stays well under Firestore's 1 MiB limit.
 - e2e: `.env.e2e` sets `GENUI_UI_COMPONENTS=table`; stub script `/table` calls `render_table` when it is offered and writes the markdown table otherwise.
 
+## As built: step 6 (PR 8) differences from the tasks above
+
+- Flag: `GENUI_UI_COMPONENTS=table,chart` (either name alone also works). `render_chart` takes `kind: bar | line` and produces a `bar_chart` or `line_chart` ui part; like tables it is offered only in the multi-step loop and streamed only to clients that declare the component (`components` on the stream, `?components=` on history), otherwise its markdown fallback (the chart as a table) is sent.
+- Chart props as built: `kind`, `title` (required, the accessible name), `x { label, type: category | time, values (2–500) }`, `series [{ label, values (number | null, one per x) }]` (1–6), `yLabel | null`, `unit | null` (≤ 12), `stacked | null` (bar only). Server checks: series length = x length, stacked only for bar, at least one value, ≤ 64 KB. No array is directly inside an array (Firestore).
+- Q4 as built: the tool description says "never numbers from memory", and the server rejects a `render_chart` call with a tool error unless, before that call in the same turn, a web search ran (built-in search event or citations), a data tool (`get_english_mistakes`, `get_hacker_news_briefing`, `get_anthropic_news_briefing`) returned without an error in an earlier step, or a user message (this one or an earlier one) contains a digit. A data tool called in the same step as the chart does not count (the model had not seen its result). Tables are not subject to Q4. A refusal does not count toward the one-retry rule.
+- Shared with tables: one retry per tool, the 4-part limit, the 384 KiB storage budget, Q6 placement after the step's text and sources, history stand-in `[line chart "<title>": x Year; series A, B; N points]` + fallback, and the plain-text copy if a reply cannot be stored.
+- Frontend: hand-written SVG (Q7), `viewBox 0 0 320 200`, `width="100%"` (16:10, fits 375 px); `role="img"` named by the title; y ticks at 1/2/5 steps with compact labels; up to 6 x labels; line series differ by color, dash and marker shape (markers up to 40 points), lines break at missing values; bar series differ by color and stripe pattern, grouped or stacked (positive and negative stacks separately); legend list; tap or click shows the values at that x in a polite live region; "Show table" toggles a `TableCard` of the same data. Charts ride in the lazy ui chunk (+3 KB gzip).
+- e2e: `.env.e2e` sets `GENUI_UI_COMPONENTS=table,chart`; stub script `/chart` calls `render_chart` when offered (a message with digits passes Q4; `/chart` alone is refused) and writes the markdown table otherwise.
+
 ## Out of scope
 
 Step 7 (remove v1 protocol and flags); second real adapter (Q15); metric cards / pie (Q9); storing tool calls/results for later turns (spec 8.4 "optional later"); Interactions API.
