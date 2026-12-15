@@ -63,14 +63,33 @@ function timeValue(value: string | number): number {
   return typeof value === 'number' ? value : Date.parse(value)
 }
 
+function timesOf(props: ChartProps): number[] | undefined {
+  if (props.x.type !== 'time') return undefined
+  const times = props.x.values.map(timeValue)
+  return times.every(Number.isFinite) ? times : undefined
+}
+
+export function chronological(props: ChartProps): ChartProps {
+  const times = timesOf(props)
+  if (!times) return props
+  const order = times.map((_, i) => i).sort((a, b) => times[a] - times[b])
+  return {
+    ...props,
+    x: { ...props.x, values: order.map((i) => props.x.values[i]) },
+    series: props.series.map((series) => ({
+      ...series,
+      values: order.map((i) => series.values[i]),
+    })),
+  }
+}
+
 export function xPositions(props: ChartProps, left: number, right: number): number[] {
   const values = props.x.values
   const width = right - left
   if (props.kind === 'bar') return values.map((_, i) => left + (width / values.length) * (i + 0.5))
   const even = values.map((_, i) => left + (width / Math.max(values.length - 1, 1)) * i)
-  if (props.x.type !== 'time') return even
-  const times = values.map(timeValue)
-  if (times.some((t) => !Number.isFinite(t))) return even
+  const times = timesOf(props)
+  if (!times) return even
   const min = Math.min(...times)
   const max = Math.max(...times)
   if (max === min) return even

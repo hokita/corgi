@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { formatValue, labelIndexes, niceTicks, valueRange, xPositions } from './chartScale'
+import {
+  chronological,
+  formatValue,
+  labelIndexes,
+  niceTicks,
+  valueRange,
+  xPositions,
+} from './chartScale'
 import type { ChartProps } from '../../ui/catalog'
 
 const base: ChartProps = {
@@ -105,5 +112,40 @@ describe('niceTicks domain', () => {
     assertUsable(ticks)
     expect(ticks[0]).toBeLessThan(value)
     expect(ticks[ticks.length - 1]).toBeGreaterThan(value)
+  })
+})
+
+describe('chronological', () => {
+  const chart = (type: 'time' | 'category', values: (string | number)[]): ChartProps => ({
+    ...base,
+    kind: 'line',
+    x: { label: 'x', type, values },
+    series: [
+      { label: 'a', values: values.map((_, i) => i) },
+      { label: 'b', values: values.map((_, i) => (i === 1 ? null : i * 10)) },
+    ],
+  })
+
+  it('orders a time axis by time and moves every series with it, keeping ties stable', () => {
+    const sorted = chronological(chart('time', [2020, 2026, 2021, 2020]))
+    expect(sorted.x.values).toEqual([2020, 2020, 2021, 2026])
+    expect(sorted.series.map((s) => s.values)).toEqual([
+      [0, 3, 2, 1],
+      [0, 30, 20, null],
+    ])
+  })
+
+  it('orders parseable dates', () => {
+    expect(chronological(chart('time', ['2024-03-01', '2024-01-01'])).x.values).toEqual([
+      '2024-01-01',
+      '2024-03-01',
+    ])
+  })
+
+  it('keeps categories and unparseable times in their given order', () => {
+    const category = chart('category', [2026, 2020])
+    expect(chronological(category)).toEqual(category)
+    const quarters = chart('time', ['Q4', 'Q1'])
+    expect(chronological(quarters)).toEqual(quarters)
   })
 })

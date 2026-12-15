@@ -4,7 +4,14 @@ import type { ChartProps } from '../../ui/catalog'
 import BarChart from './BarChart'
 import LineChart from './LineChart'
 import TableCard from './TableCard'
-import { formatValue, labelIndexes, niceTicks, valueRange, xPositions } from './chartScale'
+import {
+  chronological,
+  formatValue,
+  labelIndexes,
+  niceTicks,
+  valueRange,
+  xPositions,
+} from './chartScale'
 import {
   COLORS,
   DASHES,
@@ -59,10 +66,11 @@ function Swatch({
 }
 
 export default function ChartCard({ props }: { props: ChartProps }) {
+  const data = chronological(props)
   const [selected, setSelected] = useState<number | null>(null)
   const [showTable, setShowTable] = useState(false)
   const patternId = `chart${useId().replace(/[^a-zA-Z0-9]/g, '')}`
-  const [min, max] = valueRange(props)
+  const [min, max] = valueRange(data)
   const ticks = niceTicks(min, max)
   const low = ticks[0]
   const high = ticks[ticks.length - 1]
@@ -76,14 +84,14 @@ export default function ChartCard({ props }: { props: ChartProps }) {
       VIEW.bottom -
       ((value - low) / (high - low)) * (VIEW.height - VIEW.bottom - VIEW.top),
   }
-  const count = props.x.values.length
-  const xs = xPositions(props, plot.left, plot.right)
+  const count = data.x.values.length
+  const xs = xPositions(data, plot.left, plot.right)
   const xCenter = (i: number) => xs[i]
   const readout =
     selected === null
       ? null
-      : `${props.x.values[selected]}: ${props.series
-          .map((s) => `${s.label} ${formatValue(s.values[selected] ?? null, props.unit)}`)
+      : `${data.x.values[selected]}: ${data.series
+          .map((s) => `${s.label} ${formatValue(s.values[selected] ?? null, data.unit)}`)
           .join(' · ')}`
   return (
     <div
@@ -91,12 +99,12 @@ export default function ChartCard({ props }: { props: ChartProps }) {
       className="w-full max-w-full rounded-2xl border border-gray-200 bg-white overflow-hidden"
     >
       <div aria-hidden="true" className="px-3 pt-2.5 text-sm font-semibold text-gray-900">
-        {props.title}
+        {data.title}
       </div>
       <div className="px-1 pt-1">
         <svg
           role="img"
-          aria-label={props.title}
+          aria-label={data.title}
           width="100%"
           viewBox={`0 0 ${VIEW.width} ${VIEW.height}`}
           className="block h-auto max-w-full"
@@ -148,13 +156,13 @@ export default function ChartCard({ props }: { props: ChartProps }) {
               fontSize="9"
               fill="#4b5563"
             >
-              {String(props.x.values[i]).slice(0, 12)}
+              {String(data.x.values[i]).slice(0, 12)}
             </text>
           ))}
-          {props.kind === 'bar' ? (
-            <BarChart props={props} plot={plot} patternId={patternId} onSelect={setSelected} />
+          {data.kind === 'bar' ? (
+            <BarChart props={data} plot={plot} patternId={patternId} onSelect={setSelected} />
           ) : (
-            <LineChart props={props} plot={plot} xs={xs} onSelect={setSelected} />
+            <LineChart props={data} plot={plot} xs={xs} onSelect={setSelected} />
           )}
           {selected !== null && (
             <line
@@ -173,9 +181,9 @@ export default function ChartCard({ props }: { props: ChartProps }) {
         aria-label="Legend"
         className="flex flex-wrap gap-x-3 gap-y-1 px-3 pt-1 text-xs text-gray-700"
       >
-        {props.series.map((series, i) => (
+        {data.series.map((series, i) => (
           <li key={i} className="flex items-center gap-1.5">
-            <Swatch props={props} index={i} patternId={patternId} />
+            <Swatch props={data} index={i} patternId={patternId} />
             {series.label}
           </li>
         ))}
@@ -185,7 +193,7 @@ export default function ChartCard({ props }: { props: ChartProps }) {
         aria-live="polite"
         className="min-h-[1.25rem] px-3 pt-1 text-xs text-gray-600"
       >
-        {readout ?? (props.yLabel ? `${props.yLabel}${props.unit ? ` (${props.unit})` : ''}` : '')}
+        {readout ?? (data.yLabel ? `${data.yLabel}${data.unit ? ` (${data.unit})` : ''}` : '')}
       </div>
       <button
         type="button"

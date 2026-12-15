@@ -167,4 +167,30 @@ describe('ChartCard', () => {
     )
     expect(attributes.filter((v) => /NaN|Infinity/.test(v))).toEqual([])
   })
+
+  it('lets every point of an unordered time axis be selected, and keeps the table in the given order', () => {
+    const unordered: ChartProps = {
+      ...line,
+      x: { label: 'Year', type: 'time', values: [2020, 2026, 2021] },
+      series: [{ label: 'Tokyo', values: [1, 3, 2] }],
+    }
+    render(<UiPartView part={part(unordered)} />)
+    const hits = screen.getAllByTestId('chart-hit')
+    expect(hits.every((h) => Number(h.getAttribute('width')) > 0)).toBe(true)
+    const readouts = hits.map((hit) => {
+      fireEvent.click(hit)
+      return screen.getByTestId('chart-readout').textContent
+    })
+    expect(readouts).toEqual(['2020: Tokyo 1 JPY', '2021: Tokyo 2 JPY', '2026: Tokyo 3 JPY'])
+    const path = screen.getByTestId('chart-line').getAttribute('d') ?? ''
+    const xs = [...path.matchAll(/[ML]([-\d.]+),/g)].map((m) => Number(m[1]))
+    expect(xs).toEqual([...xs].sort((a, b) => a - b))
+    fireEvent.click(screen.getByRole('button', { name: 'Show table' }))
+    expect(
+      within(screen.getByRole('table'))
+        .getAllByRole('row')
+        .slice(1)
+        .map((r) => r.firstChild?.textContent)
+    ).toEqual(['2020', '2026', '2021'])
+  })
 })
