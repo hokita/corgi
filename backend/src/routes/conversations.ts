@@ -86,7 +86,16 @@ interface SSEStream {
   send(event: SSEEvent): void
 }
 
-function openSSE(res: Response, v2: boolean, features: PartFeatures): SSEStream {
+function rendersTables(components: unknown): boolean {
+  return Array.isArray(components) && components.includes('table')
+}
+
+function openSSE(
+  res: Response,
+  v2: boolean,
+  features: PartFeatures,
+  components: unknown
+): SSEStream {
   let seq = 0
   return {
     v2,
@@ -95,7 +104,7 @@ function openSSE(res: Response, v2: boolean, features: PartFeatures): SSEStream 
       activity: v2 && features.activity,
       reasoning: v2 && features.reasoning,
       sources: v2 && features.sources,
-      ui: v2 && features.ui,
+      ui: v2 && features.ui && rendersTables(components),
     },
     send(event) {
       if (res.writableEnded || res.destroyed) return
@@ -325,13 +334,13 @@ export function createConversationsRouter(
 
   router.post<Record<string, never>, unknown, CreateConversationRequest>('/', async (req, res) => {
     const disconnected = clientDisconnectSignal(res)
-    const { message, protocol } = req.body
+    const { message, protocol, components } = req.body
     if (!message?.trim()) {
       res.status(400).json({ error: 'message is required' } as ErrorResponse)
       return
     }
     const title = await titleGen.generateTitle(message)
-    const sse = openSSE(res, wantsV2(protocol), features)
+    const sse = openSSE(res, wantsV2(protocol), features, components)
     await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
       const conversationId = await db.createConversation(uid, title)
@@ -355,13 +364,13 @@ export function createConversationsRouter(
 
   router.post<{ id: string }, unknown, SendMessageRequest>('/:id/messages', async (req, res) => {
     const disconnected = clientDisconnectSignal(res)
-    const { message, protocol } = req.body
+    const { message, protocol, components } = req.body
     const { id } = req.params
     if (!message?.trim()) {
       res.status(400).json({ error: 'message is required' } as ErrorResponse)
       return
     }
-    const sse = openSSE(res, wantsV2(protocol), features)
+    const sse = openSSE(res, wantsV2(protocol), features, components)
     await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
       const conversation = await db.getConversation(id, uid)

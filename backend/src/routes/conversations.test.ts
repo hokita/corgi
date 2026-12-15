@@ -1403,7 +1403,7 @@ describe('ui parts (GENUI_UI_COMPONENTS)', () => {
     replyStream('Here:', uiItem, 'Done.')
     const res = await request(appUi)
       .post('/api/conversations')
-      .send({ message: 'Hi', protocol: 2 })
+      .send({ message: 'Hi', protocol: 2, components: ['table'] })
       .buffer(true)
     const uiStart = parseSSE(res.text).find(
       (e) => e.type === 'part.start' && (e.part as { type: string }).type === 'ui'
@@ -1452,6 +1452,18 @@ describe('ui parts (GENUI_UI_COMPONENTS)', () => {
     )
   })
 
+  it('sends the fallback as text to a v2 client that did not declare table support', async () => {
+    replyStream('Here:', uiItem)
+    const res = await request(appUi)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2, components: ['bar_chart'] })
+      .buffer(true)
+    const partTypes = parseSSE(res.text)
+      .filter((e) => e.type === 'part.start')
+      .map((e) => (e.part as { type: string }).type)
+    expect(partTypes).toEqual(['text'])
+  })
+
   it('sends the fallback as a chunk to a v1 client', async () => {
     replyStream('Here:', uiItem)
     const res = await request(appUi).post('/api/conversations').send({ message: 'Hi' }).buffer(true)
@@ -1487,7 +1499,7 @@ describe('ui parts (GENUI_UI_COMPONENTS)', () => {
     replyStream('Answer')
     await request(appUi)
       .post('/api/conversations/conv123/messages')
-      .send({ message: 'And Osaka?', protocol: 2 })
+      .send({ message: 'And Osaka?', protocol: 2, components: ['table'] })
       .buffer(true)
     expect(vi.mocked(mockAI.chatStream).mock.calls[0][0]).toEqual([
       { role: 'user', content: 'Rents?' },

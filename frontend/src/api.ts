@@ -1,6 +1,8 @@
 import { auth } from './firebase'
 import type { Conversation, Message, MessageEnd, PartEvent } from './types'
 
+const RENDERABLE_COMPONENTS = ['table']
+
 const BASE_URL = import.meta.env.VITE_API_URL ?? ''
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
@@ -139,7 +141,12 @@ export const api = {
     request<Message[]>(`/api/conversations/${conversationId}/messages`),
 
   createConversation: (message: string, callbacks: StreamCallbacks, signal?: AbortSignal) =>
-    streamRequest('/api/conversations', { message, protocol: 2 }, callbacks, signal),
+    streamRequest(
+      '/api/conversations',
+      { message, protocol: 2, components: RENDERABLE_COMPONENTS },
+      callbacks,
+      signal
+    ),
 
   sendMessage: (
     conversationId: string,
@@ -149,7 +156,7 @@ export const api = {
   ) =>
     streamRequest(
       `/api/conversations/${conversationId}/messages`,
-      { message, protocol: 2 },
+      { message, protocol: 2, components: RENDERABLE_COMPONENTS },
       callbacks,
       signal
     ),
