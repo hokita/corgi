@@ -41,6 +41,7 @@ export default function MessageList({ messages, onSuggestionClick, currentStep }
         const isLastAssistant = i === messages.length - 1 && m.role === 'assistant'
         const richParts =
           m.role === 'assistant' && m.parts?.some((p) => p.type !== 'text') ? m.parts : undefined
+        const width = richParts?.some((p) => p.type === 'ui') ? 'w-full' : 'max-w-[80%]'
         return (
           <div
             key={i}
@@ -50,7 +51,7 @@ export default function MessageList({ messages, onSuggestionClick, currentStep }
               <ThinkingProgress step={currentStep} />
             )}
             <div
-              className={`max-w-[80%] group relative ${m.role === 'assistant' ? 'flex flex-col items-start' : ''}`}
+              className={`${width} group relative ${m.role === 'assistant' ? 'flex flex-col items-start' : ''}`}
             >
               {richParts && <AssistantParts parts={richParts} />}
               {!richParts && m.content !== '' && (

@@ -197,3 +197,34 @@ describe('MessageList with activity parts', () => {
     expect(screen.getByTestId('activity-row')).toHaveTextContent('Searching the web…')
   })
 })
+
+describe('MessageList ui parts', () => {
+  it('gives a message with a table the full width', async () => {
+    const message: Message = {
+      role: 'assistant',
+      content: 'Here:',
+      createdAt: '2026-12-15T00:00:00Z',
+      parts: [
+        { id: 'p0', index: 0, type: 'text', text: 'Here:' },
+        {
+          id: 'p1',
+          index: 1,
+          type: 'ui',
+          component: 'table',
+          version: 1,
+          props: {
+            title: null,
+            columns: [{ label: 'City', align: null, format: null }],
+            rows: [['Tokyo']],
+            caption: null,
+          },
+          fallbackText: '| City |',
+        },
+      ],
+    }
+    render(<MessageList messages={[message]} />)
+    const card = await screen.findByTestId('table-card')
+    expect(card.closest('.group')).toHaveClass('w-full')
+    expect(card.closest('.group')).not.toHaveClass('max-w-[80%]')
+  })
+})

@@ -28,6 +28,10 @@ export function finishOpenParts(parts: Part[]): Part[] {
 export function textOf(parts: Part[]): string {
   return [...parts]
     .sort((a, b) => a.index - b.index)
-    .map((p) => (p.type === 'text' ? p.text : ''))
+    .map((p) => {
+      if (p.type === 'text') return p.text
+      if (p.type === 'ui') return `\n\n${p.fallbackText}\n\n`
+      return ''
+    })
     .join('')
 }

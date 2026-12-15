@@ -110,3 +110,22 @@ describe('reasoning parts in the reducer', () => {
     ])
   })
 })
+
+describe('textOf with ui parts', () => {
+  it('includes the fallback text of ui parts, as the server builds content', () => {
+    const parts: Part[] = [
+      { id: 'p0', index: 0, type: 'text', text: 'Here:' },
+      {
+        id: 'p1',
+        index: 1,
+        type: 'ui',
+        component: 'table',
+        version: 1,
+        props: {},
+        fallbackText: '| a |',
+      },
+      { id: 'p2', index: 2, type: 'text', text: 'Done.' },
+    ]
+    expect(textOf(parts)).toBe('Here:\n\n| a |\n\nDone.')
+  })
+})

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faCheck,
@@ -11,6 +11,8 @@ import type { ActivityPart, Part } from '../types'
 import MarkdownMessage from './MarkdownMessage'
 import ReasoningRow from './ReasoningRow'
 import SourcesBlock from './SourcesBlock'
+
+const UiPartView = lazy(() => import('./ui/UiPartView'))
 
 const BALLOON =
   'px-3.5 py-2.5 text-sm leading-relaxed break-words max-w-full bg-gray-200 text-gray-900 rounded-[18px_18px_18px_4px]'
@@ -86,6 +88,13 @@ export default function AssistantParts({ parts }: { parts: Part[] }) {
         }
         if (part.type === 'reasoning') return <ReasoningRow key={part.id} part={part} />
         if (part.type === 'sources') return <SourcesBlock key={part.id} part={part} />
+        if (part.type === 'ui') {
+          return (
+            <Suspense key={part.id} fallback={null}>
+              <UiPartView part={part} />
+            </Suspense>
+          )
+        }
         if (part.type === 'notice') {
           return (
             <div key={part.id} data-testid="notice" className={`${ROW} italic`}>

@@ -67,7 +67,17 @@ export interface SourcesPart {
   attribution?: Attribution
 }
 
-export type Part = TextPart | ActivityPart | NoticePart | ReasoningPart | SourcesPart
+export interface UiPart {
+  id: string
+  index: number
+  type: 'ui'
+  component: string
+  version: number
+  props: unknown
+  fallbackText: string
+}
+
+export type Part = TextPart | ActivityPart | NoticePart | ReasoningPart | SourcesPart | UiPart
 
 export type MessageStatus = 'complete' | 'interrupted' | 'error'
 
