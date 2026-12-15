@@ -232,3 +232,177 @@ export function chartAsTable(props: ChartProps): TableProps {
 export function chartFallbackText(props: ChartProps): string {
   return tableFallbackText(chartAsTable(props))
 }
+
+export const MAX_DIAGRAM_NODES = 24
+export const MAX_DIAGRAM_EDGES = 40
+
+const NODE_ID = /^[a-z0-9_]+$/
+const STATE_SHAPES = new Set(['state', 'start', 'end'])
+
+export const diagramProps = z
+  .object({
+    kind: z
+      .enum(['flowchart', 'state'])
+      .describe(
+        'flowchart shows steps and decisions; state shows states and the events between them'
+      ),
+    title: z.string().min(1).max(120).describe("Short title, also the diagram's accessible name"),
+    direction: z
+      .enum(['down', 'right'])
+      .nullable()
+      .describe('Layout direction; null lays it out top to bottom, which suits phones'),
+    nodes: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(32).describe('Unique id: lowercase letters, digits and _'),
+          label: z.string().min(1).max(60).describe('Short text shown in the box'),
+          shape: z
+            .enum(['step', 'decision', 'start', 'end', 'state'])
+            .nullable()
+            .describe('state diagrams use state, start and end; null is a plain step or state'),
+          tone: z
+            .enum(['neutral', 'good', 'warn', 'bad'])
+            .nullable()
+            .describe('Optional emphasis, for example good for a success outcome'),
+        })
+      )
+      .min(2)
+      .max(MAX_DIAGRAM_NODES),
+    edges: z
+      .array(
+        z.object({
+          from: z.string().describe('id of the node the arrow leaves'),
+          to: z.string().describe('id of the node the arrow points to'),
+          label: z
+            .string()
+            .max(40)
+            .nullable()
+            .describe('Condition or event on the arrow, for example "yes" or "send"'),
+        })
+      )
+      .min(1)
+      .max(MAX_DIAGRAM_EDGES),
+    caption: z
+      .string()
+      .max(300)
+      .nullable()
+      .describe('One sentence describing the diagram, also read by screen readers'),
+  })
+  .superRefine((value, ctx) => {
+    const ids = new Set<string>()
+    let starts = 0
+    value.nodes.forEach((node, index) => {
+      if (!NODE_ID.test(node.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['nodes', index, 'id'],
+          message: 'use only lowercase letters, digits and _',
+        })
+      } else if (ids.has(node.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['nodes', index, 'id'],
+          message: `duplicate id "${node.id}"`,
+        })
+      }
+      ids.add(node.id)
+      if (value.kind === 'state' && node.shape !== null && !STATE_SHAPES.has(node.shape)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['nodes', index, 'shape'],
+          message: 'a state diagram uses state, start and end shapes only',
+        })
+      }
+      if (node.shape === 'start' && ++starts > 1) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['nodes', index, 'shape'],
+          message: 'only one start node',
+        })
+      }
+    })
+    const seen = new Set<string>()
+    value.edges.forEach((edge, index) => {
+      for (const end of ['from', 'to'] as const) {
+        if (!ids.has(edge[end])) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['edges', index, end],
+            message: `unknown node "${edge[end]}"`,
+          })
+        }
+      }
+      const key = JSON.stringify([edge.from, edge.to, edge.label])
+      if (seen.has(key)) {
+        ctx.addIssue({ code: 'custom', path: ['edges', index], message: 'duplicate edge' })
+      }
+      seen.add(key)
+    })
+    if (propsBytes(value) > MAX_UI_PROPS_BYTES) {
+      ctx.addIssue({ code: 'custom', message: `props are larger than ${MAX_UI_PROPS_BYTES} bytes` })
+    }
+  })
+
+export type DiagramProps = z.infer<typeof diagramProps>
+
+export function validateDiagram(value: unknown): Validation<DiagramProps> {
+  return validate(diagramProps, value)
+}
+
+export function diagramFallbackText(props: DiagramProps): string {
+  const labels = new Map(props.nodes.map((node) => [node.id, node.label]))
+  const lines = props.nodes.flatMap((node, index) => [
+    `${index + 1}. ${plainMarkdown(node.label)}`,
+    ...props.edges
+      .filter((edge) => edge.from === node.id)
+      .map((edge) => {
+        const target = plainMarkdown(labels.get(edge.to) ?? edge.to)
+        return edge.label ? `   - ${plainMarkdown(edge.label)} → ${target}` : `   - → ${target}`
+      }),
+  ])
+  const caption = props.caption ? ['', plainMarkdown(props.caption)] : []
+  return [`**${plainMarkdown(props.title)}**`, '', ...lines, ...caption].join('\n')
+}
+
+function mermaidText(text: string): string {
+  return text.replace(/\s*\n\s*/g, ' ').replace(/"/g, '#quot;')
+}
+
+function mermaidId(id: string): string {
+  return `n_${id}`
+}
+
+function flowchartMermaid(props: DiagramProps): string {
+  const nodes = props.nodes.map((node) => {
+    const label = `"${mermaidText(node.label)}"`
+    const id = mermaidId(node.id)
+    if (node.shape === 'decision') return `  ${id}{${label}}`
+    if (node.shape === 'start' || node.shape === 'end') return `  ${id}([${label}])`
+    return `  ${id}[${label}]`
+  })
+  const edges = props.edges.map((edge) => {
+    const arrow = edge.label ? `-->|"${mermaidText(edge.label)}"|` : '-->'
+    return `  ${mermaidId(edge.from)} ${arrow} ${mermaidId(edge.to)}`
+  })
+  return [`flowchart ${props.direction === 'right' ? 'LR' : 'TD'}`, ...nodes, ...edges].join('\n')
+}
+
+function stateMermaid(props: DiagramProps): string {
+  const pseudo = new Set(
+    props.nodes.filter((n) => n.shape === 'start' || n.shape === 'end').map((n) => n.id)
+  )
+  const ref = (id: string) => (pseudo.has(id) ? '[*]' : mermaidId(id))
+  const states = props.nodes
+    .filter((node) => !pseudo.has(node.id))
+    .map((node) => `  state "${mermaidText(node.label)}" as ${mermaidId(node.id)}`)
+  const edges = props.edges.map((edge) => {
+    const label = edge.label ? ` : ${mermaidText(edge.label)}` : ''
+    return `  ${ref(edge.from)} --> ${ref(edge.to)}${label}`
+  })
+  const direction = props.direction === 'right' ? ['  direction LR'] : []
+  return ['stateDiagram-v2', ...direction, ...states, ...edges].join('\n')
+}
+
+export function diagramMermaid(props: DiagramProps): string {
+  return props.kind === 'state' ? stateMermaid(props) : flowchartMermaid(props)
+}
