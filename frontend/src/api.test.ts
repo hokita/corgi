@@ -9,6 +9,7 @@ vi.mock('./firebase', () => ({
 }))
 
 import { api } from './api'
+import { BUILD_ID } from './buildId'
 
 const mockFetch = vi.fn()
 global.fetch = mockFetch
@@ -304,5 +305,23 @@ describe('protocol v2 streams', () => {
     await api.sendMessage('c1', 'hi', { onChunk, onDone: vi.fn(), onError }, controller.signal)
     expect(onChunk).toHaveBeenCalledWith('Part')
     expect(onError).not.toHaveBeenCalled()
+  })
+})
+
+describe('X-Corgi-Build header', () => {
+  it('sends the build id on JSON requests', async () => {
+    mockResponse([])
+    await api.listConversations()
+    expect(mockFetch.mock.calls[0][1].headers).toMatchObject({ 'X-Corgi-Build': BUILD_ID })
+  })
+
+  it('sends the build id on stream requests', async () => {
+    mockStreamResponse([{ type: 'done' }])
+    await api.sendMessage('c1', 'hi', { onChunk: () => {}, onDone: () => {}, onError: () => {} })
+    expect(mockFetch.mock.calls[0][1].headers).toMatchObject({ 'X-Corgi-Build': BUILD_ID })
+  })
+
+  it('is a non-empty build id', () => {
+    expect(BUILD_ID).toMatch(/\S/)
   })
 })

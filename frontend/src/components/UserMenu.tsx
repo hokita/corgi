@@ -2,6 +2,7 @@ import { useRef, useEffect, useState } from 'react'
 import { signOut } from 'firebase/auth'
 import type { User } from 'firebase/auth'
 import { auth } from '../firebase'
+import { BUILD_ID } from '../buildId'
 
 interface Props {
   user: User
@@ -36,6 +37,7 @@ export default function UserMenu({ user }: Props) {
         >
           <div className="px-4 py-2 text-sm text-gray-700 font-medium border-b border-gray-100">
             {user.displayName ?? user.email}
+            <div className="mt-0.5 text-xs font-normal text-gray-400">Build {BUILD_ID}</div>
           </div>
           <button
             role="menuitem"

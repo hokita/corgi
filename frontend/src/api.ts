@@ -1,4 +1,5 @@
 import { auth } from './firebase'
+import { BUILD_ID } from './buildId'
 import type { Conversation, Message, MessageEnd, PartEvent } from './types'
 
 const RENDERABLE_COMPONENTS = [
@@ -20,6 +21,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
+      'X-Corgi-Build': BUILD_ID,
       ...options?.headers,
     },
   })
@@ -115,6 +117,7 @@ async function readStream(
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
+      'X-Corgi-Build': BUILD_ID,
     },
     body: JSON.stringify(body),
     signal,

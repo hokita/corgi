@@ -7,6 +7,7 @@ vi.mock('firebase/auth', () => ({ signOut: vi.fn() }))
 
 import { signOut } from 'firebase/auth'
 import UserMenu from './UserMenu'
+import { BUILD_ID } from '../buildId'
 
 const mockSignOut = signOut as ReturnType<typeof vi.fn>
 
@@ -72,5 +73,11 @@ describe('UserMenu', () => {
     render(<UserMenu user={fakeUser} />)
     fireEvent.click(screen.getByRole('img', { name: /jane doe/i }))
     expect(screen.getByText('Jane Doe')).toBeInTheDocument()
+  })
+
+  it('shows the build id in the open menu', () => {
+    render(<UserMenu user={fakeUser} />)
+    fireEvent.click(screen.getByRole('img', { name: /jane doe/i }))
+    expect(screen.getByText(`Build ${BUILD_ID}`)).toBeInTheDocument()
   })
 })
