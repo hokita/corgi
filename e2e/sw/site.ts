@@ -48,3 +48,11 @@ export function countNavigations(page: Page): () => number {
   })
   return () => count
 }
+
+export async function installUpdate(page: Page) {
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration()
+    await registration!.update()
+    while (!registration!.waiting) await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+}

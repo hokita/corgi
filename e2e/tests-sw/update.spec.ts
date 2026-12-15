@@ -4,6 +4,7 @@ import {
   becomeVisible,
   countNavigations,
   deploy,
+  installUpdate,
   openControlled,
   outlastStartupWindow,
   runningBuild,
@@ -60,6 +61,7 @@ test.describe('service worker updates', () => {
     await outlastStartupWindow(page)
 
     deploy('b')
+    await installUpdate(page)
     await becomeVisible(page)
 
     await expect.poll(() => runningBuild(page), { timeout: 15_000 }).toBe('sw-b')
@@ -93,8 +95,8 @@ test.describe('service worker updates', () => {
     const busyNavigations = countNavigations(page)
 
     deploy('b')
+    await installUpdate(other)
     await becomeVisible(other)
-
     await expect.poll(() => runningBuild(other), { timeout: 15_000 }).toBe('sw-b')
     await expect(page.getByText(bar)).toBeVisible()
     expect(busyNavigations()).toBe(0)
