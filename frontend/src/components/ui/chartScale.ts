@@ -155,3 +155,37 @@ export function positionGroups(xs: number[]): number[][] {
   xs.forEach((x, i) => groups.set(x, [...(groups.get(x) ?? []), i]))
   return [...groups.entries()].sort(([a], [b]) => a - b).map(([, indexes]) => indexes)
 }
+
+const X_LABEL_CHAR_WIDTH = 5.2
+const X_LABEL_GAP = 6
+const MAX_X_LABEL = 16
+
+export interface XLabel {
+  index: number
+  x: number
+  text: string
+}
+
+function shortLabel(value: string | number): string {
+  const text = String(value)
+  return text.length > MAX_X_LABEL ? `${text.slice(0, MAX_X_LABEL - 1)}…` : text
+}
+
+export function xLabelPlan(
+  values: (string | number)[],
+  positions: number[],
+  viewWidth: number
+): XLabel[] {
+  const kept: XLabel[] = []
+  for (const index of labelIndexes(values.length)) {
+    const text = shortLabel(values[index])
+    const half = (text.length * X_LABEL_CHAR_WIDTH) / 2
+    const x = Math.min(Math.max(positions[index], half), viewWidth - half)
+    const previous = kept[kept.length - 1]
+    const previousRight = previous
+      ? previous.x + (previous.text.length * X_LABEL_CHAR_WIDTH) / 2
+      : -Infinity
+    if (x - half >= previousRight + X_LABEL_GAP) kept.push({ index, x, text })
+  }
+  return kept
+}

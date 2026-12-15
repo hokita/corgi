@@ -7,10 +7,10 @@ import TableCard from './TableCard'
 import {
   chronological,
   formatValue,
-  labelIndexes,
   niceTicks,
   tickLabels,
   valueRange,
+  xLabelPlan,
   xPositions,
 } from './chartScale'
 import {
@@ -81,7 +81,6 @@ export default function ChartCard({ props }: { props: ChartProps }) {
       VIEW.bottom -
       ((value - low) / (high - low)) * (VIEW.height - VIEW.bottom - VIEW.top),
   }
-  const count = data.x.values.length
   const xs = xPositions(data, plot.left, plot.right)
   const xCenter = (i: number) => xs[i]
   const readout =
@@ -150,16 +149,17 @@ export default function ChartCard({ props }: { props: ChartProps }) {
               </text>
             </g>
           ))}
-          {labelIndexes(count).map((i) => (
+          {xLabelPlan(data.x.values, xs, VIEW.width).map((label) => (
             <text
-              key={i}
-              x={xCenter(i)}
+              key={label.index}
+              data-testid="chart-x-label"
+              x={label.x}
               y={VIEW.height - VIEW.bottom + 12}
               textAnchor="middle"
               fontSize="9"
               fill="#4b5563"
             >
-              {String(data.x.values[i]).slice(0, 12)}
+              {label.text}
             </text>
           ))}
           {data.kind === 'bar' ? (
