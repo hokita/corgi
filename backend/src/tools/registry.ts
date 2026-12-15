@@ -137,6 +137,7 @@ export interface ToolActivityLabels {
 const ACTIVITY_LABELS: Record<string, ToolActivityLabels | null> = {
   save_english_mistake: null,
   render_table: null,
+  render_chart: null,
   get_english_mistakes: { running: 'Fetching your mistakes', done: 'Fetched your mistakes' },
   get_hacker_news_briefing: {
     running: 'Fetching Hacker News front page',
@@ -155,6 +156,16 @@ export function toolActivity(name: string): ToolActivityLabels | undefined {
   const labels = ACTIVITY_LABELS[name]
   if (labels === null) return undefined
   return labels ?? GENERIC_ACTIVITY
+}
+
+const DATA_TOOLS: readonly string[] = [
+  'get_english_mistakes',
+  'get_hacker_news_briefing',
+  'get_anthropic_news_briefing',
+]
+
+export function isDataTool(name: string): boolean {
+  return DATA_TOOLS.includes(name)
 }
 
 export const chatToolSpecs: ToolSpec[] = toolDefinitions.map((t) => t.spec)
