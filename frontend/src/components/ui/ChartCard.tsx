@@ -61,9 +61,18 @@ function Swatch({
   )
 }
 
+const WORD_CHAR = /[\p{L}\p{N}]/u
+
+function namesUnit(label: string, unit: string): boolean {
+  const escaped = unit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const before = WORD_CHAR.test(unit[0]) ? '(?<![\\p{L}\\p{N}])' : ''
+  const after = WORD_CHAR.test(unit[unit.length - 1]) ? '(?![\\p{L}\\p{N}])' : ''
+  return new RegExp(`${before}${escaped}${after}`, 'iu').test(label)
+}
+
 function valueTitle(yLabel: string | null, unit: string | null): string {
   if (!yLabel) return ''
-  if (!unit || yLabel.toLowerCase().includes(unit.toLowerCase())) return yLabel
+  if (!unit || namesUnit(yLabel, unit)) return yLabel
   return `${yLabel} (${unit})`
 }
 
