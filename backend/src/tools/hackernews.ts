@@ -8,10 +8,10 @@ export interface HNStory {
 
 interface AlgoliaHit {
   objectID: string
-  title: string | null
-  url: string | null
-  points: number | null
-  num_comments: number | null
+  title?: string | null
+  url?: string | null
+  points?: number | null
+  num_comments?: number | null
   _tags: string[]
 }
 
@@ -28,11 +28,14 @@ export async function fetchTopStories(): Promise<HNStory[]> {
   }
   const data = (await res.json()) as AlgoliaResponse
   return data.hits
-    .filter((hit) => !hit._tags.includes('job') && !hit._tags.includes('poll') && hit.title)
+    .filter(
+      (hit): hit is AlgoliaHit & { title: string } =>
+        !hit._tags.includes('job') && !hit._tags.includes('poll') && Boolean(hit.title)
+    )
     .map((hit) => ({
       id: hit.objectID,
-      title: hit.title!,
-      url: hit.url,
+      title: hit.title,
+      url: hit.url || null,
       points: hit.points ?? 0,
       comments: hit.num_comments ?? 0,
     }))

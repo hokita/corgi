@@ -8,6 +8,12 @@ beforeEach(() => {
   vi.stubGlobal('fetch', mockFetch)
 })
 
+function withoutKey(hit: Record<string, unknown>, key: string) {
+  const copy = { ...hit }
+  delete copy[key]
+  return copy
+}
+
 function makeHit(overrides: Partial<Record<string, unknown>> = {}) {
   return {
     objectID: '1',
@@ -56,6 +62,60 @@ describe('fetchTopStories', () => {
     const stories = await fetchTopStories()
     expect(stories[0].points).toBe(0)
     expect(stories[0].comments).toBe(0)
+  })
+
+  it('maps a text post whose hit has no url key to a null url', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        hits: [withoutKey(makeHit({ _tags: ['story', 'ask_hn', 'front_page'] }), 'url')],
+      }),
+    })
+    const stories = await fetchTopStories()
+    expect(stories[0].url).toBeNull()
+  })
+
+  it('maps an empty url to a null url', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ hits: [makeHit({ url: '' })] }),
+    })
+    const stories = await fetchTopStories()
+    expect(stories[0].url).toBeNull()
+  })
+
+  it('defaults points/comments to 0 when their keys are absent', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ hits: [withoutKey(withoutKey(makeHit(), 'points'), 'num_comments')] }),
+    })
+    const stories = await fetchTopStories()
+    expect(stories[0].points).toBe(0)
+    expect(stories[0].comments).toBe(0)
+  })
+
+  it('drops hits whose title key is absent', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        hits: [withoutKey(makeHit({ objectID: 'dead' }), 'title'), makeHit({ objectID: 'ok' })],
+      }),
+    })
+    const stories = await fetchTopStories()
+    expect(stories.map((s) => s.id)).toEqual(['ok'])
+  })
+
+  it('never returns undefined field values, which Firestore rejects', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        hits: [withoutKey(withoutKey(withoutKey(makeHit(), 'url'), 'points'), 'num_comments')],
+      }),
+    })
+    const stories = await fetchTopStories()
+    for (const story of stories) {
+      expect(Object.values(story)).not.toContain(undefined)
+    }
   })
 
   it('throws when the API responds with a non-OK status', async () => {
