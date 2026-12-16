@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { hostBubbleIndex } from './blocks'
+import { hasBubble, hostBubbleIndex } from './blocks'
 import type { Part } from './types'
 
 const text = (index: number, value = 'Answer'): Part => ({
@@ -63,5 +63,19 @@ describe('hostBubbleIndex', () => {
   it('finds no host without a bubble', () => {
     expect(hostBubbleIndex([reasoning(0)])).toBe(-1)
     expect(hostBubbleIndex([text(0, '  ')])).toBe(-1)
+  })
+})
+
+describe('hasBubble', () => {
+  it('is false before any answer part shows', () => {
+    expect(hasBubble([])).toBe(false)
+    expect(hasBubble([reasoning(0)])).toBe(false)
+    expect(hasBubble([reasoning(0), activity(1)])).toBe(false)
+    expect(hasBubble([text(0, '')])).toBe(false)
+  })
+
+  it('is true once text or a ui part shows', () => {
+    expect(hasBubble([reasoning(0), text(1)])).toBe(true)
+    expect(hasBubble([ui(0)])).toBe(true)
   })
 })

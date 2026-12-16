@@ -39,3 +39,7 @@ export function hostBubbleIndex(parts: Part[]): number {
   const bubble = kinds.lastIndexOf('bubble')
   return bubble > kinds.lastIndexOf('sources') ? bubble : -1
 }
+
+export function hasBubble(parts: Part[]): boolean {
+  return toBlocks(parts).some((b) => b.kind === 'bubble')
+}
