@@ -173,6 +173,20 @@ describe('api.deleteConversation', () => {
   })
 })
 
+describe('api.cancelTurn', () => {
+  it('POSTs the cancel for the reply with the auth header', async () => {
+    mockFetch.mockResolvedValue({ ok: true, status: 204 })
+    await api.cancelTurn('c1', 'm1')
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/api\/conversations\/c1\/messages\/m1\/cancel$/),
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ Authorization: 'Bearer test-token' }),
+      })
+    )
+  })
+})
+
 describe('protocol v2 streams', () => {
   function requestBody(): unknown {
     const init = mockFetch.mock.calls[0][1] as { body: string }

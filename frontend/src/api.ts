@@ -174,6 +174,11 @@ export const api = {
       signal
     ),
 
+  cancelTurn: (conversationId: string, messageId: string) =>
+    request<void>(`/api/conversations/${conversationId}/messages/${messageId}/cancel`, {
+      method: 'POST',
+    }),
+
   deleteConversation: (conversationId: string) =>
     request<void>(`/api/conversations/${conversationId}`, { method: 'DELETE' }),
 }

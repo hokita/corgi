@@ -231,6 +231,32 @@ export async function updateConversationLastMessage(
   })
 }
 
+export async function requestTurnCancel(conversationId: string, replyId: string): Promise<void> {
+  await getFirestore()
+    .collection('conversations')
+    .doc(conversationId)
+    .update({ cancelledReplyId: replyId })
+}
+
+export function watchTurnCancel(
+  conversationId: string,
+  replyId: string,
+  onCancel: () => void
+): () => void {
+  let cancelled = false
+  return getFirestore()
+    .collection('conversations')
+    .doc(conversationId)
+    .onSnapshot(
+      (snap) => {
+        if (cancelled || snap.get('cancelledReplyId') !== replyId) return
+        cancelled = true
+        onCancel()
+      },
+      (err) => console.error('[conversations] watching for a turn cancel failed', err)
+    )
+}
+
 export async function deleteConversation(conversationId: string): Promise<void> {
   const db = getFirestore()
   const messagesSnap = await db

@@ -10,6 +10,7 @@ vi.mock('../api', () => ({
     createConversation: vi.fn(),
     sendMessage: vi.fn(),
     deleteConversation: vi.fn(),
+    cancelTurn: vi.fn(),
   },
 }))
 
@@ -25,6 +26,7 @@ const mockApi = api as {
   createConversation: ReturnType<typeof vi.fn>
   sendMessage: ReturnType<typeof vi.fn>
   deleteConversation: ReturnType<typeof vi.fn>
+  cancelTurn: ReturnType<typeof vi.fn>
 }
 
 const fakeUser = {
@@ -36,6 +38,7 @@ const fakeUser = {
 beforeEach(() => {
   vi.clearAllMocks()
   mockApi.listConversations.mockResolvedValue([])
+  mockApi.cancelTurn.mockResolvedValue(undefined)
 })
 
 describe('ChatPage title click', () => {
@@ -527,6 +530,34 @@ describe('ChatPage protocol v2 streams', () => {
     expect(screen.getByText('Partial answer')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Send message' })).toBeInTheDocument()
     expect(screen.queryByText(/failed|lost/i)).not.toBeInTheDocument()
+  })
+
+  async function startStreaming() {
+    const captured = captureCreate()
+    await sendHello()
+    await waitFor(() => expect(captured.callbacks).toBeDefined())
+    act(() => {
+      captured.callbacks!.onMeta?.({ conversationId: 'c1', title: 'Hello' })
+      captured.callbacks!.onMessageStart?.('m1')
+      captured.callbacks!.onPart?.({ type: 'part.start', index: 0, part: textStart })
+      captured.callbacks!.onPart?.({ type: 'part.delta', index: 0, delta: { text: 'Partial' } })
+    })
+    return captured
+  }
+
+  it('asks the server to cancel the turn when Stop is pressed', async () => {
+    await startStreaming()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop response' }))
+    expect(mockApi.cancelTurn).toHaveBeenCalledWith('c1', 'm1')
+  })
+
+  it('stops quietly when the cancel request fails', async () => {
+    mockApi.cancelTurn.mockRejectedValue(new Error('Network error'))
+    await startStreaming()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop response' }))
+    await waitFor(() => expect(screen.getByRole('textbox')).not.toBeDisabled())
+    expect(screen.getByText('Partial')).toBeInTheDocument()
+    expect(screen.queryByText(/failed|error/i)).not.toBeInTheDocument()
   })
 
   it('never shows Stop for a v1 stream', async () => {

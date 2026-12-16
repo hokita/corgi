@@ -299,14 +299,35 @@ async function streamAndPersist(opts: {
 
   const executeFn = makeExecutor(uid, conversationId, sse)
   const turn = { conversationId, history, message, executeFn }
+  const cancelled = new AbortController()
+  const stopWatching = replyId
+    ? db.watchTurnCancel(conversationId, replyId, () => cancelled.abort())
+    : () => {}
+  const signal = AbortSignal.any([disconnected, cancelled.signal])
 
+  try {
+    await traceTurn({ sse, ai, signal, replyId, turn })
+  } finally {
+    stopWatching()
+  }
+}
+
+async function traceTurn(opts: {
+  sse: SSEStream
+  ai: AIProvider
+  signal: AbortSignal
+  replyId: string | undefined
+  turn: { conversationId: string; history: Message[]; message: string; executeFn: FunctionExecutor }
+}): Promise<void> {
+  const { sse, ai, signal, replyId, turn } = opts
+  const { conversationId, message } = turn
   await startActiveObservation('chat', async (span) => {
     await propagateAttributes({ metadata: { conversationId } }, async () => {
       span.setTraceIO({ input: toTraceValue(message) })
       span.update({ input: toTraceValue(message) })
       try {
         const { content } = replyId
-          ? await streamV2(sse, ai, disconnected, replyId, turn)
+          ? await streamV2(sse, ai, signal, replyId, turn)
           : await streamV1(sse, ai, turn)
         span.setTraceIO({ output: toTraceValue(content) })
         span.update({ output: toTraceValue(content) })
@@ -442,6 +463,21 @@ export function createConversationsRouter(
       })
     })
   })
+
+  router.post(
+    '/:id/messages/:messageId/cancel',
+    jsonHandler<{ id: string; messageId: string }>(async (req, res) => {
+      const uid = requireUid(req)
+      const { id, messageId } = req.params
+      const conversation = await db.getConversation(id, uid)
+      if (!conversation) {
+        res.status(404).json({ error: 'Conversation not found' })
+        return
+      }
+      await db.requestTurnCancel(id, messageId)
+      res.status(204).send()
+    })
+  )
 
   router.get(
     '/',

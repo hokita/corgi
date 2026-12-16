@@ -84,6 +84,7 @@ export function useChatStream({
     }
 
     let conversationId = activeId ?? ''
+    let messageId: string | undefined
     let accumulated = ''
     let parts: Part[] = []
 
@@ -117,6 +118,7 @@ export function useChatStream({
     stopCurrent.current = () => {
       if (!isCurrent()) return
       controller.abort()
+      if (conversationId && messageId) api.cancelTurn(conversationId, messageId).catch(() => {})
       generation.current += 1
       stopCurrent.current = null
       updateLast((msg) => ({
@@ -142,7 +144,8 @@ export function useChatStream({
         accumulated += chunk
         appendChunk(chunk)
       },
-      onMessageStart: () => {
+      onMessageStart: (id) => {
+        messageId = id
         if (isCurrent()) setStoppable(true)
       },
       onPart: (event) => {
