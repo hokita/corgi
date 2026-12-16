@@ -13,6 +13,7 @@ interface Props {
   onSuggestionClick?: (text: string) => void
   currentStep?: string | null
   streaming?: boolean
+  conversationId?: string | null
 }
 
 const BALLOON_BASE = 'px-3.5 py-2.5 text-sm leading-relaxed break-words max-w-full'
@@ -33,6 +34,7 @@ export default function MessageList({
   onSuggestionClick,
   currentStep,
   streaming = false,
+  conversationId = null,
 }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -41,14 +43,18 @@ export default function MessageList({
   const lastScrollTopRef = useRef(0)
   const userCount = messages.filter((m) => m.role === 'user').length
   const userCountRef = useRef(userCount)
+  const conversationRef = useRef(conversationId)
 
   useEffect(() => {
     const sent = userCount > userCountRef.current
+    const switched = conversationRef.current !== null && conversationId !== conversationRef.current
     userCountRef.current = userCount
-    if (sent) followRef.current = true
+    conversationRef.current = conversationId
+    const jump = sent || switched
+    if (jump) followRef.current = true
     else if (!followRef.current) return
-    bottomRef.current?.scrollIntoView({ block: 'end', behavior: sent ? 'instant' : 'smooth' })
-  }, [messages, currentStep, userCount])
+    bottomRef.current?.scrollIntoView({ block: 'end', behavior: jump ? 'instant' : 'smooth' })
+  }, [messages, currentStep, userCount, conversationId])
 
   useEffect(() => {
     const viewport = window.visualViewport

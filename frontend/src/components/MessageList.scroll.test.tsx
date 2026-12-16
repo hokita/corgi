@@ -119,4 +119,46 @@ describe('MessageList scrolling', () => {
     rerender(<MessageList messages={[user('hi'), assistant('A CPU is')]} streaming />)
     expect(lastScroll()).toEqual({ block: 'end', behavior: 'smooth' })
   })
+
+  it('scrolls to the bottom when another conversation opens, even after the user scrolled up', () => {
+    const first = [
+      { ...user('a'), id: 'a1' },
+      { ...assistant('A'), id: 'a2' },
+    ]
+    const other = [
+      { ...user('b'), id: 'b1' },
+      { ...assistant('B'), id: 'b2' },
+    ]
+    const { rerender } = render(<MessageList messages={first} conversationId="a" />)
+    scrolledUp(screen.getByTestId('message-list'))
+    scrollIntoView.mockClear()
+    rerender(<MessageList messages={other} conversationId="b" />)
+    expect(lastScroll()).toEqual({ block: 'end', behavior: 'instant' })
+  })
+
+  it('does not jump when the same conversation is refetched after the user scrolled up', () => {
+    const live = [
+      { ...user('a'), id: 'tmp1' },
+      { ...assistant('A'), id: 'tmp2' },
+    ]
+    const refetched = [
+      { ...user('a'), id: 'a1' },
+      { ...assistant('A'), id: 'a2' },
+    ]
+    const { rerender } = render(<MessageList messages={live} conversationId="a" />)
+    scrolledUp(screen.getByTestId('message-list'))
+    scrollIntoView.mockClear()
+    rerender(<MessageList messages={refetched} conversationId="a" />)
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
+  it('does not count the first send of a new chat getting its id as a switch', () => {
+    const { rerender } = render(
+      <MessageList messages={[user('hi'), assistant('')]} conversationId={null} streaming />
+    )
+    scrolledUp(screen.getByTestId('message-list'))
+    scrollIntoView.mockClear()
+    rerender(<MessageList messages={[user('hi'), assistant('A')]} conversationId="new" streaming />)
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
 })
