@@ -5,7 +5,11 @@ import { reasoningPreview } from '../parts'
 interface Props {
   step?: string | null
   reasoning?: string
+  inline?: boolean
 }
+
+const BUBBLE = 'px-3.5 py-2.5 bg-gray-200 rounded-[18px_18px_18px_4px]'
+const SECTION = 'pt-2 border-t border-gray-300'
 
 function ReasoningPreview({ summary }: { summary: string }) {
   const { title, tail } = reasoningPreview(summary)
@@ -28,11 +32,11 @@ function ReasoningPreview({ summary }: { summary: string }) {
   )
 }
 
-export default function ThinkingProgress({ step, reasoning }: Props) {
+export default function ThinkingProgress({ step, reasoning, inline = false }: Props) {
   return (
     <div
       data-testid="thinking-indicator"
-      className="flex flex-col gap-1 min-w-0 max-w-full px-3.5 py-2.5 text-sm leading-relaxed bg-gray-200 text-gray-600 rounded-[18px_18px_18px_4px]"
+      className={`flex flex-col gap-1 min-w-0 max-w-full text-sm leading-relaxed text-gray-600 ${inline ? SECTION : BUBBLE}`}
     >
       <div role="status" aria-live="polite" aria-busy="true" className="flex items-center gap-2">
         <FontAwesomeIcon icon={faSpinner} spin className="w-3.5 h-3.5" />

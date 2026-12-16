@@ -473,6 +473,22 @@ While streaming:
 │ ◌ Fetching Hacker News front page…   │  activity running (label = tool's progress text)
 ```
 
+Follow-up turn while it waits (2026-12-16):
+
+```
+╭──────────────────────────────────────╮
+│ ...previous reply (diagram)...       │
+│ Charts need data first.              │
+│ ──────────────────────────────────── │  divider
+│ ◌ Thinking…                          │  role=status (label only)
+│ Reading the question                 │
+│ I check what is being asked…         │  3-line tail, not live
+╰──────────────────────────────────────╯
+                     ╭────────────────╮
+                     │ follow-up      │
+                     ╰────────────────╯
+```
+
 - Reasoning: collapsed by default, shows "Thought for Ns"; expanded shows the summary as
   markdown. With an empty summary the row is not expandable. While the model is still
   reasoning (2026-12-16), the reasoning is not a row: it streams inside the grey Thinking
@@ -491,7 +507,18 @@ While streaming:
   by the client's stream state, not by a server event, and goes away on the first answer
   text or UI part, on a running activity, on stop, on error and when the turn ends; the
   reasoning then shows as the "Thought for Ns" row (folded into the first one for later
-  steps, as before). With activity parts on, the server
+  steps, as before). In a follow-up turn (2026-12-16), until the new reply's first answer
+  bubble, the same content renders inside the previous reply's balloon instead, at its
+  bottom below a thin divider (`ThinkingProgress inline`); there is no separate bubble.
+  The host is the previous reply's last bubble that comes after every sources block
+  (`hostBubbleIndex` in `blocks.ts`); a plain-text reply's balloon also hosts it. When there
+  is no such bubble (first turn, an empty or stopped reply, or a reply that ends with source
+  chips and Search Suggestions), the standalone bubble below the follow-up stays, so nothing
+  is ever placed between grounded text and its Search Suggestions or inside Google's widget.
+  Nothing is written into the previous message; history renders as before. The list scrolls
+  to the bottom as usual when the section and the follow-up fit; when the follow-up is too
+  tall for both, the section is pinned to the top of the list (16 px margin) and stays pinned
+  while the reasoning streams, until the user scrolls away. With activity parts on, the server
   no longer sends the fixed "Analyzing your message..." `progress` event.
 - One assistant container instead of one balloon. A bubble (the grey balloon) holds
   consecutive `text`, `ui` and `notice` parts in stream order. Any other part (`sources`,

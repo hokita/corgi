@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react'
+import { Suspense, lazy, useState, type ReactNode } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faCheck,
@@ -7,11 +7,12 @@ import {
   faSpinner,
   faTriangleExclamation,
 } from '@fortawesome/free-solid-svg-icons'
-import type { ActivityPart, Part, ReasoningPart, SourcesPart } from '../types'
+import type { ActivityPart, Part } from '../types'
 import MarkdownMessage from './MarkdownMessage'
 import ReasoningRow from './ReasoningRow'
 import SourcesBlock from './SourcesBlock'
-import { fallbackTextOf, foldReasoning } from '../parts'
+import { fallbackTextOf } from '../parts'
+import { hostBubbleIndex, toBlocks } from '../blocks'
 import StaleChunkBoundary from '../update/StaleChunkBoundary'
 import { uiNoun } from '../update/uiNoun'
 
@@ -20,39 +21,6 @@ const UiPartView = lazy(() => import('./ui/UiPartView'))
 const BALLOON =
   'flex flex-col gap-2 min-w-0 px-3.5 py-2.5 text-sm leading-relaxed break-words max-w-full bg-gray-200 text-gray-900 rounded-[18px_18px_18px_4px]'
 const ROW = 'flex items-center gap-1.5 px-1 py-0.5 text-xs text-gray-500'
-
-type Block =
-  | { kind: 'activities'; parts: ActivityPart[] }
-  | { kind: 'bubble'; parts: Part[] }
-  | { kind: 'part'; part: ReasoningPart | SourcesPart }
-
-function endsBubble(part: Part): part is ActivityPart | ReasoningPart | SourcesPart {
-  return part.type === 'activity' || part.type === 'reasoning' || part.type === 'sources'
-}
-
-function showsInBubble(part: Part): boolean {
-  if (part.type === 'text') return part.text.trim() !== ''
-  if (part.type === 'ui' || part.type === 'notice') return true
-  return fallbackTextOf(part) !== undefined
-}
-
-function toBlocks(parts: Part[]): Block[] {
-  const blocks: Block[] = []
-  for (const part of [...parts].sort((a, b) => a.index - b.index)) {
-    const last = blocks[blocks.length - 1]
-    if (!endsBubble(part)) {
-      if (!showsInBubble(part)) continue
-      if (last?.kind === 'bubble') last.parts.push(part)
-      else blocks.push({ kind: 'bubble', parts: [part] })
-    } else if (part.type === 'activity') {
-      if (last?.kind === 'activities') last.parts.push(part)
-      else blocks.push({ kind: 'activities', parts: [part] })
-    } else {
-      blocks.push({ kind: 'part', part })
-    }
-  }
-  return blocks
-}
 
 function BubbleContent({ part }: { part: Part }) {
   if (part.type === 'text') {
@@ -85,13 +53,14 @@ function BubbleContent({ part }: { part: Part }) {
   )
 }
 
-function Bubble({ parts }: { parts: Part[] }) {
+function Bubble({ parts, trailer }: { parts: Part[]; trailer?: ReactNode }) {
   const wide = parts.some((p) => p.type === 'ui')
   return (
     <div data-testid="message-balloon-assistant" className={`${BALLOON} ${wide ? 'w-full' : ''}`}>
       {parts.map((part) => (
         <BubbleContent key={part.id} part={part} />
       ))}
+      {trailer}
     </div>
   )
 }
@@ -135,16 +104,30 @@ function ActivityGroup({ parts }: { parts: ActivityPart[] }) {
   )
 }
 
-export default function AssistantParts({ parts }: { parts: Part[] }) {
+interface Props {
+  parts: Part[]
+  trailer?: ReactNode
+}
+
+export default function AssistantParts({ parts, trailer }: Props) {
+  const host = trailer ? hostBubbleIndex(parts) : -1
   return (
     <div
       className={`flex flex-col items-start gap-1 max-w-full ${parts.some((p) => p.type === 'ui') ? 'w-full' : ''}`}
     >
-      {toBlocks(foldReasoning(parts)).map((block) => {
+      {toBlocks(parts).map((block, i) => {
         if (block.kind === 'activities') {
           return <ActivityGroup key={block.parts[0].id} parts={block.parts} />
         }
-        if (block.kind === 'bubble') return <Bubble key={block.parts[0].id} parts={block.parts} />
+        if (block.kind === 'bubble') {
+          return (
+            <Bubble
+              key={block.parts[0].id}
+              parts={block.parts}
+              trailer={i === host ? trailer : undefined}
+            />
+          )
+        }
         const { part } = block
         if (part.type === 'reasoning') return <ReasoningRow key={part.id} part={part} />
         return <SourcesBlock key={part.id} part={part} />
