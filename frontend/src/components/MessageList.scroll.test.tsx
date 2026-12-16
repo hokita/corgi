@@ -255,4 +255,52 @@ describe('MessageList scrolling', () => {
     rerender(<MessageList messages={[user('hi'), assistant('A CPU is')]} streaming />)
     expect(list().scrollTop).toBe(2300)
   })
+
+  it('keeps following after a scroll key pressed inside another scroll container', () => {
+    const page = (text: string) => (
+      <>
+        <MessageList messages={[user('hi'), assistant(text)]} streaming />
+        <nav style={{ overflowY: 'auto' }}>
+          <button type="button">Delete conversation</button>
+        </nav>
+      </>
+    )
+    const { rerender } = render(page(''))
+    atBottom()
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Delete conversation' }), {
+      key: 'PageUp',
+    })
+    setHeight(2300)
+    rerender(page('A CPU is'))
+    expect(list().scrollTop).toBe(2300)
+  })
+
+  it('keeps following after a scroll key pressed inside a dialog', () => {
+    const page = (text: string) => (
+      <>
+        <MessageList messages={[user('hi'), assistant(text)]} streaming />
+        <div role="dialog">
+          <button type="button">Close</button>
+        </div>
+      </>
+    )
+    const { rerender } = render(page(''))
+    atBottom()
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Close' }), { key: 'ArrowUp' })
+    setHeight(2300)
+    rerender(page('A CPU is'))
+    expect(list().scrollTop).toBe(2300)
+  })
+
+  it('stops following after a scroll key pressed on an element inside the list', () => {
+    const { rerender } = render(
+      <MessageList messages={[user('hi'), assistant('hello')]} streaming />
+    )
+    atBottom()
+    fireEvent.keyDown(screen.getByTitle('Copy answer'), { key: 'PageUp' })
+    scrollEvent(1000)
+    setHeight(2300)
+    rerender(<MessageList messages={[user('hi'), assistant('hello there')]} streaming />)
+    expect(list().scrollTop).toBe(1000)
+  })
 })

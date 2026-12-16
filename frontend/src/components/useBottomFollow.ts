@@ -24,6 +24,12 @@ function editing(target: EventTarget | null) {
   )
 }
 
+function keyScrollsList(target: EventTarget | null, list: HTMLElement) {
+  if (editing(target)) return false
+  if (target instanceof Node && list.contains(target)) return true
+  return target === document || target === document.body || target === document.documentElement
+}
+
 function scrollKey(e: KeyboardEvent) {
   return SCROLL_UP_KEYS.has(e.key) || (e.key === ' ' && e.shiftKey)
 }
@@ -49,7 +55,7 @@ export function useBottomFollow() {
     const state = stateRef.current
     function handleKeyDown(e: KeyboardEvent) {
       const list = listRef.current
-      if (list && !editing(e.target) && scrollKey(e)) userScrollsUp(state, list)
+      if (list && scrollKey(e) && keyScrollsList(e.target, list)) userScrollsUp(state, list)
     }
     function stopDragging() {
       state.dragging = false
