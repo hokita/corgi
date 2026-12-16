@@ -522,3 +522,66 @@ describe('StubModelAdapter ponder mode', () => {
     ])
   })
 })
+
+describe('StubModelAdapter muse mode', () => {
+  async function start(previousSteps: number) {
+    vi.useFakeTimers()
+    const events: StepEvent[] = []
+    const done = (async () => {
+      for await (const e of new StubModelAdapter().streamStep({
+        ...request,
+        userMessage: '/muse',
+        previousSteps: Array.from({ length: previousSteps }, () => ({
+          providerState: { adapter: 'stub', data: null },
+          results: [],
+        })),
+      })) {
+        events.push(e)
+      }
+    })()
+    return { events, done }
+  }
+
+  it('streams the first thought slowly before searching, answering and calling a tool', async () => {
+    const { events, done } = await start(0)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(events).toEqual([
+      { type: 'reasoning.delta', text: '**Reading the question** I check what is being asked' },
+    ])
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(events).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(1000)
+    await done
+    vi.useRealTimers()
+    expect(events.map((e) => e.type)).toEqual([
+      'reasoning.delta',
+      'reasoning.delta',
+      'builtin_tool',
+      'builtin_tool',
+      'text.delta',
+      'tool_call',
+      'step.end',
+    ])
+    expect(events[1]).toEqual({
+      type: 'reasoning.delta',
+      text: ' and which sources would help.',
+    })
+    expect(events[4]).toEqual({ type: 'text.delta', text: 'First, the facts.' })
+    expect(events[5]).toMatchObject({ call: { name: 'save_english_mistake' } })
+  })
+
+  it('thinks again slowly before the final answer in the next step', async () => {
+    const { events, done } = await start(1)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(events).toEqual([
+      { type: 'reasoning.delta', text: '**Wrapping up** I combine the facts into one answer.' },
+    ])
+    await vi.advanceTimersByTimeAsync(500)
+    await done
+    vi.useRealTimers()
+    expect(events.slice(1)).toEqual([
+      { type: 'text.delta', text: 'Here is my answer after musing.' },
+      { type: 'step.end', reason: 'complete', providerState: { adapter: 'stub', data: null } },
+    ])
+  })
+})
