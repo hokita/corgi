@@ -513,9 +513,13 @@ When the answer starts, the same balloon:
   same balloon holds the Thought row and the answer; a later step's Thinking section sits
   at the bottom of that balloon below a thin divider (no divider when it opens the
   balloon). Nothing about a new turn renders inside an earlier reply. History renders the
-  same parts the same way, so a reopened chat looks like the live one. Scrolling: a send
-  always scrolls to the bottom; streamed updates follow the bottom only while the user has
-  not scrolled up away from it (40 px), and follow again once they return. With activity
+  same parts the same way, so a reopened chat looks like the live one. Scrolling (`useBottomFollow`): a send
+  and opening another conversation always go to the bottom; streamed updates keep the list
+  at its true bottom (`scrollTop = scrollHeight`) until the user scrolls up with real input
+  (wheel up, touch drag, scroll keys outside text fields, scrollbar drag). Scroll events
+  alone never stop following, so the list's own clamping or follow scrolls cannot turn it
+  off (2026-12-16 fix). Following resumes when the user scrolls back down into the bottom
+  40 px. With activity
   parts on, the server no longer sends the fixed "Analyzing your message..." `progress`
   event.
 - One assistant container. A balloon (the grey bubble) holds a reply's reasoning row,

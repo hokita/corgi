@@ -5,6 +5,7 @@ import MarkdownMessage from './MarkdownMessage'
 import AssistantParts from './AssistantParts'
 import SuggestionButtons from './SuggestionButtons'
 import ThinkingProgress from './ThinkingProgress'
+import { useBottomFollow } from './useBottomFollow'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCheck, faCopy } from '@fortawesome/free-solid-svg-icons'
 
@@ -18,7 +19,6 @@ interface Props {
 
 const BALLOON_BASE = 'px-3.5 py-2.5 text-sm leading-relaxed break-words max-w-full'
 const BALLOON_USER = 'bg-[#0084ff] text-white rounded-[18px_18px_4px_18px] whitespace-pre-wrap'
-const AT_BOTTOM_PX = 40
 const BALLOON_ASSISTANT = 'bg-gray-200 text-gray-900 rounded-[18px_18px_18px_4px]'
 
 function richPartsOf(m: Message): Part[] | undefined {
@@ -36,11 +36,9 @@ export default function MessageList({
   streaming = false,
   conversationId = null,
 }: Props) {
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const { listRef, pin, handlers } = useBottomFollow()
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
-  const followRef = useRef(true)
-  const lastScrollTopRef = useRef(0)
   const userCount = messages.filter((m) => m.role === 'user').length
   const userCountRef = useRef(userCount)
   const conversationRef = useRef(conversationId)
@@ -50,31 +48,8 @@ export default function MessageList({
     const switched = conversationRef.current !== null && conversationId !== conversationRef.current
     userCountRef.current = userCount
     conversationRef.current = conversationId
-    const jump = sent || switched
-    if (jump) followRef.current = true
-    else if (!followRef.current) return
-    bottomRef.current?.scrollIntoView({ block: 'end', behavior: jump ? 'instant' : 'smooth' })
-  }, [messages, currentStep, userCount, conversationId])
-
-  useEffect(() => {
-    const viewport = window.visualViewport
-    if (!viewport) return
-    function repin() {
-      if (followRef.current)
-        bottomRef.current?.scrollIntoView({ block: 'end', behavior: 'instant' })
-    }
-    viewport.addEventListener('resize', repin)
-    return () => viewport.removeEventListener('resize', repin)
-  }, [])
-
-  function trackBottom(e: React.UIEvent<HTMLDivElement>) {
-    const list = e.currentTarget
-    const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight <= AT_BOTTOM_PX
-    const movedUp = list.scrollTop < lastScrollTopRef.current
-    lastScrollTopRef.current = list.scrollTop
-    if (atBottom) followRef.current = true
-    else if (movedUp) followRef.current = false
-  }
+    pin(sent || switched)
+  }, [messages, currentStep, userCount, conversationId, pin])
 
   async function handleCopy(content: string, id: string) {
     await navigator.clipboard.writeText(content)
@@ -84,8 +59,9 @@ export default function MessageList({
 
   return (
     <div
+      ref={listRef}
       data-testid="message-list"
-      onScroll={trackBottom}
+      {...handlers}
       className="flex-1 overflow-y-auto p-4 flex flex-col gap-3"
     >
       {messages.map((m, i) => {
@@ -155,7 +131,6 @@ export default function MessageList({
           </div>
         )
       })}
-      <div ref={bottomRef} data-testid="message-list-end" />
     </div>
   )
 }
