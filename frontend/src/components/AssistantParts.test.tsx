@@ -492,3 +492,43 @@ describe('AssistantParts width', () => {
     expect(container.firstChild).toHaveClass('w-full')
   })
 })
+
+describe('AssistantParts trailer', () => {
+  const text = (index: number, value: string): Part => ({
+    id: `p${index}`,
+    index,
+    type: 'text',
+    text: value,
+  })
+  const sources: Part = {
+    id: 'p1',
+    index: 1,
+    type: 'sources',
+    sources: [{ title: 'Rent report', url: 'https://example.com/a' }],
+    attribution: { provider: 'google', html: '<a href="https://www.google.com/">Rent</a>' },
+  }
+
+  it('renders the trailer at the end of the bubble after the sources', () => {
+    render(
+      <AssistantParts
+        parts={[text(0, 'Rents rose.'), sources, text(2, 'Tokyo rose fastest.')]}
+        trailer={<span data-testid="trailer">T</span>}
+      />
+    )
+    const bubbles = screen.getAllByTestId('message-balloon-assistant')
+    const trailer = screen.getByTestId('trailer')
+    expect(bubbles[0]).not.toContainElement(trailer)
+    expect(bubbles[1]).toContainElement(trailer)
+    expect(bubbles[1].lastElementChild).toBe(trailer)
+  })
+
+  it('renders no trailer when the reply ends with sources', () => {
+    render(
+      <AssistantParts
+        parts={[text(0, 'Rents rose.'), sources]}
+        trailer={<span data-testid="trailer">T</span>}
+      />
+    )
+    expect(screen.queryByTestId('trailer')).toBeNull()
+  })
+})

@@ -66,4 +66,14 @@ describe('ThinkingProgress', () => {
     const tail = screen.getByTestId('thinking-tail')
     expect(tail).toHaveClass('max-h-[4.5em]', 'overflow-hidden', 'justify-end', 'break-words')
   })
+
+  it('renders inline as a divided section without its own bubble', () => {
+    render(<ThinkingProgress inline reasoning="**Plan** first" />)
+    const section = screen.getByTestId('thinking-indicator')
+    expect(section).toHaveClass('border-t', 'text-sm')
+    expect(section).not.toHaveClass('bg-gray-200')
+    expect(section.className).not.toMatch(/rounded/)
+    expect(screen.getByRole('status')).toHaveTextContent(/^Thinking…$/)
+    expect(screen.getByTestId('thinking-title')).toHaveTextContent('Plan')
+  })
 })
