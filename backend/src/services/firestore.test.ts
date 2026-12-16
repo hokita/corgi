@@ -27,6 +27,8 @@ import {
   addAssistantMessage,
   addUserMessage,
   getMessages,
+  requestTurnCancel,
+  watchTurnCancel,
 } from './firestore'
 
 function makeDoc(id: string, category: string) {
@@ -480,5 +482,53 @@ describe('getMessages with ui parts', () => {
     storedWith([{ id: 'p0', index: 0, type: 'ui', component: 'table', version: 1, props: {} }])
     const [msg] = await getMessages('conv1')
     expect(msg.parts).toEqual([{ id: 'p0', index: 0, type: 'text', text: 'A' }])
+  })
+})
+
+function conversationDoc(overrides: Record<string, unknown>) {
+  const doc = { ...overrides }
+  mockDb.collection.mockReturnValueOnce({ doc: vi.fn(() => doc) })
+  return doc
+}
+
+describe('requestTurnCancel', () => {
+  it('records the cancelled reply id on the conversation without bumping updatedAt', async () => {
+    const doc = conversationDoc({ update: vi.fn().mockResolvedValue(undefined) })
+    await requestTurnCancel('c1', 'r1')
+    expect(mockDb.collection).toHaveBeenCalledWith('conversations')
+    expect(doc.update).toHaveBeenCalledWith({ cancelledReplyId: 'r1' })
+  })
+})
+
+describe('watchTurnCancel', () => {
+  function watch() {
+    let next: (snap: { get: (field: string) => unknown }) => void = () => {}
+    const unsubscribe = vi.fn()
+    const onSnapshot = vi.fn((onNext: typeof next) => {
+      next = onNext
+      return unsubscribe
+    })
+    conversationDoc({ onSnapshot })
+    const onCancel = vi.fn()
+    const stop = watchTurnCancel('c1', 'r1', onCancel)
+    const emit = (cancelledReplyId: unknown) =>
+      next({ get: (field) => (field === 'cancelledReplyId' ? cancelledReplyId : undefined) })
+    return { stop, emit, onCancel, unsubscribe }
+  }
+
+  it('calls onCancel once the conversation records this reply as cancelled', () => {
+    const { emit, onCancel } = watch()
+    emit(undefined)
+    emit('other')
+    expect(onCancel).not.toHaveBeenCalled()
+    emit('r1')
+    emit('r1')
+    expect(onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns a function that stops watching', () => {
+    const { stop, unsubscribe } = watch()
+    stop()
+    expect(unsubscribe).toHaveBeenCalled()
   })
 })
