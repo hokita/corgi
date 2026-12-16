@@ -16,7 +16,7 @@ Reproduced locally with the stub: `/diagram` then `/muse …`. `MessageList` ren
 
 ## As-is / to-be
 
-Images: `docs/superpowers/plans/images/2026-12-16-followup-thinking/{asis,tobe}-{phone,desktop}-N-*.png` (phone 390×844, desktop 1280×800). To-be images come from a throwaway prototype, discarded before Task 1. Side-by-side HTML: `/tmp/corgi-followup-thinking/plan.html`.
+Images: `docs/superpowers/plans/images/2026-12-16-followup-thinking/{asis,tobe}-{phone,desktop}-N-*.png` (phone 390×844, desktop 1280×800). To-be images are taken from the final implementation. Side-by-side HTML: `/tmp/corgi-followup-thinking/plan.html`.
 
 | # | State | As-is | To-be |
 |---|---|---|---|
@@ -30,10 +30,10 @@ Images: `docs/superpowers/plans/images/2026-12-16-followup-thinking/{asis,tobe}-
 
 ## Decision (approved: B): long follow-ups
 
-The Thinking section now sits *above* the follow-up. Both fit on a 390×844 phone only while the follow-up is shorter than about 550 px (about 24 wrapped lines; less with the keyboard open, about 250 px). For a longer follow-up both cannot be in view at once:
+The Thinking section now sits *above* the follow-up. Both fit on a 390×844 phone only while the follow-up is shorter than about 550 px (about 24 wrapped lines; less with the keyboard open, about 250 px). For a longer follow-up both cannot be in view at once. Options considered:
 
-- **A. Keep today's scroll (pin to the bottom):** the follow-up's end is in view, the Thinking section is above the fold and invisible (`tobe-phone-7-long-followup.png`). The user sees no sign that anything is happening.
-- **B. Pin the Thinking section (recommended):** after the usual bottom scroll, if the section's top is above the list's top, scroll it to the top of the list (`tobe-scroll-phone-7-long-followup.png`). The section and the beginning of the follow-up are in view, the follow-up's end is below the fold. To avoid fighting the user, it only re-pins while the user has not scrolled away (same `atBottomRef`-style flag as the viewport re-pin), so the user can scroll down to reread their message.
+- **A. Keep today's scroll (pin to the bottom):** the follow-up's end is in view, the Thinking section is above the fold and invisible (as-is prototype screenshot, not kept). The user sees no sign that anything is happening.
+- **B. Pin the Thinking section (recommended):** after the usual bottom scroll, if the section's top is above the list's top, scroll it to the top of the list (`tobe-phone-7-long-followup.png`). The section and the beginning of the follow-up are in view, the follow-up's end is below the fold. To avoid fighting the user, it only re-pins while the user has not scrolled away (same `atBottomRef`-style flag as the viewport re-pin), so the user can scroll down to reread their message.
 - **C. Fall back to today's standalone bubble when the follow-up is taller than the space left** (measured after send). Always in view, but placement then depends on message length.
 
 The user approved B.
@@ -68,9 +68,10 @@ The user approved B.
 ### Task 1: `hostBubbleIndex` and inline `ThinkingProgress`
 
 **Files:**
-- Modify: `frontend/src/components/AssistantParts.tsx` (export `hostBubbleIndex`; `trailer` prop rendered inside the host bubble)
+- Create: `frontend/src/blocks.ts` (`toBlocks` moved out of `AssistantParts.tsx`, plus `hostBubbleIndex`)
+- Modify: `frontend/src/components/AssistantParts.tsx` (`trailer` prop rendered inside the host bubble)
 - Modify: `frontend/src/components/ThinkingProgress.tsx` (`inline?: boolean`)
-- Test: `frontend/src/components/AssistantParts.test.tsx`, `frontend/src/components/ThinkingProgress.test.tsx`
+- Test: `frontend/src/blocks.test.ts`, `frontend/src/components/AssistantParts.test.tsx`, `frontend/src/components/ThinkingProgress.test.tsx`
 
 **Interfaces:**
 - Produces: `hostBubbleIndex(parts: Part[]): number` — index into `toBlocks(foldReasoning(parts))` of the last bubble block that comes after the last sources block, `-1` if none. `AssistantParts({ parts, trailer?: ReactNode })` renders `trailer` as the last child of that bubble (nothing when `-1`). `ThinkingProgress({ step, reasoning, inline })`: `inline` drops background/padding/radius and adds `border-t border-gray-300 pt-2`; same testids and `role=status`.
@@ -84,12 +85,12 @@ The user approved B.
 ### Task 2: `MessageList` places the follow-up's Thinking in the previous balloon
 
 **Files:**
-- Modify: `frontend/src/parts.ts` (`answerStarted`), `frontend/src/components/MessageList.tsx`
-- Test: `frontend/src/parts.test.ts`, `frontend/src/components/MessageList.test.tsx` (new `describe('MessageList follow-up thinking')`)
+- Modify: `frontend/src/blocks.ts` (`hasBubble`), `frontend/src/components/MessageList.tsx`
+- Test: `frontend/src/blocks.test.ts`, `frontend/src/components/MessageList.test.tsx` (new `describe('MessageList follow-up thinking')`)
 
 **Interfaces:**
 - Consumes: Task 1.
-- Produces: `answerStarted(parts: Part[]): boolean` in `parts.ts` — true when any part renders in a bubble (non-empty text, ui, notice, or a part with fallback text). `MessageList` computes `hostIndex` (index of the previous assistant message, or -1) per the Global Constraints rule and passes `<ThinkingProgress inline …/>` with the new reply's `splitTrailingReasoning` summary as `trailer` to it, or into its plain-text balloon; the new reply then renders no indicator.
+- Produces: `hasBubble(parts: Part[]): boolean` in `blocks.ts` — true when `toBlocks` yields a bubble block (non-empty text, ui, notice, or a part with fallback text). `MessageList` computes `hostIndex` (index of the previous assistant message, or -1) per the Global Constraints rule and passes `<ThinkingProgress inline …/>` with the new reply's `splitTrailingReasoning` summary as `trailer` to it, or into its plain-text balloon; the new reply then renders no indicator.
 
 - [ ] **Step 1: Failing tests** (history `[user, diagram-reply(text+ui), user follow-up, assistant streaming]`):
   - "shows the follow-up's Thinking inside the previous reply's last balloon": `thinking-indicator` is inside the last `message-balloon-assistant` before the follow-up; exactly one indicator; it precedes the follow-up user balloon in document order.
@@ -102,7 +103,7 @@ The user approved B.
   - "hosts the section in a plain-text previous balloon".
   - "keeps the standalone bubble when the previous reply has no balloon" (empty content).
   - "renders history unchanged": same messages with `streaming={false}` → no indicator; previous balloon's text content equals the non-streaming render; the message objects passed in are deep-equal before and after render.
-  - `answerStarted`: [] → false; [reasoning] → false; [activity done] → false; [text ''] → false; [text 'a'] → true; [ui] → true.
+  - `hasBubble`: [] → false; [reasoning] → false; [reasoning, activity done] → false; [text ''] → false; [reasoning, text] → true; [ui] → true.
 - [ ] **Step 2:** `npx vitest run src/parts.test.ts src/components/MessageList.test.tsx` → FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Same command and full `npx vitest run` → PASS.
@@ -116,7 +117,7 @@ The user approved B.
 
 **Interfaces:**
 - Consumes: Task 2's `hostIndex`.
-- Produces: after the existing `bottomRef.scrollIntoView({ block: 'end' })`, when a hosted section exists and its `getBoundingClientRect().top` is above the list's top, `section.scrollIntoView({ block: 'start', behavior: 'instant' })` (section has `scroll-mt-4`). Re-pinning on later deltas only while the user has not scrolled away since the send (`followRef`, reset on send, cleared by a user scroll that is not ours).
+- Produces: when a hosted section exists and `end.bottom - section.top + 16 > list.clientHeight` (both from `getBoundingClientRect`), `section.scrollIntoView({ block: 'start', behavior: 'instant' })` instead of the bottom scroll (section wrapper `hosted-thinking` has `scrollMarginTop: 16`); otherwise the bottom scroll as before. Re-pinning on later deltas only while the user has not scrolled away since the send (`followRef`, reset on send, cleared by a user scroll that is not ours).
 
 - [ ] **Step 1: Failing tests** (mock `getBoundingClientRect`): "pins the section when it is above the list after a long follow-up" → last call on the section element `{ block: 'start', behavior: 'instant' }`; "does not pin it when it is already in view" → last call is the bottom `{ block: 'end' … }`; "does not re-pin the section after the user scrolled away".
 - [ ] **Step 2:** `npx vitest run src/components/MessageList.scroll.test.tsx` → FAIL.
