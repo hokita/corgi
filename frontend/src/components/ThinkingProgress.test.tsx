@@ -17,12 +17,53 @@ describe('ThinkingProgress', () => {
 
   it('renders as a gray assistant bubble with a spinner and text-sm', () => {
     render(<ThinkingProgress />)
+    const bubble = screen.getByTestId('thinking-indicator')
+    expect(bubble).toHaveClass('bg-gray-200', 'rounded-[18px_18px_18px_4px]', 'text-sm')
+    expect(bubble.className).not.toMatch(/animate-|transition|opacity-0/)
     const status = screen.getByRole('status')
     expect(status).toHaveAttribute('aria-busy', 'true')
-    expect(status).toHaveClass('bg-gray-200', 'rounded-[18px_18px_18px_4px]', 'text-sm')
-    expect(status.className).not.toMatch(/animate-|transition|opacity-0/)
     const spinner = status.querySelector('svg')
     expect(spinner).toHaveClass('fa-spin')
     expect(spinner).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('shows no reasoning area without reasoning', () => {
+    render(<ThinkingProgress />)
+    expect(screen.queryByTestId('thinking-reasoning')).toBeNull()
+  })
+
+  it('shows the reasoning title and tail inside the bubble, outside the status', () => {
+    render(<ThinkingProgress reasoning={'**Plan** first\n\n**Check** the  sources'} />)
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent(/^Thinking…$/)
+    const reasoning = screen.getByTestId('thinking-reasoning')
+    expect(screen.getByTestId('thinking-indicator')).toContainElement(reasoning)
+    expect(status).not.toContainElement(reasoning)
+    expect(reasoning.closest('[aria-live]')).toBeNull()
+    expect(screen.getByTestId('thinking-title')).toHaveTextContent(/^Check$/)
+    expect(screen.getByTestId('thinking-tail')).toHaveTextContent(/^the sources$/)
+  })
+
+  it('keeps the server step as the status label while reasoning shows', () => {
+    render(<ThinkingProgress step="Fetching your mistakes..." reasoning="**Plan**" />)
+    expect(screen.getByRole('status')).toHaveTextContent(/^Fetching your mistakes\.\.\.$/)
+    expect(screen.getByTestId('thinking-title')).toHaveTextContent('Plan')
+  })
+
+  it('shows the tail without a title when the summary has no heading', () => {
+    render(<ThinkingProgress reasoning="just some words" />)
+    expect(screen.queryByTestId('thinking-title')).toBeNull()
+    expect(screen.getByTestId('thinking-tail')).toHaveTextContent('just some words')
+  })
+
+  it('omits the tail while only a title has streamed', () => {
+    render(<ThinkingProgress reasoning="**Plan**" />)
+    expect(screen.queryByTestId('thinking-tail')).toBeNull()
+  })
+
+  it('clamps the tail to its last lines and lets long words wrap', () => {
+    render(<ThinkingProgress reasoning={`**Plan** ${'x'.repeat(400)}`} />)
+    const tail = screen.getByTestId('thinking-tail')
+    expect(tail).toHaveClass('max-h-[4.5em]', 'overflow-hidden', 'justify-end', 'break-words')
   })
 })

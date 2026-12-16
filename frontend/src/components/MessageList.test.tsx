@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import MessageList from './MessageList'
 import type { Message } from '../types'
@@ -247,18 +247,103 @@ describe('MessageList thinking indicator', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
-  it('hides once a thought-for row arrives', () => {
+  const thought = (index: number, summary: string, durationMs?: number) => ({
+    id: `p${index}`,
+    index,
+    type: 'reasoning' as const,
+    summary,
+    ...(durationMs !== undefined && { durationMs }),
+  })
+  const precedes = (a: Element, b: Element) =>
+    (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+
+  it('keeps the bubble with the reasoning inside while the first step thinks', () => {
+    render(
+      <MessageList
+        messages={[user, reply([thought(0, '**Reading** I check the ask')])]}
+        streaming
+      />
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(/^Thinking…$/)
+    const inside = within(screen.getByTestId('thinking-indicator'))
+    expect(inside.getByTestId('thinking-reasoning')).toHaveTextContent('Reading')
+    expect(inside.getByTestId('thinking-tail')).toHaveTextContent('I check the ask')
+    expect(screen.queryByTestId('reasoning-row')).toBeNull()
+  })
+
+  it('keeps the bubble after the reasoning ends until the answer starts', () => {
+    render(<MessageList messages={[user, reply([thought(0, '**Reading**', 3000)])]} streaming />)
+    expect(screen.getByRole('status')).toHaveTextContent('Thinking…')
+    expect(screen.getByTestId('thinking-reasoning')).toHaveTextContent('Reading')
+    expect(screen.queryByTestId('reasoning-row')).toBeNull()
+  })
+
+  it('replaces the bubble with the Thought row once the answer starts', () => {
     render(
       <MessageList
         messages={[
           user,
-          reply([{ id: 'p0', index: 0, type: 'reasoning', summary: '', durationMs: 3000 }]),
+          reply(
+            [thought(0, '**Reading**', 3000), { id: 'p1', index: 1, type: 'text', text: 'A' }],
+            'A'
+          ),
         ]}
         streaming
       />
     )
     expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.queryByTestId('thinking-indicator')).toBeNull()
     expect(screen.getByTestId('reasoning-row')).toHaveTextContent('Thought for 3s')
+  })
+
+  it("shows a later step's reasoning in the bubble below the earlier answer", () => {
+    render(
+      <MessageList
+        messages={[
+          user,
+          reply(
+            [
+              thought(0, '**Plan**', 4000),
+              { id: 'p1', index: 1, type: 'text', text: 'Here.' },
+              thought(2, '**Close** finishing'),
+            ],
+            'Here.'
+          ),
+        ]}
+        streaming
+      />
+    )
+    const rows = screen.getAllByTestId('reasoning-row')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toHaveTextContent('Thought for 4s')
+    const answer = screen.getByTestId('message-balloon-assistant')
+    const bubble = screen.getByTestId('thinking-indicator')
+    expect(within(bubble).getByTestId('thinking-reasoning')).toHaveTextContent('Close')
+    expect(within(bubble).queryByText(/Plan/)).toBeNull()
+    expect(precedes(rows[0], answer)).toBe(true)
+    expect(precedes(answer, bubble)).toBe(true)
+  })
+
+  it('renders the same parts as before when not streaming', () => {
+    render(
+      <MessageList
+        messages={[
+          user,
+          reply(
+            [
+              thought(0, '**Plan**', 4000),
+              { id: 'p1', index: 1, type: 'text', text: 'Here.' },
+              thought(2, '**Close**', 1000),
+            ],
+            'Here.'
+          ),
+        ]}
+      />
+    )
+    expect(screen.queryByTestId('thinking-indicator')).toBeNull()
+    const rows = screen.getAllByTestId('reasoning-row')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toHaveTextContent('Thought for 5s')
   })
 
   it('gives way to a running activity row and comes back below it when the tool is done', () => {
