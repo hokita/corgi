@@ -504,7 +504,7 @@ data: {"type":"message.end","status":"complete"}</pre>
     <div class="bubble">The gap widened after 2023, mostly in central wards.</div>
     <div class="chips"><span class="chip">Add Nagoya</span><span class="chip">Show as a table</span></div>
   </div>
-  <p class="note">While streaming, the reasoning streams inside the grey "◌ Thinking…" bubble (latest summary heading plus the last three lines of the text) until the answer starts, then becomes the "Thought for Ns" row (2026-12-16); a running tool shows "◌ Fetching Hacker News front page…".</p>
+  <p class="note">While streaming, the reasoning streams inside the grey "◌ Thinking…" bubble (latest summary heading plus the last three lines of the text) until the answer starts, then becomes the "Thought for Ns" row (2026-12-16). In a follow-up turn the same Thinking section shows inside the previous reply's last balloon, below a divider, until the new answer starts; if that reply ends with sources and Search Suggestions, the standalone bubble stays (2026-12-16); a running tool shows "◌ Fetching Hacker News front page…".</p>
   <ul>
     <li><b>Reasoning <span class="pill rev">revised</span>:</b> collapsed by default as "Thought for Ns"; expanding shows the summary as markdown. While the model reasons, the latest bold <code>**Heading**</code> (Gemini's style today) and the last three lines of the reasoning show inside the Thinking bubble; only "Thinking…" is in the <code>role="status"</code> live region. An empty summary is not expandable.</li>
     <li><b>Activity:</b> one line per tool call; consecutive ones group as "Used 2 tools". Hidden tools produce no part.</li>
