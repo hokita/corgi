@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { applyPartEvent, awaitsContent, finishOpenParts, foldReasoning, textOf } from './parts'
+import {
+  applyPartEvent,
+  awaitsContent,
+  finishOpenParts,
+  foldReasoning,
+  reasoningPreview,
+  splitTrailingReasoning,
+  textOf,
+} from './parts'
 import type { Part } from './types'
 
 const start: Part = { id: 'p0', index: 0, type: 'text', text: '' }
@@ -162,10 +170,29 @@ describe('awaitsContent', () => {
     ).toBe(true)
   })
 
-  it('does not wait while the first step thinks, since its row shows it', () => {
+  it('waits while the first step thinks, so the bubble can show the reasoning', () => {
     expect(awaitsContent(reply([{ id: 'p0', index: 0, type: 'reasoning', summary: 'A' }]))).toBe(
-      false
+      true
     )
+  })
+
+  it('keeps waiting after reasoning ends until the answer starts', () => {
+    const thought: Part = { id: 'p0', index: 0, type: 'reasoning', summary: 'A', durationMs: 1000 }
+    expect(awaitsContent(reply([thought]))).toBe(true)
+    expect(
+      awaitsContent(reply([thought, { id: 'p1', index: 1, type: 'text', text: 'Hi' }], 'Hi'))
+    ).toBe(false)
+  })
+
+  it('waits while a step thinks after a running tool finished', () => {
+    expect(
+      awaitsContent(
+        reply([
+          activity('done'),
+          { id: 'p1', index: 1, type: 'reasoning', summary: 'B', durationMs: 500 },
+        ])
+      )
+    ).toBe(true)
   })
 
   it('waits while the only parts render nothing', () => {
@@ -175,19 +202,11 @@ describe('awaitsContent', () => {
     expect(awaitsContent(reply([{ id: 'p0', index: 0, type: 'sources', sources: [] }]))).toBe(true)
   })
 
-  it('stops waiting once text, reasoning or a notice shows', () => {
+  it('stops waiting once text or a notice shows', () => {
     expect(awaitsContent(reply(undefined, 'Hello'))).toBe(false)
     expect(awaitsContent(reply([{ id: 'p0', index: 0, type: 'text', text: 'Hi' }], 'Hi'))).toBe(
       false
     )
-    expect(awaitsContent(reply([{ id: 'p0', index: 0, type: 'reasoning', summary: '' }]))).toBe(
-      false
-    )
-    expect(
-      awaitsContent(
-        reply([{ id: 'p0', index: 0, type: 'reasoning', summary: '', durationMs: 2000 }])
-      )
-    ).toBe(false)
     expect(
       awaitsContent(
         reply([{ id: 'p0', index: 0, type: 'notice', kind: 'truncated', text: 'Cut short' }])
@@ -279,5 +298,71 @@ describe('foldReasoning', () => {
   it('returns the parts unchanged when there is at most one reasoning part', () => {
     const parts = [thought(0, 'A', 1000), text(1, 'x')]
     expect(foldReasoning(parts)).toEqual(parts)
+  })
+})
+
+describe('splitTrailingReasoning', () => {
+  const thought = (index: number, summary: string, durationMs?: number): Part => ({
+    id: `p${index}`,
+    index,
+    type: 'reasoning',
+    summary,
+    ...(durationMs !== undefined && { durationMs }),
+  })
+  const text = (index: number, value: string): Part => ({
+    id: `p${index}`,
+    index,
+    type: 'text',
+    text: value,
+  })
+
+  it('takes the reasoning after the last shown answer part', () => {
+    const parts = [thought(0, 'A', 1000), text(1, 'Here.'), thought(2, 'B')]
+    expect(splitTrailingReasoning(parts)).toEqual({
+      rest: [parts[0], parts[1]],
+      thinking: 'B',
+    })
+  })
+
+  it('joins several trailing thoughts and leaves nothing else', () => {
+    expect(splitTrailingReasoning([thought(1, 'B'), thought(0, 'A', 1000)])).toEqual({
+      rest: [],
+      thinking: 'A\n\nB',
+    })
+  })
+
+  it('returns no thinking once an answer part follows the reasoning', () => {
+    const parts = [thought(0, 'A', 1000), text(1, 'Hi')]
+    expect(splitTrailingReasoning(parts)).toEqual({ rest: parts, thinking: '' })
+  })
+
+  it('looks past parts that show nothing', () => {
+    const parts = [thought(0, 'A'), text(1, ' ')]
+    expect(splitTrailingReasoning(parts)).toEqual({ rest: [parts[1]], thinking: 'A' })
+  })
+
+  it('skips empty summaries when joining', () => {
+    expect(splitTrailingReasoning([thought(0, ''), thought(1, 'B')]).thinking).toBe('B')
+  })
+})
+
+describe('reasoningPreview', () => {
+  it('uses the latest heading as the title and the text after it as the tail', () => {
+    expect(reasoningPreview('**Plan** one\n\n**Check** two  three')).toEqual({
+      title: 'Check',
+      tail: 'two three',
+    })
+  })
+
+  it('has no title when the summary has no heading', () => {
+    expect(reasoningPreview('plain\nwords')).toEqual({ tail: 'plain words' })
+  })
+
+  it('has an empty tail when only a heading has streamed', () => {
+    expect(reasoningPreview('**Only title**')).toEqual({ title: 'Only title', tail: '' })
+  })
+
+  it('drops an unfinished bold marker from the tail', () => {
+    expect(reasoningPreview('**Plan** first **Nex')).toEqual({ title: 'Plan', tail: 'first Nex' })
   })
 })
