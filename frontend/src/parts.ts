@@ -82,12 +82,39 @@ function showsSomething(part: Part): boolean {
   return true
 }
 
+function lastShownAnswerIndex(sorted: Part[]): number {
+  const answers = sorted.filter((p) => p.type !== 'reasoning' && showsSomething(p))
+  return answers.length > 0 ? answers[answers.length - 1].index : -1
+}
+
+export function splitTrailingReasoning(parts: Part[]): { rest: Part[]; thinking: string } {
+  const sorted = [...parts].sort((a, b) => a.index - b.index)
+  const after = lastShownAnswerIndex(sorted)
+  const trailing = (p: Part): p is ReasoningPart => p.type === 'reasoning' && p.index > after
+  return {
+    rest: sorted.filter((p) => !trailing(p)),
+    thinking: sorted
+      .filter(trailing)
+      .map((p) => p.summary)
+      .filter((summary) => summary.trim() !== '')
+      .join('\n\n'),
+  }
+}
+
+export function reasoningPreview(summary: string): { title?: string; tail: string } {
+  const headings = [...summary.matchAll(/\*\*([^*]+)\*\*/g)]
+  const latest = headings[headings.length - 1]
+  const body = latest ? summary.slice((latest.index ?? 0) + latest[0].length) : summary
+  const tail = body.replace(/\*\*/g, '').replace(/\s+/g, ' ').trim()
+  return latest ? { title: latest[1].trim(), tail } : { tail }
+}
+
 export function awaitsContent(message: Message): boolean {
   if (!message.parts?.length) return message.content.trim() === ''
   const shown = [...message.parts].sort((a, b) => a.index - b.index).filter(showsSomething)
   const last = shown[shown.length - 1]
   if (!last) return true
+  if (last.type === 'reasoning') return true
   if (last.type === 'activity') return last.status !== 'running'
-  if (last.type === 'reasoning') return shown.find((p) => p.type === 'reasoning') !== last
   return last.type === 'ui'
 }

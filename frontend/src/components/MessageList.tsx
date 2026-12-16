@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Message } from '../types'
-import { awaitsContent, canRenderParts } from '../parts'
+import { awaitsContent, canRenderParts, splitTrailingReasoning } from '../parts'
 import MarkdownMessage from './MarkdownMessage'
 import AssistantParts from './AssistantParts'
 import SuggestionButtons from './SuggestionButtons'
@@ -80,6 +80,10 @@ export default function MessageList({
           canRenderParts(m.parts)
             ? m.parts
             : undefined
+        const { rest: shownParts, thinking: reasoning } =
+          thinking && richParts
+            ? splitTrailingReasoning(richParts)
+            : { rest: richParts, thinking: '' }
         const width = richParts?.some((p) => p.type === 'ui') ? 'w-full' : 'max-w-[80%]'
         return (
           <div
@@ -89,7 +93,7 @@ export default function MessageList({
             <div
               className={`${width} group relative ${m.role === 'assistant' ? 'flex flex-col items-start' : ''}`}
             >
-              {richParts && <AssistantParts parts={richParts} />}
+              {shownParts && shownParts.length > 0 && <AssistantParts parts={shownParts} />}
               {!richParts && m.content !== '' && (
                 <div
                   data-testid={`message-balloon-${m.role}`}
@@ -98,7 +102,7 @@ export default function MessageList({
                   {m.role === 'user' ? m.content : <MarkdownMessage content={m.content} />}
                 </div>
               )}
-              {thinking && <ThinkingProgress step={currentStep} />}
+              {thinking && <ThinkingProgress step={currentStep} reasoning={reasoning} />}
               {m.role === 'assistant' && m.content !== '' && (
                 <button
                   onClick={() => handleCopy(m.content, m.id)}

@@ -26,12 +26,14 @@ const GROUNDED_CHART_PREFIX = '/grounded-chart'
 const TABLE_PREFIX = '/table'
 const CHART_PREFIX = '/chart'
 const PONDER_PREFIX = '/ponder'
+const MUSE_PREFIX = '/muse'
 const DIAGRAM_PREFIX = '/diagram'
 const STATE_PREFIX = '/state'
 const SEQUENCE_PREFIX = '/sequence'
 const QUIZ_PREFIX = '/quiz'
 const FLASHCARDS_PREFIX = '/flashcards'
 const PONDER_DELAY_MS = 1500
+const MUSE_DELAY_MS = 1000
 const STUB_CHART: ChartProps = {
   kind: 'line',
   title: 'Average monthly rent, one-bedroom',
@@ -206,6 +208,10 @@ export class StubModelAdapter implements ModelAdapter {
       await new Promise<void>((resolve) =>
         req.signal.addEventListener('abort', () => resolve(), { once: true })
       )
+      return
+    }
+    if (req.userMessage.startsWith(MUSE_PREFIX)) {
+      yield* this.museReply(req.previousSteps.length)
       return
     }
     if (req.userMessage.startsWith(PONDER_PREFIX)) {
@@ -481,6 +487,42 @@ export class StubModelAdapter implements ModelAdapter {
     }
     yield { type: 'text.delta', text: 'Here is my answer after pondering.' }
     yield this.end()
+  }
+
+  private async *museReply(step: number): AsyncIterable<StepEvent> {
+    if (step > 0) {
+      yield {
+        type: 'reasoning.delta',
+        text: '**Wrapping up** I combine the facts into one answer.',
+      }
+      await delay(MUSE_DELAY_MS)
+      yield { type: 'text.delta', text: 'Here is my answer after musing.' }
+      yield this.end()
+      return
+    }
+    yield { type: 'reasoning.delta', text: '**Reading the question** I check what is being asked' }
+    await delay(MUSE_DELAY_MS)
+    yield { type: 'reasoning.delta', text: ' and which sources would help.' }
+    await delay(MUSE_DELAY_MS)
+    yield { type: 'builtin_tool', tool: 'web_search', phase: 'start', callId: 'stub-muse-search' }
+    yield { type: 'builtin_tool', tool: 'web_search', phase: 'end', callId: 'stub-muse-search' }
+    yield { type: 'text.delta', text: 'First, the facts.' }
+    yield {
+      type: 'tool_call',
+      call: {
+        callId: 'stub-muse',
+        name: 'save_english_mistake',
+        args: {
+          originalText: 'Explain what cpu is',
+          correctedText: 'Explain what a CPU is',
+          category: 'article',
+          severity: 'low',
+          patternKey: 'article_before_countable_noun',
+          type: 'mistake',
+        },
+      },
+    }
+    yield this.end('tool_calls')
   }
 
   private mistakesCall(step: number): StepEvent {

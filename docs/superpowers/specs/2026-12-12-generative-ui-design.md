@@ -464,22 +464,34 @@ mapping is in 12.3.
 While streaming:
 
 ```
-│ ◌ Thinking… 2s                       │  reasoning part open (timer, last heading of summary)
+╭──────────────────────────────────────╮
+│ ◌ Thinking…                          │  grey Thinking bubble (role=status: label only)
+│ Reading the question                 │  latest **Heading** of the streamed reasoning
+│ I check what is being asked and      │  last 3 lines of the reasoning text (text-xs,
+│ which sources would help.            │  not announced by screen readers)
+╰──────────────────────────────────────╯
 │ ◌ Fetching Hacker News front page…   │  activity running (label = tool's progress text)
 ```
 
 - Reasoning: collapsed by default, shows "Thought for Ns"; expanded shows the summary as
-  markdown. While open, show the latest bold `**Heading**` of the summary if there is one
-  (current Gemini summaries come as `**Heading** text` blocks), otherwise the first line
-  of the latest paragraph, otherwise just "Thinking… Ns". With an empty summary the row
-  is not expandable.
+  markdown. With an empty summary the row is not expandable. While the model is still
+  reasoning (2026-12-16), the reasoning is not a row: it streams inside the grey Thinking
+  bubble (below), and the "Thought for Ns" row appears when the answer starts. A reasoning
+  part that is still open outside a live stream keeps the old "Thinking… <heading>" row.
 - Activity: one line per tool call; consecutive activities collapse into a group
   ("Used 2 tools"). Hidden tools produce no part.
-- While the turn streams and the reply shows nothing to wait on (nothing visible yet, or
-  the last visible part is a finished activity or a table/chart while the next step
-  thinks), a `role="status"` row with the activity spinner says "Thinking…". It is driven
-  by the client's stream state, not by a server event, and goes away on the first
-  content, on stop, on error and when the turn ends. With activity parts on, the server
+- While the turn streams and the answer has not started (nothing visible yet, the last
+  visible parts are reasoning, or the last visible part is a finished activity or a
+  table/chart while the next step thinks), one grey Thinking bubble shows the spinner and
+  "Thinking…" (`role="status"`, polite, label only). The reasoning that follows the last
+  visible answer part (`splitTrailingReasoning`) renders inside it: the latest
+  `**Heading**` as a title and the text after it, clamped to its last three lines. That
+  reasoning is outside the live region, so screen readers do not announce each token.
+  Earlier steps' reasoning stays in the first "Thought for Ns" row. The bubble is driven
+  by the client's stream state, not by a server event, and goes away on the first answer
+  text or UI part, on a running activity, on stop, on error and when the turn ends; the
+  reasoning then shows as the "Thought for Ns" row (folded into the first one for later
+  steps, as before). With activity parts on, the server
   no longer sends the fixed "Analyzing your message..." `progress` event.
 - One assistant container instead of one balloon. A bubble (the grey balloon) holds
   consecutive `text`, `ui` and `notice` parts in stream order. Any other part (`sources`,

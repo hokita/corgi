@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { signIn } from '../fixtures/auth'
 import { clearFirestore } from '../fixtures/firestore'
 
@@ -49,5 +49,95 @@ test.describe('thinking indicator', () => {
     await expect
       .poll(() => spinner.evaluate((el) => getComputedStyle(el).animationIterationCount))
       .toBe('1')
+  })
+
+  test('shows only the bubble before any reasoning', async ({ page }) => {
+    await page.getByPlaceholder('Message...').fill('/ponder Explain what cpu is')
+    await page.getByRole('button', { name: 'Send message' }).click()
+
+    await expect(page.getByTestId('thinking-indicator')).toBeVisible()
+    await expect(page.getByTestId('thinking-reasoning')).toHaveCount(0)
+    await expect(page.getByTestId('reasoning-row')).toHaveCount(0)
+  })
+})
+
+test.describe('reasoning inside the thinking bubble', () => {
+  test.beforeEach(async ({ page }) => {
+    await clearFirestore()
+    await signIn(page)
+  })
+
+  async function muse(page: Page) {
+    await page.getByPlaceholder('Message...').fill('/muse What changed in rents?')
+    await page.getByRole('button', { name: 'Send message' }).click()
+  }
+
+  test('streams the reasoning inside the bubble, then hands it to the Thought row', async ({
+    page,
+  }) => {
+    await muse(page)
+    const bubble = page.getByTestId('thinking-indicator')
+    const rows = page.getByTestId('reasoning-row')
+
+    await expect(bubble.getByTestId('thinking-title')).toHaveText('Reading the question')
+    await expect(bubble.getByRole('status')).toHaveText('Thinking…')
+    await expect(rows).toHaveCount(0)
+    await expect(bubble.getByTestId('thinking-tail')).toHaveText(
+      'I check what is being asked and which sources would help.'
+    )
+    await expect(rows).toHaveCount(0)
+
+    await expect(page.getByText('First, the facts.')).toBeVisible()
+    await expect(rows).toHaveCount(1)
+    await expect(rows).toHaveText(/^Thought for \d+s/)
+    await expect(bubble.getByTestId('thinking-title')).toHaveText('Wrapping up')
+    await expect(page.getByTestId('activity-row')).toHaveText('Searched the web')
+    expect(
+      await page.evaluate(() => {
+        const answer = document.querySelector('[data-testid="message-balloon-assistant"]')
+        const thinking = document.querySelector('[data-testid="thinking-indicator"]')
+        return (
+          !!answer &&
+          !!thinking &&
+          (answer.compareDocumentPosition(thinking) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+        )
+      })
+    ).toBe(true)
+
+    await expect(page.getByTestId('message-balloon-assistant')).toContainText(
+      'Here is my answer after musing.'
+    )
+    await expect(bubble).toHaveCount(0)
+    await expect(rows).toHaveCount(1)
+    await expect(rows).toHaveText(/^Thought for \d+s/)
+    await expect(page.getByTestId('activity-row')).toHaveText('Searched the web')
+  })
+
+  test('stopping while it reasons clears the bubble and keeps the Thought row', async ({
+    page,
+  }) => {
+    await muse(page)
+    await expect(page.getByTestId('thinking-title')).toHaveText('Reading the question')
+    await page.getByRole('button', { name: 'Stop response' }).click()
+
+    await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible()
+    await expect(page.getByTestId('thinking-indicator')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Thought for \d+s$/ })).toBeVisible()
+  })
+
+  test('has no page-level horizontal scroll at 375 px while the reasoning streams', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await muse(page)
+    const tail = page.getByTestId('thinking-tail')
+    await expect(tail).toHaveText(/which sources would help/)
+    const widths = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }))
+    expect(widths.scroll).toBe(widths.client)
+    const box = await page.getByTestId('thinking-indicator').boundingBox()
+    expect(box!.x + box!.width).toBeLessThanOrEqual(375)
   })
 })
