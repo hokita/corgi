@@ -35,6 +35,8 @@ vi.mock('../services/firestore', () => ({
     ),
   updateConversationLastMessage: vi.fn().mockResolvedValue(undefined),
   deleteConversation: vi.fn().mockResolvedValue(undefined),
+  requestTurnCancel: vi.fn().mockResolvedValue(undefined),
+  watchTurnCancel: vi.fn().mockReturnValue(() => {}),
   saveEnglishMistake: vi.fn().mockResolvedValue(undefined),
   listEnglishMistakes: vi.fn().mockResolvedValue([]),
 }))
@@ -1631,5 +1633,102 @@ describe('chart ui parts and declared components', () => {
 
   it('sends the chart fallback as text to a client that only declares table', async () => {
     expect(await partTypes(['table'])).toEqual(['text'])
+  })
+})
+
+describe('explicit turn cancel', () => {
+  const stopWatching = vi.fn()
+  let cancelTurn: () => void = () => {}
+
+  beforeEach(() => {
+    cancelTurn = () => {}
+    vi.mocked(firestoreService.watchTurnCancel).mockImplementation((_c, _r, onCancel) => {
+      cancelTurn = onCancel
+      return stopWatching
+    })
+  })
+
+  it('cancel returns 204 and records the cancel for the reply', async () => {
+    const res = await request(appV2).post('/api/conversations/conv123/messages/m1/cancel')
+    expect(res.status).toBe(204)
+    expect(firestoreService.getConversation).toHaveBeenCalledWith('conv123', 'u1')
+    expect(firestoreService.requestTurnCancel).toHaveBeenCalledWith('conv123', 'm1')
+  })
+
+  it("cancel of another user's conversation is 404", async () => {
+    vi.mocked(firestoreService.getConversation).mockResolvedValueOnce(null)
+    const res = await request(appV2).post('/api/conversations/conv123/messages/m1/cancel')
+    expect(res.status).toBe(404)
+    expect(firestoreService.requestTurnCancel).not.toHaveBeenCalled()
+  })
+
+  it("watches the cancel marker with this turn's reply id", async () => {
+    replyStream('Hello')
+    await request(appV2)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(firestoreService.watchTurnCancel).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.any(Function)
+    )
+    expect(stopWatching).toHaveBeenCalled()
+  })
+
+  it('does not watch for a cancel on v1 turns', async () => {
+    replyStream('Hello')
+    await request(app)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi' })
+      .buffer(true)
+    expect(firestoreService.watchTurnCancel).not.toHaveBeenCalled()
+  })
+
+  it('a cancel for this reply aborts the turn and stores the partial reply as interrupted, without the client disconnecting', async () => {
+    let seen: AbortSignal | undefined
+    vi.mocked(mockAI.chatStream).mockImplementation((_h, _m, _e, signal) => {
+      seen = signal
+      return (async function* () {
+        yield 'Partial'
+        cancelTurn()
+        await new Promise<void>((resolve) => {
+          if (signal?.aborted) resolve()
+          signal?.addEventListener('abort', () => resolve())
+        })
+      })()
+    })
+    const res = await request(appV2)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(seen?.aborted).toBe(true)
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith('conv123', 'm1', {
+      content: 'Partial',
+      parts: [{ id: 'p0', index: 0, type: 'text', text: 'Partial' }],
+      status: 'interrupted',
+    })
+    const events = parseSSE(res.text)
+    expect(events[events.length - 1]).toEqual({
+      type: 'message.end',
+      status: 'interrupted',
+      reason: 'cancelled',
+    })
+    expect(stopWatching).toHaveBeenCalled()
+  })
+
+  it('releases the cancel watch when the turn fails', async () => {
+    vi.mocked(mockAI.chatStream).mockImplementation(() =>
+      (async function* () {
+        yield 'Partial'
+        throw new Error('model failed')
+      })()
+    )
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await request(appV2)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(stopWatching).toHaveBeenCalled()
   })
 })

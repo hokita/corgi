@@ -415,6 +415,31 @@ describe('AgentLoop tool calls after cancellation', () => {
   })
 })
 
+describe('AgentLoop multi-step cancellation', () => {
+  it('starts no later agent step and no suggestions once the caller aborted during a step', async () => {
+    const caller = new AbortController()
+    const executeFn: FunctionExecutor = vi.fn().mockImplementation(async () => {
+      caller.abort()
+      return { mistakes: [] }
+    })
+    const adapter = new ScriptedAdapter([
+      [toolCall('get_english_mistakes', {}, 'c1'), stepEnd('tool_calls')],
+      [text('Second step'), stepEnd()],
+    ])
+    const items = await collect(
+      new AgentLoop(adapter, { webSearch: false, maxSteps: 5 }).chatStream(
+        [],
+        'Hi',
+        executeFn,
+        caller.signal
+      )
+    )
+    expect(adapter.requests).toHaveLength(1)
+    expect(adapter.structuredRequests).toHaveLength(0)
+    expect(withoutActivity(items)).toEqual([])
+  })
+})
+
 describe('AgentLoop activity', () => {
   it('yields activity start and end around a visible tool call', async () => {
     const executeFn: FunctionExecutor = vi.fn().mockResolvedValue({ stories: [] })
