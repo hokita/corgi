@@ -12,7 +12,7 @@
 
 ## As-is / to-be
 
-Images: `/tmp/corgi-reply-balloon/img/{asis,tobe}-{phone,desktop}-N-*.png` (phone 390×844, desktop 1280×800, stub model, after a `/diagram` reply). As-is is ab2deb8 (the build in production). To-be is a throwaway prototype (`/tmp/corgi-reply-balloon/prototype.diff`). Side by side: `/tmp/corgi-reply-balloon/plan.html`. On approval the images move to `docs/superpowers/plans/images/2026-12-16-reply-balloon/`.
+Images: `docs/superpowers/plans/images/2026-12-16-reply-balloon/{asis,tobe}-{phone,desktop}-N-*.png` (phone 390×844, desktop 1280×800, stub model, after a `/diagram` reply). As-is is ab2deb8 (the build in production). The plan was approved on to-be images from a throwaway prototype; the committed to-be images are retaken from the final implementation.
 
 | # | State | As-is (ab2deb8) | To-be |
 |---|---|---|---|
