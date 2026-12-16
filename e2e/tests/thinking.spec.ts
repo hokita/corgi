@@ -107,7 +107,7 @@ test.describe('reasoning inside the thinking bubble', () => {
     await expect(balloon.getByTestId('activity-row')).toHaveText('Searched the web')
   })
 
-  test('stopping while it reasons clears the bubble and keeps the Thought row', async ({
+  test('stopping while it reasons keeps a Thought-only balloon, live and after a reload', async ({
     page,
   }) => {
     await muse(page)
@@ -120,14 +120,20 @@ test.describe('reasoning inside the thinking bubble', () => {
     await expect(balloon).toHaveCount(1)
     await expect(balloon.getByRole('button', { name: /^Thought for \d+s$/ })).toBeVisible()
 
-    await page.reload()
-    await page.getByRole('button', { name: 'Toggle menu' }).click()
-    await page.locator('[data-testid^="conversation-row-"]').first().click()
-    await expect(page.getByTestId('message-balloon-user')).toHaveText(
-      '/muse What changed in rents?'
-    )
+    await expect(async () => {
+      await page.reload()
+      await page.getByRole('button', { name: 'Toggle menu' }).click()
+      await page.locator('[data-testid^="conversation-row-"]').first().click()
+      await expect(page.getByTestId('message-balloon-user')).toHaveText(
+        '/muse What changed in rents?'
+      )
+      await expect(balloon.getByRole('button', { name: /^Thought for \d+s$/ })).toBeVisible({
+        timeout: 1000,
+      })
+    }).toPass({ timeout: 15_000 })
+    await expect(balloon).toHaveCount(1)
+    await expect(balloon.getByTestId('assistant-text')).toHaveCount(0)
     await expect(page.getByTestId('thinking-indicator')).toHaveCount(0)
-    await expect(balloon).toHaveCount(0)
   })
 
   test('has no page-level horizontal scroll at 375 px while the reasoning streams', async ({
@@ -180,7 +186,7 @@ test.describe('one balloon per reply', () => {
 
   function afterFollowUp(page: Page) {
     return page.locator(
-      '[data-testid="message-list"] > :nth-last-child(2) [data-testid="message-balloon-assistant"]'
+      '[data-testid="message-list"] > :last-child [data-testid="message-balloon-assistant"]'
     )
   }
 
@@ -216,6 +222,14 @@ test.describe('one balloon per reply', () => {
     await expect(balloon.getByText('Here is my answer after musing.')).toBeVisible()
     await expect(page.getByTestId('thinking-indicator')).toHaveCount(0)
     await expect(balloon).toHaveCount(1)
+    await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible()
+    await expect
+      .poll(() =>
+        page
+          .getByTestId('message-list')
+          .evaluate((list) => list.scrollHeight - list.clientHeight - list.scrollTop)
+      )
+      .toBeLessThanOrEqual(1)
     await balloon.getByRole('button', { name: /^Thought for \d+s$/ }).click()
     await expect(balloon.getByText('I check what is being asked')).toBeVisible()
   })
