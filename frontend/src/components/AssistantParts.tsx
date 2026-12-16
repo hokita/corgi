@@ -12,7 +12,7 @@ import MarkdownMessage from './MarkdownMessage'
 import ReasoningRow from './ReasoningRow'
 import SourcesBlock from './SourcesBlock'
 import { fallbackTextOf } from '../parts'
-import { hostBubbleIndex, toBlocks } from '../blocks'
+import { toSegments, type BalloonItem } from '../blocks'
 import StaleChunkBoundary from '../update/StaleChunkBoundary'
 import { uiNoun } from '../update/uiNoun'
 
@@ -49,18 +49,6 @@ function BubbleContent({ part }: { part: Part }) {
   return (
     <div data-testid="part-fallback">
       <MarkdownMessage content={fallbackTextOf(part) ?? ''} />
-    </div>
-  )
-}
-
-function Bubble({ parts, trailer }: { parts: Part[]; trailer?: ReactNode }) {
-  const wide = parts.some((p) => p.type === 'ui')
-  return (
-    <div data-testid="message-balloon-assistant" className={`${BALLOON} ${wide ? 'w-full' : ''}`}>
-      {parts.map((part) => (
-        <BubbleContent key={part.id} part={part} />
-      ))}
-      {trailer}
     </div>
   )
 }
@@ -104,34 +92,47 @@ function ActivityGroup({ parts }: { parts: ActivityPart[] }) {
   )
 }
 
-interface Props {
-  parts: Part[]
-  trailer?: ReactNode
+function Balloon({ items, thinking }: { items: BalloonItem[]; thinking?: ReactNode }) {
+  const wide = items.some(
+    (item) => item.kind === 'content' && item.parts.some((p) => p.type === 'ui')
+  )
+  return (
+    <div data-testid="message-balloon-assistant" className={`${BALLOON} ${wide ? 'w-full' : ''}`}>
+      {items.map((item) => {
+        if (item.kind === 'activities')
+          return <ActivityGroup key={item.parts[0].id} parts={item.parts} />
+        if (item.kind === 'reasoning') return <ReasoningRow key={item.part.id} part={item.part} />
+        return item.parts.map((part) => <BubbleContent key={part.id} part={part} />)
+      })}
+      {thinking}
+    </div>
+  )
 }
 
-export default function AssistantParts({ parts, trailer }: Props) {
-  const host = trailer ? hostBubbleIndex(parts) : -1
+interface Props {
+  parts: Part[]
+  thinking?: ReactNode
+}
+
+export default function AssistantParts({ parts, thinking }: Props) {
+  const segments = toSegments(parts)
+  const endsInBalloon = segments[segments.length - 1]?.kind === 'balloon'
   return (
     <div
       className={`flex flex-col items-start gap-1 max-w-full ${parts.some((p) => p.type === 'ui') ? 'w-full' : ''}`}
     >
-      {toBlocks(parts).map((block, i) => {
-        if (block.kind === 'activities') {
-          return <ActivityGroup key={block.parts[0].id} parts={block.parts} />
-        }
-        if (block.kind === 'bubble') {
-          return (
-            <Bubble
-              key={block.parts[0].id}
-              parts={block.parts}
-              trailer={i === host ? trailer : undefined}
-            />
-          )
-        }
-        const { part } = block
-        if (part.type === 'reasoning') return <ReasoningRow key={part.id} part={part} />
-        return <SourcesBlock key={part.id} part={part} />
-      })}
+      {segments.map((segment, i) =>
+        segment.kind === 'sources' ? (
+          <SourcesBlock key={segment.part.id} part={segment.part} />
+        ) : (
+          <Balloon
+            key={`balloon-${i}`}
+            items={segment.items}
+            thinking={i === segments.length - 1 ? thinking : undefined}
+          />
+        )
+      )}
+      {thinking && !endsInBalloon && <Balloon items={[]} thinking={thinking} />}
     </div>
   )
 }

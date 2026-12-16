@@ -461,71 +461,70 @@ mapping is in 12.3.
   [ Add Nagoya ] [ Show as a table ]                      suggestions
 ```
 
-While streaming:
+While streaming (2026-12-16: one balloon per reply, every turn):
 
 ```
+                     ╭────────────────╮
+                     │ follow-up      │
+                     ╰────────────────╯
 ╭──────────────────────────────────────╮
-│ ◌ Thinking…                          │  grey Thinking bubble (role=status: label only)
+│ ◌ Thinking…                          │  new reply's balloon (role=status: label only)
 │ Reading the question                 │  latest **Heading** of the streamed reasoning
 │ I check what is being asked and      │  last 3 lines of the reasoning text (text-xs,
 │ which sources would help.            │  not announced by screen readers)
 ╰──────────────────────────────────────╯
-│ ◌ Fetching Hacker News front page…   │  activity running (label = tool's progress text)
 ```
 
-Follow-up turn while it waits (2026-12-16):
+When the answer starts, the same balloon:
 
 ```
 ╭──────────────────────────────────────╮
-│ ...previous reply (diagram)...       │
-│ Charts need data first.              │
-│ ──────────────────────────────────── │  divider
-│ ◌ Thinking…                          │  role=status (label only)
-│ Reading the question                 │
-│ I check what is being asked…         │  3-line tail, not live
+│ Thought for 3s ›                     │  reasoning row (expands inside the balloon)
+│ ✓ Searched the web                   │  activity rows, in stream order
+│ First, the facts.                    │  answer
+│ ──────────────────────────────────── │  divider, only while a later step thinks
+│ ◌ Thinking…                          │
+│ Wrapping up                          │
 ╰──────────────────────────────────────╯
-                     ╭────────────────╮
-                     │ follow-up      │
-                     ╰────────────────╯
 ```
 
 - Reasoning: collapsed by default, shows "Thought for Ns"; expanded shows the summary as
   markdown. With an empty summary the row is not expandable. While the model is still
-  reasoning (2026-12-16), the reasoning is not a row: it streams inside the grey Thinking
-  bubble (below), and the "Thought for Ns" row appears when the answer starts. A reasoning
+  reasoning (2026-12-16), the reasoning is not a row: it streams inside the Thinking
+  section of the reply's balloon (below), and the "Thought for Ns" row appears in the same
+  balloon when the answer starts. A reasoning
   part that is still open outside a live stream keeps the old "Thinking… <heading>" row.
 - Activity: one line per tool call; consecutive activities collapse into a group
   ("Used 2 tools"). Hidden tools produce no part.
 - While the turn streams and the answer has not started (nothing visible yet, the last
   visible parts are reasoning, or the last visible part is a finished activity or a
-  table/chart while the next step thinks), one grey Thinking bubble shows the spinner and
-  "Thinking…" (`role="status"`, polite, label only). The reasoning that follows the last
-  visible answer part (`splitTrailingReasoning`) renders inside it: the latest
-  `**Heading**` as a title and the text after it, clamped to its last three lines. That
-  reasoning is outside the live region, so screen readers do not announce each token.
-  Earlier steps' reasoning stays in the first "Thought for Ns" row. The bubble is driven
-  by the client's stream state, not by a server event, and goes away on the first answer
-  text or UI part, on a running activity, on stop, on error and when the turn ends; the
-  reasoning then shows as the "Thought for Ns" row (folded into the first one for later
-  steps, as before). In a follow-up turn (2026-12-16), until the new reply's first answer
-  bubble, the same content renders inside the previous reply's balloon instead, at its
-  bottom below a thin divider (`ThinkingProgress inline`); there is no separate bubble.
-  The host is the previous reply's last bubble that comes after every sources block
-  (`hostBubbleIndex` in `blocks.ts`); a plain-text reply's balloon also hosts it. When there
-  is no such bubble (first turn, an empty or stopped reply, or a reply that ends with source
-  chips and Search Suggestions), the standalone bubble below the follow-up stays, so nothing
-  is ever placed between grounded text and its Search Suggestions or inside Google's widget.
-  Nothing is written into the previous message; history renders as before. The list scrolls
-  to the bottom as usual when the section and the follow-up fit; when the follow-up is too
-  tall for both, the section is pinned to the top of the list (16 px margin) and stays pinned
-  while the reasoning streams, until the user scrolls away. With activity parts on, the server
-  no longer sends the fixed "Analyzing your message..." `progress` event.
-- One assistant container instead of one balloon. A bubble (the grey balloon) holds
-  consecutive `text`, `ui` and `notice` parts in stream order. Any other part (`sources`,
-  `reasoning`, `activity`) ends it and renders between bubbles, so most turns are one
-  bubble. A grounded turn that goes on after its sources (text, sources, chart, closing
-  text) becomes two bubbles with the chips and Search Suggestions between them: a ui part
-  never sits between grounded text and its Search Suggestions. Cards fill the bubble's
+  table/chart while the next step thinks), the reply's balloon shows a Thinking section
+  (`ThinkingProgress`): the spinner and "Thinking…" (`role="status"`, polite, label only),
+  then the reasoning that follows the last visible answer part (`splitTrailingReasoning`):
+  the latest `**Heading**` as a title and the text after it, clamped to its last three
+  lines. That reasoning is outside the live region, so screen readers do not announce each
+  token. Earlier steps' reasoning stays in the first "Thought for Ns" row. The section is
+  driven by the client's stream state, not by a server event, and goes away on the first
+  answer text or UI part, on a running activity, on stop, on error and when the turn ends;
+  the reasoning then shows as the "Thought for Ns" row (folded into the first one for later
+  steps). One balloon per reply (2026-12-16, replaces the follow-up placement inside the
+  previous reply from earlier that day): every turn, first or follow-up, gets a new balloon
+  below the user's message. It opens with the Thinking section; when the answer starts the
+  same balloon holds the Thought row and the answer; a later step's Thinking section sits
+  at the bottom of that balloon below a thin divider (no divider when it opens the
+  balloon). Nothing about a new turn renders inside an earlier reply. History renders the
+  same parts the same way, so a reopened chat looks like the live one. Scrolling: a send
+  always scrolls to the bottom; streamed updates follow the bottom only while the user has
+  not scrolled up away from it (40 px), and follow again once they return. With activity
+  parts on, the server no longer sends the fixed "Analyzing your message..." `progress`
+  event.
+- One assistant container. A balloon (the grey bubble) holds a reply's reasoning row,
+  activity rows and `text`, `ui` and `notice` parts in stream order (`toSegments` in
+  `blocks.ts`, 2026-12-16; before that, reasoning and activity rows also split it). Only a
+  `sources` part ends it: the source chips and Search Suggestions render outside any
+  balloon, directly after the grounded text, and anything after them (chart, closing
+  text, a later step's Thinking) goes into a continuation balloon. So nothing is ever
+  placed between grounded text and its Search Suggestions or inside Google's widget. Cards fill the bubble's
   width, and wide content scrolls inside the card (2026-12-15).
 - Copy button copies `content` (text + table fallbacks), unchanged behaviour.
 - UI copy never names a provider ("Searched the web", not "Searched Google"), except

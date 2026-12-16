@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { hasBubble, hostBubbleIndex } from './blocks'
+import { toSegments, type Segment } from './blocks'
 import type { Part } from './types'
 
 const text = (index: number, value = 'Answer'): Part => ({
@@ -39,43 +39,35 @@ const ui = (index: number): Part => ({
   fallbackText: '| a |',
 })
 
-describe('hostBubbleIndex', () => {
-  it('picks the only bubble', () => {
-    expect(hostBubbleIndex([text(0)])).toBe(0)
+const shape = (segments: Segment[]) =>
+  segments.map((s) => (s.kind === 'balloon' ? s.items.map((i) => i.kind) : 'sources'))
+
+describe('toSegments', () => {
+  it('puts the Thought row, activity rows and answer in one balloon', () => {
+    expect(shape(toSegments([reasoning(0), activity(1), text(2)]))).toEqual([
+      ['reasoning', 'activities', 'content'],
+    ])
   })
 
-  it('picks the last bubble when an activity row follows it', () => {
-    expect(hostBubbleIndex([text(0), activity(1)])).toBe(0)
+  it('keeps stream order inside the balloon', () => {
+    expect(shape(toSegments([activity(0), reasoning(1), text(2)]))).toEqual([
+      ['activities', 'reasoning', 'content'],
+    ])
   })
 
-  it('finds no host when the reply ends with sources', () => {
-    expect(hostBubbleIndex([text(0), sources(1)])).toBe(-1)
+  it('splits only at sources', () => {
+    expect(shape(toSegments([text(0), sources(1), ui(2), text(3)]))).toEqual([
+      ['content'],
+      'sources',
+      ['content'],
+    ])
   })
 
-  it('picks the bubble after the sources', () => {
-    expect(hostBubbleIndex([text(0), sources(1), ui(2), text(3)])).toBe(2)
+  it('ends with the sources when nothing follows them', () => {
+    expect(shape(toSegments([text(0), sources(1)]))).toEqual([['content'], 'sources'])
   })
 
-  it('counts the Thought row as a block before the bubble', () => {
-    expect(hostBubbleIndex([reasoning(0), text(1)])).toBe(1)
-  })
-
-  it('finds no host without a bubble', () => {
-    expect(hostBubbleIndex([reasoning(0)])).toBe(-1)
-    expect(hostBubbleIndex([text(0, '  ')])).toBe(-1)
-  })
-})
-
-describe('hasBubble', () => {
-  it('is false before any answer part shows', () => {
-    expect(hasBubble([])).toBe(false)
-    expect(hasBubble([reasoning(0)])).toBe(false)
-    expect(hasBubble([reasoning(0), activity(1)])).toBe(false)
-    expect(hasBubble([text(0, '')])).toBe(false)
-  })
-
-  it('is true once text or a ui part shows', () => {
-    expect(hasBubble([reasoning(0), text(1)])).toBe(true)
-    expect(hasBubble([ui(0)])).toBe(true)
+  it('has no segments for an empty reply', () => {
+    expect(toSegments([])).toEqual([])
   })
 })

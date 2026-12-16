@@ -12,12 +12,13 @@ test.describe('multi-step loop', () => {
     await page.getByPlaceholder('Message...').fill('/multi')
     await page.getByRole('button', { name: 'Send message' }).click()
 
-    const balloons = page.getByTestId('message-balloon-assistant')
-    await expect(balloons).toHaveText([
+    const balloon = page.getByTestId('message-balloon-assistant')
+    await expect(balloon.getByTestId('assistant-text')).toHaveText([
       'Let me check your saved mistakes.',
       'Here is the follow-up answer.',
     ])
-    await expect(page.getByTestId('activity-row')).toHaveText('Fetched your mistakes')
+    await expect(balloon).toHaveCount(1)
+    await expect(balloon.getByTestId('activity-row')).toHaveText('Fetched your mistakes')
   })
 
   test('stops after the step limit with a notice', async ({ page }) => {

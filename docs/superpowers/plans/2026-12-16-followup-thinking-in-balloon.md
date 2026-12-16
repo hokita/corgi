@@ -1,5 +1,7 @@
 # Follow-up Thinking Inside the Previous Balloon — Implementation Plan
 
+> **Superseded (2026-12-16)** by `2026-12-16-reply-thinking-in-own-balloon.md`: this placement misread the request. Each reply now gets its own new balloon below the user's message; nothing renders in the previous reply, and the option-B top pin is removed.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** While a follow-up turn waits for its answer, show its Thinking state and streamed reasoning inside the previous assistant reply's last balloon instead of a separate grey bubble below the follow-up.

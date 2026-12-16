@@ -182,6 +182,7 @@ export default function ChatPage({ user }: Props) {
             onSuggestionClick={handleSend}
             currentStep={currentStep}
             streaming={sending}
+            conversationId={activeId}
           />
         )}
 

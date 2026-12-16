@@ -213,10 +213,12 @@ describe('MessageList thinking indicator', () => {
     ...(parts && { parts }),
   })
 
-  it('shows Thinking… as a status while the streaming reply is still empty', () => {
+  it('shows Thinking… as a status in a new balloon while the streaming reply is still empty', () => {
     render(<MessageList messages={[user, reply()]} streaming />)
     expect(screen.getByRole('status')).toHaveTextContent('Thinking…')
-    expect(screen.queryByTestId('message-balloon-assistant')).toBeNull()
+    expect(screen.getByTestId('message-balloon-assistant')).toContainElement(
+      screen.getByTestId('thinking-indicator')
+    )
     expect(screen.queryByTitle('Copy answer')).toBeNull()
   })
 
@@ -278,7 +280,7 @@ describe('MessageList thinking indicator', () => {
     expect(screen.queryByTestId('reasoning-row')).toBeNull()
   })
 
-  it('replaces the bubble with the Thought row once the answer starts', () => {
+  it('turns the balloon into the Thought row and the answer once the answer starts', () => {
     render(
       <MessageList
         messages={[
@@ -293,10 +295,12 @@ describe('MessageList thinking indicator', () => {
     )
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.queryByTestId('thinking-indicator')).toBeNull()
-    expect(screen.getByTestId('reasoning-row')).toHaveTextContent('Thought for 3s')
+    const balloon = screen.getByTestId('message-balloon-assistant')
+    expect(within(balloon).getByTestId('reasoning-row')).toHaveTextContent('Thought for 3s')
+    expect(within(balloon).getByTestId('assistant-text')).toHaveTextContent('A')
   })
 
-  it("shows a later step's reasoning in the bubble below the earlier answer", () => {
+  it("shows a later step's thinking at the bottom of the reply's balloon", () => {
     render(
       <MessageList
         messages={[
@@ -316,12 +320,14 @@ describe('MessageList thinking indicator', () => {
     const rows = screen.getAllByTestId('reasoning-row')
     expect(rows).toHaveLength(1)
     expect(rows[0]).toHaveTextContent('Thought for 4s')
-    const answer = screen.getByTestId('message-balloon-assistant')
-    const bubble = screen.getByTestId('thinking-indicator')
-    expect(within(bubble).getByTestId('thinking-reasoning')).toHaveTextContent('Close')
-    expect(within(bubble).queryByText(/Plan/)).toBeNull()
+    const balloon = screen.getByTestId('message-balloon-assistant')
+    const answer = within(balloon).getByTestId('assistant-text')
+    const section = screen.getByTestId('thinking-indicator')
+    expect(within(section).getByTestId('thinking-reasoning')).toHaveTextContent('Close')
+    expect(within(section).queryByText(/Plan/)).toBeNull()
+    expect(balloon).toContainElement(rows[0])
+    expect(balloon.lastElementChild).toBe(section)
     expect(precedes(rows[0], answer)).toBe(true)
-    expect(precedes(answer, bubble)).toBe(true)
   })
 
   it('renders the same parts as before when not streaming', () => {
@@ -363,6 +369,8 @@ describe('MessageList thinking indicator', () => {
     rerender(<MessageList messages={[user, activity('done')]} streaming />)
     const row = screen.getByTestId('activity-row')
     const status = screen.getByRole('status')
+    expect(screen.getByTestId('message-balloon-assistant')).toContainElement(status)
+    expect(screen.getByTestId('message-balloon-assistant')).toContainElement(row)
     expect(row.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -403,7 +411,7 @@ describe('MessageList copy feedback', () => {
   })
 })
 
-describe('MessageList follow-up thinking', () => {
+describe('MessageList one balloon per reply', () => {
   const ask: Message = { id: 'u1', role: 'user', content: 'Show the flow', createdAt: '' }
   const followUp: Message = { id: 'u2', role: 'user', content: 'What changed?', createdAt: '' }
   const text = (index: number, value: string): Part => ({
@@ -460,119 +468,121 @@ describe('MessageList follow-up thinking', () => {
   const followUpBalloon = () =>
     screen.getAllByTestId('message-balloon-user').find((b) => b.textContent === 'What changed?')!
 
-  it("shows the follow-up's Thinking inside the previous reply's last balloon", () => {
+  const replyBalloons = () =>
+    screen.getAllByTestId('message-balloon-assistant').filter((b) => precedes(followUpBalloon(), b))
+
+  it('opens a new balloon below the follow-up', () => {
     render(<MessageList messages={[ask, tableReply, followUp, next()]} streaming />)
     const indicators = screen.getAllByTestId('thinking-indicator')
     expect(indicators).toHaveLength(1)
-    const balloons = screen.getAllByTestId('message-balloon-assistant')
-    expect(balloons[balloons.length - 1]).toContainElement(indicators[0])
+    expect(replyBalloons()).toHaveLength(1)
+    expect(replyBalloons()[0]).toContainElement(indicators[0])
     expect(within(indicators[0]).getByRole('status')).toHaveTextContent(/^Thinking…$/)
-    expect(precedes(indicators[0], followUpBalloon())).toBe(true)
+    const earlier = screen.getAllByTestId('message-balloon-assistant')[0]
+    expect(within(earlier).queryByTestId('thinking-indicator')).toBeNull()
   })
 
-  it('shows the streamed reasoning title and tail there', () => {
+  it('shows the reasoning title and tail in that balloon', () => {
     render(
       <MessageList
         messages={[ask, tableReply, followUp, next([thought(0, '**Reading** I check')])]}
         streaming
       />
     )
-    const balloon = screen.getByTestId('message-balloon-assistant')
+    const balloon = replyBalloons()[0]
     expect(within(balloon).getByTestId('thinking-title')).toHaveTextContent('Reading')
     expect(within(balloon).getByTestId('thinking-tail')).toHaveTextContent('I check')
-    expect(screen.queryByTestId('reasoning-row')).toBeNull()
   })
 
-  it('leaves the previous balloon when the answer starts', () => {
+  it('turns the same balloon into the Thought row and the answer', () => {
     render(
       <MessageList
         messages={[
           ask,
           tableReply,
           followUp,
-          next([thought(0, '**Reading**', 2000), text(1, 'Hi there')], 'Hi there'),
+          next([thought(0, '**Reading**', 2000), text(1, 'Hi')], 'Hi'),
         ]}
         streaming
       />
     )
     expect(screen.queryByTestId('thinking-indicator')).toBeNull()
-    const row = screen.getByTestId('reasoning-row')
+    expect(replyBalloons()).toHaveLength(1)
+    const balloon = replyBalloons()[0]
+    const row = within(balloon).getByTestId('reasoning-row')
     expect(row).toHaveTextContent('Thought for 2s')
-    expect(precedes(followUpBalloon(), row)).toBe(true)
+    expect(precedes(row, within(balloon).getByText('Hi'))).toBe(true)
   })
 
-  it('keeps the section in the previous balloon across a finished activity', () => {
-    const done: Part = {
-      id: 'n1',
-      index: 1,
+  it("shows a later step's thinking at the bottom of the balloon", () => {
+    const activity: Part = {
+      id: 'p2',
+      index: 2,
       type: 'activity',
-      tool: 'web_search',
-      label: 'Searched the web',
+      tool: 'save_english_mistake',
+      label: 'Saved a mistake',
       status: 'done',
     }
     render(
       <MessageList
-        messages={[ask, tableReply, followUp, next([thought(0, '**Reading**', 1000), done])]}
+        messages={[
+          ask,
+          tableReply,
+          followUp,
+          next(
+            [thought(0, '**Plan**', 1000), text(1, 'First'), activity, thought(3, '**Close** x')],
+            'First'
+          ),
+        ]}
         streaming
       />
     )
-    const balloon = screen.getByTestId('message-balloon-assistant')
-    expect(balloon).toContainElement(screen.getByTestId('thinking-indicator'))
-    expect(precedes(followUpBalloon(), screen.getByTestId('activity-row'))).toBe(true)
+    const balloon = replyBalloons()[0]
+    expect(replyBalloons()).toHaveLength(1)
+    expect(within(balloon).getAllByTestId('reasoning-row')).toHaveLength(1)
+    expect(within(balloon).getByTestId('activity-row')).toBeInTheDocument()
+    expect(balloon.lastElementChild).toBe(screen.getByTestId('thinking-indicator'))
   })
 
-  it('keeps the standalone bubble on the first turn', () => {
-    render(<MessageList messages={[followUp, next()]} streaming />)
-    const indicator = screen.getByTestId('thinking-indicator')
-    expect(indicator).toHaveClass('bg-gray-200')
-    expect(precedes(followUpBalloon(), indicator)).toBe(true)
+  it('uses the same balloon on the first turn', () => {
+    render(<MessageList messages={[ask, next([thought(0, '**Reading** x')])]} streaming />)
+    const balloons = screen.getAllByTestId('message-balloon-assistant')
+    expect(balloons).toHaveLength(1)
+    expect(balloons[0]).toContainElement(screen.getByTestId('thinking-indicator'))
   })
 
-  it('keeps the standalone bubble when the previous reply ends with sources', () => {
-    const grounded = previous([text(0, 'Rents rose.'), sources(1)], 'Rents rose.')
-    render(<MessageList messages={[ask, grounded, followUp, next()]} streaming />)
-    const indicator = screen.getByTestId('thinking-indicator')
-    expect(screen.getByTestId('message-balloon-assistant')).not.toContainElement(indicator)
-    expect(precedes(followUpBalloon(), indicator)).toBe(true)
-  })
-
-  it('hosts the section in the bubble after the sources', () => {
-    const grounded = previous(
-      [text(0, 'Rents rose.'), sources(1), text(2, 'Tokyo rose fastest.')],
-      'x'
-    )
-    render(<MessageList messages={[ask, grounded, followUp, next()]} streaming />)
-    const [before, after] = screen.getAllByTestId('message-balloon-assistant')
-    const indicator = screen.getByTestId('thinking-indicator')
-    expect(before).not.toContainElement(indicator)
-    expect(after).toContainElement(indicator)
-  })
-
-  it('hosts the section in a plain-text previous balloon', () => {
+  it('keeps the earlier grounded reply untouched and puts the thinking below the follow-up', () => {
     render(
-      <MessageList messages={[ask, previous(undefined, 'Hello'), followUp, next()]} streaming />
+      <MessageList
+        messages={[ask, previous([text(0, 'Rents rose.'), sources(1)], 'x'), followUp, next()]}
+        streaming
+      />
     )
+    expect(replyBalloons()[0]).toContainElement(screen.getByTestId('thinking-indicator'))
+    expect(screen.getAllByTestId('message-balloon-assistant')).toHaveLength(2)
+  })
+
+  it('keeps a Thought-only balloon after a stop', () => {
+    render(<MessageList messages={[ask, next([thought(0, '**Reading** x', 0)])]} />)
     const balloon = screen.getByTestId('message-balloon-assistant')
-    expect(balloon).toHaveTextContent('Hello')
-    expect(balloon).toContainElement(screen.getByTestId('thinking-indicator'))
+    expect(within(balloon).getByTestId('reasoning-row')).toHaveTextContent('Thought for 1s')
+    expect(screen.queryByTestId('thinking-indicator')).toBeNull()
   })
 
-  it('keeps the standalone bubble when the previous reply has no balloon', () => {
-    render(<MessageList messages={[ask, previous(undefined, ''), followUp, next()]} streaming />)
-    const indicator = screen.getByTestId('thinking-indicator')
-    expect(precedes(followUpBalloon(), indicator)).toBe(true)
-  })
-
-  it('renders history unchanged and never writes the new turn into the previous message', () => {
-    const waiting = [ask, tableReply, followUp, next([thought(0, '**Reading**')])]
-    const snapshot = structuredClone(waiting)
-    const { rerender, container } = render(<MessageList messages={waiting} streaming />)
-    expect(waiting).toEqual(snapshot)
-    const done = [ask, tableReply, followUp, next([text(0, 'Done')], 'Done')]
+  it('renders history the same as the finished live reply', () => {
+    const live = [ask, tableReply, followUp, next([thought(0, '**Reading**')])]
+    const snapshot = structuredClone(live)
+    const { rerender, container } = render(<MessageList messages={live} streaming />)
+    expect(live).toEqual(snapshot)
+    const done = [
+      ask,
+      tableReply,
+      followUp,
+      next([thought(0, '**Reading**', 2000), text(1, 'Done')], 'Done'),
+    ]
     rerender(<MessageList messages={done} />)
     const after = container.innerHTML
     const fresh = render(<MessageList messages={done} />)
-    expect(screen.queryAllByTestId('thinking-indicator')).toHaveLength(0)
     expect(fresh.container.innerHTML).toBe(after)
   })
 })

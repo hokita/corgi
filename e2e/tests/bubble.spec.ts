@@ -53,7 +53,11 @@ test.describe('ui parts inside the answer bubble', () => {
     const bubbles = page.getByTestId('message-balloon-assistant')
     await expect(bubbles.nth(1).getByTestId('chart-card')).toBeVisible()
     await expect(bubbles).toHaveCount(2)
-    await expect(bubbles.first()).toHaveText('Rents rose in both cities, faster in Tokyo.')
+    await expect(bubbles.first().getByTestId('assistant-text')).toHaveText(
+      'Rents rose in both cities, faster in Tokyo.'
+    )
+    await expect(bubbles.first().getByTestId('reasoning-row')).toHaveCount(1)
+    await expect(bubbles.first().getByTestId('activity-row')).toHaveCount(1)
     await expect(bubbles.first().getByTestId('chart-card')).toHaveCount(0)
     await expect(bubbles.nth(1).getByTestId('assistant-text')).toHaveText('Tokyo rose fastest.')
     await expect(page.getByTestId('reasoning-row')).toHaveCount(1)
