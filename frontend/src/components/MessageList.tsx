@@ -18,7 +18,6 @@ interface Props {
 const BALLOON_BASE = 'px-3.5 py-2.5 text-sm leading-relaxed break-words max-w-full'
 const BALLOON_USER = 'bg-[#0084ff] text-white rounded-[18px_18px_4px_18px] whitespace-pre-wrap'
 const AT_BOTTOM_PX = 40
-const PIN_MARGIN_PX = 16
 const BALLOON_ASSISTANT = 'bg-gray-200 text-gray-900 rounded-[18px_18px_18px_4px]'
 
 function richPartsOf(m: Message): Part[] | undefined {
@@ -36,43 +35,26 @@ export default function MessageList({
   streaming = false,
 }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null)
-  const listRef = useRef<HTMLDivElement>(null)
-  const sectionRef = useRef<HTMLDivElement>(null)
-  const followSectionRef = useRef(true)
-  const pinnedTopRef = useRef<number | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
-  const atBottomRef = useRef(true)
+  const followRef = useRef(true)
+  const lastScrollTopRef = useRef(0)
   const userCount = messages.filter((m) => m.role === 'user').length
   const userCountRef = useRef(userCount)
 
   useEffect(() => {
     const sent = userCount > userCountRef.current
     userCountRef.current = userCount
-    if (sent) followSectionRef.current = true
-    const section = sectionRef.current
-    const list = listRef.current
-    const bottom = bottomRef.current
-    if (section && list && bottom) {
-      const needed =
-        bottom.getBoundingClientRect().bottom - section.getBoundingClientRect().top + PIN_MARGIN_PX
-      if (needed > list.clientHeight) {
-        if (followSectionRef.current) {
-          section.scrollIntoView({ block: 'start', behavior: 'instant' })
-          pinnedTopRef.current = list.scrollTop
-        }
-        return
-      }
-    }
-    pinnedTopRef.current = null
-    bottom?.scrollIntoView({ block: 'end', behavior: sent ? 'instant' : 'smooth' })
+    if (sent) followRef.current = true
+    else if (!followRef.current) return
+    bottomRef.current?.scrollIntoView({ block: 'end', behavior: sent ? 'instant' : 'smooth' })
   }, [messages, currentStep, userCount])
 
   useEffect(() => {
     const viewport = window.visualViewport
     if (!viewport) return
     function repin() {
-      if (atBottomRef.current)
+      if (followRef.current)
         bottomRef.current?.scrollIntoView({ block: 'end', behavior: 'instant' })
     }
     viewport.addEventListener('resize', repin)
@@ -81,9 +63,11 @@ export default function MessageList({
 
   function trackBottom(e: React.UIEvent<HTMLDivElement>) {
     const list = e.currentTarget
-    atBottomRef.current = list.scrollHeight - list.scrollTop - list.clientHeight <= AT_BOTTOM_PX
-    if (pinnedTopRef.current !== null && Math.abs(list.scrollTop - pinnedTopRef.current) > 1)
-      followSectionRef.current = false
+    const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight <= AT_BOTTOM_PX
+    const movedUp = list.scrollTop < lastScrollTopRef.current
+    lastScrollTopRef.current = list.scrollTop
+    if (atBottom) followRef.current = true
+    else if (movedUp) followRef.current = false
   }
 
   async function handleCopy(content: string, id: string) {
@@ -94,7 +78,6 @@ export default function MessageList({
 
   return (
     <div
-      ref={listRef}
       data-testid="message-list"
       onScroll={trackBottom}
       className="flex-1 overflow-y-auto p-4 flex flex-col gap-3"

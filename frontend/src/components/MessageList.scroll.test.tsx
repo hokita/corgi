@@ -24,34 +24,22 @@ function lastScroll() {
   return scrollIntoView.mock.calls.at(-1)?.[0]
 }
 
-function scrolledUp(list: HTMLElement) {
-  Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 2000 })
+function scrollTo(list: HTMLElement, scrollTop: number, scrollHeight = 2000) {
+  Object.defineProperty(list, 'scrollHeight', { configurable: true, value: scrollHeight })
   Object.defineProperty(list, 'clientHeight', { configurable: true, value: 500 })
-  list.scrollTop = 1000
+  list.scrollTop = scrollTop
   list.dispatchEvent(new Event('scroll'))
 }
 
-function layout(followUpHeight: number) {
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-    this: HTMLElement
-  ) {
-    const id = this.dataset.testid
-    if (id === 'message-list') return new DOMRect(0, 0, 390, 500)
-    if (id === 'hosted-thinking') return new DOMRect(0, 400, 390, 100)
-    if (id === 'message-list-end') return new DOMRect(0, 520 + followUpHeight, 390, 0)
-    return new DOMRect()
-  })
-  Object.defineProperty(screen.getByTestId('message-list'), 'clientHeight', {
-    configurable: true,
-    value: 500,
-  })
+function scrolledUp(list: HTMLElement) {
+  scrollTo(list, 1500)
+  scrollTo(list, 1000)
 }
 
 describe('MessageList scrolling', () => {
   it('scrolls instantly to the bottom when a new user message is sent', () => {
     const history = [user('hi'), assistant('hello')]
     const { rerender } = render(<MessageList messages={history} />)
-    layout(50)
     rerender(<MessageList messages={[...history, user('next'), assistant('')]} streaming />)
     expect(lastScroll()).toEqual({ block: 'end', behavior: 'instant' })
   })
@@ -93,5 +81,42 @@ describe('MessageList scrolling', () => {
       viewport.dispatchEvent(new Event('resize'))
     })
     expect(scrollIntoView).toHaveBeenCalledOnce()
+  })
+
+  it('does not follow streamed content after the user scrolled up', () => {
+    const { rerender } = render(<MessageList messages={[user('hi'), assistant('')]} streaming />)
+    scrolledUp(screen.getByTestId('message-list'))
+    scrollIntoView.mockClear()
+    rerender(<MessageList messages={[user('hi'), assistant('A CPU is')]} streaming />)
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
+  it('scrolls to the bottom on send even after the user scrolled up', () => {
+    const history = [user('hi'), assistant('hello')]
+    const { rerender } = render(<MessageList messages={history} />)
+    scrolledUp(screen.getByTestId('message-list'))
+    scrollIntoView.mockClear()
+    rerender(<MessageList messages={[...history, user('next'), assistant('')]} streaming />)
+    expect(lastScroll()).toEqual({ block: 'end', behavior: 'instant' })
+  })
+
+  it('follows streamed content again once the user is back at the bottom', () => {
+    const { rerender } = render(<MessageList messages={[user('hi'), assistant('')]} streaming />)
+    const list = screen.getByTestId('message-list')
+    scrolledUp(list)
+    scrollTo(list, 1480)
+    scrollIntoView.mockClear()
+    rerender(<MessageList messages={[user('hi'), assistant('A CPU is')]} streaming />)
+    expect(lastScroll()).toEqual({ block: 'end', behavior: 'smooth' })
+  })
+
+  it('keeps following while a smooth scroll catches up with content that grew', () => {
+    const { rerender } = render(<MessageList messages={[user('hi'), assistant('')]} streaming />)
+    const list = screen.getByTestId('message-list')
+    scrollTo(list, 1500)
+    scrollTo(list, 1600, 2600)
+    scrollIntoView.mockClear()
+    rerender(<MessageList messages={[user('hi'), assistant('A CPU is')]} streaming />)
+    expect(lastScroll()).toEqual({ block: 'end', behavior: 'smooth' })
   })
 })
