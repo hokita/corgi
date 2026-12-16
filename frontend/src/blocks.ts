@@ -1,14 +1,14 @@
 import type { ActivityPart, Part, ReasoningPart, SourcesPart } from './types'
 import { fallbackTextOf, foldReasoning } from './parts'
 
-export type Block =
+export type BalloonItem =
   | { kind: 'activities'; parts: ActivityPart[] }
-  | { kind: 'bubble'; parts: Part[] }
-  | { kind: 'part'; part: ReasoningPart | SourcesPart }
+  | { kind: 'content'; parts: Part[] }
+  | { kind: 'reasoning'; part: ReasoningPart }
 
-function endsBubble(part: Part): part is ActivityPart | ReasoningPart | SourcesPart {
-  return part.type === 'activity' || part.type === 'reasoning' || part.type === 'sources'
-}
+export type Segment =
+  | { kind: 'balloon'; items: BalloonItem[] }
+  | { kind: 'sources'; part: SourcesPart }
 
 function showsInBubble(part: Part): boolean {
   if (part.type === 'text') return part.text.trim() !== ''
@@ -16,30 +16,30 @@ function showsInBubble(part: Part): boolean {
   return fallbackTextOf(part) !== undefined
 }
 
-export function toBlocks(parts: Part[]): Block[] {
-  const blocks: Block[] = []
-  for (const part of [...foldReasoning(parts)].sort((a, b) => a.index - b.index)) {
-    const last = blocks[blocks.length - 1]
-    if (!endsBubble(part)) {
-      if (!showsInBubble(part)) continue
-      if (last?.kind === 'bubble') last.parts.push(part)
-      else blocks.push({ kind: 'bubble', parts: [part] })
-    } else if (part.type === 'activity') {
-      if (last?.kind === 'activities') last.parts.push(part)
-      else blocks.push({ kind: 'activities', parts: [part] })
-    } else {
-      blocks.push({ kind: 'part', part })
-    }
+function addItem(items: BalloonItem[], part: Part) {
+  const last = items[items.length - 1]
+  if (part.type === 'reasoning') {
+    items.push({ kind: 'reasoning', part })
+  } else if (part.type === 'activity') {
+    if (last?.kind === 'activities') last.parts.push(part)
+    else items.push({ kind: 'activities', parts: [part] })
+  } else if (showsInBubble(part)) {
+    if (last?.kind === 'content') last.parts.push(part)
+    else items.push({ kind: 'content', parts: [part] })
   }
-  return blocks
 }
 
-export function hostBubbleIndex(parts: Part[]): number {
-  const kinds = toBlocks(parts).map((b) => (b.kind === 'part' ? b.part.type : b.kind))
-  const bubble = kinds.lastIndexOf('bubble')
-  return bubble > kinds.lastIndexOf('sources') ? bubble : -1
-}
-
-export function hasBubble(parts: Part[]): boolean {
-  return toBlocks(parts).some((b) => b.kind === 'bubble')
+export function toSegments(parts: Part[]): Segment[] {
+  const segments: Segment[] = []
+  for (const part of [...foldReasoning(parts)].sort((a, b) => a.index - b.index)) {
+    if (part.type === 'sources') {
+      segments.push({ kind: 'sources', part })
+      continue
+    }
+    const last = segments[segments.length - 1]
+    const balloon: Segment = last?.kind === 'balloon' ? last : { kind: 'balloon', items: [] }
+    addItem(balloon.items, part)
+    if (balloon !== last && balloon.items.length > 0) segments.push(balloon)
+  }
+  return segments
 }

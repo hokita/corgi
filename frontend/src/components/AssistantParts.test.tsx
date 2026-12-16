@@ -8,7 +8,7 @@ function activity(index: number, label: string, status: 'running' | 'done' | 'er
 }
 
 describe('AssistantParts', () => {
-  it('renders parts in order: activity row before the answer balloon', () => {
+  it('renders parts in order inside one balloon: activity row before the answer', () => {
     render(
       <AssistantParts
         parts={[
@@ -19,9 +19,12 @@ describe('AssistantParts', () => {
     )
     const row = screen.getByTestId('activity-row')
     const balloon = screen.getByTestId('message-balloon-assistant')
+    const answer = screen.getByTestId('assistant-text')
     expect(row).toHaveTextContent('Searched the web')
-    expect(balloon).toHaveTextContent('The answer')
-    expect(row.compareDocumentPosition(balloon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(answer).toHaveTextContent('The answer')
+    expect(balloon).toContainElement(row)
+    expect(balloon).toContainElement(answer)
+    expect(row.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('shows a running activity with its label and a busy marker', () => {
@@ -83,7 +86,7 @@ describe('AssistantParts', () => {
     expect(within(bubble).getByTestId('assistant-text')).toHaveTextContent('Partial')
   })
 
-  it('renders separate text parts as separate balloons', () => {
+  it('keeps text, an activity and text in one balloon', () => {
     render(
       <AssistantParts
         parts={[
@@ -93,7 +96,7 @@ describe('AssistantParts', () => {
         ]}
       />
     )
-    expect(screen.getAllByTestId('message-balloon-assistant')).toHaveLength(2)
+    expect(screen.getAllByTestId('message-balloon-assistant')).toHaveLength(1)
   })
 })
 
@@ -349,7 +352,7 @@ describe('AssistantParts bubbles', () => {
     )
   })
 
-  it('splits the bubble at activity and reasoning rows', () => {
+  it('keeps activity and reasoning rows inside the balloon, in stream order', () => {
     render(
       <AssistantParts
         parts={[
@@ -360,19 +363,31 @@ describe('AssistantParts bubbles', () => {
         ]}
       />
     )
-    const bubbles = screen.getAllByTestId('message-balloon-assistant')
-    expect(bubbles.map((b) => b.textContent)).toEqual(['Let me check.', 'Here is the answer.'])
-    expect(precedes(bubbles[0], screen.getByTestId('activity-row'))).toBe(true)
-    expect(precedes(screen.getByTestId('reasoning-row'), bubbles[1])).toBe(true)
+    const bubble = screen.getByTestId('message-balloon-assistant')
+    const texts = within(bubble).getAllByTestId('assistant-text')
+    expect(texts.map((t) => t.textContent)).toEqual(['Let me check.', 'Here is the answer.'])
+    const row = within(bubble).getByTestId('activity-row')
+    const thought = within(bubble).getByTestId('reasoning-row')
+    expect(precedes(texts[0], row)).toBe(true)
+    expect(precedes(row, thought)).toBe(true)
+    expect(precedes(thought, texts[1])).toBe(true)
   })
 
-  it('renders no bubble when the text parts are empty', () => {
+  it('shows only the activity row in the balloon when the text parts are empty', () => {
     render(
       <AssistantParts
         parts={[text(0, ''), activity(1, 'Searched the web', 'done'), text(2, '  ')]}
       />
     )
+    const bubble = screen.getByTestId('message-balloon-assistant')
+    expect(within(bubble).getByTestId('activity-row')).toBeInTheDocument()
+    expect(within(bubble).queryByTestId('assistant-text')).not.toBeInTheDocument()
+  })
+
+  it('renders nothing for a reply without parts', () => {
+    const { container } = render(<AssistantParts parts={[]} />)
     expect(screen.queryByTestId('message-balloon-assistant')).not.toBeInTheDocument()
+    expect(container.textContent).toBe('')
   })
 
   it('puts a reply that is only a table in one bubble', async () => {
@@ -381,10 +396,20 @@ describe('AssistantParts bubbles', () => {
     expect(await within(bubble).findByTestId('table-card')).toBeInTheDocument()
   })
 
-  it('gives a bubble with a ui part the full width, and leaves text-only bubbles narrow', () => {
+  it('gives a balloon with a ui part the full width, and leaves text-only balloons narrow', () => {
     render(
       <AssistantParts
-        parts={[text(0, 'Intro'), activity(1, 'Searched the web', 'done'), chart, text(3, 'After')]}
+        parts={[
+          text(0, 'Intro'),
+          {
+            id: 'p1',
+            index: 1,
+            type: 'sources',
+            sources: [{ title: 'Rent report', url: 'https://example.com/a' }],
+          },
+          chart,
+          text(3, 'After'),
+        ]}
       />
     )
     const [plain, wide] = screen.getAllByTestId('message-balloon-assistant')
@@ -440,7 +465,7 @@ describe('AssistantParts later-step reasoning', () => {
     expect(rows[0]).toHaveTextContent('Thought for 5s')
   })
 
-  it('still splits at activity and sources rows', () => {
+  it('splits only at sources', () => {
     render(
       <AssistantParts
         parts={[
@@ -459,11 +484,15 @@ describe('AssistantParts later-step reasoning', () => {
         ]}
       />
     )
-    expect(screen.getAllByTestId('message-balloon-assistant').map((b) => b.textContent)).toEqual([
-      'Before',
-      'After',
-      'Last',
-    ])
+    const bubbles = screen.getAllByTestId('message-balloon-assistant')
+    expect(bubbles).toHaveLength(2)
+    expect(
+      within(bubbles[0])
+        .getAllByTestId('assistant-text')
+        .map((t) => t.textContent)
+    ).toEqual(['Before', 'After'])
+    expect(within(bubbles[0]).getByTestId('activity-row')).toBeInTheDocument()
+    expect(within(bubbles[1]).getByTestId('assistant-text')).toHaveTextContent('Last')
     expect(screen.getAllByTestId('reasoning-row')).toHaveLength(1)
   })
 })
@@ -493,7 +522,7 @@ describe('AssistantParts width', () => {
   })
 })
 
-describe('AssistantParts trailer', () => {
+describe('AssistantParts one balloon per reply', () => {
   const text = (index: number, value: string): Part => ({
     id: `p${index}`,
     index,
@@ -507,28 +536,54 @@ describe('AssistantParts trailer', () => {
     sources: [{ title: 'Rent report', url: 'https://example.com/a' }],
     attribution: { provider: 'google', html: '<a href="https://www.google.com/">Rent</a>' },
   }
+  const thinking = <span data-testid="thinking">T</span>
+  const precedes = (a: Node, b: Node) =>
+    (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
 
-  it('renders the trailer at the end of the bubble after the sources', () => {
+  it('puts the Thought row, activity and answer in one balloon', () => {
     render(
       <AssistantParts
-        parts={[text(0, 'Rents rose.'), sources, text(2, 'Tokyo rose fastest.')]}
-        trailer={<span data-testid="trailer">T</span>}
+        parts={[
+          { id: 'p0', index: 0, type: 'reasoning', summary: '**Plan** x', durationMs: 2000 },
+          activity(1, 'Searched the web', 'done'),
+          text(2, 'Hi'),
+        ]}
       />
     )
-    const bubbles = screen.getAllByTestId('message-balloon-assistant')
-    const trailer = screen.getByTestId('trailer')
-    expect(bubbles[0]).not.toContainElement(trailer)
-    expect(bubbles[1]).toContainElement(trailer)
-    expect(bubbles[1].lastElementChild).toBe(trailer)
+    const bubble = screen.getByTestId('message-balloon-assistant')
+    expect(within(bubble).getByTestId('reasoning-row')).toHaveTextContent('Thought for 2s')
+    expect(within(bubble).getByTestId('activity-row')).toHaveTextContent('Searched the web')
+    expect(within(bubble).getByTestId('assistant-text')).toHaveTextContent('Hi')
   })
 
-  it('renders no trailer when the reply ends with sources', () => {
-    render(
-      <AssistantParts
-        parts={[text(0, 'Rents rose.'), sources]}
-        trailer={<span data-testid="trailer">T</span>}
-      />
+  it('puts thinking at the bottom of the balloon', () => {
+    render(<AssistantParts parts={[text(0, 'First')]} thinking={thinking} />)
+    const bubble = screen.getByTestId('message-balloon-assistant')
+    expect(bubble.lastElementChild).toBe(screen.getByTestId('thinking'))
+  })
+
+  it('opens a balloon for thinking on an empty reply', () => {
+    render(<AssistantParts parts={[]} thinking={thinking} />)
+    expect(screen.getByTestId('message-balloon-assistant')).toContainElement(
+      screen.getByTestId('thinking')
     )
-    expect(screen.queryByTestId('trailer')).toBeNull()
+  })
+
+  it('puts thinking after sources in a new balloon, after the Search Suggestions', () => {
+    render(<AssistantParts parts={[text(0, 'Rents rose.'), sources]} thinking={thinking} />)
+    const bubbles = screen.getAllByTestId('message-balloon-assistant')
+    expect(bubbles).toHaveLength(2)
+    expect(bubbles[0]).not.toContainElement(screen.getByTestId('thinking'))
+    expect(bubbles[1]).toContainElement(screen.getByTestId('thinking'))
+    const suggestions = screen.getByRole('region', { name: 'Google Search Suggestions' })
+    expect(precedes(bubbles[0], suggestions)).toBe(true)
+    expect(precedes(suggestions, bubbles[1])).toBe(true)
+  })
+
+  it('keeps the source chips and Search Suggestions outside every balloon', () => {
+    render(<AssistantParts parts={[text(0, 'Rents rose.'), sources, text(2, 'More.')]} />)
+    for (const bubble of screen.getAllByTestId('message-balloon-assistant')) {
+      expect(bubble).not.toContainElement(screen.getByTestId('sources'))
+    }
   })
 })

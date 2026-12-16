@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Message, Part } from '../types'
 import { awaitsContent, canRenderParts, splitTrailingReasoning } from '../parts'
-import { hasBubble, hostBubbleIndex } from '../blocks'
 import MarkdownMessage from './MarkdownMessage'
 import AssistantParts from './AssistantParts'
 import SuggestionButtons from './SuggestionButtons'
@@ -28,23 +27,6 @@ function richPartsOf(m: Message): Part[] | undefined {
     canRenderParts(m.parts)
     ? m.parts
     : undefined
-}
-
-function hostsThinking(m: Message): boolean {
-  const parts = richPartsOf(m)
-  return parts ? hostBubbleIndex(parts) !== -1 : m.content !== ''
-}
-
-function followUpHostIndex(messages: Message[], streaming: boolean): number {
-  if (!streaming || messages.length < 3) return -1
-  const [previous, followUp, reply] = messages.slice(-3)
-  const waiting =
-    previous.role === 'assistant' &&
-    followUp.role === 'user' &&
-    reply.role === 'assistant' &&
-    awaitsContent(reply) &&
-    !hasBubble(reply.parts ?? [])
-  return waiting && hostsThinking(previous) ? messages.length - 3 : -1
 }
 
 export default function MessageList({
@@ -104,23 +86,6 @@ export default function MessageList({
       followSectionRef.current = false
   }
 
-  const hostIndex = followUpHostIndex(messages, streaming)
-  const lastParts = messages.length > 0 ? richPartsOf(messages[messages.length - 1]) : undefined
-  const hostedThinking =
-    hostIndex === -1 ? null : (
-      <div
-        ref={sectionRef}
-        data-testid="hosted-thinking"
-        style={{ scrollMarginTop: PIN_MARGIN_PX }}
-      >
-        <ThinkingProgress
-          inline
-          step={currentStep}
-          reasoning={lastParts ? splitTrailingReasoning(lastParts).thinking : ''}
-        />
-      </div>
-    )
-
   async function handleCopy(content: string, id: string) {
     await navigator.clipboard.writeText(content)
     setCopiedId(id)
@@ -141,13 +106,10 @@ export default function MessageList({
           hasFollowUp && m.suggestions?.includes(nextMsg.content) ? nextMsg.content : undefined
         const isLastAssistant = i === messages.length - 1 && m.role === 'assistant'
         const waiting = streaming && isLastAssistant && awaitsContent(m)
-        const thinking = waiting && hostIndex === -1
-        const trailer = i === hostIndex ? hostedThinking : null
         const richParts = richPartsOf(m)
-        const { rest: shownParts, thinking: reasoning } =
-          waiting && richParts
-            ? splitTrailingReasoning(richParts)
-            : { rest: richParts, thinking: '' }
+        const { rest: shownParts, thinking: reasoning } = waiting
+          ? splitTrailingReasoning(m.parts ?? [])
+          : { rest: richParts, thinking: '' }
         const width = richParts?.some((p) => p.type === 'ui') ? 'w-full' : 'max-w-[80%]'
         return (
           <div
@@ -157,19 +119,22 @@ export default function MessageList({
             <div
               className={`${width} group relative ${m.role === 'assistant' ? 'flex flex-col items-start' : ''}`}
             >
-              {shownParts && shownParts.length > 0 && (
-                <AssistantParts parts={shownParts} trailer={trailer} />
+              {shownParts && (shownParts.length > 0 || waiting) && (
+                <AssistantParts
+                  parts={shownParts}
+                  thinking={
+                    waiting && <ThinkingProgress step={currentStep} reasoning={reasoning} />
+                  }
+                />
               )}
-              {!richParts && m.content !== '' && (
+              {!richParts && !waiting && m.content !== '' && (
                 <div
                   data-testid={`message-balloon-${m.role}`}
                   className={`${BALLOON_BASE} ${m.role === 'user' ? BALLOON_USER : BALLOON_ASSISTANT}`}
                 >
                   {m.role === 'user' ? m.content : <MarkdownMessage content={m.content} />}
-                  {trailer && <div className="mt-2">{trailer}</div>}
                 </div>
               )}
-              {thinking && <ThinkingProgress step={currentStep} reasoning={reasoning} />}
               {m.role === 'assistant' && m.content !== '' && (
                 <button
                   onClick={() => handleCopy(m.content, m.id)}

@@ -15,11 +15,12 @@ describe('ThinkingProgress', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Analyzing your message...')
   })
 
-  it('renders as a gray assistant bubble with a spinner and text-sm', () => {
+  it('renders as a section of a balloon with a spinner and text-sm, without its own bubble', () => {
     render(<ThinkingProgress />)
-    const bubble = screen.getByTestId('thinking-indicator')
-    expect(bubble).toHaveClass('bg-gray-200', 'rounded-[18px_18px_18px_4px]', 'text-sm')
-    expect(bubble.className).not.toMatch(/animate-|transition|opacity-0/)
+    const section = screen.getByTestId('thinking-indicator')
+    expect(section).toHaveClass('text-sm')
+    expect(section).not.toHaveClass('bg-gray-200')
+    expect(section.className).not.toMatch(/rounded|animate-|transition|opacity-0/)
     const status = screen.getByRole('status')
     expect(status).toHaveAttribute('aria-busy', 'true')
     const spinner = status.querySelector('svg')
@@ -67,12 +68,15 @@ describe('ThinkingProgress', () => {
     expect(tail).toHaveClass('max-h-[4.5em]', 'overflow-hidden', 'justify-end', 'break-words')
   })
 
-  it('renders inline as a divided section without its own bubble', () => {
-    render(<ThinkingProgress inline reasoning="**Plan** first" />)
+  it('is divided from earlier content in the balloon, but not when it opens the balloon', () => {
+    render(<ThinkingProgress reasoning="**Plan** first" />)
     const section = screen.getByTestId('thinking-indicator')
-    expect(section).toHaveClass('border-t', 'text-sm')
-    expect(section).not.toHaveClass('bg-gray-200')
-    expect(section.className).not.toMatch(/rounded/)
+    expect(section).toHaveClass(
+      '[&:not(:first-child)]:border-t',
+      '[&:not(:first-child)]:border-gray-300',
+      '[&:not(:first-child)]:pt-2'
+    )
+    expect(section).not.toHaveClass('border-t')
     expect(screen.getByRole('status')).toHaveTextContent(/^Thinking…$/)
     expect(screen.getByTestId('thinking-title')).toHaveTextContent('Plan')
   })
