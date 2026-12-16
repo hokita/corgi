@@ -34,7 +34,15 @@ export default defineConfig({
     {
       command: 'npm run start:e2e',
       cwd: path.resolve(__dirname, '../backend'),
+      port: 8092,
+      env: { PORT: '8092' },
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: 'node frontdoor/serve.mjs',
+      cwd: __dirname,
       port: 8090,
+      env: { FRONTDOOR_PORT: '8090', FRONTDOOR_UPSTREAM_PORT: '8092' },
       reuseExistingServer: !process.env.CI,
     },
     {
