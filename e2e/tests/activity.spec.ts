@@ -16,9 +16,11 @@ test.describe('activity and notices', () => {
 
     await expect(page.getByTestId('activity-row')).toHaveText('Searching the web…')
     await expect(page.getByTestId('activity-row')).toHaveText('Searched the web')
-    await expect(page.getByTestId('message-balloon-assistant')).toHaveText(
+    const balloon = page.getByTestId('message-balloon-assistant')
+    await expect(balloon.getByTestId('assistant-text')).toHaveText(
       'Here is what I found on the web.'
     )
+    await expect(balloon.getByTestId('activity-row')).toHaveText('Searched the web')
 
     await page.reload()
     await page.getByRole('button', { name: 'Toggle menu' }).click()

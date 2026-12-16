@@ -12,10 +12,9 @@ test.describe('reasoning and sources', () => {
     await page.getByPlaceholder('Message...').fill('/think')
     await page.getByRole('button', { name: 'Send message' }).click()
 
-    await expect(page.getByTestId('message-balloon-assistant')).toHaveText(
-      'Here is my considered answer.'
-    )
-    const toggle = page.getByRole('button', { name: /^Thought for \d+s$/ })
+    const balloon = page.getByTestId('message-balloon-assistant')
+    await expect(balloon.getByTestId('assistant-text')).toHaveText('Here is my considered answer.')
+    const toggle = balloon.getByRole('button', { name: /^Thought for \d+s$/ })
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await toggle.click()
     await expect(page.getByText('I compare the options')).toBeVisible()
