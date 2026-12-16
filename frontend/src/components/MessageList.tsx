@@ -19,6 +19,7 @@ interface Props {
 const BALLOON_BASE = 'px-3.5 py-2.5 text-sm leading-relaxed break-words max-w-full'
 const BALLOON_USER = 'bg-[#0084ff] text-white rounded-[18px_18px_4px_18px] whitespace-pre-wrap'
 const AT_BOTTOM_PX = 40
+const PIN_MARGIN_PX = 16
 const BALLOON_ASSISTANT = 'bg-gray-200 text-gray-900 rounded-[18px_18px_18px_4px]'
 
 function richPartsOf(m: Message): Part[] | undefined {
@@ -53,6 +54,10 @@ export default function MessageList({
   streaming = false,
 }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const sectionRef = useRef<HTMLDivElement>(null)
+  const followSectionRef = useRef(true)
+  const pinnedTopRef = useRef<number | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
   const atBottomRef = useRef(true)
@@ -62,7 +67,23 @@ export default function MessageList({
   useEffect(() => {
     const sent = userCount > userCountRef.current
     userCountRef.current = userCount
-    bottomRef.current?.scrollIntoView({ block: 'end', behavior: sent ? 'instant' : 'smooth' })
+    if (sent) followSectionRef.current = true
+    const section = sectionRef.current
+    const list = listRef.current
+    const bottom = bottomRef.current
+    if (section && list && bottom) {
+      const needed =
+        bottom.getBoundingClientRect().bottom - section.getBoundingClientRect().top + PIN_MARGIN_PX
+      if (needed > list.clientHeight) {
+        if (followSectionRef.current) {
+          section.scrollIntoView({ block: 'start', behavior: 'instant' })
+          pinnedTopRef.current = list.scrollTop
+        }
+        return
+      }
+    }
+    pinnedTopRef.current = null
+    bottom?.scrollIntoView({ block: 'end', behavior: sent ? 'instant' : 'smooth' })
   }, [messages, currentStep, userCount])
 
   useEffect(() => {
@@ -79,17 +100,25 @@ export default function MessageList({
   function trackBottom(e: React.UIEvent<HTMLDivElement>) {
     const list = e.currentTarget
     atBottomRef.current = list.scrollHeight - list.scrollTop - list.clientHeight <= AT_BOTTOM_PX
+    if (pinnedTopRef.current !== null && Math.abs(list.scrollTop - pinnedTopRef.current) > 1)
+      followSectionRef.current = false
   }
 
   const hostIndex = followUpHostIndex(messages, streaming)
   const lastParts = messages.length > 0 ? richPartsOf(messages[messages.length - 1]) : undefined
   const hostedThinking =
     hostIndex === -1 ? null : (
-      <ThinkingProgress
-        inline
-        step={currentStep}
-        reasoning={lastParts ? splitTrailingReasoning(lastParts).thinking : ''}
-      />
+      <div
+        ref={sectionRef}
+        data-testid="hosted-thinking"
+        style={{ scrollMarginTop: PIN_MARGIN_PX }}
+      >
+        <ThinkingProgress
+          inline
+          step={currentStep}
+          reasoning={lastParts ? splitTrailingReasoning(lastParts).thinking : ''}
+        />
+      </div>
     )
 
   async function handleCopy(content: string, id: string) {
@@ -100,6 +129,7 @@ export default function MessageList({
 
   return (
     <div
+      ref={listRef}
       data-testid="message-list"
       onScroll={trackBottom}
       className="flex-1 overflow-y-auto p-4 flex flex-col gap-3"
@@ -171,7 +201,7 @@ export default function MessageList({
           </div>
         )
       })}
-      <div ref={bottomRef} />
+      <div ref={bottomRef} data-testid="message-list-end" />
     </div>
   )
 }
