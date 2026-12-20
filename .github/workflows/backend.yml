@@ -49,10 +49,12 @@ jobs:
         run: gcloud auth configure-docker asia-northeast1-docker.pkg.dev --quiet
 
       - name: Build and push Docker image
+        id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: backend
           push: true
+          load: true
           tags: asia-northeast1-docker.pkg.dev/corgi-8732c/corgi/backend:latest
 
       - name: Deploy to Cloud Run
@@ -65,3 +67,25 @@ jobs:
             --max-instances 2 \
             --set-env-vars "^;^FIREBASE_PROJECT_ID=corgi-8732c;FRONTEND_URL=https://corgi-8732c.web.app;GOOGLE_SEARCH_ENABLED=true;LANGFUSE_BASE_URL=https://jp.cloud.langfuse.com;LANGFUSE_TRACING_ENVIRONMENT=production;GENUI_PROTOCOL_V2=true;GENUI_ACTIVITY=true;AGENT_MAX_STEPS=5;GENUI_REASONING=true;GENUI_SOURCES=true;GENUI_UI_COMPONENTS=table,chart,diagram,sequence,flashcards" \
             --set-secrets "ALLOWED_EMAIL=ALLOWED_EMAIL:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,LANGFUSE_PUBLIC_KEY=LANGFUSE_PUBLIC_KEY:latest,LANGFUSE_SECRET_KEY=LANGFUSE_SECRET_KEY:latest"
+
+      - name: Install ORAS
+        id: oras
+        continue-on-error: true
+        run: .github/scripts/install-oras.sh
+
+      - name: Attach image SBOM
+        id: sbom
+        if: steps.oras.outcome == 'success'
+        continue-on-error: true
+        env:
+          PUSHED_DIGEST: ${{ steps.build.outputs.digest }}
+        run: >-
+          .github/scripts/deployed-sbom.sh attach
+          asia-northeast1-docker.pkg.dev/corgi-8732c/corgi/backend
+          "$PUSHED_DIGEST"
+          asia-northeast1-docker.pkg.dev/corgi-8732c/corgi/backend:latest
+          "$RUNNER_TEMP/sbom"
+
+      - name: Warn when the SBOM was not attached
+        if: steps.sbom.outcome != 'success'
+        run: echo "::warning title=SBOM not attached::The deployed image has no SBOM attachment. The nightly audit will pull the image once and cache its SBOM."
