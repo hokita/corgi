@@ -57,6 +57,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26.15.0'
+
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
         with:
@@ -75,16 +81,46 @@ jobs:
           image=$(gcloud run revisions describe "$rev" --region asia-northeast1 --format='value(status.imageDigest)')
           test -n "$image"
           echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "cache-key=$(node .github/scripts/deployed-sbom.mjs cache-key "$image")" >> "$GITHUB_OUTPUT"
+
+      - name: Install ORAS
+        run: .github/scripts/install-oras.sh
+
+      - name: Fetch deployed image SBOM
+        id: attached
+        env:
+          IMAGE: ${{ steps.deployed.outputs.image }}
+        run: .github/scripts/deployed-sbom.sh fetch "$IMAGE" "$RUNNER_TEMP/deployed-sbom" >> "$GITHUB_OUTPUT"
+
+      - name: Restore cached SBOM
+        id: cached
+        if: steps.attached.outputs.found != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/deployed-sbom
+          key: ${{ steps.deployed.outputs.cache-key }}
 
       - name: Pull deployed image
+        if: steps.attached.outputs.found != 'true' && steps.cached.outputs.cache-hit != 'true'
         env:
           IMAGE: ${{ steps.deployed.outputs.image }}
         run: docker pull "$IMAGE"
 
-      - name: Scan deployed image
+      - name: Generate SBOM from the pulled image
+        if: steps.attached.outputs.found != 'true' && steps.cached.outputs.cache-hit != 'true'
         env:
           IMAGE: ${{ steps.deployed.outputs.image }}
-        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$IMAGE"
+        run: .github/scripts/deployed-sbom.sh generate "$IMAGE" "$RUNNER_TEMP/deployed-sbom"
+
+      - name: Cache generated SBOM
+        if: steps.attached.outputs.found != 'true' && steps.cached.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/deployed-sbom
+          key: ${{ steps.deployed.outputs.cache-key }}
+
+      - name: Scan deployed image
+        run: .github/scripts/deployed-sbom.sh scan "$RUNNER_TEMP/deployed-sbom"
 
   deployed-node:
     name: Deployed backend Node version
@@ -116,17 +152,12 @@ jobs:
           test -n "$image"
           echo "image=$image" >> "$GITHUB_OUTPUT"
 
-      - name: Pull deployed image
-        env:
-          IMAGE: ${{ steps.deployed.outputs.image }}
-        run: docker pull "$IMAGE"
-
       - name: Check Node runtime against security releases
         env:
           IMAGE: ${{ steps.deployed.outputs.image }}
         run: |
           set -euo pipefail
-          node_version=$(docker run --rm --entrypoint node "$IMAGE" --version)
+          node_version=$(docker buildx imagetools inspect "$IMAGE" --format '{{json .Image.Config.Env}}' | node .github/scripts/deployed-sbom.mjs node-version)
           curl -fsSL https://nodejs.org/dist/index.json -o "$RUNNER_TEMP/index.json"
           node .github/scripts/node-security.mjs "$node_version" "$RUNNER_TEMP/index.json"
 
