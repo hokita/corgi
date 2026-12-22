@@ -1,5 +1,5 @@
-import { render, screen, fireEvent, within } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { act, render, screen, fireEvent, within } from '@testing-library/react'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import MessageList from './MessageList'
 import type { Message, Part } from '../types'
 
@@ -407,6 +407,40 @@ describe('MessageList copy feedback', () => {
     expect(await screen.findByText('Copied!')).toBeInTheDocument()
 
     rerender(<MessageList messages={second} />)
+    expect(screen.queryByText('Copied!')).not.toBeInTheDocument()
+  })
+})
+
+describe('MessageList copy feedback timer', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('leaves no timer pending after it unmounts while Copied! shows', async () => {
+    vi.useFakeTimers()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const { unmount } = render(<MessageList messages={[msg('assistant', 'Answer')]} />)
+    await act(async () => {
+      fireEvent.click(screen.getByTitle('Copy answer'))
+      await Promise.resolve()
+    })
+    expect(screen.getByText('Copied!')).toBeInTheDocument()
+    expect(vi.getTimerCount()).toBe(1)
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('hides Copied! after two seconds', async () => {
+    vi.useFakeTimers()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    render(<MessageList messages={[msg('assistant', 'Answer')]} />)
+    await act(async () => {
+      fireEvent.click(screen.getByTitle('Copy answer'))
+      await Promise.resolve()
+    })
+    act(() => vi.advanceTimersByTime(2000))
     expect(screen.queryByText('Copied!')).not.toBeInTheDocument()
   })
 })

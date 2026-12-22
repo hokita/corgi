@@ -19,6 +19,7 @@ interface Props {
   conversationId?: string | null
 }
 
+const COPIED_MS = 2000
 const BALLOON_BASE = 'px-3.5 py-2.5 text-sm leading-relaxed break-words max-w-full'
 const BALLOON_USER = 'bg-[#0084ff] text-white rounded-[18px_18px_4px_18px] whitespace-pre-wrap'
 const BALLOON_ASSISTANT = 'bg-gray-200 text-gray-900 rounded-[18px_18px_18px_4px]'
@@ -53,10 +54,15 @@ export default function MessageList({
     pin(sent || switched)
   }, [messages, currentStep, userCount, conversationId, pin])
 
+  useEffect(() => {
+    if (copiedId === null) return
+    const timer = setTimeout(() => setCopiedId(null), COPIED_MS)
+    return () => clearTimeout(timer)
+  }, [copiedId])
+
   async function handleCopy(content: string, id: string) {
     await navigator.clipboard.writeText(content)
     setCopiedId(id)
-    setTimeout(() => setCopiedId(null), 2000)
   }
 
   return (
