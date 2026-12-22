@@ -1,0 +1,38 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "answer",
+      "catalogId": "https://corgi-8732c.web.app/a2ui/catalog/v1.json"
+    }
+  },
+  {
+    "version": "1.0",
+    "updateComponents": {
+      "surfaceId": "answer",
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": ["rent_table"]
+        },
+        {
+          "id": "rent_table",
+          "component": "Table",
+          "title": "Typical Rent & Est. YoY Change (1-Bedroom / 1K–1LDK)",
+          "columns": [
+            {
+              "label": "Payload"
+            }
+          ],
+          "rows": [
+            {
+              "cells": ["<img src=x onerror=alert(1)>"]
+            }
+          ],
+          "caption": "Comparison of estimated monthly rent and year-on-year change for single-occupancy layouts."
+        }
+      ]
+    }
+  }
+]

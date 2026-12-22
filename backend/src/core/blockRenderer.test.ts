@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest'
-import { MAX_FALLBACK_SOURCE_CHARS, failedBlock, fallbackFence, renderBlock } from './blockRenderer'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  MAX_FALLBACK_SOURCE_CHARS,
+  failedBlock,
+  fallbackFence,
+  renderBlock,
+  renderHeld,
+} from './blockRenderer'
 import { RenderSession } from './renderTools'
 import { MAX_UI_PARTS } from './limits'
 import type { Decoded, OutputFormat } from '../ui/formats/types'
@@ -188,5 +194,102 @@ describe('fallbackFence', () => {
     expect(MAX_FALLBACK_SOURCE_CHARS).toBe(2000)
     const fence = fallbackFence('x'.repeat(2500))
     expect(fence).toBe('```\n' + 'x'.repeat(2000) + '…\n```')
+  })
+})
+
+describe('renderBlock when the decoder or validator throws', () => {
+  const secret = 'root = Stack([Table("SECRET-CONTENT"'
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  function throwingFormat(error: unknown): OutputFormat {
+    return {
+      ...format({ ok: true, items: [] }),
+      decode: () => {
+        throw error
+      },
+    }
+  }
+
+  function logged(): string {
+    return vi
+      .mocked(console.warn)
+      .mock.calls.map((call) => call.map((arg) => JSON.stringify(arg)).join(' '))
+      .join('\n')
+  }
+
+  it('turns a decoder exception into the syntax fallback', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const result = renderBlock(
+      secret,
+      throwingFormat(new RangeError('Maximum call stack size exceeded in SECRET-CONTENT')),
+      new RenderSession(['table']),
+      noData
+    )
+    expect(result.failure).toBe('syntax')
+    expect(result.rendered).toBe(0)
+    expect(notices(result.items)).toEqual([
+      {
+        type: 'notice',
+        kind: 'ui_fallback',
+        text: "Couldn't show this as UI (the OpenUI Lang block was invalid), so here it is as text.",
+      },
+    ])
+    expect(texts(result.items)).toContain(secret)
+  })
+
+  it('turns a validator exception into the syntax fallback', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const session = new RenderSession(['table'])
+    vi.spyOn(session, 'accept').mockImplementation(() => {
+      throw new TypeError('bad SECRET-CONTENT')
+    })
+    const result = renderBlock(
+      secret,
+      format({ ok: true, items: [{ component: 'table', args: table }] }),
+      session,
+      noData
+    )
+    expect(result.failure).toBe('syntax')
+    expect(texts(result.items)).toContain(secret)
+  })
+
+  it('turns an exception while re-checking a held component into the syntax fallback', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const session = new RenderSession(['chart'])
+    vi.spyOn(session, 'accept').mockImplementation(() => {
+      throw new TypeError('bad SECRET-CONTENT')
+    })
+    const result = renderHeld(
+      { source: secret, items: [{ component: 'chart', args: chart }] },
+      format({ ok: true, items: [] }),
+      session,
+      noData
+    )
+    expect(result.failure).toBe('syntax')
+    expect(texts(result.items)).toContain(secret)
+  })
+
+  it('logs only the exception class, never its message or the block content', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    renderBlock(
+      secret,
+      throwingFormat(new RangeError('Maximum call stack size exceeded in SECRET-CONTENT')),
+      new RenderSession(['table']),
+      noData
+    )
+    renderBlock(
+      secret,
+      throwingFormat('a thrown string with SECRET-CONTENT'),
+      new RenderSession(['table']),
+      noData
+    )
+    const log = logged()
+    expect(log).toContain('RangeError')
+    expect(log).toContain('string')
+    expect(log).not.toContain('SECRET')
+    expect(log).not.toContain('Maximum call stack')
   })
 })

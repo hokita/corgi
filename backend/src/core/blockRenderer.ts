@@ -113,6 +113,26 @@ function acceptItems(
   }
 }
 
+function exceptionClass(err: unknown): string {
+  if (err instanceof Error) return err.constructor.name
+  return err === null ? 'null' : typeof err
+}
+
+function guarded(source: string, format: OutputFormat, work: () => BlockResult): BlockResult {
+  try {
+    return work()
+  } catch (err) {
+    console.warn(
+      JSON.stringify({
+        event: 'genui.block_exception',
+        mode: format.mode,
+        error: exceptionClass(err),
+      })
+    )
+    return { items: fallbackItems(source, format, 'syntax'), rendered: 0, failure: 'syntax' }
+  }
+}
+
 export function renderBlock(
   source: string,
   format: OutputFormat,
@@ -120,18 +140,20 @@ export function renderBlock(
   context: RenderContext,
   holdRefusals = false
 ): BlockResult {
-  const decoded = format.decode(source)
-  if (!decoded.ok) {
-    return {
-      items: fallbackItems(source, format, decoded.code),
-      rendered: 0,
-      failure: decoded.code,
+  return guarded(source, format, () => {
+    const decoded = format.decode(source)
+    if (!decoded.ok) {
+      return {
+        items: fallbackItems(source, format, decoded.code),
+        rendered: 0,
+        failure: decoded.code,
+      }
     }
-  }
-  if (decoded.items.length === 0) {
-    return { items: fallbackItems(source, format, 'empty'), rendered: 0, failure: 'empty' }
-  }
-  return acceptItems(source, decoded.items, format, render, context, holdRefusals)
+    if (decoded.items.length === 0) {
+      return { items: fallbackItems(source, format, 'empty'), rendered: 0, failure: 'empty' }
+    }
+    return acceptItems(source, decoded.items, format, render, context, holdRefusals)
+  })
 }
 
 export function renderHeld(
@@ -140,5 +162,7 @@ export function renderHeld(
   render: RenderSession,
   context: RenderContext
 ): BlockResult {
-  return acceptItems(held.source, held.items, format, render, context, false)
+  return guarded(held.source, format, () =>
+    acceptItems(held.source, held.items, format, render, context, false)
+  )
 }

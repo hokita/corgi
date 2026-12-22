@@ -1,0 +1,115 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "answer",
+      "catalogId": "https://corgi-8732c.web.app/a2ui/catalog/v1.json"
+    }
+  },
+  {
+    "version": "1.0",
+    "updateComponents": {
+      "surfaceId": "answer",
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": ["login_flow"]
+        },
+        {
+          "id": "login_flow",
+          "component": "Diagram",
+          "kind": "flowchart",
+          "title": "Login Process with Optional 2FA",
+          "direction": "down",
+          "caption": "Flowchart showing credential verification, optional 2FA verification, and failure paths.",
+          "nodes": [
+            {
+              "id": "start",
+              "label": "Enter Username & Password",
+              "shape": "start"
+            },
+            {
+              "id": "check_pw",
+              "label": "Password correct?",
+              "shape": "decision"
+            },
+            {
+              "id": "pw_err",
+              "label": "Access Denied (Invalid Credentials)",
+              "shape": "end",
+              "tone": "bad"
+            },
+            {
+              "id": "check_2fa_req",
+              "label": "Is 2FA enabled?",
+              "shape": "decision"
+            },
+            {
+              "id": "enter_2fa",
+              "label": "Prompt for 2FA Code",
+              "shape": "step"
+            },
+            {
+              "id": "check_2fa_code",
+              "label": "2FA Code valid?",
+              "shape": "decision"
+            },
+            {
+              "id": "2fa_err",
+              "label": "Access Denied (Invalid 2FA)",
+              "shape": "end",
+              "tone": "bad"
+            },
+            {
+              "id": "login_success",
+              "label": "Login Successful",
+              "shape": "end",
+              "tone": "good"
+            }
+          ],
+          "edges": [
+            {
+              "from": "start",
+              "to": "check_pw"
+            },
+            {
+              "from": "check_pw",
+              "to": "pw_err",
+              "label": "No"
+            },
+            {
+              "from": "check_pw",
+              "to": "check_2fa_req",
+              "label": "Yes"
+            },
+            {
+              "from": "check_2fa_req",
+              "to": "enter_2fa",
+              "label": "Yes"
+            },
+            {
+              "from": "check_2fa_req",
+              "to": "login_success",
+              "label": "No"
+            },
+            {
+              "from": "enter_2fa",
+              "to": "check_2fa_code"
+            },
+            {
+              "from": "check_2fa_code",
+              "to": "2fa_err",
+              "label": "No"
+            },
+            {
+              "from": "check_2fa_code",
+              "to": "login_success",
+              "label": "Yes"
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

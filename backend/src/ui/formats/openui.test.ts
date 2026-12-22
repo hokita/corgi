@@ -1,16 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
+import { createOpenUIFormat, openUIFormat, openUISignature, preScanOpenUI } from './openui'
 import {
-  createOpenUIFormat,
-  fillNulls,
-  openUIFormat,
-  openUISignature,
-  preScanOpenUI,
-} from './openui'
-import {
-  tableProps,
   validateChart,
   validateDiagram,
   validateFlashcards,
@@ -90,25 +82,6 @@ describe('openUISignature', () => {
     expect(signature).toContain('values: (number | null)[]')
     expect(signature).toContain('stacked?: boolean')
     expect(signature.startsWith('Chart(kind: "bar" | "line", title: string, x: {')).toBe(true)
-  })
-})
-
-describe('fillNulls', () => {
-  const schema = z.toJSONSchema(tableProps) as Record<string, unknown>
-
-  it('sets omitted nullable keys to null, recursively in arrays', () => {
-    expect(
-      fillNulls(schema, { columns: [{ label: 'City' }], rows: [{ cells: ['Tokyo'] }] })
-    ).toEqual({
-      title: null,
-      columns: [{ label: 'City', align: null, format: null }],
-      rows: [{ cells: ['Tokyo'] }],
-      caption: null,
-    })
-  })
-
-  it('keeps given values and leaves required keys missing', () => {
-    expect(fillNulls(schema, { title: 'T' })).toEqual({ title: 'T', caption: null })
   })
 })
 

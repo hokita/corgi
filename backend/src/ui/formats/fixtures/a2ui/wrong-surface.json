@@ -1,0 +1,61 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "answer",
+      "catalogId": "https://corgi-8732c.web.app/a2ui/catalog/v1.json"
+    }
+  },
+  {
+    "version": "1.0",
+    "updateComponents": {
+      "surfaceId": "elsewhere",
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": ["rent_table"]
+        },
+        {
+          "id": "rent_table",
+          "component": "Table",
+          "title": "Typical Rent & Est. YoY Change (1-Bedroom / 1K–1LDK)",
+          "columns": [
+            {
+              "label": "City"
+            },
+            {
+              "label": "Monthly Rent (JPY)",
+              "format": "currency"
+            },
+            {
+              "label": "Est. YoY Change",
+              "format": "percent"
+            }
+          ],
+          "rows": [
+            {
+              "cells": ["Tokyo (23 Wards)", 115000, 4.5]
+            },
+            {
+              "cells": ["Osaka", 75000, 3.2]
+            },
+            {
+              "cells": ["Nagoya", 65000, 2.1]
+            },
+            {
+              "cells": ["Fukuoka", 62000, 3.8]
+            },
+            {
+              "cells": ["Sendai", 55000, 1.5]
+            },
+            {
+              "cells": ["Sapporo", 52000, 1.8]
+            }
+          ],
+          "caption": "Comparison of estimated monthly rent and year-on-year change for single-occupancy layouts."
+        }
+      ]
+    }
+  }
+]

@@ -11,6 +11,8 @@ import type { AIProvider, TitleGenerator, UiComponent } from './providers/AIProv
 import { createConversationsRouter } from './routes/conversations'
 import { enabledOutputModes } from './ui/outputMode'
 import { openUIFormat } from './ui/formats/openui'
+import { a2uiFormat } from './ui/formats/a2ui'
+import type { OutputFormat } from './ui/formats/types'
 
 interface CreateAppOptions {
   ai?: AIProvider
@@ -35,6 +37,15 @@ export function uiComponents(value: string | undefined): UiComponent[] {
   return UI_COMPONENTS.filter((component) => requested.includes(component))
 }
 
+const OUTPUT_FORMATS: readonly OutputFormat[] = [openUIFormat, a2uiFormat]
+
+function outputFormats(value: string | undefined): Pick<AgentLoopOptions, 'formats'> {
+  const enabled = enabledOutputModes(value)
+  const formats = OUTPUT_FORMATS.filter((format) => enabled.includes(format.mode))
+  if (formats.length === 0) return {}
+  return { formats: Object.fromEntries(formats.map((format) => [format.mode, format])) }
+}
+
 export function agentLoopOptions(webSearch: boolean): AgentLoopOptions {
   const maxSteps = positiveInteger(process.env.AGENT_MAX_STEPS)
   const components = uiComponents(process.env.GENUI_UI_COMPONENTS)
@@ -48,9 +59,7 @@ export function agentLoopOptions(webSearch: boolean): AgentLoopOptions {
     maxSteps,
     turnDeadlineMs: positiveInteger(process.env.AGENT_TURN_DEADLINE_MS) ?? DEFAULT_TURN_DEADLINE_MS,
     ...(components.length > 0 && { uiComponents: components }),
-    ...(enabledOutputModes(process.env.GENUI_OUTPUT_MODES).includes('openui') && {
-      formats: { openui: openUIFormat },
-    }),
+    ...outputFormats(process.env.GENUI_OUTPUT_MODES),
   }
 }
 

@@ -28,6 +28,7 @@ vi.mock('./middleware/auth', () => ({
 
 import { createApp } from './app'
 import { openUIFormat } from './ui/formats/openui'
+import { a2uiFormat } from './ui/formats/a2ui'
 
 describe('createApp', () => {
   beforeEach(() => {
@@ -205,15 +206,21 @@ describe('createApp', () => {
     delete process.env.GENUI_OUTPUT_MODES
   })
 
-  it('registers the OpenUI format only when GENUI_OUTPUT_MODES enables it', () => {
+  it('registers each output format only when GENUI_OUTPUT_MODES enables it', () => {
     process.env.AGENT_MAX_STEPS = '5'
     process.env.GENUI_UI_COMPONENTS = 'table'
     process.env.GENUI_OUTPUT_MODES = 'openui,a2ui'
     createApp()
-    expect(mockAgentLoop.mock.calls[0][1].formats).toEqual({ openui: openUIFormat })
+    expect(mockAgentLoop.mock.calls[0][1].formats).toEqual({
+      openui: openUIFormat,
+      a2ui: a2uiFormat,
+    })
+    process.env.GENUI_OUTPUT_MODES = 'a2ui'
+    createApp()
+    expect(mockAgentLoop.mock.calls[1][1].formats).toEqual({ a2ui: a2uiFormat })
     process.env.GENUI_OUTPUT_MODES = ''
     createApp()
-    expect(mockAgentLoop.mock.calls[1][1]).not.toHaveProperty('formats')
+    expect(mockAgentLoop.mock.calls[2][1]).not.toHaveProperty('formats')
     delete process.env.AGENT_MAX_STEPS
     delete process.env.GENUI_UI_COMPONENTS
     delete process.env.GENUI_OUTPUT_MODES

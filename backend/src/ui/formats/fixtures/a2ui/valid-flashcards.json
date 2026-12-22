@@ -1,0 +1,47 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "answer",
+      "catalogId": "https://corgi-8732c.web.app/a2ui/catalog/v1.json"
+    }
+  },
+  {
+    "version": "1.0",
+    "updateComponents": {
+      "surfaceId": "answer",
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": ["cards"]
+        },
+        {
+          "id": "cards",
+          "component": "Flashcards",
+          "title": "English Grammar Practice",
+          "cards": [
+            {
+              "front": "I have ___ to Osaka.",
+              "back": "gone",
+              "note": "Original: I have went to Osaka",
+              "tag": "Grammar"
+            },
+            {
+              "front": "He ___ like it.",
+              "back": "doesn't",
+              "note": "Original: He don't like it",
+              "tag": "Grammar"
+            },
+            {
+              "front": "There were ___ people.",
+              "back": "fewer",
+              "note": "Original: There were less people",
+              "tag": "Word Choice"
+            }
+          ]
+        }
+      ]
+    }
+  }
+]
