@@ -7,6 +7,7 @@ import { MAX_REPORTED_ERRORS } from '../catalog'
 import type { Decoded, DecodedItem, OutputFormat } from './types'
 import { fillNulls, nonNull, optionalNullables } from './jsonSchema'
 import type { JsonSchema } from './jsonSchema'
+import { blockGuidance } from './guidance'
 
 export const MAX_OPENUI_STATEMENTS = 32
 export const MAX_OPENUI_DEPTH = 24
@@ -99,10 +100,6 @@ function describeProps(schema: JsonSchema, path: string, lines: string[]): void 
   }
 }
 
-function guidanceText(guidance: string): string {
-  return guidance.replace(/(a)fter calling it/gi, '$1fter the block')
-}
-
 const TABLE_EXAMPLE =
   'root = Stack([Table("Rent", [{label: "City"}, {label: "Rent (JPY)", format: "currency"}], [{cells: ["Tokyo", 152000]}, {cells: ["Osaka", 98000]}], null)])'
 
@@ -114,9 +111,10 @@ function prompt(components: UiComponent[]): string {
   const signatures = guides.map((guide) => {
     const lines: string[] = []
     describeProps(guide.schema, '', lines)
-    return [`${openUISignature(guide.component)} — ${guidanceText(guide.guidance)}`, ...lines].join(
-      '\n'
-    )
+    return [
+      `${openUISignature(guide.component)} — ${blockGuidance(guide.guidance)}`,
+      ...lines,
+    ].join('\n')
   })
   return [
     '# Showing tables, charts and diagrams (OpenUI Lang)',

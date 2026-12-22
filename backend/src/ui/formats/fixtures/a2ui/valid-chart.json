@@ -1,0 +1,41 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "answer",
+      "catalogId": "https://corgi-8732c.web.app/a2ui/catalog/v1.json"
+    }
+  },
+  {
+    "version": "1.0",
+    "updateComponents": {
+      "surfaceId": "answer",
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": ["visitor_chart"]
+        },
+        {
+          "id": "visitor_chart",
+          "component": "Chart",
+          "kind": "line",
+          "title": "Annual Visitor Numbers (2022–2026)",
+          "x": {
+            "label": "Year",
+            "type": "time",
+            "values": ["2022", "2023", "2024", "2025", "2026"]
+          },
+          "series": [
+            {
+              "label": "Visitors",
+              "values": [120, 135, 150, 170, 190]
+            }
+          ],
+          "yLabel": "Visitors",
+          "unit": "k"
+        }
+      ]
+    }
+  }
+]

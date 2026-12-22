@@ -1,0 +1,96 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "answer",
+      "catalogId": "https://corgi-8732c.web.app/a2ui/catalog/v1.json"
+    }
+  },
+  {
+    "version": "1.0",
+    "updateComponents": {
+      "surfaceId": "answer",
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": ["pkce_seq"]
+        },
+        {
+          "id": "pkce_seq",
+          "component": "Sequence",
+          "title": "OAuth 2.0 Authorization Code Flow with PKCE",
+          "participants": [
+            {
+              "id": "user",
+              "label": "User / Browser"
+            },
+            {
+              "id": "client",
+              "label": "Client App"
+            },
+            {
+              "id": "auth",
+              "label": "Auth Server"
+            },
+            {
+              "id": "api",
+              "label": "Resource Server"
+            }
+          ],
+          "messages": [
+            {
+              "from": "user",
+              "to": "client",
+              "label": "1. Initiate login",
+              "style": "call"
+            },
+            {
+              "from": "client",
+              "to": "auth",
+              "label": "2. GET /authorize (code_challenge)",
+              "style": "call"
+            },
+            {
+              "from": "auth",
+              "to": "user",
+              "label": "3. Authenticate & request consent",
+              "style": "call"
+            },
+            {
+              "from": "auth",
+              "to": "client",
+              "label": "4. Redirect with authorization code",
+              "style": "reply"
+            },
+            {
+              "from": "client",
+              "to": "auth",
+              "label": "5. POST /token (code + code_verifier)",
+              "style": "call"
+            },
+            {
+              "from": "auth",
+              "to": "client",
+              "label": "6. Issue access_token",
+              "style": "reply"
+            },
+            {
+              "from": "client",
+              "to": "api",
+              "label": "7. Request resource (Bearer access_token)",
+              "style": "call"
+            },
+            {
+              "from": "api",
+              "to": "client",
+              "label": "8. Return resource",
+              "style": "reply"
+            }
+          ],
+          "caption": "PKCE protects public clients against authorization code injection and interception attacks by verifying the code_verifier against the original code_challenge during token exchange."
+        }
+      ]
+    }
+  }
+]
