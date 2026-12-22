@@ -112,3 +112,9 @@ describe('still renders model Markdown', () => {
     expect(screen.getByText('K').tagName).toBe('KBD')
   })
 })
+
+describe('malformed model output', () => {
+  it('renders raw HTML containing two consecutive lone low surrogates without throwing', () => {
+    expect(() => render(<MarkdownMessage content={'<div>\uDC00\uDC00</div>'} />)).not.toThrow()
+  })
+})
