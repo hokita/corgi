@@ -1,15 +1,18 @@
 import type { EndReason, MessageStatus, Part, PartEvent } from '../core/parts'
+import type { OutputMode } from '../ui/outputMode'
 
 export interface CreateConversationRequest {
   message: string
   protocol?: number
   components?: unknown
+  outputMode?: unknown
 }
 
 export interface SendMessageRequest {
   message: string
   protocol?: number
   components?: unknown
+  outputMode?: unknown
 }
 
 export interface ConversationSummary {
@@ -17,6 +20,7 @@ export interface ConversationSummary {
   title: string
   lastMessage: string
   updatedAt: string
+  outputMode: OutputMode
 }
 
 export interface MessageResponse {
@@ -27,6 +31,7 @@ export interface MessageResponse {
   suggestions?: string[]
   parts?: Part[]
   status?: MessageStatus
+  outputMode?: OutputMode
 }
 
 export interface EnglishMistakeData {

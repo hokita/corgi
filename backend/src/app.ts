@@ -9,6 +9,7 @@ import type { AgentLoopOptions } from './core/AgentLoop'
 import { ModelTitleGenerator } from './core/ModelTitleGenerator'
 import type { AIProvider, TitleGenerator, UiComponent } from './providers/AIProvider'
 import { createConversationsRouter } from './routes/conversations'
+import { enabledOutputModes } from './ui/outputMode'
 
 interface CreateAppOptions {
   ai?: AIProvider
@@ -68,6 +69,7 @@ export function createApp(options: CreateAppOptions = {}) {
       reasoning: process.env.GENUI_REASONING === 'true',
       sources: process.env.GENUI_SOURCES === 'true',
       ui: uiComponents(process.env.GENUI_UI_COMPONENTS).length > 0,
+      outputModes: enabledOutputModes(process.env.GENUI_OUTPUT_MODES),
     })
   )
   return app

@@ -367,6 +367,16 @@ describe('historyText', () => {
 })
 
 describe('degradedForStorage', () => {
+  it('keeps the output mode of the message', () => {
+    const degraded = degradedForStorage({
+      content: 'x',
+      status: 'complete',
+      outputMode: 'openui',
+      parts: [{ id: 'p0', index: 0, type: 'text', text: 'x' }],
+    })
+    expect(degraded.outputMode).toBe('openui')
+  })
+
   it('flattens the message to one text part, replacing ui parts with a short note', () => {
     const degraded = degradedForStorage({
       content: 'ignored',

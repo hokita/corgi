@@ -36,6 +36,7 @@ vi.mock('../services/firestore', () => ({
   updateConversationLastMessage: vi.fn().mockResolvedValue(undefined),
   deleteConversation: vi.fn().mockResolvedValue(undefined),
   requestTurnCancel: vi.fn().mockResolvedValue(undefined),
+  setConversationOutputMode: vi.fn().mockResolvedValue(undefined),
   watchTurnCancel: vi.fn().mockReturnValue(() => {}),
   saveEnglishMistake: vi.fn().mockResolvedValue(undefined),
   listEnglishMistakes: vi.fn().mockResolvedValue([]),
@@ -180,7 +181,11 @@ describe('POST /api/conversations', () => {
       .send({ message: 'I want to learn Japanese' })
       .buffer(true)
     expect(mockTitleGen.generateTitle).toHaveBeenCalledWith('I want to learn Japanese')
-    expect(firestoreService.createConversation).toHaveBeenCalledWith('u1', 'Learning Japanese')
+    expect(firestoreService.createConversation).toHaveBeenCalledWith(
+      'u1',
+      'Learning Japanese',
+      'tools'
+    )
   })
 
   it('saves full accumulated assistant message to Firestore', async () => {
@@ -631,6 +636,7 @@ describe('protocol v2 (GENUI_PROTOCOL_V2)', () => {
       parts: [{ id: 'p0', index: 0, type: 'text', text: 'Hello world' }],
       status: 'complete',
       suggestions: ['Next'],
+      outputMode: 'tools',
     })
     expect(firestoreService.addMessage).not.toHaveBeenCalledWith(
       'conv123',
@@ -700,6 +706,7 @@ describe('protocol v2 (GENUI_PROTOCOL_V2)', () => {
       content: 'Partial',
       parts: [{ id: 'p0', index: 0, type: 'text', text: 'Partial' }],
       status: 'interrupted',
+      outputMode: 'tools',
     })
   })
 })
@@ -798,6 +805,7 @@ describe('protocol v2 turn ordering', () => {
       content: 'Partial',
       parts: [{ id: 'p0', index: 0, type: 'text', text: 'Partial' }],
       status: 'error',
+      outputMode: 'tools',
     })
     expect(parseSSE(res.text)).toContainEqual({ type: 'error', message: 'Internal server error' })
   })
@@ -841,6 +849,7 @@ describe('protocol v2 early disconnect', () => {
       content: '',
       parts: [],
       status: 'interrupted',
+      outputMode: 'tools',
     })
   })
 })
@@ -1054,6 +1063,7 @@ describe('activity and notice parts (GENUI_ACTIVITY)', () => {
       content: 'Answer',
       parts: [activityDone, { id: 'p1', index: 1, type: 'text', text: 'Answer' }, notice],
       status: 'complete',
+      outputMode: 'tools',
     })
   })
 
@@ -1594,6 +1604,7 @@ describe('assistant message that cannot be stored', () => {
         },
       ],
       status: 'complete',
+      outputMode: 'tools',
     })
     expect(parseSSE(res.text).at(-1)).toEqual({ type: 'message.end', status: 'complete' })
   })
@@ -1707,6 +1718,7 @@ describe('explicit turn cancel', () => {
       content: 'Partial',
       parts: [{ id: 'p0', index: 0, type: 'text', text: 'Partial' }],
       status: 'interrupted',
+      outputMode: 'tools',
     })
     const events = parseSSE(res.text)
     expect(events[events.length - 1]).toEqual({
@@ -1730,5 +1742,145 @@ describe('explicit turn cancel', () => {
       .send({ message: 'Hi', protocol: 2 })
       .buffer(true)
     expect(stopWatching).toHaveBeenCalled()
+  })
+})
+
+describe('output modes (GENUI_OUTPUT_MODES)', () => {
+  const appModes = express()
+  appModes.use(express.json())
+  appModes.use(
+    '/api/conversations',
+    mockAuth,
+    createConversationsRouter(mockAI, mockTitleGen, {
+      protocolV2: true,
+      outputModes: ['tools', 'openui'],
+    })
+  )
+
+  const storedConversation = (outputMode?: string) =>
+    vi.mocked(firestoreService.getConversation).mockResolvedValueOnce({
+      id: 'conv123',
+      uid: 'u1',
+      title: 'Hello world',
+      lastMessage: '',
+      ...(outputMode && { outputMode }),
+    } as unknown as firestoreService.ConversationDoc)
+
+  it('stores an enabled mode on a new conversation and passes it to the model turn', async () => {
+    await request(appModes)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2, outputMode: 'openui' })
+      .buffer(true)
+    expect(firestoreService.createConversation).toHaveBeenCalledWith('u1', 'Mock Title', 'openui')
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({ outputMode: 'openui' })
+  })
+
+  it('stamps the stored assistant message with the mode', async () => {
+    await request(appModes)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2, outputMode: 'openui' })
+      .buffer(true)
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.objectContaining({ outputMode: 'openui' })
+    )
+  })
+
+  it('uses tools when the router has no output modes configured', async () => {
+    await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2, outputMode: 'openui' })
+      .buffer(true)
+    expect(firestoreService.createConversation).toHaveBeenCalledWith('u1', 'Mock Title', 'tools')
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({ outputMode: 'tools' })
+  })
+
+  it('passes tools for a disabled mode and leaves a tools conversation unchanged', async () => {
+    storedConversation()
+    await request(appModes)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi', protocol: 2, outputMode: 'a2ui' })
+      .buffer(true)
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({ outputMode: 'tools' })
+    expect(firestoreService.setConversationOutputMode).not.toHaveBeenCalled()
+  })
+
+  it('stores a changed mode on an existing conversation', async () => {
+    storedConversation()
+    await request(appModes)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi', protocol: 2, outputMode: 'openui' })
+      .buffer(true)
+    expect(firestoreService.setConversationOutputMode).toHaveBeenCalledWith('conv123', 'openui')
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({ outputMode: 'openui' })
+  })
+
+  it('does not rewrite an unchanged mode', async () => {
+    storedConversation('openui')
+    await request(appModes)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi', protocol: 2, outputMode: 'openui' })
+      .buffer(true)
+    expect(firestoreService.setConversationOutputMode).not.toHaveBeenCalled()
+  })
+
+  it('runs a legacy-protocol request as tools, since its reply is stored without a mode', async () => {
+    await request(appModes)
+      .post('/api/conversations')
+      .send({ message: 'Hi', outputMode: 'openui' })
+      .buffer(true)
+    expect(firestoreService.createConversation).toHaveBeenCalledWith('u1', 'Mock Title', 'tools')
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({ outputMode: 'tools' })
+  })
+
+  it('runs a legacy-protocol follow-up as tools and leaves the chat mode alone', async () => {
+    storedConversation('openui')
+    await request(appModes)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi', outputMode: 'openui' })
+      .buffer(true)
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({ outputMode: 'tools' })
+    expect(firestoreService.setConversationOutputMode).not.toHaveBeenCalled()
+  })
+
+  it('runs as tools when the server has protocol v2 off', async () => {
+    const appModesV1 = express()
+    appModesV1.use(express.json())
+    appModesV1.use(
+      '/api/conversations',
+      mockAuth,
+      createConversationsRouter(mockAI, mockTitleGen, {
+        protocolV2: false,
+        outputModes: ['tools', 'openui'],
+      })
+    )
+    storedConversation()
+    await request(appModesV1)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi', protocol: 2, outputMode: 'openui' })
+      .buffer(true)
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({ outputMode: 'tools' })
+    expect(firestoreService.setConversationOutputMode).not.toHaveBeenCalled()
+  })
+
+  it('lists conversations with their mode, resolving missing and disabled modes to tools', async () => {
+    vi.mocked(firestoreService.listConversations).mockResolvedValueOnce(
+      [{ id: 'a', outputMode: 'openui' }, { id: 'b' }, { id: 'c', outputMode: 'a2ui' }].map(
+        (c) => ({
+          uid: 'u1',
+          title: 'T',
+          lastMessage: '',
+          updatedAt: { toDate: () => new Date('2024-01-01') },
+          ...c,
+        })
+      ) as unknown as firestoreService.ConversationDoc[]
+    )
+    const res = await request(appModes).get('/api/conversations')
+    expect(res.body.map((c: { outputMode: string }) => c.outputMode)).toEqual([
+      'openui',
+      'tools',
+      'tools',
+    ])
   })
 })

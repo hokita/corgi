@@ -1,6 +1,8 @@
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import type { EnglishMistakeData, EnglishMistakeDoc, GetMistakesParams } from '../models/api'
 import type { AssistantMessageData, MessageStatus, Part } from '../core/parts'
+import { OUTPUT_MODES } from '../ui/outputMode'
+import type { OutputMode } from '../ui/outputMode'
 
 export interface ConversationDoc {
   id: string
@@ -9,6 +11,7 @@ export interface ConversationDoc {
   lastMessage: string
   createdAt: Timestamp
   updatedAt: Timestamp
+  outputMode?: OutputMode
 }
 
 export interface FirestoreMessage {
@@ -20,11 +23,16 @@ export interface FirestoreMessage {
   parts?: Part[]
   status?: MessageStatus
   replyId?: string
+  outputMode?: OutputMode
 }
 
 export type { AssistantMessageData } from '../core/parts'
 
 const MESSAGE_STATUSES: readonly string[] = ['complete', 'interrupted', 'error']
+
+function isOutputMode(value: unknown): value is OutputMode {
+  return OUTPUT_MODES.some((mode) => mode === value)
+}
 
 function isMessageStatus(value: unknown): value is MessageStatus {
   return typeof value === 'string' && MESSAGE_STATUSES.includes(value)
@@ -112,16 +120,28 @@ function messagesRef(conversationId: string) {
   return getFirestore().collection('conversations').doc(conversationId).collection('messages')
 }
 
-export async function createConversation(uid: string, title: string): Promise<string> {
+export async function createConversation(
+  uid: string,
+  title: string,
+  outputMode: OutputMode
+): Promise<string> {
   const db = getFirestore()
   const ref = await db.collection('conversations').add({
     uid,
     title,
+    outputMode,
     lastMessage: '',
     createdAt: Timestamp.now(),
     updatedAt: Timestamp.now(),
   })
   return ref.id
+}
+
+export async function setConversationOutputMode(
+  conversationId: string,
+  outputMode: OutputMode
+): Promise<void> {
+  await getFirestore().collection('conversations').doc(conversationId).update({ outputMode })
 }
 
 export async function getConversation(
@@ -187,6 +207,7 @@ export async function addAssistantMessage(
     createdAt: Timestamp.now(),
   }
   if (message.suggestions && message.suggestions.length > 0) data.suggestions = message.suggestions
+  if (message.outputMode) data.outputMode = message.outputMode
   await messagesRef(conversationId).doc(messageId).set(data)
 }
 
@@ -203,6 +224,7 @@ export async function getMessages(conversationId: string): Promise<FirestoreMess
       parts?: unknown
       status?: unknown
       replyId?: unknown
+      outputMode?: unknown
     }
     const msg: FirestoreMessage = {
       id: d.id,
@@ -215,6 +237,7 @@ export async function getMessages(conversationId: string): Promise<FirestoreMess
     if (data.role === 'assistant') {
       msg.parts = (data.schemaVersion === 2 && storedParts(data.parts)) || legacyParts(data.content)
       if (isMessageStatus(data.status)) msg.status = data.status
+      if (isOutputMode(data.outputMode)) msg.outputMode = data.outputMode
     }
     return msg
   })

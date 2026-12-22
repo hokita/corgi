@@ -12,6 +12,7 @@ import type {
   SequenceProps,
   TableProps,
 } from '../ui/catalog'
+import type { OutputMode } from '../ui/outputMode'
 
 export interface ActivityStart {
   type: 'activity'
@@ -56,6 +57,10 @@ export type StreamItem =
   | ActivityEnd
   | UiItem
 
+export interface TurnOptions {
+  outputMode: OutputMode
+}
+
 export type FunctionExecutor = (name: string, args: unknown) => Promise<Record<string, unknown>>
 
 export interface AIProvider {
@@ -63,7 +68,8 @@ export interface AIProvider {
     history: Message[],
     newMessage: string,
     executeFn: FunctionExecutor,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    turn?: TurnOptions
   ): AsyncIterable<StreamItem>
 }
 

@@ -5,6 +5,8 @@ import MarkdownMessage from './MarkdownMessage'
 import AssistantParts from './AssistantParts'
 import SuggestionButtons from './SuggestionButtons'
 import ThinkingProgress from './ThinkingProgress'
+import ModeBadge from './ModeBadge'
+import { showsModeBadge } from '../outputMode'
 import { useBottomFollow } from './useBottomFollow'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCheck, faCopy } from '@fortawesome/free-solid-svg-icons'
@@ -87,6 +89,7 @@ export default function MessageList({
               {shownParts && (shownParts.length > 0 || waiting) && (
                 <AssistantParts
                   parts={shownParts}
+                  footer={showsModeBadge(m.outputMode) && <ModeBadge mode={m.outputMode} />}
                   thinking={
                     waiting && <ThinkingProgress step={currentStep} reasoning={reasoning} />
                   }
@@ -97,7 +100,14 @@ export default function MessageList({
                   data-testid={`message-balloon-${m.role}`}
                   className={`${BALLOON_BASE} ${m.role === 'user' ? BALLOON_USER : BALLOON_ASSISTANT}`}
                 >
-                  {m.role === 'user' ? m.content : <MarkdownMessage content={m.content} />}
+                  {m.role === 'user' ? (
+                    m.content
+                  ) : (
+                    <>
+                      <MarkdownMessage content={m.content} />
+                      <ModeBadge mode={m.outputMode} />
+                    </>
+                  )}
                 </div>
               )}
               {m.role === 'assistant' && m.content !== '' && (

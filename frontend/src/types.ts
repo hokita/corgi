@@ -1,8 +1,11 @@
+import type { OutputMode } from './outputMode'
+
 export interface Conversation {
   id: string
   title: string
   lastMessage: string
   updatedAt: string
+  outputMode?: OutputMode
 }
 
 export interface Message {
@@ -13,6 +16,7 @@ export interface Message {
   suggestions?: string[]
   parts?: Part[]
   status?: MessageStatus
+  outputMode?: OutputMode
 }
 
 export interface TextPart {
