@@ -127,4 +127,44 @@ describe('BlockExtractor', () => {
       { type: 'block', source: 'b' },
     ])
   })
+
+  it('does not count a closing fence that arrives before its newline toward the limit', () => {
+    expect(merged(run(['```openui-lang\n1234567890\n', '```', '\nDone'], 10))).toEqual([
+      { type: 'block.open' },
+      { type: 'block', source: '1234567890' },
+      { type: 'text', text: 'Done' },
+    ])
+  })
+})
+
+describe('BlockExtractor chunk boundaries', () => {
+  const inputs: [string, string, number?][] = [
+    ['a block at the byte limit', 'Here:\n```openui-lang\n1234567890\n```\nDone.', 10],
+    ['a block one byte over the limit', 'Here:\n```openui-lang\n1234567890\n```\nDone.', 9],
+    ['a two-line block at the limit', '```openui-lang\n12345\n6789\n```\nafter', 10],
+    ['CRLF and trailing spaces', '```openui-lang  \r\nab\r\n```  \r\nok'],
+    ['another fence tag and a mid-line fence', 'x ```openui-lang\n```ts\ncode\n```\nend'],
+    ['an unclosed block', 'Hi\n```openui-lang\nroot = Stack(['],
+    ['two blocks', '```openui-lang\na\n```\nmid\n```openui-lang\nb\n```\n'],
+    ['a fence-like content line', '```openui-lang\n```js\n``\n```\nend', 8],
+  ]
+
+  it.each(inputs)('gives the same events for %s split at every position', (_, input, maxBytes) => {
+    const whole = merged(run([input], maxBytes))
+    for (let i = 1; i < input.length; i++) {
+      expect(merged(run([input.slice(0, i), input.slice(i)], maxBytes))).toEqual(whole)
+    }
+  })
+
+  it('gives the same events for a block at the limit split at every pair of positions', () => {
+    const [, input, maxBytes] = inputs[0]
+    const whole = merged(run([input], maxBytes))
+    for (let i = 1; i < input.length; i++) {
+      for (let j = i + 1; j < input.length; j++) {
+        expect(
+          merged(run([input.slice(0, i), input.slice(i, j), input.slice(j)], maxBytes))
+        ).toEqual(whole)
+      }
+    }
+  })
 })

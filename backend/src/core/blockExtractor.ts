@@ -14,6 +14,12 @@ function fenceLine(line: string): string {
   return line.replace(/\r$/, '').trimEnd()
 }
 
+function couldBeFence(fence: string, tail: string): boolean {
+  const line = tail.replace(/\r$/, '')
+  if (fence.startsWith(line)) return true
+  return line.startsWith(fence) && /^[ \t]*$/.test(line.slice(fence.length))
+}
+
 export class BlockExtractor {
   private readonly open: string
   private pending = ''
@@ -77,7 +83,7 @@ export class BlockExtractor {
       lineStart = lineEnd + 1
     }
     const tail = this.pending.slice(lineStart)
-    const held = this.couldOpen(tail) ? tail : ''
+    const held = couldBeFence(this.open, tail) ? tail : ''
     const released = this.pending.slice(0, this.pending.length - held.length)
     this.emitText(events, released)
     if (held) this.atLineStart = true
@@ -90,7 +96,12 @@ export class BlockExtractor {
     for (;;) {
       const lineEnd = this.pending.indexOf('\n')
       if (lineEnd === -1) {
-        if (this.bytes + Buffer.byteLength(this.pending) > this.maxBytes) {
+        const pendingBytes = Buffer.byteLength(this.pending)
+        const mayClose =
+          !this.skippingLine &&
+          pendingBytes <= this.maxBytes &&
+          couldBeFence(BACKTICKS, this.pending)
+        if (!mayClose && this.bytes + pendingBytes > this.maxBytes) {
           this.oversize = true
           this.skippingLine = true
           this.pending = ''
@@ -109,12 +120,6 @@ export class BlockExtractor {
       }
       this.addLine(line)
     }
-  }
-
-  private couldOpen(tail: string): boolean {
-    const line = tail.replace(/\r$/, '')
-    if (this.open.startsWith(line)) return true
-    return line.startsWith(this.open) && /^[ \t]*$/.test(line.slice(this.open.length))
   }
 
   private startBlock(events: BlockEvent[]): void {
