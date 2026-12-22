@@ -4,6 +4,7 @@ import type {
   FunctionExecutor,
   Message,
   StreamItem,
+  TurnOptions,
   UiComponent,
 } from '../providers/AIProvider'
 import { errorMessage, toTraceValue } from '../config/langfuse'
@@ -16,6 +17,7 @@ import { RepetitionGuard } from './repetitionGuard'
 import { cleanSources } from './sources'
 import { DEFAULT_TOOL_TIMEOUT_MS, DEFAULT_TURN_DEADLINE_MS } from './limits'
 import { ActivityTracker } from './activities'
+import { TurnMetrics } from './turnMetrics'
 import { RenderSession } from './renderTools'
 import { uiFallbackText } from './parts'
 import { NOTICE_TEXT, deadlineNotice, inlineNotice, stepLimitNotice } from './notices'
@@ -50,6 +52,7 @@ interface TurnState {
   fetchedData: boolean
   fetchedMistakes: boolean
   pastedMaterial: boolean
+  metrics: TurnMetrics
 }
 
 const DIGIT = /\d/
@@ -82,18 +85,21 @@ export class AgentLoop implements AIProvider {
     history: Message[],
     newMessage: string,
     executeFn: FunctionExecutor,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    turn?: TurnOptions
   ): AsyncIterable<StreamItem> {
     if (signal?.aborted) return
     const abort = new AbortController()
     const cancel = () => abort.abort()
     signal?.addEventListener('abort', cancel, { once: true })
+    const metrics = new TurnMetrics(turn?.outputMode ?? 'tools')
     try {
-      yield* this.runTurn(history, newMessage, executeFn, abort)
+      yield* this.runTurn(history, newMessage, executeFn, abort, metrics)
     } catch (err) {
       if (!signal?.aborted) throw err
     } finally {
       signal?.removeEventListener('abort', cancel)
+      console.info(metrics.line())
     }
   }
 
@@ -101,7 +107,8 @@ export class AgentLoop implements AIProvider {
     history: Message[],
     newMessage: string,
     executeFn: FunctionExecutor,
-    abort: AbortController
+    abort: AbortController,
+    metrics: TurnMetrics
   ): AsyncIterable<StreamItem> {
     const state: TurnState = {
       reply: '',
@@ -113,6 +120,7 @@ export class AgentLoop implements AIProvider {
       fetchedData: false,
       fetchedMistakes: false,
       pastedMaterial: newMessage.length >= MIN_PASTED_CHARS,
+      metrics,
     }
     const baseRequest: StepRequest = {
       system: `The current date and time is ${currentJstDatetime()}. ` + CHAT_SYSTEM_PROMPT,
@@ -255,7 +263,9 @@ export class AgentLoop implements AIProvider {
         studyMaterial: state.fetchedMistakes || state.pastedMaterial,
       })
       results.set(call.callId, { callId: call.callId, name: call.name, result: outcome.result })
+      state.metrics.toolRender(outcome.item !== undefined)
       if (outcome.item) {
+        state.metrics.firstUi()
         state.reply += uiFallbackText(outcome.item.fallbackText)
         yield outcome.item
       } else if (outcome.fallbackText) {
@@ -339,6 +349,7 @@ export class AgentLoop implements AIProvider {
           return undefined
         }
         state.reply += event.text
+        state.metrics.firstText()
         yield event.text
       } else if (event.type === 'tool_call') {
         if (mode === 'ignore') continue
@@ -373,6 +384,7 @@ export class AgentLoop implements AIProvider {
             : builtins.end(event.callId, 'done')
         if (item) yield item
       } else {
+        state.metrics.step(event.usage)
         yield* builtins.endAll()
         if (event.reason === 'content_filter') {
           throw new ModelBlockedError(event.raw?.stopReason ?? 'content_filter')
