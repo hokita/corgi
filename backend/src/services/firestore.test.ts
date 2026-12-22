@@ -350,6 +350,36 @@ describe('getMessages with activity and notice parts', () => {
 })
 
 describe('getMessages with limit notices', () => {
+  it('accepts a stored ui fallback notice part', async () => {
+    const parts = [
+      {
+        id: 'p0',
+        index: 0,
+        type: 'notice',
+        kind: 'ui_fallback',
+        text: "Couldn't show this as a table (the OpenUI Lang block was invalid), so here it is as text.",
+      },
+      { id: 'p1', index: 1, type: 'text', text: '```\nroot\n```' },
+    ]
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [
+          {
+            data: () => ({
+              role: 'assistant',
+              content: 'x',
+              schemaVersion: 2,
+              parts,
+              createdAt: { toDate: () => new Date('2026-12-14T00:00:00Z') },
+            }),
+          },
+        ],
+      }),
+    })
+    const [msg] = await getMessages('conv1')
+    expect(msg.parts).toEqual(parts)
+  })
+
   it('accepts stored step limit and deadline notice parts', async () => {
     const parts = [
       { id: 'p0', index: 0, type: 'text', text: 'A' },

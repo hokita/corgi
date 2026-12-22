@@ -39,7 +39,13 @@ function isMessageStatus(value: unknown): value is MessageStatus {
 }
 
 const ACTIVITY_STATUSES: readonly unknown[] = ['running', 'done', 'error']
-const NOTICE_KINDS: readonly unknown[] = ['truncated', 'repetition', 'step_limit', 'deadline']
+const NOTICE_KINDS: readonly unknown[] = [
+  'truncated',
+  'repetition',
+  'step_limit',
+  'deadline',
+  'ui_fallback',
+]
 
 function isCitation(value: unknown): boolean {
   return (

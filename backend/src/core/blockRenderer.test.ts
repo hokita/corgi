@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vitest'
+import { MAX_FALLBACK_SOURCE_CHARS, failedBlock, fallbackFence, renderBlock } from './blockRenderer'
+import { RenderSession } from './renderTools'
+import { MAX_UI_PARTS } from './limits'
+import type { Decoded, OutputFormat } from '../ui/formats/types'
+import type { StreamItem } from '../providers/AIProvider'
+import type { TableProps } from '../ui/catalog'
+
+const table: TableProps = {
+  title: 'Rent',
+  columns: [
+    { label: 'City', align: null, format: null },
+    { label: 'Yen', align: null, format: 'currency' },
+  ],
+  rows: [{ cells: ['Tokyo', 152000] }],
+  caption: null,
+}
+
+const chart = {
+  kind: 'bar',
+  title: 'Rent',
+  x: { label: 'City', type: 'category', values: ['Tokyo', 'Osaka'] },
+  series: [{ label: 'Rent', values: [152000, 98000] }],
+  yLabel: null,
+  unit: null,
+  stacked: null,
+}
+
+function format(decoded: Decoded): OutputFormat {
+  return {
+    mode: 'openui',
+    fence: 'openui-lang',
+    label: 'OpenUI Lang',
+    prompt: () => '',
+    decode: () => decoded,
+  }
+}
+
+const noData = { hasData: false }
+
+function notices(items: StreamItem[]) {
+  return items.filter((i) => typeof i !== 'string' && i.type === 'notice')
+}
+
+function texts(items: StreamItem[]): string {
+  return items.filter((i): i is string => typeof i === 'string').join('')
+}
+
+describe('renderBlock', () => {
+  it('turns a valid table into one ui item', () => {
+    const result = renderBlock(
+      'src',
+      format({ ok: true, items: [{ component: 'table', args: table }] }),
+      new RenderSession(['table']),
+      noData
+    )
+    expect(result.rendered).toBe(1)
+    expect(result.failure).toBeUndefined()
+    expect(result.items).toHaveLength(1)
+    expect(result.items[0]).toMatchObject({ type: 'ui', component: 'table' })
+  })
+
+  it('shows a decode failure as a notice and the fenced source', () => {
+    const result = renderBlock(
+      'root = Stack([',
+      format({ ok: false, code: 'syntax', errors: ['bad'] }),
+      new RenderSession(['table']),
+      noData
+    )
+    expect(result.failure).toBe('syntax')
+    expect(result.rendered).toBe(0)
+    expect(notices(result.items)).toEqual([
+      {
+        type: 'notice',
+        kind: 'ui_fallback',
+        text: "Couldn't show this as UI (the OpenUI Lang block was invalid), so here it is as text.",
+      },
+    ])
+    expect(texts(result.items)).toContain('```\nroot = Stack([\n```')
+  })
+
+  it('names the component and reports invalid props as "invalid"', () => {
+    const result = renderBlock(
+      'src',
+      format({
+        ok: true,
+        items: [{ component: 'table', args: { ...table, rows: [{ cells: ['x'] }] } }],
+      }),
+      new RenderSession(['table']),
+      noData
+    )
+    expect(result.failure).toBe('invalid')
+    expect(notices(result.items)[0]).toMatchObject({
+      text: "Couldn't show this as a table (the OpenUI Lang block was invalid), so here it is as text.",
+    })
+    expect(texts(result.items)).toContain('src')
+  })
+
+  it('refuses a chart without data and says why', () => {
+    const result = renderBlock(
+      'src',
+      format({ ok: true, items: [{ component: 'chart', args: chart }] }),
+      new RenderSession(['chart']),
+      noData
+    )
+    expect(result.failure).toBe('refused')
+    expect(notices(result.items)[0]).toMatchObject({
+      text: "Couldn't show this as a chart (its numbers did not come from this conversation), so here it is as text.",
+    })
+  })
+
+  it('keeps the valid components of a block and falls back once for the rest', () => {
+    const result = renderBlock(
+      'src',
+      format({
+        ok: true,
+        items: [
+          { component: 'table', args: table },
+          { component: 'chart', args: chart },
+        ],
+      }),
+      new RenderSession(['table', 'chart']),
+      noData
+    )
+    expect(result.rendered).toBe(1)
+    expect(result.failure).toBe('refused')
+    expect(result.items[0]).toMatchObject({ type: 'ui', component: 'table' })
+    expect(notices(result.items)).toHaveLength(1)
+  })
+
+  it('shows a valid component past the part cap as its fallback text without a failure', () => {
+    const session = new RenderSession(['table'])
+    for (let i = 0; i < MAX_UI_PARTS; i++) session.accept('table', table, noData)
+    const result = renderBlock(
+      'src',
+      format({ ok: true, items: [{ component: 'table', args: table }] }),
+      session,
+      noData
+    )
+    expect(result.failure).toBeUndefined()
+    expect(result.rendered).toBe(0)
+    expect(texts(result.items)).toContain('Tokyo')
+    expect(texts(result.items)).not.toContain('src')
+  })
+
+  it('shows a source with an HTML tag only inside the fence', () => {
+    const source = 'root = Stack([Table(null, [{label: "<img src=x onerror=alert(1)>"}], [])])'
+    const result = renderBlock(
+      source,
+      format({ ok: false, code: 'syntax', errors: [] }),
+      new RenderSession(['table']),
+      noData
+    )
+    const text = texts(result.items)
+    const fenced = text.match(/```\n([\s\S]*?)\n```/)
+    expect(fenced?.[1]).toBe(source)
+    expect(text.replace(fenced![0], '')).not.toContain('<img')
+  })
+})
+
+describe('failedBlock', () => {
+  it('reports an unclosed block as cut off', () => {
+    const result = failedBlock('root = ', format({ ok: true, items: [] }), 'unclosed')
+    expect(result.failure).toBe('unclosed')
+    expect(notices(result.items)[0]).toMatchObject({
+      text: "Couldn't show this as UI (the OpenUI Lang block was cut off), so here it is as text.",
+    })
+  })
+
+  it('reports an oversize block as too large', () => {
+    const result = failedBlock('x', format({ ok: true, items: [] }), 'too_large')
+    expect(notices(result.items)[0]).toMatchObject({
+      text: "Couldn't show this as UI (the OpenUI Lang block was too large), so here it is as text.",
+    })
+  })
+})
+
+describe('fallbackFence', () => {
+  it('wraps a source containing three backticks in a four-backtick fence', () => {
+    expect(fallbackFence('a ``` b')).toBe('````\na ``` b\n````')
+  })
+
+  it('uses at least three backticks', () => {
+    expect(fallbackFence('a ` b')).toBe('```\na ` b\n```')
+  })
+
+  it(`caps the source at ${MAX_FALLBACK_SOURCE_CHARS} characters and appends an ellipsis`, () => {
+    expect(MAX_FALLBACK_SOURCE_CHARS).toBe(2000)
+    const fence = fallbackFence('x'.repeat(2500))
+    expect(fence).toBe('```\n' + 'x'.repeat(2000) + '…\n```')
+  })
+})
