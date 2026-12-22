@@ -5,11 +5,11 @@ import { componentGuides } from '../../core/renderTools'
 import { MAX_BLOCK_BYTES } from '../../core/blockExtractor'
 import { MAX_REPORTED_ERRORS } from '../catalog'
 import type { Decoded, DecodedItem, OutputFormat } from './types'
+import { fillNulls, nonNull, optionalNullables } from './jsonSchema'
+import type { JsonSchema } from './jsonSchema'
 
 export const MAX_OPENUI_STATEMENTS = 32
 export const MAX_OPENUI_DEPTH = 24
-
-type JsonSchema = Record<string, unknown>
 
 const ALL_COMPONENTS: UiComponent[] = ['table', 'chart', 'diagram', 'sequence', 'flashcards']
 
@@ -26,27 +26,6 @@ const KEYWORDS = new Set(['true', 'false', 'null'])
 
 function componentOf(typeName: string): UiComponent | undefined {
   return ALL_COMPONENTS.find((component) => COMPONENT_NAME[component] === typeName)
-}
-
-function nonNull(schema: JsonSchema): { schema: JsonSchema; nullable: boolean } {
-  const anyOf = schema.anyOf as JsonSchema[] | undefined
-  if (anyOf) {
-    const members = anyOf.filter((member) => member.type !== 'null')
-    if (members.length === anyOf.length) return { schema, nullable: false }
-    const inner =
-      members.length === 1
-        ? {
-            ...members[0],
-            ...(schema.description !== undefined && { description: schema.description }),
-          }
-        : { ...schema, anyOf: members }
-    return { schema: inner, nullable: true }
-  }
-  if (Array.isArray(schema.type) && schema.type.includes('null')) {
-    const rest = schema.type.filter((type) => type !== 'null')
-    return { schema: { ...schema, type: rest.length === 1 ? rest[0] : rest }, nullable: true }
-  }
-  return { schema, nullable: false }
 }
 
 function arrayLimit(schema: JsonSchema): string {
@@ -163,23 +142,6 @@ function prompt(components: UiComponent[]): string {
   ].join('\n')
 }
 
-function optionalNullables(schema: JsonSchema): JsonSchema {
-  const copy: JsonSchema = { ...schema }
-  delete copy.$schema
-  if (copy.properties) {
-    const properties = copy.properties as Record<string, JsonSchema>
-    copy.properties = Object.fromEntries(
-      Object.entries(properties).map(([name, prop]) => [name, optionalNullables(prop)])
-    )
-    copy.required = ((copy.required ?? []) as string[]).filter(
-      (name) => !nonNull(properties[name]).nullable
-    )
-  }
-  if (copy.items) copy.items = optionalNullables(copy.items as JsonSchema)
-  if (Array.isArray(copy.anyOf)) copy.anyOf = (copy.anyOf as JsonSchema[]).map(optionalNullables)
-  return copy
-}
-
 function parserSchema(): LibraryJSONSchema {
   const names = ALL_COMPONENTS.map((component) => COMPONENT_NAME[component])
   const defs: Record<string, JsonSchema> = {
@@ -204,26 +166,6 @@ function parserSchema(): LibraryJSONSchema {
       [ROOT, ...names].map((name) => [name, { $ref: `#/$defs/${name}` }])
     ),
   } as LibraryJSONSchema
-}
-
-export function fillNulls(schema: JsonSchema, value: unknown): unknown {
-  const { schema: inner } = nonNull(schema)
-  if (Array.isArray(value)) {
-    return inner.items ? value.map((item) => fillNulls(inner.items as JsonSchema, item)) : value
-  }
-  if (value === null || typeof value !== 'object') return value
-  if (Array.isArray(inner.anyOf)) {
-    const object = (inner.anyOf as JsonSchema[]).find((member) => member.type === 'object')
-    return object ? fillNulls(object, value) : value
-  }
-  if (inner.type !== 'object') return value
-  const properties = (inner.properties ?? {}) as Record<string, JsonSchema>
-  const filled: Record<string, unknown> = { ...(value as Record<string, unknown>) }
-  for (const [name, prop] of Object.entries(properties)) {
-    if (name in filled) filled[name] = fillNulls(prop, filled[name])
-    else if (nonNull(prop).nullable) filled[name] = null
-  }
-  return filled
 }
 
 function failure(code: Exclude<Decoded, { ok: true }>['code'], errors: string[]): Decoded {
