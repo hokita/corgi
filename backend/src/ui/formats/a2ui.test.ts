@@ -2,7 +2,15 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import Ajv2020 from 'ajv/dist/2020'
-import { CORGI_A2UI_CATALOG_ID, a2uiCatalog, a2uiEnvelope, a2uiFormat } from './a2ui'
+import {
+  CORGI_A2UI_CATALOG_ID,
+  MAX_A2UI_DEPTH,
+  a2uiCatalog,
+  a2uiEnvelope,
+  a2uiFormat,
+} from './a2ui'
+import { renderBlock } from '../../core/blockRenderer'
+import { RenderSession } from '../../core/renderTools'
 import {
   validateChart,
   validateDiagram,
@@ -291,5 +299,47 @@ describe('the published catalog under a standard JSON Schema validator', () => {
     components[index] = { ...components[index], '@style': 'bold' }
     expect(catalogErrors(components[index])).not.toBeNull()
     expect(a2uiFormat.decode(JSON.stringify(messages))).toMatchObject({ ok: false, code: 'syntax' })
+  })
+})
+
+describe('a2uiFormat.decode nesting bound', () => {
+  function nested(depth: number): string {
+    return '['.repeat(depth) + ']'.repeat(depth)
+  }
+
+  function withDeepCaption(depth: number): string {
+    const messages = JSON.parse(fixture('valid-table.json'))
+    const table = messages[1].updateComponents.components.find(
+      (c: { component: string }) => c.component === 'Table'
+    )
+    table.caption = '__DEEP__'
+    return JSON.stringify(messages).replace('"__DEEP__"', nested(depth))
+  }
+
+  it('allows at most 24 levels', () => {
+    expect(MAX_A2UI_DEPTH).toBe(24)
+  })
+
+  it('rejects 4,000 nested arrays under the byte cap as too_deep instead of throwing', () => {
+    const source = nested(4000)
+    expect(Buffer.byteLength(source)).toBeLessThan(MAX_BLOCK_BYTES)
+    expect(a2uiFormat.decode(source)).toMatchObject({ ok: false, code: 'too_deep' })
+  })
+
+  it('rejects a component property nested 4,000 deep as too_deep', () => {
+    expect(a2uiFormat.decode(withDeepCaption(4000))).toMatchObject({ ok: false, code: 'too_deep' })
+  })
+
+  it('counts every array and object level, so 25 levels fail and 24 do not', () => {
+    expect(a2uiFormat.decode(nested(25))).toMatchObject({ ok: false, code: 'too_deep' })
+    expect(a2uiFormat.decode(nested(24))).not.toMatchObject({ code: 'too_deep' })
+  })
+
+  it('gives the normal fallback through renderBlock', () => {
+    const result = renderBlock(withDeepCaption(4000), a2uiFormat, new RenderSession(['table']), {
+      hasData: false,
+    })
+    expect(result.failure).toBe('too_deep')
+    expect(result.items[0]).toMatchObject({ type: 'notice', kind: 'ui_fallback' })
   })
 })

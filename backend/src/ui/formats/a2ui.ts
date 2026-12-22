@@ -13,6 +13,7 @@ import type { Decoded, DecodeErrorCode, DecodedItem, OutputFormat } from './type
 export const CORGI_A2UI_CATALOG_ID = 'https://corgi-8732c.web.app/a2ui/catalog/v1.json'
 export const MAX_A2UI_MESSAGES = 8
 export const MAX_A2UI_COMPONENTS = 32
+export const MAX_A2UI_DEPTH = 24
 
 const VERSION = '1.0'
 const ROOT_ID = 'root'
@@ -186,6 +187,17 @@ function failure(code: DecodeErrorCode, errors: string[]): Decoded {
   return { ok: false, code, errors: errors.slice(0, MAX_REPORTED_ERRORS) }
 }
 
+function deeperThan(value: unknown, maxDepth: number): boolean {
+  const pending: [unknown, number][] = [[value, 1]]
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    const [current, depth] = next
+    if (typeof current !== 'object' || current === null) continue
+    if (depth > maxDepth) return true
+    for (const child of Object.values(current)) pending.push([child, depth + 1])
+  }
+  return false
+}
+
 function isDynamic(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(isDynamic)
   if (typeof value !== 'object' || value === null) return false
@@ -288,6 +300,9 @@ function decode(source: string): Decoded {
     value = JSON.parse(source)
   } catch (err) {
     return failure('syntax', [err instanceof Error ? err.message : String(err)])
+  }
+  if (deeperThan(value, MAX_A2UI_DEPTH)) {
+    return failure('too_deep', [`Nesting is deeper than ${MAX_A2UI_DEPTH} levels.`])
   }
   if (!Array.isArray(value))
     return failure('syntax', ['The block must be a JSON array of messages.'])
