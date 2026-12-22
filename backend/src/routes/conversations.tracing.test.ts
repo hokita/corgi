@@ -95,6 +95,15 @@ describe('conversations route tracing', () => {
     expect(root!.attributes['langfuse.trace.metadata.conversationId']).toBe('conv123')
   })
 
+  it('adds the output mode of the turn to the trace metadata', async () => {
+    await request(app)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi', outputMode: 'openui' })
+      .buffer(true)
+    const root = finishedSpan('chat')
+    expect(root!.attributes['langfuse.trace.metadata.outputMode']).toBe('tools')
+  })
+
   it('flushes Langfuse after a chat request', async () => {
     await request(app)
       .post('/api/conversations/conv123/messages')

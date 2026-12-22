@@ -26,6 +26,8 @@ import type { EndReason, PartEvent } from '../core/parts'
 import type { NoticeKind } from '../core/notices'
 import { inlineNotice } from '../core/notices'
 import type { StreamItem } from '../providers/AIProvider'
+import { resolveOutputMode } from '../ui/outputMode'
+import type { OutputMode } from '../ui/outputMode'
 
 export interface PendingReplyWait {
   timeoutMs: number
@@ -38,6 +40,7 @@ export interface ConversationsRouterOptions {
   reasoning?: boolean
   sources?: boolean
   ui?: boolean
+  outputModes?: OutputMode[]
   pendingReply?: PendingReplyWait
 }
 
@@ -189,14 +192,20 @@ interface TurnResult {
   content: string
 }
 
-async function streamV1(
-  sse: SSEStream,
-  ai: AIProvider,
-  turn: { conversationId: string; history: Message[]; message: string; executeFn: FunctionExecutor }
-): Promise<TurnResult> {
+interface Turn {
+  conversationId: string
+  history: Message[]
+  message: string
+  executeFn: FunctionExecutor
+  outputMode: OutputMode
+}
+
+async function streamV1(sse: SSEStream, ai: AIProvider, turn: Turn): Promise<TurnResult> {
   let fullText = ''
   let suggestions: string[] | undefined
-  for await (const item of ai.chatStream(turn.history, turn.message, turn.executeFn)) {
+  for await (const item of ai.chatStream(turn.history, turn.message, turn.executeFn, undefined, {
+    outputMode: turn.outputMode,
+  })) {
     if (typeof item !== 'string' && item.type === 'suggestions') {
       suggestions = item.items
       sse.send({ type: 'suggestions', items: item.items })
@@ -235,14 +244,16 @@ async function streamV2(
   ai: AIProvider,
   signal: AbortSignal,
   messageId: string,
-  turn: { conversationId: string; history: Message[]; message: string; executeFn: FunctionExecutor }
+  turn: Turn
 ): Promise<TurnResult> {
   sse.send({ type: 'message.start', messageId })
   const parts = new PartAssembler()
   let suggestions: string[] | undefined
   let endReason: EndReason | undefined
   try {
-    for await (const item of ai.chatStream(turn.history, turn.message, turn.executeFn, signal)) {
+    for await (const item of ai.chatStream(turn.history, turn.message, turn.executeFn, signal, {
+      outputMode: turn.outputMode,
+    })) {
       if (typeof item !== 'string' && item.type === 'notice') {
         endReason = NOTICE_END_REASON[item.kind] ?? endReason
       }
@@ -260,6 +271,7 @@ async function streamV2(
       content: parts.content,
       parts: parts.storedParts,
       status: 'error',
+      outputMode: turn.outputMode,
     })
     throw err
   }
@@ -271,6 +283,7 @@ async function streamV2(
     parts: parts.storedParts,
     status,
     ...(suggestions && { suggestions }),
+    outputMode: turn.outputMode,
   })
   await db.updateConversationLastMessage(turn.conversationId, stored.content)
   const reason: EndReason | undefined = signal.aborted ? 'cancelled' : endReason
@@ -293,12 +306,13 @@ async function streamAndPersist(opts: {
   history: Message[]
   message: string
   replyId: string | undefined
+  outputMode: OutputMode
 }): Promise<void> {
-  const { disconnected, sse, ai, uid, conversationId, history, message, replyId } = opts
+  const { disconnected, sse, ai, uid, conversationId, history, message, replyId, outputMode } = opts
   if (!sse.activity) sse.send({ type: 'progress', message: 'Analyzing your message...' })
 
   const executeFn = makeExecutor(uid, conversationId, sse)
-  const turn = { conversationId, history, message, executeFn }
+  const turn: Turn = { conversationId, history, message, executeFn, outputMode }
   const cancelled = new AbortController()
   const stopWatching = replyId
     ? db.watchTurnCancel(conversationId, replyId, () => cancelled.abort())
@@ -317,12 +331,13 @@ async function traceTurn(opts: {
   ai: AIProvider
   signal: AbortSignal
   replyId: string | undefined
-  turn: { conversationId: string; history: Message[]; message: string; executeFn: FunctionExecutor }
+  turn: Turn
 }): Promise<void> {
   const { sse, ai, signal, replyId, turn } = opts
   const { conversationId, message } = turn
   await startActiveObservation('chat', async (span) => {
-    await propagateAttributes({ metadata: { conversationId } }, async () => {
+    const metadata = { conversationId, outputMode: turn.outputMode }
+    await propagateAttributes({ metadata }, async () => {
       span.setTraceIO({ input: toTraceValue(message) })
       span.update({ input: toTraceValue(message) })
       try {
@@ -387,6 +402,8 @@ export function createConversationsRouter(
   const router = Router()
   const wantsV2 = (protocol: number | undefined) => options.protocolV2 && protocol === 2
   const pendingReply = options.pendingReply ?? DEFAULT_PENDING_REPLY_WAIT
+  const outputModes = options.outputModes ?? ['tools']
+  const outputModeOf = (value: unknown) => resolveOutputMode(value, outputModes)
   const features: PartFeatures = {
     activity: options.activity ?? false,
     reasoning: options.reasoning ?? false,
@@ -397,6 +414,7 @@ export function createConversationsRouter(
   router.post<Record<string, never>, unknown, CreateConversationRequest>('/', async (req, res) => {
     const disconnected = clientDisconnectSignal(res)
     const { message, protocol, components } = req.body
+    const outputMode = outputModeOf(req.body.outputMode)
     if (!message?.trim()) {
       res.status(400).json({ error: 'message is required' } as ErrorResponse)
       return
@@ -405,7 +423,7 @@ export function createConversationsRouter(
     const sse = openSSE(res, wantsV2(protocol), features, components)
     await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
-      const conversationId = await db.createConversation(uid, title)
+      const conversationId = await db.createConversation(uid, title, outputMode)
       const replyId = await addUserTurn(conversationId, message, sse.v2)
 
       beginSSE(res)
@@ -420,6 +438,7 @@ export function createConversationsRouter(
         history: [],
         message,
         replyId,
+        outputMode,
       })
     })
   })
@@ -427,6 +446,7 @@ export function createConversationsRouter(
   router.post<{ id: string }, unknown, SendMessageRequest>('/:id/messages', async (req, res) => {
     const disconnected = clientDisconnectSignal(res)
     const { message, protocol, components } = req.body
+    const outputMode = outputModeOf(req.body.outputMode)
     const { id } = req.params
     if (!message?.trim()) {
       res.status(400).json({ error: 'message is required' } as ErrorResponse)
@@ -439,6 +459,9 @@ export function createConversationsRouter(
       if (!conversation) {
         res.status(404).json({ error: 'Conversation not found' } as ErrorResponse)
         return
+      }
+      if (outputMode !== outputModeOf(conversation.outputMode)) {
+        await db.setConversationOutputMode(id, outputMode)
       }
       const history = await settledHistory(id, pendingReply)
       const aiHistory = history
@@ -460,6 +483,7 @@ export function createConversationsRouter(
         history: aiHistory,
         message,
         replyId,
+        outputMode,
       })
     })
   })
@@ -489,6 +513,7 @@ export function createConversationsRouter(
         title: c.title,
         lastMessage: c.lastMessage,
         updatedAt: c.updatedAt.toDate().toISOString(),
+        outputMode: outputModeOf(c.outputMode),
       }))
       res.json(summaries)
     })

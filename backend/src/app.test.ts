@@ -53,6 +53,7 @@ describe('createApp', () => {
       reasoning: false,
       sources: false,
       ui: false,
+      outputModes: ['tools'],
     })
 
     process.env.GENUI_PROTOCOL_V2 = '1'
@@ -63,6 +64,7 @@ describe('createApp', () => {
       reasoning: false,
       sources: false,
       ui: false,
+      outputModes: ['tools'],
     })
 
     process.env.GENUI_PROTOCOL_V2 = 'true'
@@ -73,6 +75,7 @@ describe('createApp', () => {
       reasoning: false,
       sources: false,
       ui: false,
+      outputModes: ['tools'],
     })
     delete process.env.GENUI_PROTOCOL_V2
   })
@@ -134,6 +137,7 @@ describe('createApp', () => {
       reasoning: false,
       sources: false,
       ui: false,
+      outputModes: ['tools'],
     })
     delete process.env.GENUI_REASONING
     delete process.env.GENUI_SOURCES
@@ -186,6 +190,20 @@ describe('createApp', () => {
     delete process.env.GENUI_UI_COMPONENTS
   })
 
+  it('enables output modes from GENUI_OUTPUT_MODES, always offering tools', () => {
+    delete process.env.GENUI_OUTPUT_MODES
+    createApp()
+    expect(mockCreateConversationsRouter.mock.calls[0][2]).toMatchObject({
+      outputModes: ['tools'],
+    })
+    process.env.GENUI_OUTPUT_MODES = 'a2ui, bogus'
+    createApp()
+    expect(mockCreateConversationsRouter.mock.calls[1][2]).toMatchObject({
+      outputModes: ['tools', 'a2ui'],
+    })
+    delete process.env.GENUI_OUTPUT_MODES
+  })
+
   it('uses provided overrides instead of constructing Gemini providers', () => {
     const stubAI = { chatStream: vi.fn() }
     const stubTitleGen = { generateTitle: vi.fn() }
@@ -199,6 +217,7 @@ describe('createApp', () => {
       reasoning: false,
       sources: false,
       ui: false,
+      outputModes: ['tools'],
     })
   })
 

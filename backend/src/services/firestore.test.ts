@@ -29,6 +29,8 @@ import {
   getMessages,
   requestTurnCancel,
   watchTurnCancel,
+  createConversation,
+  setConversationOutputMode,
 } from './firestore'
 
 function makeDoc(id: string, category: string) {
@@ -530,5 +532,75 @@ describe('watchTurnCancel', () => {
     const { stop, unsubscribe } = watch()
     stop()
     expect(unsubscribe).toHaveBeenCalled()
+  })
+})
+
+describe('output mode', () => {
+  it('stores the output mode on a new conversation', async () => {
+    const add = vi.fn().mockResolvedValue({ id: 'c9' })
+    mockDb.collection.mockReturnValueOnce({ add })
+    expect(await createConversation('u1', 'Title', 'openui')).toBe('c9')
+    expect(add.mock.calls[0][0]).toMatchObject({ uid: 'u1', title: 'Title', outputMode: 'openui' })
+  })
+
+  it('updates only the output mode of a conversation', async () => {
+    const update = vi.fn().mockResolvedValue(undefined)
+    const doc = vi.fn(() => ({ update }))
+    mockDb.collection.mockReturnValueOnce({ doc })
+    await setConversationOutputMode('c9', 'a2ui')
+    expect(doc).toHaveBeenCalledWith('c9')
+    expect(update).toHaveBeenCalledWith({ outputMode: 'a2ui' })
+  })
+
+  it('stamps the output mode on an assistant message', async () => {
+    const set = vi.fn().mockResolvedValue(undefined)
+    messagesCollection({ doc: vi.fn(() => ({ set })) })
+    await addAssistantMessage('conv1', 'm1', {
+      content: '',
+      parts: [],
+      status: 'complete',
+      outputMode: 'a2ui',
+    })
+    expect(set.mock.calls[0][0]).toMatchObject({ outputMode: 'a2ui' })
+  })
+
+  it('returns a known output mode of an assistant message', async () => {
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [
+          {
+            id: 'm1',
+            data: () => ({
+              role: 'assistant',
+              content: 'x',
+              outputMode: 'openui',
+              createdAt: { toDate: () => new Date('2026-12-14T00:00:00Z') },
+            }),
+          },
+        ],
+      }),
+    })
+    const [msg] = await getMessages('conv1')
+    expect(msg.outputMode).toBe('openui')
+  })
+
+  it('drops an unknown output mode', async () => {
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [
+          {
+            id: 'm1',
+            data: () => ({
+              role: 'assistant',
+              content: 'x',
+              outputMode: 'html',
+              createdAt: { toDate: () => new Date('2026-12-14T00:00:00Z') },
+            }),
+          },
+        ],
+      }),
+    })
+    const [msg] = await getMessages('conv1')
+    expect(msg).not.toHaveProperty('outputMode')
   })
 })

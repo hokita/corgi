@@ -8,6 +8,7 @@ import {
 } from '../ui/catalog'
 import type { Attribution, Citation } from './model'
 import type { NoticeKind } from './notices'
+import type { OutputMode } from '../ui/outputMode'
 import { MAX_DEGRADED_TEXT_BYTES } from './limits'
 
 export const MAX_REASONING_SUMMARY = 8000
@@ -118,6 +119,7 @@ export interface AssistantMessageData {
   parts: Part[]
   status: MessageStatus
   suggestions?: string[]
+  outputMode?: OutputMode
 }
 
 const UI_NOT_SAVED = '⚠️ A table here was too large to save.'
@@ -151,6 +153,7 @@ export function degradedForStorage(message: AssistantMessageData): AssistantMess
     parts: [{ id: 'p0', index: 0, type: 'text', text }],
     status: message.status,
     ...(message.suggestions && { suggestions: message.suggestions }),
+    ...(message.outputMode && { outputMode: message.outputMode }),
   }
 }
 
