@@ -1,0 +1,155 @@
+export const MAX_BLOCK_BYTES = 96 * 1024
+
+const BACKTICKS = '```'
+
+export type BlockFailure = 'too_large' | 'unclosed'
+
+export type BlockEvent =
+  | { type: 'text'; text: string }
+  | { type: 'block.open' }
+  | { type: 'block'; source: string }
+  | { type: 'block.failed'; reason: BlockFailure; source: string }
+
+function fenceLine(line: string): string {
+  return line.replace(/\r$/, '').trimEnd()
+}
+
+export class BlockExtractor {
+  private readonly open: string
+  private pending = ''
+  private atLineStart = true
+  private inBlock = false
+  private lines: string[] = []
+  private bytes = 0
+  private oversize = false
+  private skippingLine = false
+
+  constructor(
+    fence: string,
+    private readonly maxBytes = MAX_BLOCK_BYTES
+  ) {
+    this.open = BACKTICKS + fence
+  }
+
+  push(delta: string): BlockEvent[] {
+    this.pending += delta
+    const events: BlockEvent[] = []
+    while (this.inBlock ? this.readBlock(events) : this.readText(events));
+    return events
+  }
+
+  end(): BlockEvent[] {
+    const events: BlockEvent[] = []
+    if (this.inBlock) {
+      if (!this.skippingLine && fenceLine(this.pending) === BACKTICKS) {
+        this.closeBlock(events)
+      } else {
+        if (!this.skippingLine && this.pending) this.addLine(this.pending)
+        events.push({
+          type: 'block.failed',
+          reason: this.oversize ? 'too_large' : 'unclosed',
+          source: this.lines.join('\n'),
+        })
+        this.inBlock = false
+      }
+    } else if (this.pending) {
+      events.push({ type: 'text', text: this.pending })
+    }
+    this.pending = ''
+    return events
+  }
+
+  private readText(events: BlockEvent[]): boolean {
+    let lineStart = 0
+    if (!this.atLineStart) {
+      const firstBreak = this.pending.indexOf('\n')
+      lineStart = firstBreak === -1 ? this.pending.length : firstBreak + 1
+    }
+    for (;;) {
+      const lineEnd = this.pending.indexOf('\n', lineStart)
+      if (lineEnd === -1) break
+      if (fenceLine(this.pending.slice(lineStart, lineEnd)) === this.open) {
+        this.emitText(events, this.pending.slice(0, lineStart))
+        this.pending = this.pending.slice(lineEnd + 1)
+        this.startBlock(events)
+        return true
+      }
+      lineStart = lineEnd + 1
+    }
+    const tail = this.pending.slice(lineStart)
+    const held = this.couldOpen(tail) ? tail : ''
+    const released = this.pending.slice(0, this.pending.length - held.length)
+    this.emitText(events, released)
+    if (held) this.atLineStart = true
+    else if (released) this.atLineStart = released.endsWith('\n')
+    this.pending = held
+    return false
+  }
+
+  private readBlock(events: BlockEvent[]): boolean {
+    for (;;) {
+      const lineEnd = this.pending.indexOf('\n')
+      if (lineEnd === -1) {
+        if (this.bytes + Buffer.byteLength(this.pending) > this.maxBytes) {
+          this.oversize = true
+          this.skippingLine = true
+          this.pending = ''
+        }
+        return false
+      }
+      const line = this.pending.slice(0, lineEnd)
+      this.pending = this.pending.slice(lineEnd + 1)
+      if (this.skippingLine) {
+        this.skippingLine = false
+        continue
+      }
+      if (fenceLine(line) === BACKTICKS) {
+        this.closeBlock(events)
+        return true
+      }
+      this.addLine(line)
+    }
+  }
+
+  private couldOpen(tail: string): boolean {
+    const line = tail.replace(/\r$/, '')
+    if (this.open.startsWith(line)) return true
+    return line.startsWith(this.open) && /^[ \t]*$/.test(line.slice(this.open.length))
+  }
+
+  private startBlock(events: BlockEvent[]): void {
+    this.inBlock = true
+    this.lines = []
+    this.bytes = 0
+    this.oversize = false
+    this.skippingLine = false
+    events.push({ type: 'block.open' })
+  }
+
+  private addLine(line: string): void {
+    if (this.oversize) return
+    const clean = line.replace(/\r$/, '')
+    const bytes = Buffer.byteLength(clean) + (this.lines.length > 0 ? 1 : 0)
+    if (this.bytes + bytes > this.maxBytes) {
+      this.oversize = true
+      return
+    }
+    this.bytes += bytes
+    this.lines.push(clean)
+  }
+
+  private closeBlock(events: BlockEvent[]): void {
+    const source = this.lines.join('\n')
+    events.push(
+      this.oversize
+        ? { type: 'block.failed', reason: 'too_large', source }
+        : { type: 'block', source }
+    )
+    this.inBlock = false
+    this.atLineStart = true
+  }
+
+  private emitText(events: BlockEvent[], text: string): void {
+    if (text) events.push({ type: 'text', text })
+  }
+}
