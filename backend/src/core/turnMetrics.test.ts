@@ -21,6 +21,10 @@ describe('TurnMetrics', () => {
       totalMs: 250,
       toolRenderCalls: 0,
       toolInvalidCalls: 0,
+      blocks: 0,
+      rendered: 0,
+      fallbacks: 0,
+      failureCodes: [],
     })
   })
 
@@ -58,5 +62,18 @@ describe('TurnMetrics', () => {
     metrics.toolRender(false)
     metrics.toolRender(false)
     expect(JSON.parse(metrics.line())).toMatchObject({ toolRenderCalls: 3, toolInvalidCalls: 2 })
+  })
+
+  it('counts blocks, rendered components, fallbacks and their failure codes', () => {
+    const metrics = new TurnMetrics('openui', clock(0))
+    metrics.block({ items: [], rendered: 2 })
+    metrics.block({ items: [], rendered: 0, failure: 'syntax' })
+    metrics.block({ items: [], rendered: 1, failure: 'refused' })
+    expect(JSON.parse(metrics.line())).toMatchObject({
+      blocks: 3,
+      rendered: 3,
+      fallbacks: 2,
+      failureCodes: ['syntax', 'refused'],
+    })
   })
 })

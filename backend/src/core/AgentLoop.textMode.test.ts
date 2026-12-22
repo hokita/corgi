@@ -1,0 +1,226 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { StreamItem, TurnOptions } from '../providers/AIProvider'
+import { AgentLoop } from './AgentLoop'
+import type { AgentLoopOptions } from './AgentLoop'
+import { ScriptedAdapter, stepEnd, text } from './testing/ScriptedAdapter'
+import type { StepEvent } from './model'
+import { MAX_UI_PARTS } from './limits'
+import type { Decoded, OutputFormat } from '../ui/formats/types'
+import type { TableProps } from '../ui/catalog'
+
+const table: TableProps = {
+  title: 'Rent',
+  columns: [
+    { label: 'City', align: null, format: null },
+    { label: 'Yen', align: null, format: 'currency' },
+  ],
+  rows: [{ cells: ['Tokyo', 152000] }],
+  caption: null,
+}
+
+const chart = {
+  kind: 'bar',
+  title: 'Rent',
+  x: { label: 'City', type: 'category', values: ['Tokyo', 'Osaka'] },
+  series: [{ label: 'Rent', values: [152000, 98000] }],
+  yLabel: null,
+  unit: null,
+  stacked: null,
+}
+
+const fakeFormat: OutputFormat = {
+  mode: 'openui',
+  fence: 'fake-ui',
+  label: 'Fake UI',
+  prompt: (components) => `FAKE PROMPT for ${components.join(',')}`,
+  decode(source): Decoded {
+    if (source.endsWith('TABLE')) return { ok: true, items: [{ component: 'table', args: table }] }
+    if (source === 'CHART') return { ok: true, items: [{ component: 'chart', args: chart }] }
+    return { ok: false, code: 'syntax', errors: ['bad'] }
+  },
+}
+
+const options: AgentLoopOptions = {
+  webSearch: false,
+  maxSteps: 5,
+  uiComponents: ['table', 'chart'],
+  formats: { openui: fakeFormat },
+}
+
+const openui: TurnOptions = { outputMode: 'openui' }
+
+async function run(
+  adapter: ScriptedAdapter,
+  turn: TurnOptions | undefined = openui,
+  opts = options,
+  message = 'show rents'
+) {
+  const items: StreamItem[] = []
+  for await (const item of new AgentLoop(adapter, opts).chatStream(
+    [],
+    message,
+    vi.fn(),
+    undefined,
+    turn
+  )) {
+    items.push(item)
+  }
+  return items
+}
+
+function kinds(items: StreamItem[]): string[] {
+  return items.map((i) => {
+    if (typeof i === 'string') return `text:${i}`
+    if (i.type === 'activity') return `activity.${i.phase}`
+    if (i.type === 'notice') return `notice:${i.kind}`
+    if (i.type === 'ui') return `ui:${i.component}`
+    return i.type
+  })
+}
+
+function reply(...steps: StepEvent[][]): ScriptedAdapter {
+  return new ScriptedAdapter(steps)
+}
+
+beforeEach(() => {
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('AgentLoop text output mode', () => {
+  it('offers no render tools and appends the format prompt to the system prompt', async () => {
+    const adapter = reply([text('Hi'), stepEnd()])
+    await run(adapter)
+    const [request] = adapter.requests
+    expect(request.tools.map((t) => t.name).filter((n) => n.startsWith('render_'))).toEqual([])
+    expect(request.system.endsWith('\n\nFAKE PROMPT for table,chart')).toBe(true)
+  })
+
+  it('runs as tools when the mode has no format', async () => {
+    const adapter = reply([text('Hi'), stepEnd()])
+    await run(adapter, { outputMode: 'a2ui' })
+    const [request] = adapter.requests
+    expect(request.tools.map((t) => t.name)).toContain('render_table')
+    expect(request.system).not.toContain('FAKE PROMPT')
+  })
+
+  it('runs as tools in the two-pass loop', async () => {
+    const adapter = reply([text('Hi'), stepEnd()])
+    await run(adapter, openui, { ...options, maxSteps: undefined })
+    expect(adapter.requests[0].system).not.toContain('FAKE PROMPT')
+  })
+
+  it('streams the text, then the ui item, then the text after the block', async () => {
+    const items = await run(
+      reply([text('Here:\n```fake-ui\nTA'), text('BLE\n```\nDone.'), stepEnd()])
+    )
+    expect(kinds(items).filter((k) => !k.startsWith('activity'))).toEqual([
+      'text:Here:\n',
+      'ui:table',
+      'text:Done.',
+    ])
+  })
+
+  it('shows a Building UI activity from the block start until the block is handled', async () => {
+    const items = await run(reply([text('```fake-ui\nTABLE\n```\n'), stepEnd()]))
+    expect(kinds(items)).toEqual(['activity.start', 'ui:table', 'activity.end'])
+    expect(items[0]).toMatchObject({ type: 'activity', phase: 'start', label: 'Building UI' })
+    expect(items[2]).toMatchObject({ type: 'activity', phase: 'end', status: 'done' })
+  })
+
+  it('ends the activity with an error and falls back when the block is invalid', async () => {
+    const items = await run(reply([text('```fake-ui\nnope\n```\n'), stepEnd()]))
+    expect(kinds(items)).toEqual([
+      'activity.start',
+      'notice:ui_fallback',
+      'text:\n\n```\nnope\n```\n\n',
+      'activity.end',
+    ])
+    expect(items[3]).toMatchObject({ status: 'error' })
+  })
+
+  it('falls back when the block is never closed', async () => {
+    const items = await run(reply([text('Hi\n```fake-ui\nTAB'), stepEnd()]))
+    expect(kinds(items)).toContain('notice:ui_fallback')
+    expect(items.find((i) => typeof i !== 'string' && i.type === 'notice')).toMatchObject({
+      text: "Couldn't show this as UI (the Fake UI block was cut off), so here it is as text.",
+    })
+  })
+
+  it('falls back when the turn is cancelled mid-block', async () => {
+    const abort = new AbortController()
+    const adapter = reply([text('Hi\n```fake-ui\nTAB'), text('LE'), stepEnd()])
+    const items: StreamItem[] = []
+    for await (const item of new AgentLoop(adapter, options).chatStream(
+      [],
+      'show rents',
+      vi.fn(),
+      abort.signal,
+      openui
+    )) {
+      items.push(item)
+      if (typeof item !== 'string' && item.type === 'activity' && item.phase === 'start') {
+        abort.abort()
+      }
+    }
+    const tail = kinds(items).slice(-3)
+    expect(tail[0]).toBe('notice:ui_fallback')
+    expect(tail[1]).toBe('text:\n\n```\nTAB\n```\n\n')
+    expect(tail[2]).toBe('activity.end')
+  })
+
+  it('does not let identical rows inside a block trip the repetition guard', async () => {
+    const rows = Array.from({ length: 80 }, () => '{cells: [null, null]},').join('\n')
+    const items = await run(
+      reply([text('```fake-ui\n'), text(rows), text('\nTABLE\n```\nok'), stepEnd()])
+    )
+    expect(kinds(items)).toContain('ui:table')
+    expect(kinds(items)).not.toContain('notice:repetition')
+    expect(kinds(items).at(-1)).toBe('text:ok')
+  })
+
+  it('still stops repeated text outside a block', async () => {
+    const rows = Array.from({ length: 80 }, () => '{cells: [null, null]},').join('\n')
+    const items = await run(reply([text(rows), stepEnd()]))
+    expect(kinds(items)).toContain('notice:repetition')
+  })
+
+  it(`shows at most ${MAX_UI_PARTS} components as ui items and the rest as text`, async () => {
+    const blocks = Array.from({ length: MAX_UI_PARTS + 1 }, () => '```fake-ui\nTABLE\n```\n').join(
+      ''
+    )
+    const items = await run(reply([text(blocks), stepEnd()]))
+    expect(kinds(items).filter((k) => k === 'ui:table')).toHaveLength(MAX_UI_PARTS)
+    expect(items.filter((i) => typeof i === 'string' && i.includes('Tokyo'))).toHaveLength(1)
+  })
+
+  it('applies the chart data guard with the same turn state as tools mode', async () => {
+    const refused = await run(reply([text('```fake-ui\nCHART\n```\n'), stepEnd()]))
+    expect(kinds(refused)).toContain('notice:ui_fallback')
+    const shown = await run(
+      reply([text('```fake-ui\nCHART\n```\n'), stepEnd()]),
+      openui,
+      options,
+      'chart 152000 and 98000'
+    )
+    expect(kinds(shown)).toContain('ui:bar_chart')
+  })
+
+  it('logs blocks, rendered components and failure codes', async () => {
+    await run(reply([text('```fake-ui\nTABLE\n```\n```fake-ui\nnope\n```\n'), stepEnd()]))
+    const line = vi
+      .mocked(console.info)
+      .mock.calls.map(([arg]) => String(arg))
+      .find((l) => l.includes('"genui.turn"'))
+    expect(JSON.parse(line!)).toMatchObject({
+      mode: 'openui',
+      blocks: 2,
+      rendered: 1,
+      fallbacks: 1,
+      failureCodes: ['syntax'],
+    })
+  })
+})

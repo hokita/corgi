@@ -141,6 +141,7 @@ const ACTIVITY_LABELS: Record<string, ToolActivityLabels | null> = {
   render_diagram: null,
   render_sequence: null,
   render_flashcards: null,
+  ui_block: { running: 'Building UI', done: 'Built UI' },
   get_english_mistakes: { running: 'Fetching your mistakes', done: 'Fetched your mistakes' },
   get_hacker_news_briefing: {
     running: 'Fetching Hacker News front page',
