@@ -1,0 +1,1 @@
+root = Stack([Table("Brackets [ ( {", [{label: "Quote \" and ] )"}], [{cells: ["a = b"]}])])

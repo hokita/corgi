@@ -1,0 +1,1 @@
+root = Stack([Chart("line", "Average monthly rent, one-bedroom", {label: "Year", type: "time", values: [2022, 2023, 2024, 2025, 2026]}, [{label: "Tokyo", values: [128000, 134000, 141000, 146000, 152000]}, {label: "Osaka", values: [86000, 88000, null, 94000, 98000]}], "Monthly rent", "JPY")])

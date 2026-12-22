@@ -1,0 +1,1 @@
+root = Stack([Table("XSS", [{label: "Payload"}], [{cells: ["<img src=x onerror=alert(1)>"]}])])

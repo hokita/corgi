@@ -1,0 +1,1 @@
+root = Stack([Table(null, [{label: "City"}, {label: "Rent (JPY)", format: "currency"}], [{cells: ["Tokyo", 152000]}, {cells: ["Osaka", 98000]}]), Chart("bar", "Rent", {label: "City", type: "category", values: ["Tokyo", "Osaka"]}, [{label: "Rent", values: [152000, 98000]}])])
