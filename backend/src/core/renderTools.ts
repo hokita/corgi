@@ -36,27 +36,42 @@ interface Refusal {
   next: string
 }
 
-interface RenderTool {
+interface RenderToolDefinition {
   component: UiComponent
-  spec: ToolSpec
+  name: string
+  guidance: string
+  props: z.ZodType
   missingData(context: RenderContext): Refusal | undefined
   giveUp: string
   build(args: unknown): Validation<UiItem>
 }
 
-const RENDER_TABLE: RenderTool = {
+interface RenderTool extends RenderToolDefinition {
+  spec: ToolSpec
+}
+
+function renderTool(definition: RenderToolDefinition): RenderTool {
+  return {
+    ...definition,
+    spec: {
+      name: definition.name,
+      description: definition.guidance,
+      inputSchema: portableSchema(z.toJSONSchema(definition.props)),
+    },
+  }
+}
+
+const RENDER_TABLE = renderTool({
   component: 'table',
   missingData: () => undefined,
   giveUp:
     'Do not call render_table again. Write the table as a markdown table in your reply instead.',
-  spec: {
-    name: 'render_table',
-    description:
-      'Show data to the user as a table. Use it instead of writing a markdown table when you present 4 or more rows or compare numbers across items. ' +
-      'Cells are plain text or numbers; put units in the column label, for example "Rent (JPY)". ' +
-      "After calling it, do not repeat the table's rows in your reply; at most add a short sentence about it.",
-    inputSchema: portableSchema(z.toJSONSchema(tableProps)),
-  },
+  name: 'render_table',
+  guidance:
+    'Show data to the user as a table. Use it instead of writing a markdown table when you present 4 or more rows or compare numbers across items. ' +
+    'Cells are plain text or numbers; put units in the column label, for example "Rent (JPY)". ' +
+    "After calling it, do not repeat the table's rows in your reply; at most add a short sentence about it.",
+  props: tableProps,
   build(args) {
     const table = validateTable(args)
     if (!table.ok) return table
@@ -71,9 +86,9 @@ const RENDER_TABLE: RenderTool = {
       },
     }
   },
-}
+})
 
-const RENDER_CHART: RenderTool = {
+const RENDER_CHART = renderTool({
   component: 'chart',
   missingData: (context) =>
     context.hasData
@@ -83,14 +98,12 @@ const RENDER_CHART: RenderTool = {
           next: 'Do not chart numbers from memory. Answer in text, or fetch the data first and then call render_chart.',
         },
   giveUp: 'Do not call render_chart again. Describe the numbers in your reply instead.',
-  spec: {
-    name: 'render_chart',
-    description:
-      'Show numbers as a bar chart (compare items) or a line chart (change over x). ' +
-      'Only chart numbers that a tool or web search returned earlier in this turn, or numbers the user wrote; never numbers from memory. ' +
-      'After calling it, state the main takeaway in one or two sentences; do not repeat every value.',
-    inputSchema: portableSchema(z.toJSONSchema(chartProps)),
-  },
+  name: 'render_chart',
+  guidance:
+    'Show numbers as a bar chart (compare items) or a line chart (change over x). ' +
+    'Only chart numbers that a tool or web search returned earlier in this turn, or numbers the user wrote; never numbers from memory. ' +
+    'After calling it, state the main takeaway in one or two sentences; do not repeat every value.',
+  props: chartProps,
   build(args) {
     const chart = validateChart(args)
     if (!chart.ok) return chart
@@ -105,21 +118,19 @@ const RENDER_CHART: RenderTool = {
       },
     }
   },
-}
+})
 
-const RENDER_DIAGRAM: RenderTool = {
+const RENDER_DIAGRAM = renderTool({
   component: 'diagram',
   missingData: () => undefined,
   giveUp:
     'Do not call render_diagram again. Describe the steps as a numbered list in your reply instead.',
-  spec: {
-    name: 'render_diagram',
-    description:
-      'Show a process as a flowchart (steps and decisions) or a state diagram (states and the events that move between them) when branches, loops or transitions matter. ' +
-      "Explain; don't invent facts: if the user needs facts you don't know, search first. " +
-      'Use short labels and at most 24 nodes; after calling it, add at most one or two sentences.',
-    inputSchema: portableSchema(z.toJSONSchema(diagramProps)),
-  },
+  name: 'render_diagram',
+  guidance:
+    'Show a process as a flowchart (steps and decisions) or a state diagram (states and the events that move between them) when branches, loops or transitions matter. ' +
+    "Explain; don't invent facts: if the user needs facts you don't know, search first. " +
+    'Use short labels and at most 24 nodes; after calling it, add at most one or two sentences.',
+  props: diagramProps,
   build(args) {
     const diagram = validateDiagram(args)
     if (!diagram.ok) return diagram
@@ -134,21 +145,19 @@ const RENDER_DIAGRAM: RenderTool = {
       },
     }
   },
-}
+})
 
-const RENDER_SEQUENCE: RenderTool = {
+const RENDER_SEQUENCE = renderTool({
   component: 'sequence',
   missingData: () => undefined,
   giveUp:
     'Do not call render_sequence again. List the messages as a numbered list in your reply instead.',
-  spec: {
-    name: 'render_sequence',
-    description:
-      'Show who sends what to whom, in order, as a sequence diagram: a request flow, a protocol or an API handshake. ' +
-      "Explain; don't invent facts: if the user needs facts you don't know, search first. " +
-      'Use 2-6 participants and short message labels; after calling it, add at most one or two sentences.',
-    inputSchema: portableSchema(z.toJSONSchema(sequenceProps)),
-  },
+  name: 'render_sequence',
+  guidance:
+    'Show who sends what to whom, in order, as a sequence diagram: a request flow, a protocol or an API handshake. ' +
+    "Explain; don't invent facts: if the user needs facts you don't know, search first. " +
+    'Use 2-6 participants and short message labels; after calling it, add at most one or two sentences.',
+  props: sequenceProps,
   build(args) {
     const sequence = validateSequence(args)
     if (!sequence.ok) return sequence
@@ -163,9 +172,9 @@ const RENDER_SEQUENCE: RenderTool = {
       },
     }
   },
-}
+})
 
-const RENDER_FLASHCARDS: RenderTool = {
+const RENDER_FLASHCARDS = renderTool({
   component: 'flashcards',
   missingData: (context) =>
     context.studyMaterial
@@ -176,14 +185,12 @@ const RENDER_FLASHCARDS: RenderTool = {
         },
   giveUp:
     'Do not call render_flashcards again. List the cards as a numbered list in your reply instead.',
-  spec: {
-    name: 'render_flashcards',
-    description:
-      'Show study flashcards the user can flip and mark as known. Only use material from get_english_mistakes called earlier in this turn, or material the user pasted; never cards from memory. ' +
-      'For saved mistakes, use the saved sentence verbatim as the front with the mistake blanked as ___, the correction as the back, and what the user wrote and when as the note. ' +
-      'After calling it, add at most one sentence.',
-    inputSchema: portableSchema(z.toJSONSchema(flashcardsProps)),
-  },
+  name: 'render_flashcards',
+  guidance:
+    'Show study flashcards the user can flip and mark as known. Only use material from get_english_mistakes called earlier in this turn, or material the user pasted; never cards from memory. ' +
+    'For saved mistakes, use the saved sentence verbatim as the front with the mistake blanked as ___, the correction as the back, and what the user wrote and when as the note. ' +
+    'After calling it, add at most one sentence.',
+  props: flashcardsProps,
   build(args) {
     const deck = validateFlashcards(args)
     if (!deck.ok) return deck
@@ -198,7 +205,7 @@ const RENDER_FLASHCARDS: RenderTool = {
       },
     }
   },
-}
+})
 
 const RENDER_TOOLS: readonly RenderTool[] = [
   RENDER_TABLE,
@@ -227,10 +234,27 @@ export interface RenderContext {
   studyMaterial?: boolean
 }
 
+export type RenderFailure = 'invalid' | 'refused' | 'over_budget' | 'unknown_component'
+
 export interface RenderOutcome {
   result: Record<string, unknown>
   item?: UiItem
   fallbackText?: string
+  failure?: RenderFailure
+}
+
+export interface ComponentGuide {
+  component: UiComponent
+  guidance: string
+  schema: Record<string, unknown>
+}
+
+export function componentGuides(components: UiComponent[]): ComponentGuide[] {
+  return enabledTools(components).map((tool) => ({
+    component: tool.component,
+    guidance: tool.guidance,
+    schema: z.toJSONSchema(tool.props) as Record<string, unknown>,
+  }))
 }
 
 export class RenderSession {
@@ -255,18 +279,36 @@ export class RenderSession {
 
   handle(call: ToolCall, context: RenderContext = { hasData: false }): RenderOutcome {
     const tool = this.tool(call.name)
-    if (!tool) return { result: { ok: false, errors: [`Unknown render tool ${call.name}.`] } }
+    if (!tool) {
+      return {
+        result: { ok: false, errors: [`Unknown render tool ${call.name}.`] },
+        failure: 'unknown_component',
+      }
+    }
+    if (this.withdrawn(tool)) {
+      return { result: { ok: false, errors: [], next: tool.giveUp }, failure: 'invalid' }
+    }
+    return this.accept(tool.component, call.args, context)
+  }
+
+  accept(component: UiComponent, args: unknown, context: RenderContext): RenderOutcome {
+    const tool = enabledTools(this.components).find((t) => t.component === component)
+    if (!tool) {
+      return {
+        result: { ok: false, errors: [`Unknown component ${component}.`] },
+        failure: 'unknown_component',
+      }
+    }
     const name = tool.spec.name
-    if (this.withdrawn(tool)) return { result: { ok: false, errors: [], next: tool.giveUp } }
     const missing = tool.missingData(context)
-    if (missing) return { result: { ok: false, ...missing } }
-    const built = tool.build(call.args)
+    if (missing) return { result: { ok: false, ...missing }, failure: 'refused' }
+    const built = tool.build(args)
     if (!built.ok) {
       const invalid = (this.invalidCalls.get(name) ?? 0) + 1
       this.invalidCalls.set(name, invalid)
       const next =
         invalid >= MAX_INVALID_CALLS ? tool.giveUp : `Fix these errors and call ${name} once more.`
-      return { result: { ok: false, errors: built.errors, next } }
+      return { result: { ok: false, errors: built.errors, next }, failure: 'invalid' }
     }
     const item = built.props
     const asPart = this.shown < this.maxParts
@@ -282,6 +324,7 @@ export class RenderSession {
           ],
           next: `Do not call ${name} for this data again. Summarise it in a few sentences or a short markdown table instead.`,
         },
+        failure: 'over_budget',
       }
     }
     this.storedBytes += cost
