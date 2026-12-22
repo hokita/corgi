@@ -124,27 +124,26 @@ export default function ChatPage({ user }: Props) {
     void loadConversation(conversationToReopen)
   }, [conversationToReopen, loadConversation])
 
+  function clearActiveChat() {
+    invalidateHistoryLoads()
+    abandonStream()
+    setActiveId(null)
+    setChosenMode(null)
+    setMessages([])
+  }
+
   async function handleDelete(id: string) {
     try {
       await api.deleteConversation(id)
       setConversations((prev) => prev.filter((c) => c.id !== id))
-      if (activeId === id) {
-        invalidateHistoryLoads()
-        abandonStream()
-        setActiveId(null)
-        setMessages([])
-      }
+      if (activeId === id) clearActiveChat()
     } catch {
       showToast('Failed to delete conversation')
     }
   }
 
   function handleNewChat() {
-    invalidateHistoryLoads()
-    abandonStream()
-    setActiveId(null)
-    setChosenMode(null)
-    setMessages([])
+    clearActiveChat()
     setDrawerOpen(false)
   }
 

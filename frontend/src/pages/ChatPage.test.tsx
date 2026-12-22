@@ -1126,6 +1126,42 @@ describe('ChatPage output mode', () => {
     expect(chip()).toHaveTextContent('OpenUI Lang')
   })
 
+  it('deleting the active chat resets the mode to Tools for the next new chat', async () => {
+    mockApi.listConversations.mockResolvedValue([
+      { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '', outputMode: 'tools' },
+    ])
+    mockApi.getMessages.mockResolvedValue([])
+    mockApi.deleteConversation.mockResolvedValue(undefined)
+    render(<ChatPage user={fakeUser} />)
+    await openChat('Chat 1')
+    pick(/a2ui/i)
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
+    await waitFor(() => expect(mockApi.deleteConversation).toHaveBeenCalledWith('c1'))
+    await waitFor(() => expect(chip()).toHaveTextContent('Tools'))
+    send('fresh')
+    expect(mockApi.createConversation).toHaveBeenCalledWith(
+      'fresh',
+      'tools',
+      expect.anything(),
+      expect.anything()
+    )
+  })
+
+  it('deleting another chat keeps the unsent choice', async () => {
+    mockApi.listConversations.mockResolvedValue([
+      { id: 'c2', title: 'Chat 2', lastMessage: '', updatedAt: '', outputMode: 'tools' },
+    ])
+    mockApi.deleteConversation.mockResolvedValue(undefined)
+    render(<ChatPage user={fakeUser} />)
+    pick(/a2ui/i)
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    await waitFor(() => screen.getByText('Chat 2'))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
+    await waitFor(() => expect(mockApi.deleteConversation).toHaveBeenCalledWith('c2'))
+    expect(chip()).toHaveTextContent('A2UI')
+  })
+
   it('cannot change the mode while a reply streams', () => {
     render(<ChatPage user={fakeUser} />)
     send('hello')
