@@ -47,6 +47,7 @@ jobs:
           VITE_FIREBASE_AUTH_DOMAIN: corgi-8732c.firebaseapp.com
           VITE_FIREBASE_PROJECT_ID: corgi-8732c
           VITE_API_URL: https://corgi-backend-838648453884.asia-northeast1.run.app
+          VITE_GENUI_OUTPUT_MODES: openui,a2ui
         run: npm run build
 
       - name: Authenticate to Google Cloud

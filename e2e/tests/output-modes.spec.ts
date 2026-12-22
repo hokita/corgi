@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { signIn } from '../fixtures/auth'
-import { clearFirestore } from '../fixtures/firestore'
+import { clearFirestore, removeStoredOutputModes } from '../fixtures/firestore'
 
 const TEXT_MODES = [
   { label: 'OpenUI Lang', brokenSource: 'root = Stack([Table("Average monthly rent"' },
@@ -42,6 +42,61 @@ test.describe('output modes', () => {
     await page.locator('[data-testid^="conversation-row-"]').first().click()
     await expect(chip(page)).toHaveText(/OpenUI Lang/)
     await expect(page.getByTestId('mode-badge')).toHaveText('OpenUI Lang')
+  })
+
+  async function send(page: import('@playwright/test').Page, message: string) {
+    await page.getByPlaceholder('Message...').fill(message)
+    await page.getByRole('button', { name: 'Send message' }).click()
+  }
+
+  async function reopenFirstChat(page: import('@playwright/test').Page) {
+    await page.reload()
+    await page.getByRole('button', { name: 'Toggle menu' }).click()
+    await page.locator('[data-testid^="conversation-row-"]').first().click()
+  }
+
+  test('a chat from before output modes reopens on Tools and keeps answering with tools', async ({
+    page,
+  }) => {
+    await send(page, '/table')
+    await expect(page.getByTestId('table-card')).toHaveCount(1)
+    expect(await removeStoredOutputModes()).toBeGreaterThan(1)
+
+    await reopenFirstChat(page)
+    await expect(page.getByTestId('table-card')).toHaveCount(1)
+    await expect(chip(page)).toHaveText(/Tools/)
+    await expect(page.getByTestId('mode-badge')).toHaveCount(0)
+
+    await send(page, '/table')
+    await expect(page.getByTestId('table-card')).toHaveCount(2)
+    await expect(page.getByTestId('mode-badge')).toHaveCount(0)
+  })
+
+  test('switching modes mid-chat changes only the next answer, and every answer keeps its mode after a reload', async ({
+    page,
+  }) => {
+    await send(page, '/table')
+    await expect(page.getByTestId('table-card')).toHaveCount(1)
+
+    await chip(page).click()
+    await page.getByRole('radio', { name: 'OpenUI Lang' }).click()
+    await send(page, '/table')
+    await expect(page.getByTestId('table-card')).toHaveCount(2)
+
+    await chip(page).click()
+    await page.getByRole('radio', { name: 'A2UI' }).click()
+    await send(page, '/table')
+    await expect(page.getByTestId('table-card')).toHaveCount(3)
+    await expect(page.getByTestId('mode-badge')).toHaveText(['OpenUI Lang', 'A2UI'])
+
+    await reopenFirstChat(page)
+    await expect(page.getByTestId('table-card')).toHaveCount(3)
+    await expect(page.getByTestId('message-balloon-assistant')).toHaveCount(3)
+    await expect(page.getByTestId('mode-badge')).toHaveText(['OpenUI Lang', 'A2UI'])
+    await expect(
+      page.getByTestId('message-balloon-assistant').first().getByTestId('mode-badge')
+    ).toHaveCount(0)
+    await expect(chip(page)).toHaveText(/A2UI/)
   })
 
   for (const { label, brokenSource } of TEXT_MODES) {

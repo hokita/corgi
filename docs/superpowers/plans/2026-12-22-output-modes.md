@@ -345,7 +345,7 @@ expect(resolveOutputMode(undefined, ['tools'])).toBe('tools')
 
 ### Task 9: Enable in production (PR4)
 
-**Files:** Modify `.github/workflows/backend.yml` (append `;GENUI_OUTPUT_MODES=openui,a2ui`) and `.github/workflows/frontend.yml` (Build env `VITE_GENUI_OUTPUT_MODES: openui,a2ui`).
+**Files:** Modify `.github/workflows/backend.yml` (append `;GENUI_OUTPUT_MODES=openui,a2ui`) and `.github/workflows/frontend.yml` (Build env `VITE_GENUI_OUTPUT_MODES: openui,a2ui`). **Found in PR4:** `backend.yml` only deployed on `backend/**`, so a workflow-only change would never deploy the backend flag while the frontend (which triggers on its own workflow file) would ship the picker. PR4 adds `.github/workflows/backend.yml` to its own `paths`, as `frontend.yml` already does, and `.github/scripts/output-modes-config.test.mjs` pins the flag values, their match with the e2e env, and both triggers.
 
 - [ ] **Step 1:** Open the PR. CI green.
 - [ ] **Step 2:** After merge, watch both deploy runs (`gh run watch`) until they succeed. "Push" means deploy confirmed.
