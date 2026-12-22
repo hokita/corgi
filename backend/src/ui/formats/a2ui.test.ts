@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import Ajv2020 from 'ajv/dist/2020'
 import { CORGI_A2UI_CATALOG_ID, a2uiCatalog, a2uiEnvelope, a2uiFormat } from './a2ui'
 import {
   validateChart,
@@ -64,7 +65,14 @@ describe('a2uiCatalog', () => {
   it('uses corgi props with a component constant, nullable props optional, and no top-level anyOf or oneOf', () => {
     const table = catalog.components.Table
     expect(table.properties).toMatchObject({ component: { const: 'Table' } })
-    expect(table.required).toEqual(['component', 'columns', 'rows'])
+    expect(table.required).toEqual(['id', 'component', 'columns', 'rows'])
+    expect(Object.keys(table.properties as object).slice(0, 5)).toEqual([
+      'id',
+      '@catalogId',
+      '@accessibility',
+      '@metadata',
+      'component',
+    ])
     expect(table.description).toBe(
       componentGuides(['table'])[0].guidance.replace('After calling it', 'After the block')
     )
@@ -202,5 +210,86 @@ describe('a2uiFormat.decode', () => {
       ok: false,
       code: 'too_large',
     })
+  })
+})
+
+describe('the published catalog under a standard JSON Schema validator', () => {
+  const spec = (name: string) => JSON.parse(fixture(`spec-v1_0/${name}`))
+  const published = JSON.parse(
+    readFileSync(
+      join(__dirname, '..', '..', '..', '..', 'frontend', 'public', 'a2ui', 'catalog', 'v1.json'),
+      'utf8'
+    )
+  )
+
+  function validator() {
+    const ajv = new Ajv2020({ strict: false, allErrors: true })
+    ajv.addSchema(spec('common_types.json'))
+    ajv.addSchema(published)
+    return ajv
+  }
+
+  function componentsOf(name: string): Record<string, unknown>[] {
+    const messages = JSON.parse(fixture(name))
+    return messages.flatMap(
+      (m: {
+        createSurface?: { components?: unknown[] }
+        updateComponents?: { components: unknown[] }
+      }) => [...(m.createSurface?.components ?? []), ...(m.updateComponents?.components ?? [])]
+    )
+  }
+
+  function catalogErrors(component: Record<string, unknown>): unknown {
+    const ajv = validator()
+    const validate = ajv.compile({
+      $ref: `${CORGI_A2UI_CATALOG_ID}#/components/${String(component.component)}`,
+    })
+    return validate(component) ? null : validate.errors
+  }
+
+  it('is a valid catalog definition', () => {
+    const ajv = validator()
+    const validate = ajv.compile(spec('catalog_definition.json'))
+    expect(validate(published) ? null : validate.errors).toBeNull()
+  })
+
+  it.each([
+    'valid-table.json',
+    'valid-chart.json',
+    'valid-diagram.json',
+    'valid-sequence.json',
+    'valid-flashcards.json',
+    'two-children.json',
+    'inline-components.json',
+    'html-in-cell.json',
+  ])('accepts every component of %s', (name) => {
+    for (const component of componentsOf(name)) {
+      expect(catalogErrors(component)).toBeNull()
+    }
+  })
+
+  it('accepts the envelope properties the spec defines', () => {
+    const table = componentsOf('valid-table.json').find((c) => c.component === 'Table')
+    const withEnvelope = {
+      ...table,
+      '@catalogId': CORGI_A2UI_CATALOG_ID,
+      '@accessibility': { label: 'Rent table' },
+      '@metadata': { extensions: {} },
+    }
+    expect(catalogErrors(withEnvelope)).toBeNull()
+    const messages = JSON.parse(fixture('valid-table.json'))
+    const components = messages[1].updateComponents.components
+    const index = components.findIndex((c: { component: string }) => c.component === 'Table')
+    components[index] = withEnvelope
+    expect(a2uiFormat.decode(JSON.stringify(messages)).ok).toBe(true)
+  })
+
+  it('rejects an envelope property the spec does not define, in the catalog and in the decoder', () => {
+    const messages = JSON.parse(fixture('valid-table.json'))
+    const components = messages[1].updateComponents.components
+    const index = components.findIndex((c: { component: string }) => c.component === 'Table')
+    components[index] = { ...components[index], '@style': 'bold' }
+    expect(catalogErrors(components[index])).not.toBeNull()
+    expect(a2uiFormat.decode(JSON.stringify(messages))).toMatchObject({ ok: false, code: 'syntax' })
   })
 })

@@ -13,6 +13,24 @@
         "Surface"
       ],
       "properties": {
+        "id": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/ComponentId"
+        },
+        "@catalogId": {
+          "type": "string"
+        },
+        "@accessibility": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/AccessibilityAttributes"
+        },
+        "@metadata": {
+          "type": "object",
+          "properties": {
+            "extensions": {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/Extensions"
+            }
+          },
+          "additionalProperties": false
+        },
         "component": {
           "const": "Column"
         },
@@ -26,13 +44,33 @@
         }
       },
       "required": [
+        "id",
         "component",
         "children"
-      ]
+      ],
+      "additionalProperties": false
     },
     "Table": {
       "type": "object",
       "properties": {
+        "id": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/ComponentId"
+        },
+        "@catalogId": {
+          "type": "string"
+        },
+        "@accessibility": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/AccessibilityAttributes"
+        },
+        "@metadata": {
+          "type": "object",
+          "properties": {
+            "extensions": {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/Extensions"
+            }
+          },
+          "additionalProperties": false
+        },
         "component": {
           "const": "Table"
         },
@@ -145,6 +183,7 @@
         }
       },
       "required": [
+        "id",
         "component",
         "columns",
         "rows"
@@ -155,6 +194,24 @@
     "Chart": {
       "type": "object",
       "properties": {
+        "id": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/ComponentId"
+        },
+        "@catalogId": {
+          "type": "string"
+        },
+        "@accessibility": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/AccessibilityAttributes"
+        },
+        "@metadata": {
+          "type": "object",
+          "properties": {
+            "extensions": {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/Extensions"
+            }
+          },
+          "additionalProperties": false
+        },
         "component": {
           "const": "Chart"
         },
@@ -274,6 +331,7 @@
         }
       },
       "required": [
+        "id",
         "component",
         "kind",
         "title",
@@ -286,6 +344,24 @@
     "Diagram": {
       "type": "object",
       "properties": {
+        "id": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/ComponentId"
+        },
+        "@catalogId": {
+          "type": "string"
+        },
+        "@accessibility": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/AccessibilityAttributes"
+        },
+        "@metadata": {
+          "type": "object",
+          "properties": {
+            "extensions": {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/Extensions"
+            }
+          },
+          "additionalProperties": false
+        },
         "component": {
           "const": "Diagram"
         },
@@ -429,6 +505,7 @@
         }
       },
       "required": [
+        "id",
         "component",
         "kind",
         "title",
@@ -441,6 +518,24 @@
     "Sequence": {
       "type": "object",
       "properties": {
+        "id": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/ComponentId"
+        },
+        "@catalogId": {
+          "type": "string"
+        },
+        "@accessibility": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/AccessibilityAttributes"
+        },
+        "@metadata": {
+          "type": "object",
+          "properties": {
+            "extensions": {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/Extensions"
+            }
+          },
+          "additionalProperties": false
+        },
         "component": {
           "const": "Sequence"
         },
@@ -537,6 +632,7 @@
         }
       },
       "required": [
+        "id",
         "component",
         "title",
         "participants",
@@ -548,6 +644,24 @@
     "Flashcards": {
       "type": "object",
       "properties": {
+        "id": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/ComponentId"
+        },
+        "@catalogId": {
+          "type": "string"
+        },
+        "@accessibility": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/AccessibilityAttributes"
+        },
+        "@metadata": {
+          "type": "object",
+          "properties": {
+            "extensions": {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/Extensions"
+            }
+          },
+          "additionalProperties": false
+        },
         "component": {
           "const": "Flashcards"
         },
@@ -610,6 +724,7 @@
         }
       },
       "required": [
+        "id",
         "component",
         "title",
         "cards"

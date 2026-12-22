@@ -64,15 +64,32 @@ export const a2uiEnvelope = z.array(a2uiMessage)
 
 type EnvelopeComponent = z.infer<typeof envelopeComponent>
 
+const COMMON_TYPES = 'https://a2ui.org/specification/v1_0/common_types.json'
+
+const ENVELOPE_PROPERTIES: Record<string, JsonSchema> = {
+  id: { $ref: `${COMMON_TYPES}#/$defs/ComponentId` },
+  '@catalogId': { type: 'string' },
+  '@accessibility': { $ref: `${COMMON_TYPES}#/$defs/AccessibilityAttributes` },
+  '@metadata': {
+    type: 'object',
+    properties: { extensions: { $ref: `${COMMON_TYPES}#/$defs/Extensions` } },
+    additionalProperties: false,
+  },
+}
+
+const ENVELOPE_KEYS = new Set(['component', ...Object.keys(ENVELOPE_PROPERTIES)])
+
 const COLUMN_DEFINITION = {
   type: 'object',
   description: 'The root container. Lists the ids of the components to show, top to bottom.',
   allowedParents: ['Surface'],
   properties: {
+    ...ENVELOPE_PROPERTIES,
     component: { const: ROOT_COMPONENT },
     children: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: MAX_UI_PARTS },
   },
-  required: ['component', 'children'],
+  required: ['id', 'component', 'children'],
+  additionalProperties: false,
 }
 
 function componentDefinition(guide: ComponentGuide): JsonSchema {
@@ -81,10 +98,11 @@ function componentDefinition(guide: ComponentGuide): JsonSchema {
     ...relaxed,
     description: blockGuidance(guide.guidance),
     properties: {
+      ...ENVELOPE_PROPERTIES,
       component: { const: COMPONENT_NAME[guide.component] },
       ...(relaxed.properties as JsonSchema),
     },
-    required: ['component', ...((relaxed.required ?? []) as string[])],
+    required: ['id', 'component', ...((relaxed.required ?? []) as string[])],
   }
 }
 
@@ -180,11 +198,17 @@ function componentOf(name: unknown): UiComponent | undefined {
 }
 
 function props(component: EnvelopeComponent): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(component).filter(
-      ([key]) => key !== 'id' && key !== 'component' && !key.startsWith('@')
-    )
-  )
+  return Object.fromEntries(Object.entries(component).filter(([key]) => !ENVELOPE_KEYS.has(key)))
+}
+
+function unknownEnvelopeKeys(components: EnvelopeComponent[]): string[] {
+  return [
+    ...new Set(
+      components.flatMap((component) =>
+        Object.keys(component).filter((key) => key.startsWith('@') && !ENVELOPE_KEYS.has(key))
+      )
+    ),
+  ]
 }
 
 function messageKind(value: z.infer<typeof a2uiMessage>): string {
@@ -218,6 +242,13 @@ function decodeMessages(messages: z.infer<typeof a2uiEnvelope>): Decoded {
   }
   if (isDynamic(components)) {
     return failure('binding_unsupported', ['Data bindings and function calls are not supported.'])
+  }
+  const unknownKeys = unknownEnvelopeKeys(components)
+  if (unknownKeys.length > 0) {
+    return failure(
+      'syntax',
+      unknownKeys.map((key) => `${key} is not a component property.`)
+    )
   }
   const byId = new Map(components.map((component) => [component.id, component]))
   const root = byId.get(ROOT_ID)
