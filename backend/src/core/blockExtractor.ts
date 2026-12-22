@@ -1,3 +1,5 @@
+import { MAX_FALLBACK_SOURCE_CHARS } from './blockRenderer'
+
 export const MAX_BLOCK_BYTES = 96 * 1024
 
 const BACKTICKS = '```'
@@ -29,6 +31,7 @@ export class BlockExtractor {
   private bytes = 0
   private oversize = false
   private skippingLine = false
+  private prefix = ''
 
   constructor(
     fence: string,
@@ -50,11 +53,12 @@ export class BlockExtractor {
       if (!this.skippingLine && fenceLine(this.pending) === BACKTICKS) {
         this.closeBlock(events)
       } else {
-        if (!this.skippingLine && this.pending) this.addLine(this.pending)
+        if (this.skippingLine) this.appendPrefix(this.pending.replace(/\r$/, ''))
+        else if (this.pending) this.addLine(this.pending)
         events.push({
           type: 'block.failed',
           reason: this.oversize ? 'too_large' : 'unclosed',
-          source: this.lines.join('\n'),
+          source: this.source(),
         })
         this.inBlock = false
       }
@@ -96,21 +100,25 @@ export class BlockExtractor {
     for (;;) {
       const lineEnd = this.pending.indexOf('\n')
       if (lineEnd === -1) {
+        if (this.skippingLine) {
+          this.appendPrefix(this.takeLineSoFar())
+          return false
+        }
         const pendingBytes = Buffer.byteLength(this.pending)
         const mayClose =
           !this.skippingLine &&
           pendingBytes <= this.maxBytes &&
           couldBeFence(BACKTICKS, this.pending)
         if (!mayClose && this.bytes + pendingBytes > this.maxBytes) {
-          this.oversize = true
+          this.overflow(this.takeLineSoFar())
           this.skippingLine = true
-          this.pending = ''
         }
         return false
       }
       const line = this.pending.slice(0, lineEnd)
       this.pending = this.pending.slice(lineEnd + 1)
       if (this.skippingLine) {
+        this.appendPrefix(line.replace(/\r$/, ''))
         this.skippingLine = false
         continue
       }
@@ -128,6 +136,7 @@ export class BlockExtractor {
     this.bytes = 0
     this.oversize = false
     this.skippingLine = false
+    this.prefix = ''
     events.push({ type: 'block.open' })
   }
 
@@ -136,15 +145,38 @@ export class BlockExtractor {
     const clean = line.replace(/\r$/, '')
     const bytes = Buffer.byteLength(clean) + (this.lines.length > 0 ? 1 : 0)
     if (this.bytes + bytes > this.maxBytes) {
-      this.oversize = true
+      this.overflow(clean)
       return
     }
     this.bytes += bytes
     this.lines.push(clean)
   }
 
+  private takeLineSoFar(): string {
+    const keepCarriageReturn = this.pending.endsWith('\r')
+    const taken = keepCarriageReturn ? this.pending.slice(0, -1) : this.pending
+    this.pending = keepCarriageReturn ? '\r' : ''
+    return taken
+  }
+
+  private overflow(lineSoFar: string): void {
+    this.oversize = true
+    this.appendPrefix(this.lines.join('\n') + (this.lines.length > 0 ? '\n' : '') + lineSoFar)
+    this.lines = []
+  }
+
+  private appendPrefix(text: string): void {
+    if (this.prefix.length < MAX_FALLBACK_SOURCE_CHARS) {
+      this.prefix = (this.prefix + text).slice(0, MAX_FALLBACK_SOURCE_CHARS)
+    }
+  }
+
+  private source(): string {
+    return this.oversize ? this.prefix : this.lines.join('\n')
+  }
+
   private closeBlock(events: BlockEvent[]): void {
-    const source = this.lines.join('\n')
+    const source = this.source()
     events.push(
       this.oversize
         ? { type: 'block.failed', reason: 'too_large', source }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BlockExtractor, MAX_BLOCK_BYTES } from './blockExtractor'
+import { MAX_FALLBACK_SOURCE_CHARS } from './blockRenderer'
 import type { BlockEvent } from './blockExtractor'
 
 function run(deltas: string[], maxBytes?: number): BlockEvent[] {
@@ -109,13 +110,54 @@ describe('BlockExtractor', () => {
     )
     expect(events[0]).toEqual({ type: 'block.open' })
     expect(events[1]).toMatchObject({ type: 'block.failed', reason: 'too_large' })
-    expect((events[1] as { source: string }).source.length).toBeLessThanOrEqual(50)
+    expect(events[1]).toMatchObject({ source: 'x'.repeat(40) + '\n' + 'y'.repeat(40) })
     expect(events[2]).toEqual({ type: 'text', text: 'later' })
   })
 
   it('fails an oversize block that never closes as too_large', () => {
     const events = merged(run(['```openui-lang\n', 'x'.repeat(80)], 50))
-    expect(events[1]).toMatchObject({ type: 'block.failed', reason: 'too_large' })
+    expect(events[1]).toMatchObject({
+      type: 'block.failed',
+      reason: 'too_large',
+      source: 'x'.repeat(80),
+    })
+  })
+
+  describe('a single-line block over the limit', () => {
+    const line = 'root = Stack([Table(' + 'x'.repeat(MAX_BLOCK_BYTES) + ')])'
+    const expected = [
+      { type: 'block.open' },
+      {
+        type: 'block.failed',
+        reason: 'too_large',
+        source: line.slice(0, MAX_FALLBACK_SOURCE_CHARS),
+      },
+      { type: 'text', text: 'after' },
+    ]
+
+    it('keeps a source prefix up to the fallback cap when the line arrives at once', () => {
+      expect(merged(run([`\`\`\`openui-lang\n${line}\n\`\`\`\nafter`]))).toEqual(expected)
+    })
+
+    it('keeps the same prefix when the line arrives in chunks', () => {
+      const chunks = ['```openui-lang\n']
+      for (let i = 0; i < line.length; i += 1000) chunks.push(line.slice(i, i + 1000))
+      chunks.push('\n```\nafter')
+      expect(merged(run(chunks))).toEqual(expected)
+    })
+
+    it('keeps the prefix when the block is never closed', () => {
+      expect(merged(run([`\`\`\`openui-lang\n${line}`]))).toEqual(expected.slice(0, 2))
+    })
+  })
+
+  it('keeps the content up to the end of the overflowing line and drops later lines', () => {
+    expect(
+      merged(run(['```openui-lang\nab\n' + 'c'.repeat(20) + '\nlater line\n```\n'], 10))
+    ).toEqual([
+      { type: 'block.open' },
+      { type: 'block.failed', reason: 'too_large', source: 'ab\n' + 'c'.repeat(20) },
+    ])
   })
 
   it('extracts two blocks in one reply', () => {
@@ -147,6 +189,11 @@ describe('BlockExtractor chunk boundaries', () => {
     ['an unclosed block', 'Hi\n```openui-lang\nroot = Stack(['],
     ['two blocks', '```openui-lang\na\n```\nmid\n```openui-lang\nb\n```\n'],
     ['a fence-like content line', '```openui-lang\n```js\n``\n```\nend', 8],
+    [
+      'a long line over the limit',
+      '```openui-lang\nab\n' + 'c'.repeat(40) + '\nnext\n```\nend',
+      10,
+    ],
   ]
 
   it.each(inputs)('gives the same events for %s split at every position', (_, input, maxBytes) => {
