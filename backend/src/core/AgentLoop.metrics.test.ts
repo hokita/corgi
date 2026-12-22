@@ -5,6 +5,7 @@ import type { AgentLoopOptions } from './AgentLoop'
 import { ScriptedAdapter, stepEnd, text, toolCall } from './testing/ScriptedAdapter'
 import type { StepEvent } from './model'
 import type { TableProps } from '../ui/catalog'
+import { MAX_UI_PARTS } from './limits'
 
 const table: TableProps = {
   title: 'Rent',
@@ -86,6 +87,22 @@ describe('AgentLoop turn metrics', () => {
     expect(line).toMatchObject({ toolRenderCalls: 2, toolInvalidCalls: 1 })
     expect(line.firstTextMs).toEqual(expect.any(Number))
     expect(line.firstUiMs).toEqual(expect.any(Number))
+  })
+
+  it('counts a valid render shown as text past the part cap as valid', async () => {
+    const calls = Array.from({ length: MAX_UI_PARTS + 1 }, (_, i) =>
+      toolCall('render_table', table, `t${i}`)
+    )
+    await run(
+      new ScriptedAdapter([
+        [text('Tables:'), ...calls, stepEnd('tool_calls')],
+        [text('Done.'), stepEnd()],
+      ])
+    )
+    expect(turnLines()[0]).toMatchObject({
+      toolRenderCalls: MAX_UI_PARTS + 1,
+      toolInvalidCalls: 0,
+    })
   })
 
   it('leaves firstUiMs null when nothing rendered', async () => {

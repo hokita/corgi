@@ -263,7 +263,7 @@ export class AgentLoop implements AIProvider {
         studyMaterial: state.fetchedMistakes || state.pastedMaterial,
       })
       results.set(call.callId, { callId: call.callId, name: call.name, result: outcome.result })
-      state.metrics.toolRender(outcome.item !== undefined)
+      state.metrics.toolRender(outcome.result.ok === true)
       if (outcome.item) {
         state.metrics.firstUi()
         state.reply += uiFallbackText(outcome.item.fallbackText)
