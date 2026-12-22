@@ -1825,6 +1825,45 @@ describe('output modes (GENUI_OUTPUT_MODES)', () => {
     expect(firestoreService.setConversationOutputMode).not.toHaveBeenCalled()
   })
 
+  it('runs a legacy-protocol request as tools, since its reply is stored without a mode', async () => {
+    await request(appModes)
+      .post('/api/conversations')
+      .send({ message: 'Hi', outputMode: 'openui' })
+      .buffer(true)
+    expect(firestoreService.createConversation).toHaveBeenCalledWith('u1', 'Mock Title', 'tools')
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({ outputMode: 'tools' })
+  })
+
+  it('runs a legacy-protocol follow-up as tools and leaves the chat mode alone', async () => {
+    storedConversation('openui')
+    await request(appModes)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi', outputMode: 'openui' })
+      .buffer(true)
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({ outputMode: 'tools' })
+    expect(firestoreService.setConversationOutputMode).not.toHaveBeenCalled()
+  })
+
+  it('runs as tools when the server has protocol v2 off', async () => {
+    const appModesV1 = express()
+    appModesV1.use(express.json())
+    appModesV1.use(
+      '/api/conversations',
+      mockAuth,
+      createConversationsRouter(mockAI, mockTitleGen, {
+        protocolV2: false,
+        outputModes: ['tools', 'openui'],
+      })
+    )
+    storedConversation()
+    await request(appModesV1)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi', protocol: 2, outputMode: 'openui' })
+      .buffer(true)
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({ outputMode: 'tools' })
+    expect(firestoreService.setConversationOutputMode).not.toHaveBeenCalled()
+  })
+
   it('lists conversations with their mode, resolving missing and disabled modes to tools', async () => {
     vi.mocked(firestoreService.listConversations).mockResolvedValueOnce(
       [{ id: 'a', outputMode: 'openui' }, { id: 'b' }, { id: 'c', outputMode: 'a2ui' }].map(

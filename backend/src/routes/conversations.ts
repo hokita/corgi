@@ -404,6 +404,7 @@ export function createConversationsRouter(
   const pendingReply = options.pendingReply ?? DEFAULT_PENDING_REPLY_WAIT
   const outputModes = options.outputModes ?? ['tools']
   const outputModeOf = (value: unknown) => resolveOutputMode(value, outputModes)
+  const turnModeOf = (sse: SSEStream, value: unknown) => (sse.v2 ? outputModeOf(value) : 'tools')
   const features: PartFeatures = {
     activity: options.activity ?? false,
     reasoning: options.reasoning ?? false,
@@ -414,13 +415,13 @@ export function createConversationsRouter(
   router.post<Record<string, never>, unknown, CreateConversationRequest>('/', async (req, res) => {
     const disconnected = clientDisconnectSignal(res)
     const { message, protocol, components } = req.body
-    const outputMode = outputModeOf(req.body.outputMode)
     if (!message?.trim()) {
       res.status(400).json({ error: 'message is required' } as ErrorResponse)
       return
     }
     const title = await titleGen.generateTitle(message)
     const sse = openSSE(res, wantsV2(protocol), features, components)
+    const outputMode = turnModeOf(sse, req.body.outputMode)
     await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
       const conversationId = await db.createConversation(uid, title, outputMode)
@@ -446,13 +447,13 @@ export function createConversationsRouter(
   router.post<{ id: string }, unknown, SendMessageRequest>('/:id/messages', async (req, res) => {
     const disconnected = clientDisconnectSignal(res)
     const { message, protocol, components } = req.body
-    const outputMode = outputModeOf(req.body.outputMode)
     const { id } = req.params
     if (!message?.trim()) {
       res.status(400).json({ error: 'message is required' } as ErrorResponse)
       return
     }
     const sse = openSSE(res, wantsV2(protocol), features, components)
+    const outputMode = turnModeOf(sse, req.body.outputMode)
     await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
       const conversation = await db.getConversation(id, uid)
@@ -460,7 +461,7 @@ export function createConversationsRouter(
         res.status(404).json({ error: 'Conversation not found' } as ErrorResponse)
         return
       }
-      if (outputMode !== outputModeOf(conversation.outputMode)) {
+      if (sse.v2 && outputMode !== outputModeOf(conversation.outputMode)) {
         await db.setConversationOutputMode(id, outputMode)
       }
       const history = await settledHistory(id, pendingReply)
