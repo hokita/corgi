@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export function useToast(durationMs = 4000) {
   const [toast, setToast] = useState<string | null>(null)
@@ -11,6 +11,13 @@ export function useToast(durationMs = 4000) {
       toastTimer.current = setTimeout(() => setToast(null), durationMs)
     },
     [durationMs]
+  )
+
+  useEffect(
+    () => () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current)
+    },
+    []
   )
 
   return { toast, showToast }
