@@ -22,7 +22,8 @@ import { RenderSession } from './renderTools'
 import type { RenderContext } from './renderTools'
 import { BlockExtractor } from './blockExtractor'
 import type { BlockEvent } from './blockExtractor'
-import { failedBlock, renderBlock } from './blockRenderer'
+import { failedBlock, renderBlock, renderHeld } from './blockRenderer'
+import type { BlockResult, HeldBlock } from './blockRenderer'
 import type { OutputFormat } from '../ui/formats/types'
 import type { OutputMode } from '../ui/outputMode'
 import { uiFallbackText } from './parts'
@@ -78,6 +79,7 @@ interface StepStream {
   guard: RepetitionGuard
   activities: ActivityTracker
   openBlock?: string
+  held: { block: HeldBlock; activity?: string; first: BlockResult }[]
 }
 
 const DIGIT = /\d/
@@ -385,11 +387,12 @@ export class AgentLoop implements AIProvider {
       abort,
       guard: new RepetitionGuard(),
       activities: new ActivityTracker(),
+      held: [],
     }
     try {
       for await (const event of this.adapter.streamStep(request)) {
         if (abort.signal.aborted) {
-          if (extractor) yield* this.emitBlockEvents(extractor.end(), stream)
+          yield* this.finishBlocks(extractor, stream)
           return undefined
         }
         if (event.type === 'text.delta') {
@@ -397,7 +400,10 @@ export class AgentLoop implements AIProvider {
           const textEvents: BlockEvent[] = extractor
             ? extractor.push(event.text)
             : [{ type: 'text', text: event.text }]
-          if (yield* this.emitBlockEvents(textEvents, stream)) return undefined
+          if (yield* this.emitBlockEvents(textEvents, stream)) {
+            yield* this.settleHeld(stream)
+            return undefined
+          }
         } else if (event.type === 'tool_call') {
           if (mode === 'ignore') continue
           const started = tools.start(event.call.callId, event.call.name)
@@ -431,7 +437,7 @@ export class AgentLoop implements AIProvider {
               : builtins.end(event.callId, 'done')
           if (item) yield item
         } else {
-          if (extractor && (yield* this.emitBlockEvents(extractor.end(), stream))) return undefined
+          if (yield* this.finishBlocks(extractor, stream)) return undefined
           state.metrics.step(event.usage)
           yield* builtins.endAll()
           if (event.reason === 'content_filter') {
@@ -449,11 +455,46 @@ export class AgentLoop implements AIProvider {
         }
       }
     } catch (err) {
-      if (extractor && abort.signal.aborted) yield* this.emitBlockEvents(extractor.end(), stream)
+      if (abort.signal.aborted) yield* this.finishBlocks(extractor, stream)
       throw err
     }
-    if (extractor) yield* this.emitBlockEvents(extractor.end(), stream)
+    yield* this.finishBlocks(extractor, stream)
     return undefined
+  }
+
+  private *finishBlocks(
+    extractor: BlockExtractor | undefined,
+    stream: StepStream
+  ): Generator<StreamItem, boolean> {
+    if (!extractor) return false
+    const stopped = yield* this.emitBlockEvents(extractor.end(), stream)
+    yield* this.settleHeld(stream)
+    return stopped
+  }
+
+  private *settleHeld(stream: StepStream): Generator<StreamItem> {
+    const { state } = stream
+    for (const { block, activity, first } of stream.held.splice(0)) {
+      if (!state.textMode) break
+      const { format, render } = state.textMode
+      const settled = renderHeld(block, format, render, renderContext(state))
+      yield* this.emitResultItems(settled.items, state)
+      const failure = first.failure ?? settled.failure
+      state.metrics.block({ items: [], rendered: first.rendered + settled.rendered, failure })
+      const ended = activity && stream.activities.end(activity, failure ? 'error' : 'done')
+      if (ended) yield ended
+    }
+  }
+
+  private *emitResultItems(items: StreamItem[], state: TurnState): Generator<StreamItem> {
+    for (const item of items) {
+      if (typeof item === 'string') state.reply += item
+      else if (item.type === 'ui') {
+        state.reply += uiFallbackText(item.fallbackText)
+        state.metrics.firstUi()
+      } else if (item.type === 'notice') state.reply += inlineNotice(item.text)
+      yield item
+    }
   }
 
   private *emitBlockEvents(
@@ -482,17 +523,15 @@ export class AgentLoop implements AIProvider {
         const { format, render } = state.textMode
         const result =
           event.type === 'block'
-            ? renderBlock(event.source, format, render, renderContext(state))
+            ? renderBlock(event.source, format, render, renderContext(state), true)
             : failedBlock(event.source, format, event.reason)
-        state.metrics.block(result)
-        for (const item of result.items) {
-          if (typeof item === 'string') state.reply += item
-          else if (item.type === 'ui') {
-            state.reply += uiFallbackText(item.fallbackText)
-            state.metrics.firstUi()
-          } else if (item.type === 'notice') state.reply += inlineNotice(item.text)
-          yield item
+        yield* this.emitResultItems(result.items, state)
+        if (result.held) {
+          stream.held.push({ block: result.held, activity: stream.openBlock, first: result })
+          stream.openBlock = undefined
+          continue
         }
+        state.metrics.block(result)
         const ended =
           stream.openBlock &&
           stream.activities.end(stream.openBlock, result.failure ? 'error' : 'done')

@@ -1,5 +1,5 @@
 import type { StreamItem, UiComponent } from '../providers/AIProvider'
-import type { DecodeErrorCode, OutputFormat } from '../ui/formats/types'
+import type { DecodeErrorCode, DecodedItem, OutputFormat } from '../ui/formats/types'
 import type { RenderContext, RenderFailure, RenderSession } from './renderTools'
 import { uiFallbackText } from './parts'
 
@@ -7,10 +7,16 @@ export const MAX_FALLBACK_SOURCE_CHARS = 2000
 
 export type BlockFailure = DecodeErrorCode | RenderFailure
 
+export interface HeldBlock {
+  source: string
+  items: DecodedItem[]
+}
+
 export interface BlockResult {
   items: StreamItem[]
   rendered: number
   failure?: BlockFailure
+  held?: HeldBlock
 }
 
 const NOUN: Record<UiComponent, string> = {
@@ -72,11 +78,47 @@ export function failedBlock(
   return { items: fallbackItems(source, format, failure), rendered: 0, failure }
 }
 
+function acceptItems(
+  source: string,
+  decoded: DecodedItem[],
+  format: OutputFormat,
+  render: RenderSession,
+  context: RenderContext,
+  holdRefusals: boolean
+): BlockResult {
+  const items: StreamItem[] = []
+  const held: DecodedItem[] = []
+  let rendered = 0
+  let failed: { failure: BlockFailure; component: UiComponent } | undefined
+  for (const item of decoded) {
+    const outcome = render.accept(item.component, item.args, context)
+    if (outcome.item) {
+      items.push(outcome.item)
+      rendered++
+    } else if (outcome.fallbackText) {
+      items.push(uiFallbackText(outcome.fallbackText))
+    } else if (outcome.failure === 'refused' && holdRefusals) {
+      held.push(item)
+    } else if (outcome.failure && !failed) {
+      failed = { failure: outcome.failure, component: item.component }
+    }
+  }
+  return {
+    items: failed
+      ? [...items, ...fallbackItems(source, format, failed.failure, failed.component)]
+      : items,
+    rendered,
+    ...(failed && { failure: failed.failure }),
+    ...(held.length > 0 && { held: { source, items: held } }),
+  }
+}
+
 export function renderBlock(
   source: string,
   format: OutputFormat,
   render: RenderSession,
-  context: RenderContext
+  context: RenderContext,
+  holdRefusals = false
 ): BlockResult {
   const decoded = format.decode(source)
   if (!decoded.ok) {
@@ -89,24 +131,14 @@ export function renderBlock(
   if (decoded.items.length === 0) {
     return { items: fallbackItems(source, format, 'empty'), rendered: 0, failure: 'empty' }
   }
-  const items: StreamItem[] = []
-  let rendered = 0
-  let failed: { failure: BlockFailure; component: UiComponent } | undefined
-  for (const { component, args } of decoded.items) {
-    const outcome = render.accept(component, args, context)
-    if (outcome.item) {
-      items.push(outcome.item)
-      rendered++
-    } else if (outcome.fallbackText) {
-      items.push(uiFallbackText(outcome.fallbackText))
-    } else if (outcome.failure && !failed) {
-      failed = { failure: outcome.failure, component }
-    }
-  }
-  if (!failed) return { items, rendered }
-  return {
-    items: [...items, ...fallbackItems(source, format, failed.failure, failed.component)],
-    rendered,
-    failure: failed.failure,
-  }
+  return acceptItems(source, decoded.items, format, render, context, holdRefusals)
+}
+
+export function renderHeld(
+  held: HeldBlock,
+  format: OutputFormat,
+  render: RenderSession,
+  context: RenderContext
+): BlockResult {
+  return acceptItems(held.source, held.items, format, render, context, false)
 }

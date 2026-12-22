@@ -262,6 +262,76 @@ describe('AgentLoop text output mode', () => {
     expect(kinds(shown)).toContain('ui:bar_chart')
   })
 
+  it('shows a chart whose search grounding arrives in a later chunk than its block, as tools mode would', async () => {
+    const items = await run(
+      reply([
+        text('Rents:\n```fake-ui\nCHART\n```\n'),
+        { type: 'builtin_tool', tool: 'web_search', phase: 'start', callId: 'web_search-0' },
+        { type: 'builtin_tool', tool: 'web_search', phase: 'end', callId: 'web_search-0' },
+        text('Rents rose.'),
+        {
+          type: 'citations',
+          queries: ['rent'],
+          sources: [{ title: 'Rent', url: 'https://example.com/rent' }],
+        },
+        stepEnd(),
+      ])
+    )
+    expect(kinds(items)).toContain('ui:bar_chart')
+    expect(kinds(items)).not.toContain('notice:ui_fallback')
+    const block = items.filter(
+      (i) => typeof i !== 'string' && i.type === 'activity' && i.tool === 'ui_block'
+    )
+    expect(block.map((i) => typeof i !== 'string' && i.type === 'activity' && i.phase)).toEqual([
+      'start',
+      'end',
+    ])
+    expect(block[1]).toMatchObject({ status: 'done' })
+  })
+
+  it('still refuses a chart without data once the step ends, without delaying the text', async () => {
+    const items = await run(reply([text('```fake-ui\nCHART\n```\nAfter.'), stepEnd()]))
+    const order = kinds(items).filter((k) => k !== 'activity.start' && k !== 'activity.end')
+    expect(order).toEqual(['text:After.', 'notice:ui_fallback', 'text:\n\n```\nCHART\n```\n\n'])
+  })
+
+  it('does not delay a component that passes at once', async () => {
+    const items = await run(reply([text('```fake-ui\nTABLE\n```\nAfter.'), stepEnd()]))
+    expect(kinds(items).filter((k) => !k.startsWith('activity'))).toEqual([
+      'ui:table',
+      'text:After.',
+    ])
+  })
+
+  it('refuses a held chart when the turn is cancelled before the step ends', async () => {
+    const abort = new AbortController()
+    const adapter = new ThrowingOnAbortAdapter(['```fake-ui\nCHART\n```\nAfter.'])
+    const items: StreamItem[] = []
+    for await (const item of new AgentLoop(adapter, options).chatStream(
+      [],
+      'show rents',
+      vi.fn(),
+      abort.signal,
+      openui
+    )) {
+      items.push(item)
+      if (item === 'After.') abort.abort()
+    }
+    expect(kinds(items)).toContain('notice:ui_fallback')
+    expect(kinds(items).at(-1)).toBe('activity.end')
+  })
+
+  it('settles a held chart when repeated text stops the turn', async () => {
+    const rows = Array.from({ length: 80 }, () => '{cells: [null, null]},').join('\n')
+    const items = await run(reply([text('```fake-ui\nCHART\n```\n'), text(rows), stepEnd()]))
+    expect(kinds(items)).toContain('notice:repetition')
+    expect(kinds(items)).toContain('notice:ui_fallback')
+    expect(kinds(items).filter((k) => k.startsWith('activity'))).toEqual([
+      'activity.start',
+      'activity.end',
+    ])
+  })
+
   it('logs blocks, rendered components and failure codes', async () => {
     await run(reply([text('```fake-ui\nTABLE\n```\n```fake-ui\nnope\n```\n'), stepEnd()]))
     const line = vi
