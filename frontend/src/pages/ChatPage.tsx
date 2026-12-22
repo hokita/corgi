@@ -8,6 +8,9 @@ import HistoryDrawer from '../components/HistoryDrawer'
 import UserMenu from '../components/UserMenu'
 import MorningBriefingButton from '../components/MorningBriefingButton'
 import ClaudeCodeNewsButton from '../components/ClaudeCodeNewsButton'
+import OutputModePicker from '../components/OutputModePicker'
+import { availableOutputModes, resolveOutputMode } from '../outputMode'
+import type { OutputMode } from '../outputMode'
 import { useToast } from '../hooks/useToast'
 import { useChatStream } from '../hooks/useChatStream'
 import { useAppUpdate } from '../update/useAppUpdate'
@@ -34,6 +37,11 @@ export default function ChatPage({ user }: Props) {
   const [activeId, setActiveId] = useState<string | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [chosenMode, setChosenMode] = useState<OutputMode | null>(null)
+  const outputModes = availableOutputModes()
+  const outputMode =
+    chosenMode ??
+    resolveOutputMode(conversations.find((c) => c.id === activeId)?.outputMode, outputModes)
   const { toast, showToast } = useToast()
   const {
     sending,
@@ -89,7 +97,7 @@ export default function ChatPage({ user }: Props) {
 
   function handleSend(text: string) {
     invalidateHistoryLoads()
-    void startSend(text)
+    void startSend(text, outputMode)
   }
 
   const loadConversation = useCallback(
@@ -97,6 +105,7 @@ export default function ChatPage({ user }: Props) {
       const ticket = ++historyLoad.current
       abandonStream()
       setActiveId(id)
+      setChosenMode(null)
       setDrawerOpen(false)
       try {
         const msgs = await api.getMessages(id)
@@ -134,6 +143,7 @@ export default function ChatPage({ user }: Props) {
     invalidateHistoryLoads()
     abandonStream()
     setActiveId(null)
+    setChosenMode(null)
     setMessages([])
     setDrawerOpen(false)
   }
@@ -149,12 +159,20 @@ export default function ChatPage({ user }: Props) {
           >
             <FontAwesomeIcon icon={faBars} />
           </button>
-          <button
-            onClick={() => window.location.reload()}
-            className="font-bold bg-transparent border-none cursor-pointer p-0 text-base"
-          >
-            corgi
-          </button>
+          <div className="flex flex-col items-center">
+            <button
+              onClick={() => window.location.reload()}
+              className="font-bold bg-transparent border-none cursor-pointer p-0 text-base"
+            >
+              corgi
+            </button>
+            <OutputModePicker
+              value={outputMode}
+              modes={outputModes}
+              onChange={setChosenMode}
+              disabled={sending}
+            />
+          </div>
           <div className="flex items-center gap-1">
             <button
               onClick={handleNewChat}

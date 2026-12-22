@@ -75,7 +75,7 @@ describe('api.createConversation', () => {
     const onChunk = vi.fn()
     const onDone = vi.fn()
     const onError = vi.fn()
-    await api.createConversation('Hello', { onMeta, onChunk, onDone, onError })
+    await api.createConversation('Hello', 'tools', { onMeta, onChunk, onDone, onError })
     expect(mockFetch).toHaveBeenCalledWith(
       expect.stringContaining('/api/conversations'),
       expect.objectContaining({
@@ -83,6 +83,7 @@ describe('api.createConversation', () => {
         body: JSON.stringify({
           message: 'Hello',
           protocol: 2,
+          outputMode: 'tools',
           components: [
             'table',
             'bar_chart',
@@ -113,7 +114,7 @@ describe('api.sendMessage', () => {
     const onChunk = vi.fn()
     const onDone = vi.fn()
     const onError = vi.fn()
-    await api.sendMessage('c1', 'Follow up', { onChunk, onDone, onError })
+    await api.sendMessage('c1', 'Follow up', 'tools', { onChunk, onDone, onError })
     expect(mockFetch).toHaveBeenCalledWith(
       expect.stringContaining('/api/conversations/c1/messages'),
       expect.objectContaining({ method: 'POST' })
@@ -129,7 +130,7 @@ describe('api.sendMessage', () => {
     const onChunk = vi.fn()
     const onDone = vi.fn()
     const onError = vi.fn()
-    await api.sendMessage('c1', 'Follow up', { onChunk, onDone, onError })
+    await api.sendMessage('c1', 'Follow up', 'tools', { onChunk, onDone, onError })
     expect(onError).toHaveBeenCalledWith('Internal server error')
     expect(onDone).not.toHaveBeenCalled()
   })
@@ -139,7 +140,7 @@ describe('api.sendMessage', () => {
     const onChunk = vi.fn()
     const onDone = vi.fn()
     const onError = vi.fn()
-    await api.sendMessage('c1', 'Follow up', { onChunk, onDone, onError })
+    await api.sendMessage('c1', 'Follow up', 'tools', { onChunk, onDone, onError })
     expect(onChunk).toHaveBeenCalledWith('Hello')
     expect(onDone).not.toHaveBeenCalled()
     expect(onError).toHaveBeenCalledWith(expect.any(String))
@@ -156,7 +157,7 @@ describe('api.sendMessage', () => {
     const onChunk = vi.fn()
     const onDone = vi.fn()
     const onError = vi.fn()
-    await api.sendMessage('c1', 'hi', { onProgress, onChunk, onDone, onError })
+    await api.sendMessage('c1', 'hi', 'tools', { onProgress, onChunk, onDone, onError })
     expect(onProgress).toHaveBeenNthCalledWith(1, 'Analyzing your message...')
     expect(onProgress).toHaveBeenNthCalledWith(2, 'Done')
   })
@@ -193,12 +194,36 @@ describe('protocol v2 streams', () => {
     return JSON.parse(init.body)
   }
 
+  it('sends the chosen output mode', async () => {
+    mockStreamResponse([{ type: 'done' }])
+    await api.sendMessage('c1', 'hi', 'a2ui', {
+      onChunk: vi.fn(),
+      onDone: vi.fn(),
+      onError: vi.fn(),
+    })
+    expect(requestBody()).toMatchObject({ outputMode: 'a2ui' })
+
+    mockStreamResponse([{ type: 'done' }])
+    mockFetch.mockClear()
+    await api.createConversation('hello', 'openui', {
+      onChunk: vi.fn(),
+      onDone: vi.fn(),
+      onError: vi.fn(),
+    })
+    expect(requestBody()).toMatchObject({ outputMode: 'openui' })
+  })
+
   it('asks the server for protocol 2 and declares the components it can render', async () => {
     mockStreamResponse([{ type: 'done' }])
-    await api.sendMessage('c1', 'hi', { onChunk: vi.fn(), onDone: vi.fn(), onError: vi.fn() })
+    await api.sendMessage('c1', 'hi', 'tools', {
+      onChunk: vi.fn(),
+      onDone: vi.fn(),
+      onError: vi.fn(),
+    })
     expect(requestBody()).toEqual({
       message: 'hi',
       protocol: 2,
+      outputMode: 'tools',
       components: [
         'table',
         'bar_chart',
@@ -212,10 +237,15 @@ describe('protocol v2 streams', () => {
 
     mockStreamResponse([{ type: 'done' }])
     mockFetch.mockClear()
-    await api.createConversation('hello', { onChunk: vi.fn(), onDone: vi.fn(), onError: vi.fn() })
+    await api.createConversation('hello', 'tools', {
+      onChunk: vi.fn(),
+      onDone: vi.fn(),
+      onError: vi.fn(),
+    })
     expect(requestBody()).toEqual({
       message: 'hello',
       protocol: 2,
+      outputMode: 'tools',
       components: [
         'table',
         'bar_chart',
@@ -243,7 +273,7 @@ describe('protocol v2 streams', () => {
     const onMessageEnd = vi.fn()
     const onDone = vi.fn()
     const onError = vi.fn()
-    await api.sendMessage('c1', 'hi', {
+    await api.sendMessage('c1', 'hi', 'tools', {
       onChunk: vi.fn(),
       onMessageStart,
       onPart,
@@ -277,7 +307,7 @@ describe('protocol v2 streams', () => {
     })
     const onChunk = vi.fn()
     const onDone = vi.fn()
-    await api.sendMessage('c1', 'hi', { onChunk, onDone, onError: vi.fn() })
+    await api.sendMessage('c1', 'hi', 'tools', { onChunk, onDone, onError: vi.fn() })
     expect(onChunk).toHaveBeenCalledWith('A')
     expect(onDone).toHaveBeenCalled()
   })
@@ -292,7 +322,7 @@ describe('protocol v2 streams', () => {
     const onDone = vi.fn()
     const onError = vi.fn()
     await expect(
-      api.sendMessage('c1', 'hi', { onChunk: vi.fn(), onDone, onError }, controller.signal)
+      api.sendMessage('c1', 'hi', 'tools', { onChunk: vi.fn(), onDone, onError }, controller.signal)
     ).resolves.toBeUndefined()
     expect(onError).not.toHaveBeenCalled()
     expect(onDone).not.toHaveBeenCalled()
@@ -316,7 +346,13 @@ describe('protocol v2 streams', () => {
     })
     const onChunk = vi.fn()
     const onError = vi.fn()
-    await api.sendMessage('c1', 'hi', { onChunk, onDone: vi.fn(), onError }, controller.signal)
+    await api.sendMessage(
+      'c1',
+      'hi',
+      'tools',
+      { onChunk, onDone: vi.fn(), onError },
+      controller.signal
+    )
     expect(onChunk).toHaveBeenCalledWith('Part')
     expect(onError).not.toHaveBeenCalled()
   })
@@ -331,7 +367,11 @@ describe('X-Corgi-Build header', () => {
 
   it('sends the build id on stream requests', async () => {
     mockStreamResponse([{ type: 'done' }])
-    await api.sendMessage('c1', 'hi', { onChunk: () => {}, onDone: () => {}, onError: () => {} })
+    await api.sendMessage('c1', 'hi', 'tools', {
+      onChunk: () => {},
+      onDone: () => {},
+      onError: () => {},
+    })
     expect(mockFetch.mock.calls[0][1].headers).toMatchObject({ 'X-Corgi-Build': BUILD_ID })
   })
 

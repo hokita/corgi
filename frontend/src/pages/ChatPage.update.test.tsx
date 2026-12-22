@@ -228,7 +228,7 @@ describe('ChatPage app updates', () => {
       new Promise<Message[]>((resolve) => (resolveHistory = resolve))
     )
     const captured: { callbacks?: StreamCallbacks } = {}
-    vi.mocked(api.sendMessage).mockImplementation((_id, _text, callbacks) => {
+    vi.mocked(api.sendMessage).mockImplementation((_id, _text, _mode, callbacks) => {
       captured.callbacks = callbacks
       return new Promise<void>(() => {})
     })
@@ -240,6 +240,7 @@ describe('ChatPage app updates', () => {
     expect(api.sendMessage).toHaveBeenCalledWith(
       'c7',
       'sent before history',
+      'tools',
       expect.anything(),
       expect.anything()
     )

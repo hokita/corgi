@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import { api } from '../api'
 import type { StreamCallbacks } from '../api'
 import type { Conversation, Message, Part } from '../types'
+import type { OutputMode } from '../outputMode'
 import { applyPartEvent, finishOpenParts, textOf } from '../parts'
 
 interface UseChatStreamArgs {
@@ -42,7 +43,7 @@ export function useChatStream({
     stopCurrent.current?.()
   }
 
-  async function send(text: string) {
+  async function send(text: string, outputMode: OutputMode) {
     if (sending) return
     const myGeneration = ++generation.current
     const isCurrent = () => generation.current === myGeneration
@@ -60,8 +61,12 @@ export function useChatStream({
       role: 'assistant',
       content: '',
       createdAt: new Date().toISOString(),
+      outputMode,
     }
     setMessages((prev) => [...prev, userMsg, placeholder])
+    if (activeId) {
+      setConversations((prev) => prev.map((c) => (c.id === activeId ? { ...c, outputMode } : c)))
+    }
 
     const appendChunk = (chunk: string) => {
       if (!isCurrent()) return
@@ -135,7 +140,7 @@ export function useChatStream({
       onMeta: ({ conversationId: newId, title }) => {
         conversationId = newId
         setConversations((prev) => [
-          { id: newId, title, lastMessage: '', updatedAt: new Date().toISOString() },
+          { id: newId, title, lastMessage: '', updatedAt: new Date().toISOString(), outputMode },
           ...prev,
         ])
         if (isCurrent()) setActiveId(newId)
@@ -191,8 +196,8 @@ export function useChatStream({
 
     try {
       await (activeId
-        ? api.sendMessage(activeId, text, callbacks, controller.signal)
-        : api.createConversation(text, callbacks, controller.signal))
+        ? api.sendMessage(activeId, text, outputMode, callbacks, controller.signal)
+        : api.createConversation(text, outputMode, callbacks, controller.signal))
     } catch (e) {
       console.error(e)
       onError('Failed to send message')

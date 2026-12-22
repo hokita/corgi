@@ -92,7 +92,15 @@ function ActivityGroup({ parts }: { parts: ActivityPart[] }) {
   )
 }
 
-function Balloon({ items, thinking }: { items: BalloonItem[]; thinking?: ReactNode }) {
+function Balloon({
+  items,
+  thinking,
+  footer,
+}: {
+  items: BalloonItem[]
+  thinking?: ReactNode
+  footer?: ReactNode
+}) {
   const wide = items.some(
     (item) => item.kind === 'content' && item.parts.some((p) => p.type === 'ui')
   )
@@ -105,6 +113,7 @@ function Balloon({ items, thinking }: { items: BalloonItem[]; thinking?: ReactNo
         return item.parts.map((part) => <BubbleContent key={part.id} part={part} />)
       })}
       {thinking}
+      {footer}
     </div>
   )
 }
@@ -112,11 +121,13 @@ function Balloon({ items, thinking }: { items: BalloonItem[]; thinking?: ReactNo
 interface Props {
   parts: Part[]
   thinking?: ReactNode
+  footer?: ReactNode
 }
 
-export default function AssistantParts({ parts, thinking }: Props) {
+export default function AssistantParts({ parts, thinking, footer }: Props) {
   const segments = toSegments(parts)
   const endsInBalloon = segments[segments.length - 1]?.kind === 'balloon'
+  const last = segments.length - 1
   return (
     <div
       className={`flex flex-col items-start gap-1 max-w-full ${parts.some((p) => p.type === 'ui') ? 'w-full' : ''}`}
@@ -128,11 +139,14 @@ export default function AssistantParts({ parts, thinking }: Props) {
           <Balloon
             key={`balloon-${i}`}
             items={segment.items}
-            thinking={i === segments.length - 1 ? thinking : undefined}
+            thinking={i === last ? thinking : undefined}
+            footer={i === last ? footer : undefined}
           />
         )
       )}
-      {thinking && !endsInBalloon && <Balloon items={[]} thinking={thinking} />}
+      {!endsInBalloon && (thinking || footer) && (
+        <Balloon items={[]} thinking={thinking} footer={footer} />
+      )}
     </div>
   )
 }

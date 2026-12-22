@@ -1,5 +1,5 @@
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from 'firebase/auth'
 import type { StreamCallbacks } from '../api'
 
@@ -96,10 +96,12 @@ describe('ChatPage error toasts', () => {
   })
 
   it('shows backend error message when stream emits an error event', async () => {
-    mockApi.createConversation.mockImplementation((_msg: string, callbacks: StreamCallbacks) => {
-      callbacks.onError('Title generation failed')
-      return Promise.resolve()
-    })
+    mockApi.createConversation.mockImplementation(
+      (_msg: string, _mode: string, callbacks: StreamCallbacks) => {
+        callbacks.onError('Title generation failed')
+        return Promise.resolve()
+      }
+    )
     render(<ChatPage user={fakeUser} />)
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
@@ -118,10 +120,12 @@ describe('ChatPage error toasts', () => {
 describe('ChatPage switching conversations while a message is streaming', () => {
   it('re-enables the message input after switching away from a still-streaming conversation', async () => {
     let capturedCallbacks: StreamCallbacks | undefined
-    mockApi.createConversation.mockImplementation((_msg: string, callbacks: StreamCallbacks) => {
-      capturedCallbacks = callbacks
-      return new Promise(() => {})
-    })
+    mockApi.createConversation.mockImplementation(
+      (_msg: string, _mode: string, callbacks: StreamCallbacks) => {
+        capturedCallbacks = callbacks
+        return new Promise(() => {})
+      }
+    )
     mockApi.listConversations.mockResolvedValue([
       { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
     ])
@@ -153,7 +157,7 @@ describe('ChatPage switching conversations while a message is streaming', () => 
       { id: 'assistant:existing-answer', role: 'assistant', content: 'existing answer' },
     ])
     mockApi.sendMessage.mockImplementation(
-      (_id: string, _msg: string, callbacks: StreamCallbacks) => {
+      (_id: string, _msg: string, _mode: string, callbacks: StreamCallbacks) => {
         capturedCallbacks = callbacks
         return new Promise(() => {})
       }
@@ -182,10 +186,12 @@ describe('ChatPage switching conversations while a message is streaming', () => 
 
   it('does not leak chunks from an abandoned stream into the conversation switched to', async () => {
     let capturedCallbacks: StreamCallbacks | undefined
-    mockApi.createConversation.mockImplementation((_msg: string, callbacks: StreamCallbacks) => {
-      capturedCallbacks = callbacks
-      return new Promise(() => {})
-    })
+    mockApi.createConversation.mockImplementation(
+      (_msg: string, _mode: string, callbacks: StreamCallbacks) => {
+        capturedCallbacks = callbacks
+        return new Promise(() => {})
+      }
+    )
     mockApi.listConversations.mockResolvedValue([
       { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
     ])
@@ -233,7 +239,7 @@ describe('ChatPage switching conversations while a message is streaming', () => 
       ])
     })
     mockApi.sendMessage.mockImplementation(
-      (_id: string, _msg: string, callbacks: StreamCallbacks) => {
+      (_id: string, _msg: string, _mode: string, callbacks: StreamCallbacks) => {
         capturedCallbacks = callbacks
         return new Promise(() => {})
       }
@@ -296,7 +302,7 @@ describe('ChatPage switching conversations while a message is streaming', () => 
       ])
     })
     mockApi.sendMessage.mockImplementation(
-      (_id: string, _msg: string, callbacks: StreamCallbacks) => {
+      (_id: string, _msg: string, _mode: string, callbacks: StreamCallbacks) => {
         capturedCallbacks = callbacks
         return new Promise(() => {})
       }
@@ -367,7 +373,7 @@ describe('ChatPage switching conversations while a message is streaming', () => 
       ])
     })
     mockApi.sendMessage.mockImplementation(
-      (_id: string, _msg: string, callbacks: StreamCallbacks) => {
+      (_id: string, _msg: string, _mode: string, callbacks: StreamCallbacks) => {
         capturedCallbacks.push(callbacks)
         return new Promise(() => {})
       }
@@ -449,7 +455,7 @@ describe('ChatPage protocol v2 streams', () => {
   function captureCreate() {
     const captured: { callbacks?: StreamCallbacks; signal?: AbortSignal } = {}
     mockApi.createConversation.mockImplementation(
-      (_msg: string, callbacks: StreamCallbacks, signal?: AbortSignal) => {
+      (_msg: string, _mode: string, callbacks: StreamCallbacks, signal?: AbortSignal) => {
         captured.callbacks = callbacks
         captured.signal = signal
         return new Promise<void>((resolve) =>
@@ -579,10 +585,12 @@ describe('ChatPage stream errors', () => {
 
   function captureCreate() {
     const captured: { callbacks?: StreamCallbacks } = {}
-    mockApi.createConversation.mockImplementation((_msg: string, callbacks: StreamCallbacks) => {
-      captured.callbacks = callbacks
-      return new Promise(() => {})
-    })
+    mockApi.createConversation.mockImplementation(
+      (_msg: string, _mode: string, callbacks: StreamCallbacks) => {
+        captured.callbacks = callbacks
+        return new Promise(() => {})
+      }
+    )
     return captured
   }
 
@@ -650,7 +658,7 @@ describe('ChatPage activities of an unfinished turn', () => {
   function captureCreate() {
     const captured: { callbacks?: StreamCallbacks } = {}
     mockApi.createConversation.mockImplementation(
-      (_msg: string, callbacks: StreamCallbacks, signal?: AbortSignal) => {
+      (_msg: string, _mode: string, callbacks: StreamCallbacks, signal?: AbortSignal) => {
         captured.callbacks = callbacks
         return new Promise<void>((resolve) =>
           signal?.addEventListener('abort', () => resolve(), { once: true })
@@ -706,7 +714,7 @@ describe('ChatPage thinking indicator', () => {
   function captureCreate() {
     const captured: { callbacks?: StreamCallbacks } = {}
     mockApi.createConversation.mockImplementation(
-      (_msg: string, callbacks: StreamCallbacks, signal?: AbortSignal) => {
+      (_msg: string, _mode: string, callbacks: StreamCallbacks, signal?: AbortSignal) => {
         captured.callbacks = callbacks
         return new Promise<void>((resolve) =>
           signal?.addEventListener('abort', () => resolve(), { once: true })
@@ -990,5 +998,137 @@ describe('ChatPage history loads that arrive late', () => {
     })
 
     expect(screen.queryByText('Failed to load messages')).not.toBeInTheDocument()
+  })
+})
+
+describe('ChatPage output mode', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_GENUI_OUTPUT_MODES', 'openui,a2ui')
+    mockApi.createConversation.mockReturnValue(new Promise(() => {}))
+    mockApi.sendMessage.mockReturnValue(new Promise(() => {}))
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  function chip() {
+    return screen.getByRole('button', { name: /^output mode:/i })
+  }
+
+  function pick(label: RegExp) {
+    fireEvent.click(chip())
+    fireEvent.click(screen.getByRole('radio', { name: label }))
+  }
+
+  async function openChat(title: string) {
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    await waitFor(() => screen.getByText(title))
+    fireEvent.click(screen.getByText(title))
+  }
+
+  function send(text: string) {
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: text } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+  }
+
+  it('hides the picker when only tools is available', () => {
+    vi.stubEnv('VITE_GENUI_OUTPUT_MODES', '')
+    render(<ChatPage user={fakeUser} />)
+    expect(screen.queryByRole('button', { name: /^output mode:/i })).not.toBeInTheDocument()
+  })
+
+  it('starts a new chat on Tools', () => {
+    render(<ChatPage user={fakeUser} />)
+    expect(chip()).toHaveTextContent('Tools')
+  })
+
+  it('sends a new chat with the selected mode', () => {
+    render(<ChatPage user={fakeUser} />)
+    pick(/openui lang/i)
+    expect(chip()).toHaveTextContent('OpenUI Lang')
+    send('hello')
+    expect(mockApi.createConversation).toHaveBeenCalledWith(
+      'hello',
+      'openui',
+      expect.anything(),
+      expect.anything()
+    )
+  })
+
+  it('shows the stored mode of a loaded conversation and sends with it', async () => {
+    mockApi.listConversations.mockResolvedValue([
+      { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '', outputMode: 'a2ui' },
+    ])
+    mockApi.getMessages.mockResolvedValue([])
+    render(<ChatPage user={fakeUser} />)
+    await openChat('Chat 1')
+    await waitFor(() => expect(chip()).toHaveTextContent('A2UI'))
+    send('again')
+    expect(mockApi.sendMessage).toHaveBeenCalledWith(
+      'c1',
+      'again',
+      'a2ui',
+      expect.anything(),
+      expect.anything()
+    )
+  })
+
+  it('shows Tools for a stored mode that is not available', async () => {
+    vi.stubEnv('VITE_GENUI_OUTPUT_MODES', 'openui')
+    mockApi.listConversations.mockResolvedValue([
+      { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '', outputMode: 'a2ui' },
+    ])
+    mockApi.getMessages.mockResolvedValue([])
+    render(<ChatPage user={fakeUser} />)
+    await openChat('Chat 1')
+    expect(chip()).toHaveTextContent('Tools')
+  })
+
+  it('New chat resets the mode to Tools', () => {
+    render(<ChatPage user={fakeUser} />)
+    pick(/a2ui/i)
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    expect(chip()).toHaveTextContent('Tools')
+  })
+
+  it('opening another chat drops an unsent choice', async () => {
+    mockApi.listConversations.mockResolvedValue([
+      { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '', outputMode: 'tools' },
+    ])
+    mockApi.getMessages.mockResolvedValue([])
+    render(<ChatPage user={fakeUser} />)
+    pick(/openui lang/i)
+    await openChat('Chat 1')
+    expect(chip()).toHaveTextContent('Tools')
+  })
+
+  it('remembers the mode a chat was sent with when switching back to it', async () => {
+    mockApi.listConversations.mockResolvedValue([
+      { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '', outputMode: 'tools' },
+      { id: 'c2', title: 'Chat 2', lastMessage: '', updatedAt: '', outputMode: 'tools' },
+    ])
+    mockApi.getMessages.mockResolvedValue([])
+    mockApi.sendMessage.mockImplementation(
+      (_id: string, _msg: string, _mode: string, callbacks: StreamCallbacks) => {
+        callbacks.onDone()
+        return Promise.resolve()
+      }
+    )
+    render(<ChatPage user={fakeUser} />)
+    await openChat('Chat 1')
+    pick(/openui lang/i)
+    send('hi')
+    await waitFor(() => expect(screen.getByRole('textbox')).not.toBeDisabled())
+    await openChat('Chat 2')
+    expect(chip()).toHaveTextContent('Tools')
+    await openChat('Chat 1')
+    expect(chip()).toHaveTextContent('OpenUI Lang')
+  })
+
+  it('cannot change the mode while a reply streams', () => {
+    render(<ChatPage user={fakeUser} />)
+    send('hello')
+    expect(chip()).toBeDisabled()
   })
 })

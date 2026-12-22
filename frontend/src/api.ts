@@ -1,6 +1,7 @@
 import { auth } from './firebase'
 import { BUILD_ID } from './buildId'
 import type { Conversation, Message, MessageEnd, PartEvent } from './types'
+import type { OutputMode } from './outputMode'
 
 const RENDERABLE_COMPONENTS = [
   'table',
@@ -153,10 +154,15 @@ export const api = {
       `/api/conversations/${conversationId}/messages?components=${RENDERABLE_COMPONENTS.join(',')}`
     ),
 
-  createConversation: (message: string, callbacks: StreamCallbacks, signal?: AbortSignal) =>
+  createConversation: (
+    message: string,
+    outputMode: OutputMode,
+    callbacks: StreamCallbacks,
+    signal?: AbortSignal
+  ) =>
     streamRequest(
       '/api/conversations',
-      { message, protocol: 2, components: RENDERABLE_COMPONENTS },
+      { message, protocol: 2, outputMode, components: RENDERABLE_COMPONENTS },
       callbacks,
       signal
     ),
@@ -164,12 +170,13 @@ export const api = {
   sendMessage: (
     conversationId: string,
     message: string,
+    outputMode: OutputMode,
     callbacks: StreamCallbacks,
     signal?: AbortSignal
   ) =>
     streamRequest(
       `/api/conversations/${conversationId}/messages`,
-      { message, protocol: 2, components: RENDERABLE_COMPONENTS },
+      { message, protocol: 2, outputMode, components: RENDERABLE_COMPONENTS },
       callbacks,
       signal
     ),

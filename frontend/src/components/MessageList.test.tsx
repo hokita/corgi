@@ -586,3 +586,51 @@ describe('MessageList one balloon per reply', () => {
     expect(fresh.container.innerHTML).toBe(after)
   })
 })
+
+describe('MessageList output mode badge', () => {
+  const table: Part = {
+    id: 'p1',
+    index: 1,
+    type: 'ui',
+    component: 'table',
+    version: 1,
+    props: { title: null, columns: [], rows: [], caption: null },
+    fallbackText: '| a |',
+  }
+
+  function assistant(extra: Partial<Message>): Message {
+    return { ...msg('assistant', 'Here'), ...extra }
+  }
+
+  it('shows the badge inside a plain answer balloon for a non-default mode', () => {
+    render(<MessageList messages={[assistant({ outputMode: 'openui' })]} />)
+    const balloon = screen.getByTestId('message-balloon-assistant')
+    expect(within(balloon).getByTestId('mode-badge')).toHaveTextContent('OpenUI Lang')
+  })
+
+  it('shows the badge at the end of the last balloon of a rich answer', () => {
+    render(
+      <MessageList
+        messages={[
+          assistant({
+            outputMode: 'a2ui',
+            parts: [{ id: 'p0', index: 0, type: 'text', text: 'Here' }, table],
+          }),
+        ]}
+      />
+    )
+    const balloons = screen.getAllByTestId('message-balloon-assistant')
+    const badge = within(balloons[balloons.length - 1]).getByTestId('mode-badge')
+    expect(badge).toHaveTextContent('A2UI')
+    expect(balloons[balloons.length - 1].lastElementChild).toBe(badge)
+  })
+
+  it('shows no badge for tools or a message without a mode', () => {
+    render(
+      <MessageList
+        messages={[assistant({ outputMode: 'tools' }), assistant({}), msg('user', 'hi')]}
+      />
+    )
+    expect(screen.queryByTestId('mode-badge')).not.toBeInTheDocument()
+  })
+})
