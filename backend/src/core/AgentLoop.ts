@@ -386,66 +386,71 @@ export class AgentLoop implements AIProvider {
       guard: new RepetitionGuard(),
       activities: new ActivityTracker(),
     }
-    for await (const event of this.adapter.streamStep(request)) {
-      if (abort.signal.aborted) {
-        if (extractor) yield* this.emitBlockEvents(extractor.end(), stream)
-        return undefined
+    try {
+      for await (const event of this.adapter.streamStep(request)) {
+        if (abort.signal.aborted) {
+          if (extractor) yield* this.emitBlockEvents(extractor.end(), stream)
+          return undefined
+        }
+        if (event.type === 'text.delta') {
+          if (!event.text) continue
+          const textEvents: BlockEvent[] = extractor
+            ? extractor.push(event.text)
+            : [{ type: 'text', text: event.text }]
+          if (yield* this.emitBlockEvents(textEvents, stream)) return undefined
+        } else if (event.type === 'tool_call') {
+          if (mode === 'ignore') continue
+          const started = tools.start(event.call.callId, event.call.name)
+          if (started) yield started
+          if (mode === 'collect') {
+            calls.push(event.call)
+            continue
+          }
+          const result = await this.executeTool(event.call, executeFn)
+          results.push(result)
+          const ended = tools.end(event.call.callId, 'error' in result.result ? 'error' : 'done')
+          if (ended) yield ended
+        } else if (event.type === 'reasoning.delta') {
+          if (event.text) yield { type: 'reasoning', text: event.text }
+        } else if (event.type === 'citations') {
+          state.searched = true
+          const sources = cleanSources(event.sources)
+          const queries = event.queries ?? []
+          if (sources.length === 0 && queries.length === 0) continue
+          yield {
+            type: 'sources',
+            ...(queries.length > 0 && { queries }),
+            sources,
+            ...(event.attribution && { attribution: event.attribution }),
+          }
+        } else if (event.type === 'builtin_tool') {
+          state.searched = true
+          const item =
+            event.phase === 'start'
+              ? builtins.start(event.callId, event.tool)
+              : builtins.end(event.callId, 'done')
+          if (item) yield item
+        } else {
+          if (extractor && (yield* this.emitBlockEvents(extractor.end(), stream))) return undefined
+          state.metrics.step(event.usage)
+          yield* builtins.endAll()
+          if (event.reason === 'content_filter') {
+            throw new ModelBlockedError(event.raw?.stopReason ?? 'content_filter')
+          }
+          if (event.reason === 'max_tokens') {
+            console.warn('[agent] response hit maxOutputTokens and was truncated')
+            if (state.hasText) yield notice('truncated')
+          }
+          return {
+            completed: { providerState: event.providerState, results },
+            calls,
+            hadToolCalls: results.length > 0 || calls.length > 0,
+          }
+        }
       }
-      if (event.type === 'text.delta') {
-        if (!event.text) continue
-        const textEvents: BlockEvent[] = extractor
-          ? extractor.push(event.text)
-          : [{ type: 'text', text: event.text }]
-        if (yield* this.emitBlockEvents(textEvents, stream)) return undefined
-      } else if (event.type === 'tool_call') {
-        if (mode === 'ignore') continue
-        const started = tools.start(event.call.callId, event.call.name)
-        if (started) yield started
-        if (mode === 'collect') {
-          calls.push(event.call)
-          continue
-        }
-        const result = await this.executeTool(event.call, executeFn)
-        results.push(result)
-        const ended = tools.end(event.call.callId, 'error' in result.result ? 'error' : 'done')
-        if (ended) yield ended
-      } else if (event.type === 'reasoning.delta') {
-        if (event.text) yield { type: 'reasoning', text: event.text }
-      } else if (event.type === 'citations') {
-        state.searched = true
-        const sources = cleanSources(event.sources)
-        const queries = event.queries ?? []
-        if (sources.length === 0 && queries.length === 0) continue
-        yield {
-          type: 'sources',
-          ...(queries.length > 0 && { queries }),
-          sources,
-          ...(event.attribution && { attribution: event.attribution }),
-        }
-      } else if (event.type === 'builtin_tool') {
-        state.searched = true
-        const item =
-          event.phase === 'start'
-            ? builtins.start(event.callId, event.tool)
-            : builtins.end(event.callId, 'done')
-        if (item) yield item
-      } else {
-        if (extractor && (yield* this.emitBlockEvents(extractor.end(), stream))) return undefined
-        state.metrics.step(event.usage)
-        yield* builtins.endAll()
-        if (event.reason === 'content_filter') {
-          throw new ModelBlockedError(event.raw?.stopReason ?? 'content_filter')
-        }
-        if (event.reason === 'max_tokens') {
-          console.warn('[agent] response hit maxOutputTokens and was truncated')
-          if (state.hasText) yield notice('truncated')
-        }
-        return {
-          completed: { providerState: event.providerState, results },
-          calls,
-          hadToolCalls: results.length > 0 || calls.length > 0,
-        }
-      }
+    } catch (err) {
+      if (extractor && abort.signal.aborted) yield* this.emitBlockEvents(extractor.end(), stream)
+      throw err
     }
     if (extractor) yield* this.emitBlockEvents(extractor.end(), stream)
     return undefined

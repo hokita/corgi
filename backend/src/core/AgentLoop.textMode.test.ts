@@ -3,7 +3,7 @@ import type { StreamItem, TurnOptions } from '../providers/AIProvider'
 import { AgentLoop } from './AgentLoop'
 import type { AgentLoopOptions } from './AgentLoop'
 import { ScriptedAdapter, stepEnd, text } from './testing/ScriptedAdapter'
-import type { StepEvent } from './model'
+import type { ModelAdapter, StepEvent, StepRequest } from './model'
 import { MAX_UI_PARTS } from './limits'
 import type { Decoded, OutputFormat } from '../ui/formats/types'
 import type { TableProps } from '../ui/catalog'
@@ -50,7 +50,7 @@ const options: AgentLoopOptions = {
 const openui: TurnOptions = { outputMode: 'openui' }
 
 async function run(
-  adapter: ScriptedAdapter,
+  adapter: ModelAdapter,
   turn: TurnOptions | undefined = openui,
   opts = options,
   message = 'show rents'
@@ -76,6 +76,25 @@ function kinds(items: StreamItem[]): string[] {
     if (i.type === 'ui') return `ui:${i.component}`
     return i.type
   })
+}
+
+class ThrowingOnAbortAdapter implements ModelAdapter {
+  readonly name = 'throwing'
+
+  constructor(private readonly deltas: string[]) {}
+
+  async *streamStep(req: StepRequest): AsyncIterable<StepEvent> {
+    for (const delta of this.deltas) yield text(delta)
+    await new Promise<void>((resolve) => {
+      if (req.signal.aborted) resolve()
+      req.signal.addEventListener('abort', () => resolve(), { once: true })
+    })
+    throw new DOMException('This operation was aborted', 'AbortError')
+  }
+
+  async generateStructured(): Promise<unknown> {
+    return { suggestions: [] }
+  }
 }
 
 function reply(...steps: StepEvent[][]): ScriptedAdapter {
@@ -170,6 +189,40 @@ describe('AgentLoop text output mode', () => {
     expect(tail[0]).toBe('notice:ui_fallback')
     expect(tail[1]).toBe('text:\n\n```\nTAB\n```\n\n')
     expect(tail[2]).toBe('activity.end')
+  })
+
+  it('falls back when the adapter throws on cancel mid-block', async () => {
+    const abort = new AbortController()
+    const adapter = new ThrowingOnAbortAdapter(['Hi\n```fake-ui\nTAB'])
+    const items: StreamItem[] = []
+    for await (const item of new AgentLoop(adapter, options).chatStream(
+      [],
+      'show rents',
+      vi.fn(),
+      abort.signal,
+      openui
+    )) {
+      items.push(item)
+      if (typeof item !== 'string' && item.type === 'activity' && item.phase === 'start') {
+        abort.abort()
+      }
+    }
+    expect(kinds(items).slice(-3)).toEqual([
+      'notice:ui_fallback',
+      'text:\n\n```\nTAB\n```\n\n',
+      'activity.end',
+    ])
+  })
+
+  it('falls back when the adapter throws at the turn deadline mid-block', async () => {
+    const adapter = new ThrowingOnAbortAdapter(['Hi\n```fake-ui\nTAB'])
+    const items = await run(adapter, openui, {
+      ...options,
+      turnDeadlineMs: 20,
+    })
+    expect(kinds(items)).toContain('notice:ui_fallback')
+    expect(items).toContainEqual('\n\n```\nTAB\n```\n\n')
+    expect(kinds(items).at(-1)).toBe('notice:deadline')
   })
 
   it('does not let identical rows inside a block trip the repetition guard', async () => {
