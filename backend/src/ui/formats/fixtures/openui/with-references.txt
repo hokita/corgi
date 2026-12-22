@@ -1,0 +1,3 @@
+root = Stack([t])
+t = Table("Rent", [{label: "City"}], rows)
+rows = [{cells: ["Tokyo"]}, {cells: ["Osaka"]}]

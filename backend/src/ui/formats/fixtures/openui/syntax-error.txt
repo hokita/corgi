@@ -1,0 +1,1 @@
+root = Stack([Table("Rent", [{label: "City"}], [{cells: ["Tokyo"]}]

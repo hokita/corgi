@@ -63,6 +63,15 @@ const STUB_TABLE: TableProps = {
   ],
   caption: 'Year-on-year change; Sapporo has no data for last year.',
 }
+const OPENUI_FENCE = '```openui-lang'
+const OPENUI_TABLE =
+  'root = Stack([Table("Average monthly rent, one-bedroom", [{label: "City"}, {label: "Rent (JPY)", format: "currency"}, {label: "Change", format: "percent"}], ' +
+  '[{cells: ["Tokyo", 152000, 4.5]}, {cells: ["Yokohama", 118000, 3.1]}, {cells: ["Osaka", 98000, 2.8]}, {cells: ["Nagoya", 86000, 1.9]}, {cells: ["Fukuoka", 79000, 3.6]}, {cells: ["Sapporo", 68000, null]}], ' +
+  '"Year-on-year change; Sapporo has no data for last year.")])'
+const OPENUI_BROKEN_TABLE =
+  'root = Stack([Table("Average monthly rent", [{label: "City"}], [{cells: ["Tokyo"]}]'
+const OPENUI_HTML_TABLE =
+  'root = Stack([Table("Payload", [{label: "Text"}, {label: "N", format: "number"}], [{cells: ["<img src=x onerror=alert(1)>", 1]}])])'
 const STUB_FLOWCHART: DiagramProps = {
   kind: 'flowchart',
   title: 'When corgi may draw a chart',
@@ -446,6 +455,10 @@ export class StubModelAdapter implements ModelAdapter {
 
   private async *tableReply(req: StepRequest): AsyncIterable<StepEvent> {
     yield* this.stepThought(req)
+    if (req.system.includes(OPENUI_FENCE)) {
+      yield* this.openUITableReply(req.userMessage)
+      return
+    }
     if (!req.tools.some((tool) => tool.name === 'render_table')) {
       yield { type: 'text.delta', text: `Here are the rents.\n\n${tableFallbackText(STUB_TABLE)}` }
       yield this.end()
@@ -461,6 +474,27 @@ export class StubModelAdapter implements ModelAdapter {
       return
     }
     yield { type: 'text.delta', text: 'Tokyo is the most expensive.' }
+    yield this.end()
+  }
+
+  private async *openUITableReply(userMessage: string): AsyncIterable<StepEvent> {
+    const variant = userMessage.split(/\s/)[0]
+    const source =
+      variant === '/table-broken'
+        ? OPENUI_BROKEN_TABLE
+        : variant === '/table-html'
+          ? OPENUI_HTML_TABLE
+          : OPENUI_TABLE
+    const half = Math.floor(source.length / 2)
+    yield { type: 'text.delta', text: 'Here are the rents.\n```open' }
+    yield { type: 'text.delta', text: `ui-lang\n${source.slice(0, half)}` }
+    if (variant === '/table-unclosed') {
+      yield { type: 'text.delta', text: source.slice(half, half + 20) }
+      yield this.end()
+      return
+    }
+    yield { type: 'text.delta', text: `${source.slice(half)}\n\`\`` }
+    yield { type: 'text.delta', text: '`\nTokyo is the most expensive.' }
     yield this.end()
   }
 

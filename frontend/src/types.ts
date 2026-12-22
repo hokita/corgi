@@ -40,7 +40,7 @@ export interface NoticePart {
   id: string
   index: number
   type: 'notice'
-  kind: 'truncated' | 'repetition' | 'step_limit' | 'deadline'
+  kind: 'truncated' | 'repetition' | 'step_limit' | 'deadline' | 'ui_fallback'
   text: string
 }
 

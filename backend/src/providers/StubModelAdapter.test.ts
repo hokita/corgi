@@ -8,6 +8,25 @@ import {
   validateSequence,
   validateTable,
 } from '../ui/catalog'
+import { openUIFormat } from '../ui/formats/openui'
+
+const STUB_TABLE_FOR_TEST = {
+  title: 'Average monthly rent, one-bedroom',
+  columns: [
+    { label: 'City', align: null, format: null },
+    { label: 'Rent (JPY)', align: null, format: 'currency' },
+    { label: 'Change', align: null, format: 'percent' },
+  ],
+  rows: [
+    { cells: ['Tokyo', 152000, 4.5] },
+    { cells: ['Yokohama', 118000, 3.1] },
+    { cells: ['Osaka', 98000, 2.8] },
+    { cells: ['Nagoya', 86000, 1.9] },
+    { cells: ['Fukuoka', 79000, 3.6] },
+    { cells: ['Sapporo', 68000, null] },
+  ],
+  caption: 'Year-on-year change; Sapporo has no data for last year.',
+}
 
 const request = {
   system: '',
@@ -583,5 +602,54 @@ describe('StubModelAdapter muse mode', () => {
       { type: 'text.delta', text: 'Here is my answer after musing.' },
       { type: 'step.end', reason: 'complete', providerState: { adapter: 'stub', data: null } },
     ])
+  })
+})
+
+describe('StubModelAdapter /table in OpenUI mode', () => {
+  const system = `Rules\n\`\`\`openui-lang\nroot = Stack([])\n\`\`\``
+
+  async function reply(userMessage: string): Promise<{ events: StepEvent[]; text: string }> {
+    const events: StepEvent[] = []
+    for await (const e of new StubModelAdapter().streamStep({ ...request, system, userMessage })) {
+      events.push(e)
+    }
+    const text = events.flatMap((e) => (e.type === 'text.delta' ? [e.text] : [])).join('')
+    return { events, text }
+  }
+
+  function block(text: string): string | undefined {
+    return /\n```openui-lang\n([\s\S]*?)\n```\n/.exec(text)?.[1]
+  }
+
+  it('writes the stub table as an OpenUI block between two sentences, split across deltas', async () => {
+    const { events, text } = await reply('/table')
+    expect(events.some((e) => e.type === 'tool_call')).toBe(false)
+    expect(events.filter((e) => e.type === 'text.delta').length).toBeGreaterThan(2)
+    expect(text.startsWith('Here are the rents.\n```openui-lang\n')).toBe(true)
+    expect(text.endsWith('\n```\nTokyo is the most expensive.')).toBe(true)
+    const decoded = openUIFormat.decode(block(text)!)
+    expect(decoded).toMatchObject({ ok: true, items: [{ component: 'table' }] })
+    expect(decoded.ok && validateTable(decoded.items[0].args)).toMatchObject({ ok: true })
+    expect(decoded.ok && decoded.items[0].args).toEqual(STUB_TABLE_FOR_TEST)
+  })
+
+  it('writes a block that does not parse for /table-broken', async () => {
+    const { text } = await reply('/table-broken')
+    expect(openUIFormat.decode(block(text)!).ok).toBe(false)
+  })
+
+  it('puts an HTML payload in a cell for /table-html', async () => {
+    const { text } = await reply('/table-html')
+    const decoded = openUIFormat.decode(block(text)!)
+    expect(decoded).toMatchObject({
+      ok: true,
+      items: [{ args: { rows: [{ cells: ['<img src=x onerror=alert(1)>', 1] }] } }],
+    })
+  })
+
+  it('never closes the block for /table-unclosed', async () => {
+    const { text } = await reply('/table-unclosed')
+    expect(text).toContain('```openui-lang\n')
+    expect(text.trimEnd().endsWith('```')).toBe(false)
   })
 })

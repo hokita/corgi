@@ -1,5 +1,6 @@
 import type { OutputMode } from '../ui/outputMode'
 import type { Usage } from './model'
+import type { BlockFailure, BlockResult } from './blockRenderer'
 
 export class TurnMetrics {
   private readonly startedAt: number
@@ -11,6 +12,9 @@ export class TurnMetrics {
   private firstUiMs: number | null = null
   private toolRenderCalls = 0
   private toolInvalidCalls = 0
+  private blocks = 0
+  private rendered = 0
+  private readonly failureCodes: BlockFailure[] = []
 
   constructor(
     private readonly mode: OutputMode,
@@ -39,6 +43,12 @@ export class TurnMetrics {
     if (!valid) this.toolInvalidCalls++
   }
 
+  block(result: BlockResult): void {
+    this.blocks++
+    this.rendered += result.rendered
+    if (result.failure) this.failureCodes.push(result.failure)
+  }
+
   line(): string {
     return JSON.stringify({
       event: 'genui.turn',
@@ -52,6 +62,10 @@ export class TurnMetrics {
       totalMs: this.elapsed(),
       toolRenderCalls: this.toolRenderCalls,
       toolInvalidCalls: this.toolInvalidCalls,
+      blocks: this.blocks,
+      rendered: this.rendered,
+      fallbacks: this.failureCodes.length,
+      failureCodes: this.failureCodes,
     })
   }
 

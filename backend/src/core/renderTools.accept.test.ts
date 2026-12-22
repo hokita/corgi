@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { RenderSession, componentGuides, renderToolSpecs } from './renderTools'
+import { MAX_UI_PARTS } from './limits'
+import { chartProps, tableProps } from '../ui/catalog'
+import type { TableProps } from '../ui/catalog'
+
+const table: TableProps = {
+  title: 'Rent',
+  columns: [
+    { label: 'City', align: null, format: null },
+    { label: 'Yen', align: null, format: 'currency' },
+  ],
+  rows: [{ cells: ['Tokyo', 152000] }],
+  caption: null,
+}
+
+const chart = {
+  kind: 'bar',
+  title: 'Rent',
+  x: { label: 'City', type: 'category', values: ['Tokyo', 'Osaka'] },
+  series: [{ label: 'Rent', values: [152000, 98000] }],
+  yLabel: null,
+  unit: null,
+  stacked: null,
+}
+
+describe('RenderSession.accept', () => {
+  it('validates like handle', () => {
+    const viaHandle = new RenderSession(['table']).handle({
+      callId: 'c1',
+      name: 'render_table',
+      args: table,
+    })
+    const viaAccept = new RenderSession(['table']).accept('table', table, { hasData: false })
+    expect(viaAccept).toEqual(viaHandle)
+  })
+
+  it('reports invalid props with the failure "invalid"', () => {
+    const outcome = new RenderSession(['table']).accept(
+      'table',
+      { ...table, rows: [{ cells: ['x'] }] },
+      { hasData: false }
+    )
+    expect(outcome.item).toBeUndefined()
+    expect(outcome.failure).toBe('invalid')
+  })
+
+  it('reports a chart without data with the failure "refused"', () => {
+    const outcome = new RenderSession(['chart']).accept('chart', chart, { hasData: false })
+    expect(outcome.failure).toBe('refused')
+    expect(
+      new RenderSession(['chart']).accept('chart', chart, { hasData: true }).item
+    ).toBeDefined()
+  })
+
+  it('reports a component that is not enabled with the failure "unknown_component"', () => {
+    const outcome = new RenderSession(['table']).accept('chart', chart, { hasData: true })
+    expect(outcome.failure).toBe('unknown_component')
+  })
+
+  it('reports a component over the storage budget with the failure "over_budget"', () => {
+    const big = {
+      ...table,
+      title: null,
+      columns: [{ label: 'Note', align: null, format: null }],
+      rows: Array.from({ length: 120 }, () => ({ cells: ['*'.repeat(500)] })),
+    }
+    const session = new RenderSession(['table'])
+    let outcome = session.accept('table', big, { hasData: false })
+    for (let i = 0; i < 10 && outcome.failure === undefined; i++) {
+      outcome = session.accept('table', big, { hasData: false })
+    }
+    expect(outcome.failure).toBe('over_budget')
+  })
+
+  it('shows a valid component past the part cap as text without a failure', () => {
+    const session = new RenderSession(['table'])
+    for (let i = 0; i < MAX_UI_PARTS; i++) session.accept('table', table, { hasData: false })
+    const outcome = session.accept('table', table, { hasData: false })
+    expect(outcome.item).toBeUndefined()
+    expect(outcome.fallbackText).toContain('Tokyo')
+    expect(outcome.failure).toBeUndefined()
+  })
+})
+
+describe('componentGuides', () => {
+  it('returns enabled components in catalog order with their tool guidance and full schema', () => {
+    const guides = componentGuides(['chart', 'table'])
+    expect(guides.map((g) => g.component)).toEqual(['table', 'chart'])
+    const specs = renderToolSpecs(['table', 'chart'])
+    expect(guides.map((g) => g.guidance)).toEqual(specs.map((s) => s.description))
+    expect(guides[0].schema).toEqual(z.toJSONSchema(tableProps))
+    expect(guides[1].schema).toEqual(z.toJSONSchema(chartProps))
+  })
+})

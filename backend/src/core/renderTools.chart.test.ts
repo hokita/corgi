@@ -58,6 +58,7 @@ describe('render_chart', () => {
     const session = new RenderSession(['chart'])
     const outcome = session.handle(call('render_chart', chart), { hasData: false })
     expect(outcome).toEqual({
+      failure: 'refused',
       result: {
         ok: false,
         errors: [

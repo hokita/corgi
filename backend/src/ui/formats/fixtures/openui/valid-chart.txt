@@ -1,0 +1,1 @@
+root = Stack([Chart("line", "Monthly Visitor Growth (2022–2026)", {label: "Year", type: "category", values: ["2022", "2023", "2024", "2025", "2026"]}, [{label: "Visitors", values: [120, 135, 150, 170, 190]}], "Visitors", "thousands")])

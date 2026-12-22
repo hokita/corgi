@@ -19,6 +19,13 @@ import { DEFAULT_TOOL_TIMEOUT_MS, DEFAULT_TURN_DEADLINE_MS } from './limits'
 import { ActivityTracker } from './activities'
 import { TurnMetrics } from './turnMetrics'
 import { RenderSession } from './renderTools'
+import type { RenderContext } from './renderTools'
+import { BlockExtractor } from './blockExtractor'
+import type { BlockEvent } from './blockExtractor'
+import { failedBlock, renderBlock, renderHeld } from './blockRenderer'
+import type { BlockResult, HeldBlock } from './blockRenderer'
+import type { OutputFormat } from '../ui/formats/types'
+import type { OutputMode } from '../ui/outputMode'
 import { uiFallbackText } from './parts'
 import { NOTICE_TEXT, deadlineNotice, inlineNotice, stepLimitNotice } from './notices'
 import type { NoticeKind } from './notices'
@@ -38,6 +45,14 @@ export interface AgentLoopOptions {
   turnDeadlineMs?: number
   toolTimeoutMs?: number
   uiComponents?: UiComponent[]
+  formats?: Partial<Record<Exclude<OutputMode, 'tools'>, OutputFormat>>
+}
+
+const UI_BLOCK_ACTIVITY = 'ui_block'
+
+interface TextModeState {
+  format: OutputFormat
+  render: RenderSession
 }
 
 const TOOL_TIMEOUT_RESULT = { error: 'Tool timed out' }
@@ -53,6 +68,18 @@ interface TurnState {
   fetchedMistakes: boolean
   pastedMaterial: boolean
   metrics: TurnMetrics
+  format?: OutputFormat
+  textMode?: TextModeState
+  blockCount: number
+}
+
+interface StepStream {
+  state: TurnState
+  abort: AbortController
+  guard: RepetitionGuard
+  activities: ActivityTracker
+  openBlock?: string
+  held: { block: HeldBlock; activity?: string; first: BlockResult }[]
 }
 
 const DIGIT = /\d/
@@ -69,6 +96,13 @@ interface StepOutcome {
   completed: CompletedStep
   calls: ToolCall[]
   hadToolCalls: boolean
+}
+
+function renderContext(state: TurnState): RenderContext {
+  return {
+    hasData: state.userWroteNumbers || state.searched || state.fetchedData,
+    studyMaterial: state.fetchedMistakes || state.pastedMaterial,
+  }
 }
 
 function currentJstDatetime(): string {
@@ -92,9 +126,10 @@ export class AgentLoop implements AIProvider {
     const abort = new AbortController()
     const cancel = () => abort.abort()
     signal?.addEventListener('abort', cancel, { once: true })
-    const metrics = new TurnMetrics(turn?.outputMode ?? 'tools')
+    const mode = turn?.outputMode ?? 'tools'
+    const metrics = new TurnMetrics(mode)
     try {
-      yield* this.runTurn(history, newMessage, executeFn, abort, metrics)
+      yield* this.runTurn(history, newMessage, executeFn, abort, metrics, this.textFormat(mode))
     } catch (err) {
       if (!signal?.aborted) throw err
     } finally {
@@ -108,7 +143,8 @@ export class AgentLoop implements AIProvider {
     newMessage: string,
     executeFn: FunctionExecutor,
     abort: AbortController,
-    metrics: TurnMetrics
+    metrics: TurnMetrics,
+    format: OutputFormat | undefined
   ): AsyncIterable<StreamItem> {
     const state: TurnState = {
       reply: '',
@@ -121,9 +157,15 @@ export class AgentLoop implements AIProvider {
       fetchedMistakes: false,
       pastedMaterial: newMessage.length >= MIN_PASTED_CHARS,
       metrics,
+      format,
+      blockCount: 0,
     }
+    const formatPrompt = format ? '\n\n' + format.prompt(this.options.uiComponents ?? []) : ''
     const baseRequest: StepRequest = {
-      system: `The current date and time is ${currentJstDatetime()}. ` + CHAT_SYSTEM_PROMPT,
+      system:
+        `The current date and time is ${currentJstDatetime()}. ` +
+        CHAT_SYSTEM_PROMPT +
+        formatPrompt,
       history,
       userMessage: newMessage,
       previousSteps: [],
@@ -148,6 +190,12 @@ export class AgentLoop implements AIProvider {
       abort.signal
     )
     if (suggestions.length > 0) yield { type: 'suggestions', items: suggestions }
+  }
+
+  private textFormat(mode: OutputMode): OutputFormat | undefined {
+    if (mode === 'tools' || this.options.maxSteps === undefined) return undefined
+    if (!this.options.uiComponents?.length) return undefined
+    return this.options.formats?.[mode]
   }
 
   private async *runTwoPass(
@@ -193,6 +241,7 @@ export class AgentLoop implements AIProvider {
     }, deadlineMs)
     const previousSteps: CompletedStep[] = []
     const render = new RenderSession(this.options.uiComponents ?? [])
+    if (state.format) state.textMode = { format: state.format, render }
     let tools = new ActivityTracker()
     let builtins = new ActivityTracker()
     try {
@@ -205,7 +254,7 @@ export class AgentLoop implements AIProvider {
             {
               ...baseRequest,
               previousSteps: [...previousSteps],
-              tools: [...baseRequest.tools, ...render.tools],
+              tools: [...baseRequest.tools, ...(state.textMode ? [] : render.tools)],
             },
             'collect',
             executeFn,
@@ -258,10 +307,7 @@ export class AgentLoop implements AIProvider {
     const results = new Map<string, ToolResult>()
     for (const call of calls) {
       if (!render.handles(call.name)) continue
-      const outcome = render.handle(call, {
-        hasData: state.userWroteNumbers || state.searched || state.fetchedData,
-        studyMaterial: state.fetchedMistakes || state.pastedMaterial,
-      })
+      const outcome = render.handle(call, renderContext(state))
       results.set(call.callId, { callId: call.callId, name: call.name, result: outcome.result })
       state.metrics.toolRender(outcome.result.ok === true)
       if (outcome.item) {
@@ -331,76 +377,169 @@ export class AgentLoop implements AIProvider {
     tools: ActivityTracker,
     builtins: ActivityTracker
   ): AsyncGenerator<StreamItem, StepOutcome | undefined> {
-    const guard = new RepetitionGuard()
     const results: ToolResult[] = []
     const calls: ToolCall[] = []
     const notice = (kind: 'truncated' | 'repetition'): StreamItem =>
       this.notice(state, kind, NOTICE_TEXT[kind])
-    for await (const event of this.adapter.streamStep(request)) {
-      if (abort.signal.aborted) return undefined
-      if (event.type === 'text.delta') {
-        if (!event.text) continue
+    const extractor = state.textMode ? new BlockExtractor(state.textMode.format.fence) : undefined
+    const stream: StepStream = {
+      state,
+      abort,
+      guard: new RepetitionGuard(),
+      activities: new ActivityTracker(),
+      held: [],
+    }
+    try {
+      for await (const event of this.adapter.streamStep(request)) {
+        if (abort.signal.aborted) {
+          yield* this.finishBlocks(extractor, stream)
+          return undefined
+        }
+        if (event.type === 'text.delta') {
+          if (!event.text) continue
+          const textEvents: BlockEvent[] = extractor
+            ? extractor.push(event.text)
+            : [{ type: 'text', text: event.text }]
+          if (yield* this.emitBlockEvents(textEvents, stream)) {
+            yield* this.settleHeld(stream)
+            return undefined
+          }
+        } else if (event.type === 'tool_call') {
+          if (mode === 'ignore') continue
+          const started = tools.start(event.call.callId, event.call.name)
+          if (started) yield started
+          if (mode === 'collect') {
+            calls.push(event.call)
+            continue
+          }
+          const result = await this.executeTool(event.call, executeFn)
+          results.push(result)
+          const ended = tools.end(event.call.callId, 'error' in result.result ? 'error' : 'done')
+          if (ended) yield ended
+        } else if (event.type === 'reasoning.delta') {
+          if (event.text) yield { type: 'reasoning', text: event.text }
+        } else if (event.type === 'citations') {
+          state.searched = true
+          const sources = cleanSources(event.sources)
+          const queries = event.queries ?? []
+          if (sources.length === 0 && queries.length === 0) continue
+          yield {
+            type: 'sources',
+            ...(queries.length > 0 && { queries }),
+            sources,
+            ...(event.attribution && { attribution: event.attribution }),
+          }
+        } else if (event.type === 'builtin_tool') {
+          state.searched = true
+          const item =
+            event.phase === 'start'
+              ? builtins.start(event.callId, event.tool)
+              : builtins.end(event.callId, 'done')
+          if (item) yield item
+        } else {
+          if (yield* this.finishBlocks(extractor, stream)) return undefined
+          state.metrics.step(event.usage)
+          yield* builtins.endAll()
+          if (event.reason === 'content_filter') {
+            throw new ModelBlockedError(event.raw?.stopReason ?? 'content_filter')
+          }
+          if (event.reason === 'max_tokens') {
+            console.warn('[agent] response hit maxOutputTokens and was truncated')
+            if (state.hasText) yield notice('truncated')
+          }
+          return {
+            completed: { providerState: event.providerState, results },
+            calls,
+            hadToolCalls: results.length > 0 || calls.length > 0,
+          }
+        }
+      }
+    } catch (err) {
+      if (abort.signal.aborted) yield* this.finishBlocks(extractor, stream)
+      throw err
+    }
+    yield* this.finishBlocks(extractor, stream)
+    return undefined
+  }
+
+  private *finishBlocks(
+    extractor: BlockExtractor | undefined,
+    stream: StepStream
+  ): Generator<StreamItem, boolean> {
+    if (!extractor) return false
+    const stopped = yield* this.emitBlockEvents(extractor.end(), stream)
+    yield* this.settleHeld(stream)
+    return stopped
+  }
+
+  private *settleHeld(stream: StepStream): Generator<StreamItem> {
+    const { state } = stream
+    for (const { block, activity, first } of stream.held.splice(0)) {
+      if (!state.textMode) break
+      const { format, render } = state.textMode
+      const settled = renderHeld(block, format, render, renderContext(state))
+      yield* this.emitResultItems(settled.items, state)
+      const failure = first.failure ?? settled.failure
+      state.metrics.block({ items: [], rendered: first.rendered + settled.rendered, failure })
+      const ended = activity && stream.activities.end(activity, failure ? 'error' : 'done')
+      if (ended) yield ended
+    }
+  }
+
+  private *emitResultItems(items: StreamItem[], state: TurnState): Generator<StreamItem> {
+    for (const item of items) {
+      if (typeof item === 'string') state.reply += item
+      else if (item.type === 'ui') {
+        state.reply += uiFallbackText(item.fallbackText)
+        state.metrics.firstUi()
+      } else if (item.type === 'notice') state.reply += inlineNotice(item.text)
+      yield item
+    }
+  }
+
+  private *emitBlockEvents(
+    events: BlockEvent[],
+    stream: StepStream
+  ): Generator<StreamItem, boolean> {
+    const { state } = stream
+    for (const event of events) {
+      if (event.type === 'text') {
         state.hasText = true
-        if (guard.append(event.text)) {
+        if (stream.guard.append(event.text)) {
           console.warn('[agent] repetition loop detected; aborting the request')
           state.stopped = true
-          abort.abort()
-          yield notice('repetition')
-          return undefined
+          stream.abort.abort()
+          yield this.notice(state, 'repetition', NOTICE_TEXT.repetition)
+          return true
         }
         state.reply += event.text
         state.metrics.firstText()
         yield event.text
-      } else if (event.type === 'tool_call') {
-        if (mode === 'ignore') continue
-        const started = tools.start(event.call.callId, event.call.name)
+      } else if (event.type === 'block.open') {
+        stream.openBlock = `ui-block-${++state.blockCount}`
+        const started = stream.activities.start(stream.openBlock, UI_BLOCK_ACTIVITY)
         if (started) yield started
-        if (mode === 'collect') {
-          calls.push(event.call)
+      } else if (state.textMode) {
+        const { format, render } = state.textMode
+        const result =
+          event.type === 'block'
+            ? renderBlock(event.source, format, render, renderContext(state), true)
+            : failedBlock(event.source, format, event.reason)
+        yield* this.emitResultItems(result.items, state)
+        if (result.held) {
+          stream.held.push({ block: result.held, activity: stream.openBlock, first: result })
+          stream.openBlock = undefined
           continue
         }
-        const result = await this.executeTool(event.call, executeFn)
-        results.push(result)
-        const ended = tools.end(event.call.callId, 'error' in result.result ? 'error' : 'done')
+        state.metrics.block(result)
+        const ended =
+          stream.openBlock &&
+          stream.activities.end(stream.openBlock, result.failure ? 'error' : 'done')
+        stream.openBlock = undefined
         if (ended) yield ended
-      } else if (event.type === 'reasoning.delta') {
-        if (event.text) yield { type: 'reasoning', text: event.text }
-      } else if (event.type === 'citations') {
-        state.searched = true
-        const sources = cleanSources(event.sources)
-        const queries = event.queries ?? []
-        if (sources.length === 0 && queries.length === 0) continue
-        yield {
-          type: 'sources',
-          ...(queries.length > 0 && { queries }),
-          sources,
-          ...(event.attribution && { attribution: event.attribution }),
-        }
-      } else if (event.type === 'builtin_tool') {
-        state.searched = true
-        const item =
-          event.phase === 'start'
-            ? builtins.start(event.callId, event.tool)
-            : builtins.end(event.callId, 'done')
-        if (item) yield item
-      } else {
-        state.metrics.step(event.usage)
-        yield* builtins.endAll()
-        if (event.reason === 'content_filter') {
-          throw new ModelBlockedError(event.raw?.stopReason ?? 'content_filter')
-        }
-        if (event.reason === 'max_tokens') {
-          console.warn('[agent] response hit maxOutputTokens and was truncated')
-          if (state.hasText) yield notice('truncated')
-        }
-        return {
-          completed: { providerState: event.providerState, results },
-          calls,
-          hadToolCalls: results.length > 0 || calls.length > 0,
-        }
       }
     }
-    return undefined
+    return false
   }
 
   private async executeTool(call: ToolCall, executeFn: FunctionExecutor): Promise<ToolResult> {

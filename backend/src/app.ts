@@ -10,6 +10,7 @@ import { ModelTitleGenerator } from './core/ModelTitleGenerator'
 import type { AIProvider, TitleGenerator, UiComponent } from './providers/AIProvider'
 import { createConversationsRouter } from './routes/conversations'
 import { enabledOutputModes } from './ui/outputMode'
+import { openUIFormat } from './ui/formats/openui'
 
 interface CreateAppOptions {
   ai?: AIProvider
@@ -47,6 +48,9 @@ export function agentLoopOptions(webSearch: boolean): AgentLoopOptions {
     maxSteps,
     turnDeadlineMs: positiveInteger(process.env.AGENT_TURN_DEADLINE_MS) ?? DEFAULT_TURN_DEADLINE_MS,
     ...(components.length > 0 && { uiComponents: components }),
+    ...(enabledOutputModes(process.env.GENUI_OUTPUT_MODES).includes('openui') && {
+      formats: { openui: openUIFormat },
+    }),
   }
 }
 
