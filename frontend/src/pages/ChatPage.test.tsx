@@ -90,9 +90,38 @@ describe('ChatPage error toasts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 1'))
     fireEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(() =>
       expect(screen.getByText('Failed to delete conversation')).toBeInTheDocument()
     )
+  })
+
+  it('does not delete the conversation when the confirmation is cancelled', async () => {
+    mockApi.listConversations.mockResolvedValue([
+      { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
+    ])
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    await waitFor(() => screen.getByText('Chat 1'))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(mockApi.deleteConversation).not.toHaveBeenCalled()
+    expect(screen.getByText('Chat 1')).toBeInTheDocument()
+  })
+
+  it('deletes the conversation only after the user confirms', async () => {
+    mockApi.listConversations.mockResolvedValue([
+      { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
+    ])
+    mockApi.deleteConversation.mockResolvedValue(undefined)
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    await waitFor(() => screen.getByText('Chat 1'))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
+    expect(mockApi.deleteConversation).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(screen.queryByText('Chat 1')).not.toBeInTheDocument())
+    expect(mockApi.deleteConversation).toHaveBeenCalledWith('c1')
   })
 
   it('shows backend error message when stream emits an error event', async () => {
@@ -179,6 +208,7 @@ describe('ChatPage switching conversations while a message is streaming', () => 
     fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByRole('button', { name: 'Delete conversation' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(screen.getByText('Start a conversation')).toBeInTheDocument())
 
     expect(screen.getByRole('textbox')).not.toBeDisabled()
@@ -1137,6 +1167,7 @@ describe('ChatPage output mode', () => {
     pick(/a2ui/i)
     fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(mockApi.deleteConversation).toHaveBeenCalledWith('c1'))
     await waitFor(() => expect(chip()).toHaveTextContent('Tools'))
     send('fresh')
@@ -1158,6 +1189,7 @@ describe('ChatPage output mode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 2'))
     fireEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(mockApi.deleteConversation).toHaveBeenCalledWith('c2'))
     expect(chip()).toHaveTextContent('A2UI')
   })

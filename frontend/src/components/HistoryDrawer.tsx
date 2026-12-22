@@ -1,4 +1,6 @@
+import { useRef, useState } from 'react'
 import type { Conversation } from '../types'
+import ConfirmDialog from './ConfirmDialog'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faXmark, faTrashCan } from '@fortawesome/free-solid-svg-icons'
 
@@ -28,6 +30,19 @@ export default function HistoryDrawer({
   onNewChat,
   onClose,
 }: Props) {
+  const [pendingDelete, setPendingDelete] = useState<Conversation | null>(null)
+  const deleteTriggerRef = useRef<HTMLButtonElement | null>(null)
+
+  function cancelDelete() {
+    setPendingDelete(null)
+    deleteTriggerRef.current?.focus()
+  }
+
+  function confirmDelete(id: string) {
+    setPendingDelete(null)
+    onDelete(id)
+  }
+
   return (
     <>
       <div onClick={onClose} className="fixed inset-0 bg-black/40 z-10" />
@@ -63,7 +78,8 @@ export default function HistoryDrawer({
               <button
                 onClick={(e) => {
                   e.stopPropagation()
-                  onDelete(c.id)
+                  deleteTriggerRef.current = e.currentTarget
+                  setPendingDelete(c)
                 }}
                 aria-label="Delete conversation"
                 className="bg-transparent border-none text-gray-300 text-base cursor-pointer p-1 ml-2 shrink-0 hover:text-red-400"
@@ -83,6 +99,15 @@ export default function HistoryDrawer({
           </button>
         </div>
       </div>
+      {pendingDelete && (
+        <ConfirmDialog
+          title="Delete this chat?"
+          message={`"${pendingDelete.title}" will be deleted. This cannot be undone.`}
+          confirmLabel="Delete"
+          onConfirm={() => confirmDelete(pendingDelete.id)}
+          onCancel={cancelDelete}
+        />
+      )}
     </>
   )
 }

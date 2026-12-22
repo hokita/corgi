@@ -33,10 +33,43 @@ test.describe('history', () => {
 
     await page.getByRole('button', { name: 'Toggle menu' }).click()
     await conversationBRow.getByRole('button', { name: 'Delete conversation' }).click()
+    const confirmDialog = page.getByRole('alertdialog', { name: 'Delete this chat?' })
+    await expect(confirmDialog).toContainText('This cannot be undone.')
+    await confirmDialog.getByRole('button', { name: 'Delete' }).click()
+    await expect(confirmDialog).toHaveCount(0)
     await expect(conversationBRow).toHaveCount(0)
     await expect(rows).toHaveCount(1)
 
     await page.getByRole('button', { name: '+ New chat' }).click()
     await expect(page.getByText('Start a conversation')).toBeVisible()
+  })
+
+  test('keeps a conversation when its deletion is cancelled or dismissed', async ({ page }) => {
+    await page.getByPlaceholder('Message...').fill('Keep me')
+    await page.getByRole('button', { name: 'Send message' }).click()
+    await expect(page.getByTestId('message-balloon-assistant')).toHaveText('This is a stub reply.')
+
+    await page.getByRole('button', { name: 'Toggle menu' }).click()
+    const row = page.locator('[data-testid^="conversation-row-"]').filter({ hasText: 'Keep me' })
+    const deleteButton = row.getByRole('button', { name: 'Delete conversation' })
+    const confirmDialog = page.getByRole('alertdialog', { name: 'Delete this chat?' })
+
+    await deleteButton.click()
+    await expect(confirmDialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await confirmDialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(confirmDialog).toHaveCount(0)
+
+    await deleteButton.click()
+    await page.keyboard.press('Escape')
+    await expect(confirmDialog).toHaveCount(0)
+
+    await deleteButton.click()
+    await page.mouse.click(5, 5)
+    await expect(confirmDialog).toHaveCount(0)
+
+    await expect(row).toBeVisible()
+    await page.reload()
+    await page.getByRole('button', { name: 'Toggle menu' }).click()
+    await expect(row).toBeVisible()
   })
 })
