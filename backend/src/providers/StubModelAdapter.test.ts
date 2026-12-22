@@ -9,6 +9,7 @@ import {
   validateTable,
 } from '../ui/catalog'
 import { openUIFormat } from '../ui/formats/openui'
+import { a2uiFormat } from '../ui/formats/a2ui'
 
 const STUB_TABLE_FOR_TEST = {
   title: 'Average monthly rent, one-bedroom',
@@ -651,5 +652,64 @@ describe('StubModelAdapter /table in OpenUI mode', () => {
     const { text } = await reply('/table-unclosed')
     expect(text).toContain('```openui-lang\n')
     expect(text.trimEnd().endsWith('```')).toBe(false)
+  })
+})
+
+describe('StubModelAdapter /table in A2UI mode', () => {
+  const system = `Rules\n\`\`\`a2ui\n[]\n\`\`\``
+
+  async function reply(userMessage: string): Promise<{ events: StepEvent[]; text: string }> {
+    const events: StepEvent[] = []
+    for await (const e of new StubModelAdapter().streamStep({ ...request, system, userMessage })) {
+      events.push(e)
+    }
+    const text = events.flatMap((e) => (e.type === 'text.delta' ? [e.text] : [])).join('')
+    return { events, text }
+  }
+
+  function block(text: string): string | undefined {
+    return /\n```a2ui\n([\s\S]*?)\n```\n/.exec(text)?.[1]
+  }
+
+  it('writes the stub table as an A2UI block between two sentences, split across deltas', async () => {
+    const { events, text } = await reply('/table')
+    expect(events.some((e) => e.type === 'tool_call')).toBe(false)
+    expect(events.filter((e) => e.type === 'text.delta').length).toBeGreaterThan(2)
+    expect(text.startsWith('Here are the rents.\n```a2ui\n')).toBe(true)
+    expect(text.endsWith('\n```\nTokyo is the most expensive.')).toBe(true)
+    const decoded = a2uiFormat.decode(block(text)!)
+    expect(decoded.ok && decoded.items[0].args).toEqual(STUB_TABLE_FOR_TEST)
+  })
+
+  it('writes a block that does not parse for /table-broken', async () => {
+    const { text } = await reply('/table-broken')
+    expect(a2uiFormat.decode(block(text)!)).toMatchObject({ ok: false, code: 'syntax' })
+  })
+
+  it('puts an HTML payload in a cell for /table-html', async () => {
+    const { text } = await reply('/table-html')
+    expect(a2uiFormat.decode(block(text)!)).toMatchObject({
+      ok: true,
+      items: [{ args: { rows: [{ cells: ['<img src=x onerror=alert(1)>', 1] }] } }],
+    })
+  })
+
+  it('never closes the block for /table-unclosed', async () => {
+    const { text } = await reply('/table-unclosed')
+    expect(text).toContain('```a2ui\n')
+    expect(text.trimEnd().endsWith('```')).toBe(false)
+  })
+
+  it('keeps writing OpenUI in OpenUI mode', async () => {
+    const events: StepEvent[] = []
+    for await (const e of new StubModelAdapter().streamStep({
+      ...request,
+      system: 'x\n```openui-lang\ny',
+      userMessage: '/table',
+    })) {
+      events.push(e)
+    }
+    const text = events.flatMap((e) => (e.type === 'text.delta' ? [e.text] : [])).join('')
+    expect(text).toContain('```openui-lang\n')
   })
 })

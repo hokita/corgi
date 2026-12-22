@@ -1,4 +1,5 @@
 import type { ModelAdapter, StepEvent, StepRequest } from '../core/model'
+import { CORGI_A2UI_CATALOG_ID } from '../ui/formats/a2ui'
 import {
   chartFallbackText,
   diagramFallbackText,
@@ -64,6 +65,7 @@ const STUB_TABLE: TableProps = {
   caption: 'Year-on-year change; Sapporo has no data for last year.',
 }
 const OPENUI_FENCE = '```openui-lang'
+const A2UI_FENCE = '```a2ui'
 const OPENUI_TABLE =
   'root = Stack([Table("Average monthly rent, one-bedroom", [{label: "City"}, {label: "Rent (JPY)", format: "currency"}, {label: "Change", format: "percent"}], ' +
   '[{cells: ["Tokyo", 152000, 4.5]}, {cells: ["Yokohama", 118000, 3.1]}, {cells: ["Osaka", 98000, 2.8]}, {cells: ["Nagoya", 86000, 1.9]}, {cells: ["Fukuoka", 79000, 3.6]}, {cells: ["Sapporo", 68000, null]}], ' +
@@ -72,6 +74,33 @@ const OPENUI_BROKEN_TABLE =
   'root = Stack([Table("Average monthly rent", [{label: "City"}], [{cells: ["Tokyo"]}]'
 const OPENUI_HTML_TABLE =
   'root = Stack([Table("Payload", [{label: "Text"}, {label: "N", format: "number"}], [{cells: ["<img src=x onerror=alert(1)>", 1]}])])'
+interface TextModeTables {
+  tag: string
+  table: string
+  broken: string
+  html: string
+}
+const OPENUI_TABLES: TextModeTables = {
+  tag: 'openui-lang',
+  table: OPENUI_TABLE,
+  broken: OPENUI_BROKEN_TABLE,
+  html: OPENUI_HTML_TABLE,
+}
+function a2uiSurface(table: Record<string, unknown>): string {
+  return JSON.stringify([
+    { version: '1.0', createSurface: { surfaceId: 'answer', catalogId: CORGI_A2UI_CATALOG_ID } },
+    {
+      version: '1.0',
+      updateComponents: {
+        surfaceId: 'answer',
+        components: [
+          { id: 'root', component: 'Column', children: ['rent'] },
+          { id: 'rent', component: 'Table', ...table },
+        ],
+      },
+    },
+  ])
+}
 const STUB_FLOWCHART: DiagramProps = {
   kind: 'flowchart',
   title: 'When corgi may draw a chart',
@@ -185,6 +214,21 @@ const SLOW_CHUNK_DELAY_MS = 200
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+const A2UI_TABLES: TextModeTables = {
+  tag: 'a2ui',
+  table: a2uiSurface({ ...STUB_TABLE }),
+  broken: a2uiSurface({ ...STUB_TABLE }).slice(0, -3),
+  html: a2uiSurface({
+    title: 'Payload',
+    columns: [
+      { label: 'Text', align: null, format: null },
+      { label: 'N', align: null, format: 'number' },
+    ],
+    rows: [{ cells: ['<img src=x onerror=alert(1)>', 1] }],
+    caption: null,
+  }),
 }
 
 export class StubModelAdapter implements ModelAdapter {
@@ -456,7 +500,11 @@ export class StubModelAdapter implements ModelAdapter {
   private async *tableReply(req: StepRequest): AsyncIterable<StepEvent> {
     yield* this.stepThought(req)
     if (req.system.includes(OPENUI_FENCE)) {
-      yield* this.openUITableReply(req.userMessage)
+      yield* this.textModeTableReply(req.userMessage, OPENUI_TABLES)
+      return
+    }
+    if (req.system.includes(A2UI_FENCE)) {
+      yield* this.textModeTableReply(req.userMessage, A2UI_TABLES)
       return
     }
     if (!req.tools.some((tool) => tool.name === 'render_table')) {
@@ -477,17 +525,20 @@ export class StubModelAdapter implements ModelAdapter {
     yield this.end()
   }
 
-  private async *openUITableReply(userMessage: string): AsyncIterable<StepEvent> {
+  private async *textModeTableReply(
+    userMessage: string,
+    tables: TextModeTables
+  ): AsyncIterable<StepEvent> {
     const variant = userMessage.split(/\s/)[0]
     const source =
       variant === '/table-broken'
-        ? OPENUI_BROKEN_TABLE
+        ? tables.broken
         : variant === '/table-html'
-          ? OPENUI_HTML_TABLE
-          : OPENUI_TABLE
+          ? tables.html
+          : tables.table
     const half = Math.floor(source.length / 2)
-    yield { type: 'text.delta', text: 'Here are the rents.\n```open' }
-    yield { type: 'text.delta', text: `ui-lang\n${source.slice(0, half)}` }
+    yield { type: 'text.delta', text: 'Here are the rents.\n```' + tables.tag.slice(0, 2) }
+    yield { type: 'text.delta', text: `${tables.tag.slice(2)}\n${source.slice(0, half)}` }
     if (variant === '/table-unclosed') {
       yield { type: 'text.delta', text: source.slice(half, half + 20) }
       yield this.end()
