@@ -51,3 +51,35 @@ export async function assistantMessages(): Promise<StoredAssistantMessage[]> {
       : []
   )
 }
+
+async function documentNames(collectionId: string, allDescendants: boolean): Promise<string[]> {
+  const res = await fetch(
+    `${FIRESTORE_EMULATOR_URL}/v1/projects/${PROJECT_ID}/databases/(default)/documents:runQuery`,
+    {
+      method: 'POST',
+      headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId, allDescendants }] } }),
+    }
+  )
+  const rows = (await res.json()) as Array<{ document?: { name: string } }>
+  return rows.flatMap(({ document }) => (document ? [document.name] : []))
+}
+
+export async function removeStoredOutputModes(): Promise<number> {
+  const names = [
+    ...(await documentNames('conversations', false)),
+    ...(await documentNames('messages', true)),
+  ]
+  for (const name of names) {
+    const res = await fetch(
+      `${FIRESTORE_EMULATOR_URL}/v1/${name}?updateMask.fieldPaths=outputMode`,
+      {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fields: {} }),
+      }
+    )
+    if (!res.ok) throw new Error(`removing outputMode failed: ${res.status}`)
+  }
+  return names.length
+}
