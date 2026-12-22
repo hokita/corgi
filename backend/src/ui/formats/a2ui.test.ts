@@ -19,6 +19,7 @@ import {
   validateTable,
 } from '../catalog'
 import { MAX_BLOCK_BYTES } from '../../core/blockExtractor'
+import { MAX_UI_PARTS } from '../../core/limits'
 import { componentGuides } from '../../core/renderTools'
 import type { Decoded } from './types'
 
@@ -340,6 +341,95 @@ describe('a2uiFormat.decode nesting bound', () => {
       hasData: false,
     })
     expect(result.failure).toBe('too_deep')
+    expect(result.items[0]).toMatchObject({ type: 'notice', kind: 'ui_fallback' })
+  })
+})
+
+describe('a2uiFormat.decode root children bound', () => {
+  function withChildren(children: string[], extra: Record<string, unknown>[] = []): string {
+    const messages = JSON.parse(fixture('valid-table.json'))
+    const components = messages[1].updateComponents.components
+    const root = components.find((c: { id: string }) => c.id === 'root')
+    root.children = children
+    components.push(...extra)
+    return JSON.stringify(messages)
+  }
+
+  function tableId(): string {
+    const messages = JSON.parse(fixture('valid-table.json'))
+    return messages[1].updateComponents.components.find(
+      (c: { component: string }) => c.component === 'Table'
+    ).id
+  }
+
+  function copies(count: number): Record<string, unknown>[] {
+    const messages = JSON.parse(fixture('valid-table.json'))
+    const table = messages[1].updateComponents.components.find(
+      (c: { component: string }) => c.component === 'Table'
+    )
+    return Array.from({ length: count }, (_, i) => ({ ...table, id: `copy${i}` }))
+  }
+
+  it('rejects one id repeated thousands of times under the byte cap as too_many', () => {
+    const source = withChildren(Array.from({ length: 5000 }, () => tableId()))
+    expect(Buffer.byteLength(source)).toBeLessThan(MAX_BLOCK_BYTES)
+    expect(a2uiFormat.decode(source)).toMatchObject({ ok: false, code: 'too_many' })
+  })
+
+  it(`allows ${MAX_UI_PARTS} distinct children and rejects one more`, () => {
+    const four = copies(MAX_UI_PARTS)
+    expect(
+      a2uiFormat.decode(
+        withChildren(
+          four.map((c) => String(c.id)),
+          four
+        )
+      ).ok
+    ).toBe(true)
+    const five = copies(MAX_UI_PARTS + 1)
+    expect(
+      a2uiFormat.decode(
+        withChildren(
+          five.map((c) => String(c.id)),
+          five
+        )
+      )
+    ).toMatchObject({
+      ok: false,
+      code: 'too_many',
+    })
+  })
+
+  it('rejects a repeated child id', () => {
+    expect(a2uiFormat.decode(withChildren([tableId(), tableId()]))).toMatchObject({
+      ok: false,
+      code: 'syntax',
+    })
+  })
+
+  it('rejects the root listing itself, so no cycle can form', () => {
+    expect(a2uiFormat.decode(withChildren(['root']))).toMatchObject({
+      ok: false,
+      code: 'unknown_component',
+    })
+  })
+
+  it('advertises the same bound in the catalog', () => {
+    const column = (a2uiCatalog(['table']) as Catalog).components.Column as {
+      properties: { children: Record<string, unknown> }
+    }
+    expect(column.properties.children).toMatchObject({ maxItems: MAX_UI_PARTS, uniqueItems: true })
+  })
+
+  it('gives the normal fallback through renderBlock', () => {
+    const result = renderBlock(
+      withChildren(Array.from({ length: 5000 }, () => tableId())),
+      a2uiFormat,
+      new RenderSession(['table']),
+      { hasData: false }
+    )
+    expect(result.failure).toBe('too_many')
+    expect(result.rendered).toBe(0)
     expect(result.items[0]).toMatchObject({ type: 'notice', kind: 'ui_fallback' })
   })
 })

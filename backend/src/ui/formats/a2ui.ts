@@ -87,7 +87,13 @@ const COLUMN_DEFINITION = {
   properties: {
     ...ENVELOPE_PROPERTIES,
     component: { const: ROOT_COMPONENT },
-    children: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: MAX_UI_PARTS },
+    children: {
+      type: 'array',
+      items: { type: 'string' },
+      minItems: 1,
+      maxItems: MAX_UI_PARTS,
+      uniqueItems: true,
+    },
   },
   required: ['id', 'component', 'children'],
   additionalProperties: false,
@@ -276,6 +282,12 @@ function decodeMessages(messages: z.infer<typeof a2uiEnvelope>): Decoded {
     return failure('syntax', [`${ROOT_COMPONENT}.children must be a list of ids.`])
   }
   if (children.length === 0) return failure('empty', [`The ${ROOT_COMPONENT} has no children.`])
+  if (children.length > MAX_UI_PARTS) {
+    return failure('too_many', [`The ${ROOT_COMPONENT} lists more than ${MAX_UI_PARTS} children.`])
+  }
+  if (new Set(children).size !== children.length) {
+    return failure('syntax', [`The ${ROOT_COMPONENT} lists a child id more than once.`])
+  }
   const items: DecodedItem[] = []
   for (const id of children) {
     const child = byId.get(id)
