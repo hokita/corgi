@@ -8,6 +8,8 @@ import {
   a2uiAgentSdkPrompt,
   rawExpressSnippet,
 } from './a2uiAgent'
+import catalogDocument from './a2ui-agent-catalog.json'
+import { CORGI_A2UI_COMPONENTS } from './a2uiAgentCatalog'
 import { a2uiSummary } from './a2uiSummary'
 
 const fixture = (name: string) =>
@@ -18,6 +20,29 @@ function decodeFailure(source: string) {
   if (decoded.ok) throw new Error('expected a failure')
   return decoded
 }
+
+function nestedEnums(schema: unknown, depth = 0): string[][] {
+  if (Array.isArray(schema)) return schema.flatMap((item) => nestedEnums(item, depth))
+  if (typeof schema !== 'object' || schema === null) return []
+  const node = schema as Record<string, unknown>
+  const own = depth > 1 && Array.isArray(node.enum) ? [node.enum.map(String)] : []
+  const below = Object.entries(node).flatMap(([key, value]) =>
+    key === 'enum' ? [] : nestedEnums(value, key === 'properties' ? depth + 1 : depth)
+  )
+  return [...own, ...below]
+}
+
+describe('a2uiAgentFormat nested choices', () => {
+  it('names the allowed values of every nested choice in a corgi component', () => {
+    const corgi = catalogDocument.components as Record<string, unknown>
+    const enums = CORGI_A2UI_COMPONENTS.flatMap((name) => nestedEnums(corgi[name]))
+    expect(enums).toContainEqual(['left', 'right'])
+    const text = a2uiAgentFormat.prompt([])
+    for (const values of enums) {
+      expect(text).toContain(`Must be one of: ${values.map((v) => `'${v}'`).join(', ')}`)
+    }
+  })
+})
 
 describe('a2uiAgentFormat', () => {
   it('reads <a2ui> tag blocks', () => {

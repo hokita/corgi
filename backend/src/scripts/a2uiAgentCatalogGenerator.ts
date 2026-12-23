@@ -31,6 +31,39 @@ function withoutChecks(name: string, component: JsonSchema): JsonSchema {
   return { ...rest[0], type: 'object' }
 }
 
+function enumValues(schema: JsonSchema): unknown[] {
+  if (Array.isArray(schema.enum)) return schema.enum
+  const branches = (schema.anyOf as JsonSchema[] | undefined) ?? []
+  return branches.flatMap((branch) => (Array.isArray(branch.enum) ? branch.enum : []))
+}
+
+function withChoices(schema: JsonSchema): JsonSchema {
+  const values = enumValues(schema)
+  if (values.length === 0) return schema
+  const choices = `Must be one of: ${values.map((value) => `'${String(value)}'`).join(', ')}`
+  const description = typeof schema.description === 'string' ? `${schema.description} ` : ''
+  return { ...schema, description: `${description}${choices}` }
+}
+
+function withNestedChoices(schema: JsonSchema, depth: number): JsonSchema {
+  const out: JsonSchema = {}
+  for (const [key, value] of Object.entries(schema)) {
+    if (key === 'properties' && typeof value === 'object' && value !== null) {
+      out.properties = Object.fromEntries(
+        Object.entries(value as Record<string, JsonSchema>).map(([name, property]) => {
+          const inner = withNestedChoices(property, depth + 1)
+          return [name, depth > 0 ? withChoices(inner) : inner]
+        })
+      )
+    } else if (key === 'items' && typeof value === 'object' && value !== null) {
+      out.items = withNestedChoices(value as JsonSchema, depth)
+    } else {
+      out[key] = value
+    }
+  }
+  return out
+}
+
 function absoluteRefs(value: JsonSchema): JsonSchema {
   return JSON.parse(
     JSON.stringify(value).split('"common_types.json#').join(`"${A2UI_COMMON_TYPES_URL}#`)
@@ -58,7 +91,9 @@ export function generateA2uiAgentCatalog(): JsonSchema {
       ...Object.fromEntries(
         A2UI_BASIC_COMPONENTS.map((name) => [name, withoutChecks(name, basicComponents[name])])
       ),
-      ...Object.fromEntries(CORGI_A2UI_COMPONENTS.map((name) => [name, corgiComponents[name]])),
+      ...Object.fromEntries(
+        CORGI_A2UI_COMPONENTS.map((name) => [name, withNestedChoices(corgiComponents[name], 0)])
+      ),
     },
     functions: Object.fromEntries(
       Object.entries(basicFunctions).filter(([name]) => !checks.includes(name))

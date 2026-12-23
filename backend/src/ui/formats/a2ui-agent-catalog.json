@@ -20,14 +20,20 @@
         "variant": {
           "type": "string",
           "description": "A hint for the base text style.",
-          "enum": ["caption", "body"],
+          "enum": [
+            "caption",
+            "body"
+          ],
           "default": "body"
         },
         "weight": {
           "$ref": "#/$defs/Weight"
         }
       },
-      "required": ["component", "text"]
+      "required": [
+        "component",
+        "text"
+      ]
     },
     "Icon": {
       "type": "object",
@@ -109,7 +115,9 @@
                   "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString"
                 }
               },
-              "required": ["svgPath"],
+              "required": [
+                "svgPath"
+              ],
               "additionalProperties": false
             },
             {
@@ -121,7 +129,10 @@
           "$ref": "#/$defs/Weight"
         }
       },
-      "required": ["component", "name"]
+      "required": [
+        "component",
+        "name"
+      ]
     },
     "Row": {
       "type": "object",
@@ -151,14 +162,22 @@
         "align": {
           "type": "string",
           "description": "Defines the alignment of children along the cross axis (vertically). This is similar to the CSS 'align-items' property, but uses camelCase values (e.g., 'start').",
-          "enum": ["start", "center", "end", "stretch"],
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "stretch"
+          ],
           "default": "stretch"
         },
         "weight": {
           "$ref": "#/$defs/Weight"
         }
       },
-      "required": ["component", "children"]
+      "required": [
+        "component",
+        "children"
+      ]
     },
     "Column": {
       "type": "object",
@@ -188,14 +207,22 @@
         "align": {
           "type": "string",
           "description": "Defines the alignment of children along the cross axis (horizontally). This is similar to the CSS 'align-items' property.",
-          "enum": ["center", "end", "start", "stretch"],
+          "enum": [
+            "center",
+            "end",
+            "start",
+            "stretch"
+          ],
           "default": "stretch"
         },
         "weight": {
           "$ref": "#/$defs/Weight"
         }
       },
-      "required": ["component", "children"]
+      "required": [
+        "component",
+        "children"
+      ]
     },
     "List": {
       "type": "object",
@@ -210,20 +237,31 @@
         "direction": {
           "type": "string",
           "description": "The direction in which the list items are laid out.",
-          "enum": ["vertical", "horizontal"],
+          "enum": [
+            "vertical",
+            "horizontal"
+          ],
           "default": "vertical"
         },
         "align": {
           "type": "string",
           "description": "Defines the alignment of children along the cross axis.",
-          "enum": ["start", "center", "end", "stretch"],
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "stretch"
+          ],
           "default": "stretch"
         },
         "weight": {
           "$ref": "#/$defs/Weight"
         }
       },
-      "required": ["component", "children"]
+      "required": [
+        "component",
+        "children"
+      ]
     },
     "Card": {
       "type": "object",
@@ -239,7 +277,10 @@
           "$ref": "#/$defs/Weight"
         }
       },
-      "required": ["component", "child"]
+      "required": [
+        "component",
+        "child"
+      ]
     },
     "Tabs": {
       "type": "object",
@@ -263,7 +304,10 @@
                 "description": "The ID of the child component."
               }
             },
-            "required": ["title", "child"],
+            "required": [
+              "title",
+              "child"
+            ],
             "additionalProperties": false
           }
         },
@@ -271,7 +315,10 @@
           "$ref": "#/$defs/Weight"
         }
       },
-      "required": ["component", "tabs"]
+      "required": [
+        "component",
+        "tabs"
+      ]
     },
     "Divider": {
       "type": "object",
@@ -282,14 +329,19 @@
         "axis": {
           "type": "string",
           "description": "The orientation of the divider.",
-          "enum": ["horizontal", "vertical"],
+          "enum": [
+            "horizontal",
+            "vertical"
+          ],
           "default": "horizontal"
         },
         "weight": {
           "$ref": "#/$defs/Weight"
         }
       },
-      "required": ["component"]
+      "required": [
+        "component"
+      ]
     },
     "Button": {
       "type": "object",
@@ -304,7 +356,11 @@
         "variant": {
           "type": "string",
           "description": "A hint for the button style. If omitted, a default button style is used. 'primary' indicates this is the main call-to-action button. 'borderless' means the button has no visual border or background, making its child content appear like a clickable link.",
-          "enum": ["default", "primary", "borderless"],
+          "enum": [
+            "default",
+            "primary",
+            "borderless"
+          ],
           "default": "default"
         },
         "action": {
@@ -314,7 +370,11 @@
           "$ref": "#/$defs/Weight"
         }
       },
-      "required": ["component", "child", "action"]
+      "required": [
+        "component",
+        "child",
+        "action"
+      ]
     },
     "TextField": {
       "type": "object",
@@ -337,14 +397,23 @@
         "variant": {
           "type": "string",
           "description": "The type of input field to display.",
-          "enum": ["longText", "number", "shortText", "obscured"],
+          "enum": [
+            "longText",
+            "number",
+            "shortText",
+            "obscured"
+          ],
           "default": "shortText"
         },
         "weight": {
           "$ref": "#/$defs/Weight"
         }
       },
-      "required": ["component", "label", "value"]
+      "required": [
+        "component",
+        "label",
+        "value"
+      ]
     },
     "CheckBox": {
       "type": "object",
@@ -364,7 +433,11 @@
           "$ref": "#/$defs/Weight"
         }
       },
-      "required": ["component", "label", "value"]
+      "required": [
+        "component",
+        "label",
+        "value"
+      ]
     },
     "ChoicePicker": {
       "type": "object",
@@ -379,7 +452,10 @@
         "variant": {
           "type": "string",
           "description": "A hint for how the choice picker should be displayed and behave.",
-          "enum": ["multipleSelection", "mutuallyExclusive"],
+          "enum": [
+            "multipleSelection",
+            "mutuallyExclusive"
+          ],
           "default": "mutuallyExclusive"
         },
         "options": {
@@ -397,7 +473,10 @@
                 "description": "The stable value associated with this option."
               }
             },
-            "required": ["label", "value"],
+            "required": [
+              "label",
+              "value"
+            ],
             "additionalProperties": false
           }
         },
@@ -408,7 +487,10 @@
         "displayStyle": {
           "type": "string",
           "description": "The display style of the component.",
-          "enum": ["checkbox", "chips"],
+          "enum": [
+            "checkbox",
+            "chips"
+          ],
           "default": "checkbox"
         },
         "filterable": {
@@ -420,7 +502,11 @@
           "$ref": "#/$defs/Weight"
         }
       },
-      "required": ["component", "options", "value"]
+      "required": [
+        "component",
+        "options",
+        "value"
+      ]
     },
     "Slider": {
       "type": "object",
@@ -454,7 +540,11 @@
           "$ref": "#/$defs/Weight"
         }
       },
-      "required": ["component", "value", "max"]
+      "required": [
+        "component",
+        "value",
+        "max"
+      ]
     },
     "DateTimeInput": {
       "type": "object",
@@ -536,7 +626,10 @@
           "$ref": "#/$defs/Weight"
         }
       },
-      "required": ["component", "value"]
+      "required": [
+        "component",
+        "value"
+      ]
     },
     "Table": {
       "type": "object",
@@ -590,28 +683,38 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "enum": ["left", "right"]
+                    "enum": [
+                      "left",
+                      "right"
+                    ]
                   },
                   {
                     "type": "null"
                   }
                 ],
-                "description": "null aligns numbers right and text left"
+                "description": "null aligns numbers right and text left Must be one of: 'left', 'right'"
               },
               "format": {
                 "anyOf": [
                   {
                     "type": "string",
-                    "enum": ["text", "number", "percent", "currency"]
+                    "enum": [
+                      "text",
+                      "number",
+                      "percent",
+                      "currency"
+                    ]
                   },
                   {
                     "type": "null"
                   }
                 ],
-                "description": "number and currency add thousands separators; percent appends %, so pass 12.5 for 12.5%"
+                "description": "number and currency add thousands separators; percent appends %, so pass 12.5 for 12.5% Must be one of: 'text', 'number', 'percent', 'currency'"
               }
             },
-            "required": ["label"],
+            "required": [
+              "label"
+            ],
             "additionalProperties": false
           }
         },
@@ -641,7 +744,9 @@
                 "description": "One cell per column, in column order; null for an empty cell"
               }
             },
-            "required": ["cells"],
+            "required": [
+              "cells"
+            ],
             "additionalProperties": false
           }
         },
@@ -658,7 +763,12 @@
           "description": "One sentence describing the table, also read by screen readers"
         }
       },
-      "required": ["id", "component", "columns", "rows"],
+      "required": [
+        "id",
+        "component",
+        "columns",
+        "rows"
+      ],
       "additionalProperties": false,
       "description": "Show data to the user as a table. Use it instead of writing a markdown table when you present 4 or more rows or compare numbers across items. Cells are plain text or numbers; put units in the column label, for example \"Rent (JPY)\". After the block, do not repeat the table's rows in your reply; at most add a short sentence about it."
     },
@@ -688,7 +798,10 @@
         },
         "kind": {
           "type": "string",
-          "enum": ["bar", "line"],
+          "enum": [
+            "bar",
+            "line"
+          ],
           "description": "bar compares items; line shows change over x"
         },
         "title": {
@@ -707,7 +820,11 @@
             },
             "type": {
               "type": "string",
-              "enum": ["category", "time"]
+              "enum": [
+                "category",
+                "time"
+              ],
+              "description": "Must be one of: 'category', 'time'"
             },
             "values": {
               "minItems": 2,
@@ -727,7 +844,11 @@
               "description": "x values in display order"
             }
           },
-          "required": ["label", "type", "values"],
+          "required": [
+            "label",
+            "type",
+            "values"
+          ],
           "additionalProperties": false
         },
         "series": {
@@ -744,12 +865,18 @@
               "values": {
                 "type": "array",
                 "items": {
-                  "type": ["number", "null"]
+                  "type": [
+                    "number",
+                    "null"
+                  ]
                 },
                 "description": "One value per x value, in the same order; null for a missing value"
               }
             },
-            "required": ["label", "values"],
+            "required": [
+              "label",
+              "values"
+            ],
             "additionalProperties": false
           }
         },
@@ -779,10 +906,20 @@
         },
         "stacked": {
           "description": "Stack the series; bar charts only",
-          "type": ["boolean", "null"]
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
-      "required": ["id", "component", "kind", "title", "x", "series"],
+      "required": [
+        "id",
+        "component",
+        "kind",
+        "title",
+        "x",
+        "series"
+      ],
       "additionalProperties": false,
       "description": "Show numbers as a bar chart (compare items) or a line chart (change over x). Only chart numbers that a tool or web search returned earlier in this turn, or numbers the user wrote; never numbers from memory. After the block, state the main takeaway in one or two sentences; do not repeat every value."
     },
@@ -812,7 +949,10 @@
         },
         "kind": {
           "type": "string",
-          "enum": ["flowchart", "state"],
+          "enum": [
+            "flowchart",
+            "state"
+          ],
           "description": "flowchart shows steps and decisions; state shows states and the events between them"
         },
         "title": {
@@ -825,7 +965,10 @@
           "anyOf": [
             {
               "type": "string",
-              "enum": ["down", "right"]
+              "enum": [
+                "down",
+                "right"
+              ]
             },
             {
               "type": "null"
@@ -856,28 +999,42 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "enum": ["step", "decision", "start", "end", "state"]
+                    "enum": [
+                      "step",
+                      "decision",
+                      "start",
+                      "end",
+                      "state"
+                    ]
                   },
                   {
                     "type": "null"
                   }
                 ],
-                "description": "state diagrams use state, start and end; null is a plain step or state"
+                "description": "state diagrams use state, start and end; null is a plain step or state Must be one of: 'step', 'decision', 'start', 'end', 'state'"
               },
               "tone": {
                 "anyOf": [
                   {
                     "type": "string",
-                    "enum": ["neutral", "good", "warn", "bad"]
+                    "enum": [
+                      "neutral",
+                      "good",
+                      "warn",
+                      "bad"
+                    ]
                   },
                   {
                     "type": "null"
                   }
                 ],
-                "description": "Optional emphasis, for example good for a success outcome"
+                "description": "Optional emphasis, for example good for a success outcome Must be one of: 'neutral', 'good', 'warn', 'bad'"
               }
             },
-            "required": ["id", "label"],
+            "required": [
+              "id",
+              "label"
+            ],
             "additionalProperties": false
           }
         },
@@ -909,7 +1066,10 @@
                 "description": "Condition or event on the arrow, for example \"yes\" or \"send\""
               }
             },
-            "required": ["from", "to"],
+            "required": [
+              "from",
+              "to"
+            ],
             "additionalProperties": false
           }
         },
@@ -926,7 +1086,14 @@
           "description": "One sentence describing the diagram, also read by screen readers"
         }
       },
-      "required": ["id", "component", "kind", "title", "nodes", "edges"],
+      "required": [
+        "id",
+        "component",
+        "kind",
+        "title",
+        "nodes",
+        "edges"
+      ],
       "additionalProperties": false,
       "description": "Show a process as a flowchart (steps and decisions) or a state diagram (states and the events that move between them) when branches, loops or transitions matter. Explain; don't invent facts: if the user needs facts you don't know, search first. Use short labels and at most 24 nodes; after the block, add at most one or two sentences."
     },
@@ -980,7 +1147,10 @@
                 "description": "Short name shown at the top of the lane"
               }
             },
-            "required": ["id", "label"],
+            "required": [
+              "id",
+              "label"
+            ],
             "additionalProperties": false
           }
         },
@@ -1009,16 +1179,24 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "enum": ["call", "reply", "note"]
+                    "enum": [
+                      "call",
+                      "reply",
+                      "note"
+                    ]
                   },
                   {
                     "type": "null"
                   }
                 ],
-                "description": "call is a solid arrow, reply a dashed one, note a remark over from..to"
+                "description": "call is a solid arrow, reply a dashed one, note a remark over from..to Must be one of: 'call', 'reply', 'note'"
               }
             },
-            "required": ["from", "to", "label"],
+            "required": [
+              "from",
+              "to",
+              "label"
+            ],
             "additionalProperties": false
           }
         },
@@ -1035,7 +1213,13 @@
           "description": "One sentence describing the diagram, also read by screen readers"
         }
       },
-      "required": ["id", "component", "title", "participants", "messages"],
+      "required": [
+        "id",
+        "component",
+        "title",
+        "participants",
+        "messages"
+      ],
       "additionalProperties": false,
       "description": "Show who sends what to whom, in order, as a sequence diagram: a request flow, a protocol or an API handshake. Explain; don't invent facts: if the user needs facts you don't know, search first. Use 2-6 participants and short message labels; after the block, add at most one or two sentences."
     },
@@ -1113,12 +1297,20 @@
                 "description": "Short category, for example \"article\""
               }
             },
-            "required": ["front", "back"],
+            "required": [
+              "front",
+              "back"
+            ],
             "additionalProperties": false
           }
         }
       },
-      "required": ["id", "component", "title", "cards"],
+      "required": [
+        "id",
+        "component",
+        "title",
+        "cards"
+      ],
       "additionalProperties": false,
       "description": "Show study flashcards the user can flip and mark as known. Only use material from get_english_mistakes called earlier in this turn, or material the user pasted; never cards from memory. For saved mistakes, use the saved sentence verbatim as the front with the mistake blanked as ___, the correction as the back, and what the user wrote and when as the note. After the block, add at most one sentence."
     }
@@ -1139,11 +1331,16 @@
               "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString"
             }
           },
-          "required": ["value"],
+          "required": [
+            "value"
+          ],
           "unevaluatedProperties": false
         }
       },
-      "required": ["@call", "args"]
+      "required": [
+        "@call",
+        "args"
+      ]
     },
     "formatNumber": {
       "type": "object",
@@ -1169,11 +1366,16 @@
               "description": "Optional. If true, uses locale-specific grouping separators (e.g. '1,000'). If false, returns raw digits (e.g. '1000'). Defaults to true."
             }
           },
-          "required": ["value"],
+          "required": [
+            "value"
+          ],
           "unevaluatedProperties": false
         }
       },
-      "required": ["@call", "args"]
+      "required": [
+        "@call",
+        "args"
+      ]
     },
     "formatCurrency": {
       "type": "object",
@@ -1203,11 +1405,17 @@
               "description": "Optional. If true, uses locale-specific grouping separators (e.g. '1,000'). If false, returns raw digits (e.g. '1000'). Defaults to true."
             }
           },
-          "required": ["currency", "value"],
+          "required": [
+            "currency",
+            "value"
+          ],
           "unevaluatedProperties": false
         }
       },
-      "required": ["@call", "args"]
+      "required": [
+        "@call",
+        "args"
+      ]
     },
     "formatDate": {
       "type": "object",
@@ -1229,11 +1437,17 @@
               "description": "A Unicode TR35 date pattern string.\n\nToken Reference:\n- Year: 'yy' (26), 'yyyy' (2026)\n- Month: 'M' (1), 'MM' (01), 'MMM' (Jan), 'MMMM' (January)\n- Day: 'd' (1), 'dd' (01), 'E' (Tue), 'EEEE' (Tuesday)\n- Hour (12h): 'h' (1-12), 'hh' (01-12) - requires 'a' for AM/PM\n- Hour (24h): 'H' (0-23), 'HH' (00-23) - Military Time\n- Minute: 'mm' (00-59)\n- Second: 'ss' (00-59)\n- Period: 'a' (AM/PM)\n\nExamples:\n- 'MMM dd, yyyy' -> 'Jan 16, 2026'\n- 'HH:mm' -> '14:30' (Military)\n- 'h:mm a' -> '2:30 PM'\n- 'EEEE, d MMMM' -> 'Friday, 16 January'"
             }
           },
-          "required": ["format", "value"],
+          "required": [
+            "format",
+            "value"
+          ],
           "unevaluatedProperties": false
         }
       },
-      "required": ["@call", "args"]
+      "required": [
+        "@call",
+        "args"
+      ]
     },
     "pluralize": {
       "type": "object",
@@ -1275,11 +1489,17 @@
               "description": "The default/fallback string (used for general plural cases)."
             }
           },
-          "required": ["value", "other"],
+          "required": [
+            "value",
+            "other"
+          ],
           "unevaluatedProperties": false
         }
       },
-      "required": ["@call", "args"]
+      "required": [
+        "@call",
+        "args"
+      ]
     },
     "openUrl": {
       "type": "object",
@@ -1309,11 +1529,16 @@
               ]
             }
           },
-          "required": ["url"],
+          "required": [
+            "url"
+          ],
           "unevaluatedProperties": false
         }
       },
-      "required": ["@call", "args"]
+      "required": [
+        "@call",
+        "args"
+      ]
     },
     "and": {
       "type": "object",
@@ -1335,11 +1560,16 @@
               "minItems": 2
             }
           },
-          "required": ["values"],
+          "required": [
+            "values"
+          ],
           "unevaluatedProperties": false
         }
       },
-      "required": ["@call", "args"]
+      "required": [
+        "@call",
+        "args"
+      ]
     },
     "or": {
       "type": "object",
@@ -1361,11 +1591,16 @@
               "minItems": 2
             }
           },
-          "required": ["values"],
+          "required": [
+            "values"
+          ],
           "unevaluatedProperties": false
         }
       },
-      "required": ["@call", "args"]
+      "required": [
+        "@call",
+        "args"
+      ]
     },
     "not": {
       "type": "object",
@@ -1383,11 +1618,16 @@
               "description": "The boolean value to negate."
             }
           },
-          "required": ["value"],
+          "required": [
+            "value"
+          ],
           "unevaluatedProperties": false
         }
       },
-      "required": ["@call", "args"]
+      "required": [
+        "@call",
+        "args"
+      ]
     }
   },
   "$defs": {
