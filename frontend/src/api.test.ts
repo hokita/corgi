@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('./firebase', () => ({
   auth: {
@@ -60,6 +60,29 @@ describe('api.getMessages', () => {
     expect(mockFetch.mock.calls[0][0]).toMatch(
       /\/api\/conversations\/c1\/messages\?components=table,bar_chart,line_chart,flowchart,state_diagram,sequence_diagram,flashcards$/
     )
+  })
+})
+
+describe('declaring OpenUI parts', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('declares openui only when the OpenUI library is on', async () => {
+    vi.stubEnv('VITE_GENUI_OPENUI_LIBRARY', 'chat')
+    mockResponse([])
+    await api.getMessages('c1')
+    expect(mockFetch.mock.calls[0][0]).toMatch(/components=table,.*,flashcards,openui$/)
+
+    mockStreamResponse([{ type: 'done' }])
+    mockFetch.mockClear()
+    await api.sendMessage('c1', 'hi', 'openui', {
+      onChunk: vi.fn(),
+      onDone: vi.fn(),
+      onError: vi.fn(),
+    })
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string)
+    expect(body.components).toContain('openui')
   })
 })
 

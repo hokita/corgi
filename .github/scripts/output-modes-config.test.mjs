@@ -49,6 +49,11 @@ test("the e2e environment runs the same modes as production", () => {
   );
 });
 
+test("production keeps the OpenUI library off until it is compared and enabled", () => {
+  assert.equal(cloudRunEnv().GENUI_OPENUI_LIBRARY, undefined);
+  assert.equal(frontendBuildEnv().VITE_GENUI_OPENUI_LIBRARY, undefined);
+});
+
 test("production keeps the settings the output modes depend on", () => {
   const env = cloudRunEnv();
   assert.equal(env.GENUI_PROTOCOL_V2, "true");

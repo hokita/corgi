@@ -109,7 +109,7 @@ describe('RenderSession.accept for an OpenUI program', () => {
       component: 'openui',
       version: 1,
       props: { source },
-      fallbackText: 'Kyoto ramen\nMenbaka Ichidai\nFire ramen',
+      fallbackText: 'Kyoto ramen\n\nMenbaka Ichidai\n\nFire ramen',
     })
     expect(outcome.result).toEqual({ ok: true })
   })

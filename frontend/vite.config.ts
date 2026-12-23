@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { execSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 function buildId(): string {
   if (process.env.CORGI_BUILD_ID) return process.env.CORGI_BUILD_ID
@@ -15,7 +16,41 @@ function buildId(): string {
   }
 }
 
+const WITHOUT_MATH = fileURLToPath(
+  new URL('./src/components/genui/openui/rehypeWithoutMath.ts', import.meta.url)
+)
+
+const OPENUI_ONLY_MODULES = [
+  '/node_modules/@openuidev/',
+  '/node_modules/lucide-react/',
+  WITHOUT_MATH,
+]
+
+function openUiChunk(chunk: { name: string; moduleIds: readonly string[] }): boolean {
+  return (
+    chunk.name === 'OpenUiProgram' ||
+    chunk.moduleIds.every((id) => OPENUI_ONLY_MODULES.some((path) => id.includes(path)))
+  )
+}
+
 export default defineConfig({
+  resolve: {
+    alias: {
+      'rehype-katex': WITHOUT_MATH,
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        chunkFileNames: (chunk) =>
+          openUiChunk(chunk) ? 'assets/openui/[name]-[hash].js' : 'assets/[name]-[hash].js',
+        assetFileNames: (asset) =>
+          asset.names.some((name) => name.startsWith('OpenUiProgram'))
+            ? 'assets/openui/[name]-[hash][extname]'
+            : 'assets/[name]-[hash][extname]',
+      },
+    },
+  },
   define: {
     __BUILD_ID__: JSON.stringify(buildId()),
   },
@@ -43,6 +78,7 @@ export default defineConfig({
       },
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        globIgnores: ['assets/openui/**'],
         rollupFormat: 'iife',
       },
     }),

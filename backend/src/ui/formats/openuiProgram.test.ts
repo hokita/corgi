@@ -46,7 +46,7 @@ describe('openUISummary', () => {
       'root = Card([list])',
       'list = ListBlock([ListItem("Menbaka", "Fire ramen", "Open map", Action([@ToAssistant("Opened"), @OpenUrl("https://maps.example.com/m")]))])',
     ].join('\n')
-    expect(openUISummary(source).split('\n')).toEqual([
+    expect(openUISummary(source).split('\n\n')).toEqual([
       'Menbaka',
       'Fire ramen',
       '[Open map](https://maps.example.com/m)',
@@ -83,7 +83,7 @@ describe('openUISummary', () => {
     ].join('\n')
     const summary = openUISummary(source)
     expect(summary.length).toBeLessThanOrEqual(2000)
-    const lines = summary.split('\n')
+    const lines = summary.split('\n\n')
     expect(lines[lines.length - 1]).toBe('…')
     for (const line of lines.slice(0, -1))
       expect(line).toMatch(/^\[Shop b\d+\]\(https:\/\/[^)]+\)$/)
@@ -96,7 +96,7 @@ describe('openUISummary', () => {
       'rent = Series("Rent", [152000, 98000])',
       'change = Series("Change", [4.5, null])',
     ].join('\n')
-    expect(openUISummary(source).split('\n')).toEqual([
+    expect(openUISummary(source).split('\n\n')).toEqual([
       'Tokyo',
       'Osaka',
       'Rent: 152000, 98000',
@@ -108,12 +108,12 @@ describe('openUISummary', () => {
 
   it('names each slice of a pie chart', () => {
     const source = 'root = Card([PieChart(["Rent", "Food"], [98000, 52000], "donut")])'
-    expect(openUISummary(source).split('\n')).toEqual(['Rent: 98000', 'Food: 52000'])
+    expect(openUISummary(source).split('\n\n')).toEqual(['Rent: 98000', 'Food: 52000'])
   })
 
   it('names the one series of a single-series chart', () => {
     expect(openUISummary('root = Card([BarChart(["Q1"], [Series("Sales", [1])])])')).toBe(
-      'Q1\nSales: 1'
+      'Q1\n\nSales: 1'
     )
   })
 
@@ -157,8 +157,23 @@ describe('openUISummary', () => {
         diagramFallbackText(diagram.props),
         sequenceFallbackText(sequence.props),
         flashcardsFallbackText(deck.props),
-      ].join('\n')
+      ].join('\n\n')
     )
+  })
+
+  it('keeps each item a markdown paragraph of its own, and a table in one piece', () => {
+    const source = [
+      'root = Card([h, t, more])',
+      'h = CardHeader("Gloves", "Checked today")',
+      't = Table([Col("Item", ["Cable-knit", "Leather"]), Col("Yen", [1000, 1980], "number")])',
+      'more = FollowUpBlock([FollowUpItem("Which work with a phone?")])',
+    ].join('\n')
+    const paragraphs = openUISummary(source).split('\n\n')
+    expect(paragraphs[0]).toBe('Gloves')
+    expect(paragraphs[1]).toBe('Checked today')
+    expect(paragraphs[2].split('\n')).toHaveLength(4)
+    expect(paragraphs[2]).toMatch(/^\| Item \| Yen \|/)
+    expect(paragraphs[3]).toBe('Which work with a phone?')
   })
 
   it('is at most 2,000 characters', () => {

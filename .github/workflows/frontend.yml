@@ -11,6 +11,10 @@ on:
       - '.github/workflows/frontend.yml'
   workflow_dispatch:
 
+env:
+  OPENUI_TELEMETRY_DISABLED: '1'
+  DO_NOT_TRACK: '1'
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -49,6 +53,11 @@ jobs:
           VITE_API_URL: https://corgi-backend-838648453884.asia-northeast1.run.app
           VITE_GENUI_OUTPUT_MODES: openui,a2ui
         run: npm run build
+
+      - name: Check the bundle
+        env:
+          BUNDLE_CHECK_REQUIRED: '1'
+        run: node --test .github/scripts/bundle-telemetry.test.mjs
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093

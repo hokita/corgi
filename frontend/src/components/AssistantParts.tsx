@@ -15,6 +15,7 @@ import { fallbackTextOf } from '../parts'
 import { toSegments, type BalloonItem } from '../blocks'
 import StaleChunkBoundary from '../update/StaleChunkBoundary'
 import { uiNoun } from '../update/uiNoun'
+import OpenUiPartView from './genui/OpenUiPartView'
 
 const UiPartView = lazy(() => import('./ui/UiPartView'))
 
@@ -22,13 +23,16 @@ const BALLOON =
   'flex flex-col gap-2 min-w-0 px-3.5 py-2.5 text-sm leading-relaxed break-words max-w-full bg-gray-200 text-gray-900 rounded-[18px_18px_18px_4px]'
 const ROW = 'flex items-center gap-1.5 px-1 py-0.5 text-xs text-gray-500'
 
-function BubbleContent({ part }: { part: Part }) {
+function BubbleContent({ part, messageId }: { part: Part; messageId: string }) {
   if (part.type === 'text') {
     return (
       <div data-testid="assistant-text">
         <MarkdownMessage content={part.text} />
       </div>
     )
+  }
+  if (part.type === 'ui' && part.component === 'openui') {
+    return <OpenUiPartView part={part} messageId={messageId} />
   }
   if (part.type === 'ui') {
     return (
@@ -94,10 +98,12 @@ function ActivityGroup({ parts }: { parts: ActivityPart[] }) {
 
 function Balloon({
   items,
+  messageId,
   thinking,
   footer,
 }: {
   items: BalloonItem[]
+  messageId: string
   thinking?: ReactNode
   footer?: ReactNode
 }) {
@@ -110,7 +116,9 @@ function Balloon({
         if (item.kind === 'activities')
           return <ActivityGroup key={item.parts[0].id} parts={item.parts} />
         if (item.kind === 'reasoning') return <ReasoningRow key={item.part.id} part={item.part} />
-        return item.parts.map((part) => <BubbleContent key={part.id} part={part} />)
+        return item.parts.map((part) => (
+          <BubbleContent key={part.id} part={part} messageId={messageId} />
+        ))
       })}
       {thinking}
       {footer}
@@ -120,11 +128,12 @@ function Balloon({
 
 interface Props {
   parts: Part[]
+  messageId?: string
   thinking?: ReactNode
   footer?: ReactNode
 }
 
-export default function AssistantParts({ parts, thinking, footer }: Props) {
+export default function AssistantParts({ parts, messageId = '', thinking, footer }: Props) {
   const segments = toSegments(parts)
   const endsInBalloon = segments[segments.length - 1]?.kind === 'balloon'
   const last = segments.length - 1
@@ -139,13 +148,14 @@ export default function AssistantParts({ parts, thinking, footer }: Props) {
           <Balloon
             key={`balloon-${i}`}
             items={segment.items}
+            messageId={messageId}
             thinking={i === last ? thinking : undefined}
             footer={i === last ? footer : undefined}
           />
         )
       )}
       {!endsInBalloon && (thinking || footer) && (
-        <Balloon items={[]} thinking={thinking} footer={footer} />
+        <Balloon items={[]} messageId={messageId} thinking={thinking} footer={footer} />
       )}
     </div>
   )

@@ -271,21 +271,24 @@ function texts(value: unknown, out: SummaryLine[]): void {
   else objectTexts(value as Record<string, unknown>, out)
 }
 
+const PARAGRAPH = '\n\n'
+
 function capped(lines: SummaryLine[]): string {
   const kept: string[] = []
   let used = 0
   for (const line of lines) {
-    const room = MAX_OPENUI_SUMMARY_CHARS - used - 1
-    if (line.text.length + 1 <= room) {
+    const separator = kept.length > 0 ? PARAGRAPH.length : 0
+    const room = MAX_OPENUI_SUMMARY_CHARS - used - separator - PARAGRAPH.length - 1
+    if (line.text.length <= room) {
       kept.push(line.text)
-      used += line.text.length + 1
+      used += separator + line.text.length
       continue
     }
     if (!line.link && room > 1) kept.push(line.text.slice(0, room - 1) + '…')
     else kept.push('…')
-    return kept.join('\n')
+    return kept.join(PARAGRAPH)
   }
-  return kept.join('\n')
+  return kept.join(PARAGRAPH)
 }
 
 export function openUISummary(source: string): string {
