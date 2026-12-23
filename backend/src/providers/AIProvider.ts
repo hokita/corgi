@@ -34,6 +34,12 @@ export interface ActivityEnd {
 
 export type UiComponent = 'table' | 'chart' | 'diagram' | 'sequence' | 'flashcards'
 
+export type RenderComponent = UiComponent | 'openui'
+
+export interface OpenUIProps {
+  source: string
+}
+
 interface UiItemBase {
   type: 'ui'
   version: number
@@ -46,6 +52,7 @@ export type UiItem =
   | (UiItemBase & { component: 'flowchart' | 'state_diagram'; props: DiagramProps })
   | (UiItemBase & { component: 'sequence_diagram'; props: SequenceProps })
   | (UiItemBase & { component: 'flashcards'; props: FlashcardsProps })
+  | (UiItemBase & { component: 'openui'; props: OpenUIProps })
 
 export type StreamItem =
   | string

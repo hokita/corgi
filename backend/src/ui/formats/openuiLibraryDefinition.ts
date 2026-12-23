@@ -10,8 +10,7 @@ import { componentGuides } from '../../core/renderTools'
 import { blockGuidance } from './guidance'
 import { optionalNullables } from './jsonSchema'
 import type { JsonSchema } from './jsonSchema'
-
-export const OPENUI_LIBRARY_ROOT = 'Card'
+import { OPENUI_LIBRARY_ROOT } from './openuiProgram'
 
 export const OPENUI_CURATED_COMPONENTS: readonly string[] = [
   'Card',

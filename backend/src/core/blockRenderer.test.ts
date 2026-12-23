@@ -11,6 +11,7 @@ import { MAX_UI_PARTS } from './limits'
 import type { Decoded, OutputFormat } from '../ui/formats/types'
 import type { StreamItem } from '../providers/AIProvider'
 import type { TableProps } from '../ui/catalog'
+import { openUILibraryFormat } from '../ui/formats/openuiLibrary'
 
 const table: TableProps = {
   title: 'Rent',
@@ -183,6 +184,52 @@ describe('renderBlock', () => {
     const fenced = text.match(/```\n([\s\S]*?)\n```/)
     expect(fenced?.[1]).toBe(source)
     expect(text.replace(fenced![0], '')).not.toContain('<img')
+  })
+})
+
+describe('renderBlock with the OpenUI library format', () => {
+  const source = 'root = Card([CardHeader("Kyoto ramen")])'
+
+  it('turns a valid program into one openui ui item', () => {
+    const result = renderBlock(source, openUILibraryFormat, new RenderSession([]), {
+      hasData: false,
+    })
+    expect(result).toMatchObject({ rendered: 1, failures: [], overflow: 0 })
+    expect(result.items).toEqual([
+      {
+        type: 'ui',
+        component: 'openui',
+        version: 1,
+        props: { source },
+        fallbackText: 'Kyoto ramen',
+      },
+    ])
+  })
+
+  it('shows a program that breaks the link policy as a notice and the fenced source', () => {
+    const bad = 'root = Card([b])\nb = Buttons([Button("Go", @OpenUrl("http://x"))])'
+    const result = renderBlock(bad, openUILibraryFormat, new RenderSession([]), {
+      hasData: false,
+    })
+    expect(result.failures).toEqual(['invalid'])
+    expect(result.items[0]).toEqual({
+      type: 'notice',
+      kind: 'ui_fallback',
+      text: "Couldn't show this as UI (the OpenUI Lang block was invalid), so here it is as text.",
+    })
+  })
+
+  it('names a card when the program does not fit in the message', () => {
+    const big = `root = Card([TextContent("${'x'.repeat(95 * 1024)}")])`
+    const session = new RenderSession([], 10)
+    let result = renderBlock(big, openUILibraryFormat, session, { hasData: false })
+    for (let i = 0; i < 10 && result.failures.length === 0; i++) {
+      result = renderBlock(big, openUILibraryFormat, session, { hasData: false })
+    }
+    expect(result.failures).toEqual(['over_budget'])
+    expect(result.items[0]).toMatchObject({
+      text: "Couldn't show this as a card (this message has no room left), so here it is as text.",
+    })
   })
 })
 

@@ -94,3 +94,49 @@ describe('componentGuides', () => {
     expect(guides[1].schema).toEqual(z.toJSONSchema(chartProps))
   })
 })
+
+describe('RenderSession.accept for an OpenUI program', () => {
+  const source = [
+    'root = Card([header, list])',
+    'header = CardHeader("Kyoto ramen")',
+    'list = ListBlock([ListItem("Menbaka Ichidai", "Fire ramen")])',
+  ].join('\n')
+
+  it('keeps the program as one ui part with its text summary as fallback', () => {
+    const outcome = new RenderSession([]).accept('openui', { source }, { hasData: false })
+    expect(outcome.item).toEqual({
+      type: 'ui',
+      component: 'openui',
+      version: 1,
+      props: { source },
+      fallbackText: 'Kyoto ramen\nMenbaka Ichidai\nFire ramen',
+    })
+    expect(outcome.result).toEqual({ ok: true })
+  })
+
+  it('counts against the part cap like any component', () => {
+    const session = new RenderSession(['table'])
+    for (let i = 0; i < MAX_UI_PARTS; i++) session.accept('table', table, { hasData: false })
+    const outcome = session.accept('openui', { source }, { hasData: false })
+    expect(outcome.item).toBeUndefined()
+    expect(outcome.fallbackText).toContain('Menbaka Ichidai')
+    expect(outcome.overflow).toBe(true)
+  })
+
+  it('refuses a program over the storage budget with "over_budget"', () => {
+    const big = `root = Card([TextContent("${'x'.repeat(95 * 1024)}")])`
+    const session = new RenderSession([], 10)
+    let outcome = session.accept('openui', { source: big }, { hasData: false })
+    for (let i = 0; i < 10 && outcome.failure === undefined; i++) {
+      outcome = session.accept('openui', { source: big }, { hasData: false })
+    }
+    expect(outcome.failure).toBe('over_budget')
+  })
+
+  it('rejects args without a source as "invalid"', () => {
+    const outcome = new RenderSession([]).accept('openui', { source: 42 } as never, {
+      hasData: false,
+    })
+    expect(outcome.failure).toBe('invalid')
+  })
+})

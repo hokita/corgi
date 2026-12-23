@@ -1,4 +1,4 @@
-import type { StreamItem, UiComponent } from '../providers/AIProvider'
+import type { RenderComponent, StreamItem } from '../providers/AIProvider'
 import type { DecodeErrorCode, DecodedItem, OutputFormat } from '../ui/formats/types'
 import type { RenderContext, RenderFailure, RenderSession } from './renderTools'
 import { uiFallbackText } from './parts'
@@ -20,23 +20,29 @@ export interface BlockResult {
   held?: HeldBlock
 }
 
-const NOUN: Record<UiComponent, string> = {
+const NOUN: Record<RenderComponent, string> = {
   table: 'a table',
   chart: 'a chart',
   diagram: 'a diagram',
   sequence: 'a sequence diagram',
   flashcards: 'flashcards',
+  openui: 'a card',
 }
 
-const REFUSAL: Record<UiComponent, string> = {
+const REFUSAL: Record<RenderComponent, string> = {
   table: 'it had no data',
   chart: 'its numbers did not come from this conversation',
   diagram: 'it had no content',
   sequence: 'it had no content',
   flashcards: 'there was no study material in this conversation',
+  openui: 'it had no content',
 }
 
-function reasonText(failure: BlockFailure, format: OutputFormat, component?: UiComponent): string {
+function reasonText(
+  failure: BlockFailure,
+  format: OutputFormat,
+  component?: RenderComponent
+): string {
   if (failure === 'refused' && component) return REFUSAL[component]
   if (failure === 'over_budget') return 'this message has no room left'
   if (failure === 'too_large') return `the ${format.label} block was too large`
@@ -58,7 +64,7 @@ function fallbackItems(
   source: string,
   format: OutputFormat,
   failure: BlockFailure,
-  component?: UiComponent
+  component?: RenderComponent
 ): StreamItem[] {
   const noun = component ? NOUN[component] : 'UI'
   return [
@@ -101,7 +107,7 @@ function acceptItems(
   const failures: BlockFailure[] = []
   let rendered = 0
   let overflow = 0
-  let firstFailed: UiComponent | undefined
+  let firstFailed: RenderComponent | undefined
   for (const item of decoded) {
     const outcome = render.accept(item.component, item.args, context)
     if (outcome.item) {
