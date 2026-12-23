@@ -8,6 +8,7 @@
     "start": "node dist/index.js",
     "start:e2e": "tsx --env-file=.env.e2e src/index.e2e.ts",
     "gen:a2ui-catalog": "tsx src/scripts/genA2uiCatalog.ts",
+    "gen:a2ui-agent-catalog": "tsx src/scripts/genA2uiAgentCatalog.ts",
     "mode-eval": "tsx --env-file=.env src/eval/runModeEval.ts",
     "test": "vitest run",
     "test:watch": "vitest",
