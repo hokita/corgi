@@ -22,6 +22,33 @@ const MODEL = {
 const CASES: Record<string, Case[]> = {
   formatString: [
     ['a data model path', call('formatString', { value: 'Trip to ${/name}' }), 'Trip to Kyoto'],
+    [
+      'a nested function call',
+      call('formatString', { value: "Cost: ${formatCurrency(value:${/cost}, currency:'JPY')}" }),
+      'Cost: ¥152,000.00',
+    ],
+    [
+      'pluralize inside a template',
+      call('formatString', {
+        value: "${pluralize(value:${/seats}, zero:'No seats', other:'Seats')} left",
+      }),
+      'No seats left',
+    ],
+    [
+      'a relative path in a template item',
+      call('formatString', { value: 'Hi ${name}' }),
+      'Hi Asahi',
+      { base: '/shops/1', index: 1 },
+    ],
+    [
+      '@index in a template item',
+      call('formatString', { value: 'No. ${@index(offset:1)}' }),
+      'No. 2',
+      { base: '/shops/1', index: 1 },
+    ],
+    ['an escaped interpolation', call('formatString', { value: 'Literal \\${x}' }), 'Literal ${x}'],
+    ['an unknown function', call('formatString', { value: 'Time: ${now()}' }), 'Time: '],
+    ['an unclosed interpolation', call('formatString', { value: 'Cost: ${formatCurrency(' }), ''],
   ],
   formatNumber: [
     ['grouping and decimals', call('formatNumber', { value: 1234.5, decimals: 1 }), '1,234.5'],

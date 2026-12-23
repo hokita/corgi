@@ -344,4 +344,14 @@ describe('a2uiSummary dynamic text', () => {
     expect(a2uiSummary(surface(column(text('t', seats)), { seats: 0 }))).toBe('No seats available')
     expect(a2uiSummary(surface(column(text('t', seats)), { seats: 4 }))).toBe('Seats available')
   })
+
+  it('evaluates function calls nested in formatString', () => {
+    const cost = {
+      '@call': 'formatString',
+      args: { value: "Cost: ${formatCurrency(value:${/cost}, currency:'JPY')}" },
+    }
+    expect(a2uiSummary(surface(column(text('t', cost)), { cost: 152000 }))).toBe(
+      'Cost: ¥152,000.00'
+    )
+  })
 })

@@ -1,3 +1,5 @@
+import { ExpressionParser } from '@a2ui/web_core/expressions'
+
 type Json = Record<string, unknown>
 
 export interface A2uiScope {
@@ -173,11 +175,32 @@ function logical(args: Json, every: boolean): boolean | undefined {
   return every ? values.every(truthy) : values.some(truthy)
 }
 
+function wireForm(part: unknown): unknown {
+  if (Array.isArray(part)) return part.map(wireForm)
+  if (!isObject(part)) return part
+  if (typeof part.path === 'string') return { '@path': part.path }
+  if (typeof part.call === 'string') {
+    const args = isObject(part.args) ? part.args : {}
+    return {
+      '@call': part.call,
+      args: Object.fromEntries(Object.entries(args).map(([key, arg]) => [key, wireForm(arg)])),
+    }
+  }
+  return undefined
+}
+
+function templateParts(template: string): unknown[] | undefined {
+  try {
+    return new ExpressionParser().parse(template).map(wireForm)
+  } catch {
+    return undefined
+  }
+}
+
 function formatString(args: Json, scope: A2uiScope): string {
   if (typeof args.value !== 'string') return ''
-  return args.value.replace(/\$\{([^}]*)\}/g, (_, path: string) =>
-    text(lookup(scope.model, pointer(absolutePath(scope, path.trim()))))
-  )
+  const parts = templateParts(args.value)
+  return parts ? parts.map((part) => a2uiText(part, scope)).join('') : ''
 }
 
 export const A2UI_FUNCTIONS: Record<string, Evaluator> = {
