@@ -1,4 +1,4 @@
-import type { ActionEvent } from '@openuidev/react-lang'
+import type { ActionEvent, ElementNode } from '@openuidev/react-lang'
 import { MAX_ACTION_NAME_CHARS, parseUiAction } from '../../ui/actions'
 import type { UiAction, UiActionValue } from '../../ui/actions'
 import { safeHttpsUrl } from '../../ui/links'
@@ -24,10 +24,50 @@ function fieldValue(value: unknown): UiActionValue | undefined {
   return undefined
 }
 
-function formValues(event: ActionEvent): Record<string, UiActionValue> {
-  const form = event.formName ? event.formState?.[event.formName] : undefined
-  if (!isRecord(form)) return {}
+function isElement(value: unknown): value is ElementNode {
+  return isRecord(value) && value.type === 'element' && typeof value.typeName === 'string'
+}
+
+function elements(value: unknown, out: ElementNode[] = []): ElementNode[] {
+  if (Array.isArray(value)) value.forEach((item) => elements(item, out))
+  else if (isElement(value)) {
+    out.push(value)
+    elements(Object.values(value.props), out)
+  } else if (isRecord(value)) elements(Object.values(value), out)
+  return out
+}
+
+function defaultOf(field: ElementNode): unknown {
+  const { props } = field
+  if (field.typeName === 'RadioGroup' || field.typeName === 'Slider') return props.defaultValue
+  if (field.typeName !== 'CheckBoxGroup') return undefined
+  const checked = elements(props.items).filter(
+    (item) => item.typeName === 'CheckBoxItem' && item.props.defaultChecked === true
+  )
+  return checked.length > 0 ? checked.map((item) => String(item.props.name)) : undefined
+}
+
+function formDefaults(program: ElementNode | null | undefined, formName: string) {
+  const form = elements(program).find(
+    (node) => node.typeName === 'Form' && node.props.name === formName
+  )
   const values: Record<string, UiActionValue> = {}
+  for (const field of elements(form?.props.fields)) {
+    const value = fieldValue(defaultOf(field))
+    if (typeof field.props.name === 'string' && value !== undefined)
+      values[field.props.name] = value
+  }
+  return values
+}
+
+function formValues(
+  event: ActionEvent,
+  program: ElementNode | null | undefined
+): Record<string, UiActionValue> {
+  if (!event.formName) return {}
+  const form = event.formState?.[event.formName]
+  const values = formDefaults(program, event.formName)
+  if (!isRecord(form)) return values
   for (const [name, field] of Object.entries(form)) {
     const value = isRecord(field) ? fieldValue(field.value) : undefined
     if (value !== undefined) values[name] = value
@@ -40,7 +80,10 @@ function messageName(text: string): string {
   return name.length > MAX_ACTION_NAME_CHARS ? `${name.slice(0, MAX_ACTION_NAME_CHARS - 1)}…` : name
 }
 
-export function intentOf(event: ActionEvent): OpenUiIntent | undefined {
+export function intentOf(
+  event: ActionEvent,
+  program?: ElementNode | null
+): OpenUiIntent | undefined {
   if (event.type === 'open_url') {
     const url = safeHttpsUrl(event.params.url)
     return url ? { kind: 'link', url } : undefined
@@ -49,7 +92,7 @@ export function intentOf(event: ActionEvent): OpenUiIntent | undefined {
   const parsed = parseUiAction({
     source: 'openui',
     name: messageName(event.humanFriendlyMessage),
-    values: formValues(event),
+    values: formValues(event, program),
   })
   return parsed.ok ? { kind: 'message', action: parsed.action } : undefined
 }

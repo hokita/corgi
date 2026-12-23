@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { createParser } from '@openuidev/react-lang'
 import { intentOf } from './openuiActions'
+import { openUiLibrary } from './openui/library'
 import { openUiLibraryEnabled } from './openuiFlag'
 
 const submit = {
@@ -71,6 +73,57 @@ describe('intentOf', () => {
 
   it('ignores other action types', () => {
     expect(intentOf({ type: 'custom', params: {}, humanFriendlyMessage: 'x' })).toBeUndefined()
+  })
+})
+
+describe('intentOf with the program', () => {
+  const program = createParser(openUiLibrary.toJSONSchema()).parse(
+    [
+      'root = Card([f, other])',
+      'f = Form("trip", Buttons([Button("Plan my trip")]), [c1, c2, c3, c4, c5])',
+      'c1 = FormControl("Notes", TextArea("notes", "Anything else?"))',
+      'c2 = FormControl("Budget", RadioGroup("budget", [RadioItem("Low", "l", "low"), RadioItem("Moderate", "m", "moderate")], "moderate"))',
+      'c3 = FormControl("Days", Slider("days", "discrete", 1, 14, 1, [5], "Days"))',
+      'c4 = FormControl("Likes", CheckBoxGroup("likes", [CheckBoxItem("Food", "f", "food", true), CheckBoxItem("Temples", "t", "temples")]))',
+      'c5 = FormControl("Pace", RadioGroup("pace", [RadioItem("Relaxed", "r", "relaxed")]))',
+      'other = Form("other", Buttons([Button("Go")]), [FormControl("Mood", RadioGroup("mood", [RadioItem("Calm", "c", "calm")], "calm"))])',
+    ].join('\n')
+  ).root
+
+  it('sends the defaults the user left as they were', () => {
+    const event = {
+      type: 'continue_conversation',
+      params: {},
+      humanFriendlyMessage: 'Plan my trip',
+      formName: 'trip',
+      formState: { trip: { notes: { value: 'quiet' } } },
+    }
+    expect(intentOf(event, program)).toEqual({
+      kind: 'message',
+      action: {
+        source: 'openui',
+        name: 'Plan my trip',
+        values: { budget: 'moderate', days: 5, likes: ['food'], notes: 'quiet' },
+      },
+    })
+  })
+
+  it('lets what the user chose win over a default', () => {
+    const event = {
+      type: 'continue_conversation',
+      params: {},
+      humanFriendlyMessage: 'Plan my trip',
+      formName: 'trip',
+      formState: {
+        trip: { budget: { value: 'low' }, likes: { value: { food: false, temples: true } } },
+      },
+    }
+    const intent = intentOf(event, program)
+    expect(intent?.kind === 'message' && intent.action.values).toEqual({
+      budget: 'low',
+      days: 5,
+      likes: ['temples'],
+    })
   })
 })
 

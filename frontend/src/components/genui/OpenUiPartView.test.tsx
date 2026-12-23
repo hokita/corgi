@@ -68,6 +68,25 @@ describe('OpenUiPartView', () => {
     })
   })
 
+  it('Form submit sends the preselected answers the user accepted', async () => {
+    const sendAction = vi.fn()
+    const source = [
+      'root = Card([f])',
+      'f = Form("trip", Buttons([Button("Plan my trip")]), [FormControl("Budget", RadioGroup("budget", [RadioItem("Low", "l", "low"), RadioItem("Moderate", "m", "moderate")], "moderate"))])',
+    ].join('\n')
+    render(
+      <GenuiActionsContext.Provider value={{ interactive: () => true, sendAction }}>
+        <OpenUiPartView part={part(source)} messageId="m1" enabled />
+      </GenuiActionsContext.Provider>
+    )
+    await act(async () => fireEvent.click(await screen.findByText('Plan my trip')))
+    expect(sendAction).toHaveBeenCalledWith({
+      source: 'openui',
+      name: 'Plan my trip',
+      values: { budget: 'moderate' },
+    })
+  })
+
   it('opens an https link in a new tab with no opener or referrer', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
     show(true)
