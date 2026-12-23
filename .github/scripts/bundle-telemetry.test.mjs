@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { auditBundle } from "./bundle-audit.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const dist = process.env.FRONTEND_DIST ?? root + "frontend/dist";
@@ -11,8 +12,6 @@ const assets = built ? readdirSync(dist + "/assets") : [];
 const read = (path) => readFileSync(`${dist}/${path}`, "utf8");
 const scripts = assets.filter((name) => name.endsWith(".js"));
 
-const TELEMETRY = [/posthog/i, /openui\.com\/telemetry/i, /captureUrl/];
-const MATH = [/katex/i];
 
 function entryChunk() {
   const match = /<script type="module"[^>]* src="\/assets\/([^"]+\.js)"/.exec(read("index.html"));
@@ -29,19 +28,13 @@ const options = {
 };
 
 test("the frontend bundle sends no OpenUI telemetry", options, () => {
-  for (const name of [...scripts, "sw.js"]) {
-    const code = name === "sw.js" ? read(name) : read(`assets/${name}`);
-    for (const pattern of TELEMETRY) assert.ok(!pattern.test(code), `${name} has ${pattern}`);
-  }
+  assert.deepEqual(auditBundle(dist).telemetry, []);
 });
 
 test("the frontend bundle has no math renderer", options, () => {
-  for (const name of assets) {
-    assert.doesNotMatch(name, /katex/i, `${name} is a math chunk`);
-    if (!name.endsWith(".js")) continue;
-    for (const pattern of MATH)
-      assert.ok(!pattern.test(read(`assets/${name}`)), `${name} has math code`);
-  }
+  const found = auditBundle(dist);
+  assert.deepEqual(found.mathFiles, []);
+  assert.deepEqual(found.mathCode, []);
 });
 
 test("the app entry chunk has no OpenUI code", options, () => {
