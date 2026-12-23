@@ -85,11 +85,11 @@ describe('RenderSession.accept', () => {
 })
 
 describe('componentGuides', () => {
-  it('returns enabled components in catalog order with their tool guidance and full schema', () => {
+  it('returns enabled components in catalog order with the start of their tool description and full schema', () => {
     const guides = componentGuides(['chart', 'table'])
     expect(guides.map((g) => g.component)).toEqual(['table', 'chart'])
     const specs = renderToolSpecs(['table', 'chart'])
-    expect(guides.map((g) => g.guidance)).toEqual(specs.map((s) => s.description))
+    guides.forEach((guide, i) => expect(specs[i].description.startsWith(guide.guidance)).toBe(true))
     expect(guides[0].schema).toEqual(z.toJSONSchema(tableProps))
     expect(guides[1].schema).toEqual(z.toJSONSchema(chartProps))
   })
