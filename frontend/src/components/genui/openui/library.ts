@@ -1,0 +1,72 @@
+import { z } from 'zod'
+import { createLibrary, defineComponent } from '@openuidev/react-lang'
+import type { ComponentRenderer, DefinedComponent, Library } from '@openuidev/react-lang'
+import { openuiChatLibrary } from '@openuidev/react-ui/genui-lib'
+import schema from '../../../ui/openui-library.schema.json'
+import type { JsonSchema } from '../../../ui/jsonSchema'
+import {
+  CalloutView,
+  DiagramView,
+  FlashcardsView,
+  MarkDownRendererView,
+  SequenceView,
+  StepsView,
+  TextContentView,
+} from './views'
+
+export const OPENUI_ROOT = 'Card'
+
+const CORGI_SLOTS = ['Card.children', 'TabItem.content', 'AccordionItem.content']
+
+const defs = schema.$defs as Record<string, JsonSchema>
+
+type View = ComponentRenderer<Record<string, unknown>>
+
+const CORGI_TEXT_VIEWS: Record<string, View> = {
+  TextContent: TextContentView,
+  MarkDownRenderer: MarkDownRendererView,
+  Callout: CalloutView,
+  Steps: StepsView,
+}
+
+const CORGI_CARDS: Record<string, View> = {
+  Diagram: DiagramView,
+  Sequence: SequenceView,
+  Flashcards: FlashcardsView,
+}
+
+function descriptionOf(name: string): string {
+  return String(defs[name]?.description ?? '')
+}
+
+function redefined(
+  name: string,
+  props: z.ZodObject,
+  component: View
+): DefinedComponent<z.ZodObject> {
+  return defineComponent({ name, props, description: descriptionOf(name), component })
+}
+
+function build(): Library {
+  const base = openuiChatLibrary as unknown as Required<Library>
+  const original = (name: string) => base.components[name] as DefinedComponent<z.ZodObject>
+  const listItem = original('ListItem')
+  const extended = base.extend({
+    components: {
+      remove: Object.keys(base.components).filter((name) => !(name in defs)),
+      override: [
+        redefined('ListItem', listItem.props.omit({ image: true }), listItem.component as View),
+        ...Object.entries(CORGI_TEXT_VIEWS).map(([name, view]) =>
+          redefined(name, original(name).props, view)
+        ),
+      ],
+      add: Object.entries(CORGI_CARDS).map(([name, view]) => ({
+        component: redefined(name, z.fromJSONSchema(defs[name] as never) as z.ZodObject, view),
+        slots: CORGI_SLOTS,
+      })),
+    },
+  })
+  return createLibrary({ components: Object.values(extended.components), root: OPENUI_ROOT })
+}
+
+export const openUiLibrary = build()

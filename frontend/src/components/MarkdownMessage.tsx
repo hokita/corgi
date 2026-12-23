@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize from 'rehype-sanitize'
 import type { Components } from 'react-markdown'
+import ExternalLink from './genui/ExternalLink'
 
 const components: Components = {
   p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
@@ -52,16 +53,22 @@ const components: Components = {
   hr: () => <hr className="border-gray-300 my-2" />,
 }
 
-interface Props {
-  content: string
+const externalLinkComponents: Components = {
+  ...components,
+  a: ({ children, href }) => <ExternalLink href={href}>{children}</ExternalLink>,
 }
 
-export default function MarkdownMessage({ content }: Props) {
+interface Props {
+  content: string
+  externalLinks?: boolean
+}
+
+export default function MarkdownMessage({ content, externalLinks = false }: Props) {
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
       rehypePlugins={[rehypeRaw, rehypeSanitize]}
-      components={components}
+      components={externalLinks ? externalLinkComponents : components}
     >
       {content}
     </ReactMarkdown>
