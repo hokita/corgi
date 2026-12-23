@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BlockExtractor, MAX_BLOCK_BYTES } from './blockExtractor'
+import { BlockExtractor, MAX_BLOCK_BYTES, NearMissDetector } from './blockExtractor'
 import { MAX_FALLBACK_SOURCE_CHARS } from './blockRenderer'
 import type { BlockEvent } from './blockExtractor'
 
@@ -213,5 +213,48 @@ describe('BlockExtractor chunk boundaries', () => {
         ).toEqual(whole)
       }
     }
+  })
+})
+
+describe('NearMissDetector', () => {
+  function feed(fence: string, ...chunks: string[]): number {
+    const detector = new NearMissDetector(fence)
+    return chunks.reduce((sum, chunk) => sum + detector.push(chunk), 0) + detector.end()
+  }
+
+  it('reports a near miss for a "```openui" fence in openui-lang mode', () => {
+    expect(feed('openui-lang', 'Here:\n```openui\nroot = Stack([])\n```\n')).toBe(1)
+  })
+
+  it('reports a near miss for the other mode fence', () => {
+    expect(feed('openui-lang', '```a2ui\n[]\n```\n')).toBe(1)
+  })
+
+  it('reports a near miss for a fence tag with a suffix', () => {
+    expect(feed('a2ui', '```a2ui-json\n[]\n```\n')).toBe(1)
+  })
+
+  it('reports a near miss for "```json" whose body contains "createSurface"', () => {
+    expect(feed('a2ui', '```json\n[{"createSurface":{}}]\n```\n')).toBe(1)
+  })
+
+  it('reports a json near miss when the stream ends before the fence closes', () => {
+    expect(feed('a2ui', '```json\n[{"createSurface":{}}]')).toBe(1)
+  })
+
+  it('ignores an ordinary json fence', () => {
+    expect(feed('a2ui', '```json\n{"a":1}\n```\n')).toBe(0)
+  })
+
+  it('reports a near miss for an <a2ui> tag line', () => {
+    expect(feed('a2ui', '<a2ui>\n[]\n</a2ui>\n')).toBe(1)
+  })
+
+  it('finds a fence split across chunks', () => {
+    expect(feed('openui-lang', 'Here:\n``', '`open', 'ui\nroot', ' = 1\n```\n')).toBe(1)
+  })
+
+  it('ignores other code fences and inline mentions', () => {
+    expect(feed('openui-lang', 'use ```openui inline\n```ts\nconst a = 1\n```\n')).toBe(0)
   })
 })

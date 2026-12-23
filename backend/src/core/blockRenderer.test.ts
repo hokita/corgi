@@ -61,7 +61,7 @@ describe('renderBlock', () => {
       noData
     )
     expect(result.rendered).toBe(1)
-    expect(result.failure).toBeUndefined()
+    expect(result.failures).toEqual([])
     expect(result.items).toHaveLength(1)
     expect(result.items[0]).toMatchObject({ type: 'ui', component: 'table' })
   })
@@ -73,7 +73,7 @@ describe('renderBlock', () => {
       new RenderSession(['table']),
       noData
     )
-    expect(result.failure).toBe('syntax')
+    expect(result.failures).toEqual(['syntax'])
     expect(result.rendered).toBe(0)
     expect(notices(result.items)).toEqual([
       {
@@ -95,7 +95,7 @@ describe('renderBlock', () => {
       new RenderSession(['table']),
       noData
     )
-    expect(result.failure).toBe('invalid')
+    expect(result.failures).toEqual(['invalid'])
     expect(notices(result.items)[0]).toMatchObject({
       text: "Couldn't show this as a table (the OpenUI Lang block was invalid), so here it is as text.",
     })
@@ -109,7 +109,7 @@ describe('renderBlock', () => {
       new RenderSession(['chart']),
       noData
     )
-    expect(result.failure).toBe('refused')
+    expect(result.failures).toEqual(['refused'])
     expect(notices(result.items)[0]).toMatchObject({
       text: "Couldn't show this as a chart (its numbers did not come from this conversation), so here it is as text.",
     })
@@ -129,8 +129,29 @@ describe('renderBlock', () => {
       noData
     )
     expect(result.rendered).toBe(1)
-    expect(result.failure).toBe('refused')
+    expect(result.failures).toEqual(['refused'])
     expect(result.items[0]).toMatchObject({ type: 'ui', component: 'table' })
+    expect(notices(result.items)).toHaveLength(1)
+  })
+
+  it('records every failing component of a block in order but shows one notice', () => {
+    const badTable = { ...table, rows: [{ cells: ['x'] }] }
+    const result = renderBlock(
+      'src',
+      format({
+        ok: true,
+        items: [
+          { component: 'table', args: badTable },
+          { component: 'table', args: table },
+          { component: 'table', args: badTable },
+          { component: 'chart', args: chart },
+        ],
+      }),
+      new RenderSession(['table', 'chart']),
+      noData
+    )
+    expect(result.rendered).toBe(1)
+    expect(result.failures).toEqual(['invalid', 'invalid', 'refused'])
     expect(notices(result.items)).toHaveLength(1)
   })
 
@@ -143,7 +164,8 @@ describe('renderBlock', () => {
       session,
       noData
     )
-    expect(result.failure).toBeUndefined()
+    expect(result.failures).toEqual([])
+    expect(result.overflow).toBe(1)
     expect(result.rendered).toBe(0)
     expect(texts(result.items)).toContain('Tokyo')
     expect(texts(result.items)).not.toContain('src')
@@ -167,7 +189,7 @@ describe('renderBlock', () => {
 describe('failedBlock', () => {
   it('reports an unclosed block as cut off', () => {
     const result = failedBlock('root = ', format({ ok: true, items: [] }), 'unclosed')
-    expect(result.failure).toBe('unclosed')
+    expect(result.failures).toEqual(['unclosed'])
     expect(notices(result.items)[0]).toMatchObject({
       text: "Couldn't show this as UI (the OpenUI Lang block was cut off), so here it is as text.",
     })
@@ -228,7 +250,7 @@ describe('renderBlock when the decoder or validator throws', () => {
       new RenderSession(['table']),
       noData
     )
-    expect(result.failure).toBe('syntax')
+    expect(result.failures).toEqual(['syntax'])
     expect(result.rendered).toBe(0)
     expect(notices(result.items)).toEqual([
       {
@@ -252,7 +274,7 @@ describe('renderBlock when the decoder or validator throws', () => {
       session,
       noData
     )
-    expect(result.failure).toBe('syntax')
+    expect(result.failures).toEqual(['syntax'])
     expect(texts(result.items)).toContain(secret)
   })
 
@@ -268,7 +290,7 @@ describe('renderBlock when the decoder or validator throws', () => {
       session,
       noData
     )
-    expect(result.failure).toBe('syntax')
+    expect(result.failures).toEqual(['syntax'])
     expect(texts(result.items)).toContain(secret)
   })
 

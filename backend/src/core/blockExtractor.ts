@@ -190,3 +190,55 @@ export class BlockExtractor {
     if (text) events.push({ type: 'text', text })
   }
 }
+
+const UI_FENCE_TAG = /^```((?:openui|a2ui)[\w-]*)$/
+const JSON_FENCE = '```json'
+const A2UI_TAG = '<a2ui>'
+const SURFACE_KEY = '"createSurface"'
+
+export class NearMissDetector {
+  private line = ''
+  private inJson = false
+  private jsonHasSurface = false
+
+  constructor(private readonly fence: string) {}
+
+  push(text: string): number {
+    this.line += text
+    let found = 0
+    let lineEnd = this.line.indexOf('\n')
+    while (lineEnd !== -1) {
+      found += this.readLine(fenceLine(this.line.slice(0, lineEnd)))
+      this.line = this.line.slice(lineEnd + 1)
+      lineEnd = this.line.indexOf('\n')
+    }
+    return found
+  }
+
+  end(): number {
+    const found = this.line ? this.readLine(fenceLine(this.line)) : 0
+    this.line = ''
+    const unclosed = this.inJson && this.jsonHasSurface ? 1 : 0
+    this.inJson = false
+    return found + unclosed
+  }
+
+  private readLine(line: string): number {
+    if (this.inJson) {
+      if (line === BACKTICKS) {
+        this.inJson = false
+        return this.jsonHasSurface ? 1 : 0
+      }
+      if (line.includes(SURFACE_KEY)) this.jsonHasSurface = true
+      return 0
+    }
+    if (line === JSON_FENCE) {
+      this.inJson = true
+      this.jsonHasSurface = false
+      return 0
+    }
+    if (line === A2UI_TAG) return 1
+    const tag = UI_FENCE_TAG.exec(line)?.[1]
+    return tag !== undefined && tag !== this.fence ? 1 : 0
+  }
+}

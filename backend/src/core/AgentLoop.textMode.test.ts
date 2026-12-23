@@ -49,6 +49,8 @@ const options: AgentLoopOptions = {
 
 const openui: TurnOptions = { outputMode: 'openui' }
 
+const twoPass: AgentLoopOptions = { ...options, maxSteps: undefined }
+
 async function run(
   adapter: ModelAdapter,
   turn: TurnOptions | undefined = openui,
@@ -95,6 +97,14 @@ class ThrowingOnAbortAdapter implements ModelAdapter {
   async generateStructured(): Promise<unknown> {
     return { suggestions: [] }
   }
+}
+
+function logged(event: string): Record<string, unknown>[] {
+  return vi
+    .mocked(console.info)
+    .mock.calls.map(([arg]) => (typeof arg === 'string' ? arg : ''))
+    .filter((line) => line.includes(`"${event}"`))
+    .map((line) => JSON.parse(line))
 }
 
 function reply(...steps: StepEvent[][]): ScriptedAdapter {
@@ -345,5 +355,78 @@ describe('AgentLoop text output mode', () => {
       fallbacks: 1,
       failureCodes: ['syntax'],
     })
+  })
+
+  describe('effective mode', () => {
+    it('is the requested text mode when it has a format', () => {
+      expect(new AgentLoop(reply(), options).effectiveMode('openui')).toBe('openui')
+    })
+
+    it('is tools when maxSteps is not set', () => {
+      expect(new AgentLoop(reply(), twoPass).effectiveMode('openui')).toBe('tools')
+    })
+
+    it('is tools when no ui components are enabled', () => {
+      expect(new AgentLoop(reply(), { ...options, uiComponents: [] }).effectiveMode('openui')).toBe(
+        'tools'
+      )
+    })
+
+    it('is tools when the mode has no format', () => {
+      expect(new AgentLoop(reply(), options).effectiveMode('a2ui')).toBe('tools')
+    })
+
+    it('openui requested without maxSteps logs effectiveMode tools', async () => {
+      await run(reply([text('Hi'), stepEnd()]), openui, twoPass)
+      expect(logged('genui.turn')[0]).toMatchObject({
+        mode: 'tools',
+        requestedMode: 'openui',
+        effectiveMode: 'tools',
+      })
+    })
+  })
+
+  it(`counts the component past ${MAX_UI_PARTS} as overflow`, async () => {
+    const blocks = Array.from({ length: MAX_UI_PARTS + 1 }, () => '```fake-ui\nTABLE\n```\n').join(
+      ''
+    )
+    await run(reply([text(blocks), stepEnd()]))
+    expect(logged('genui.turn')[0]).toMatchObject({
+      rendered: MAX_UI_PARTS,
+      overflow: 1,
+      fallbacks: 0,
+    })
+  })
+
+  it('logs one genui.block_failure line per failure', async () => {
+    await run(reply([text('```fake-ui\nnope\n```\n'), stepEnd()]))
+    expect(logged('genui.block_failure')).toEqual([
+      { event: 'genui.block_failure', mode: 'openui', code: 'syntax' },
+    ])
+  })
+
+  it('counts a block under a near-miss fence and still shows it as text', async () => {
+    const items = await run(
+      reply([text('Here:\n```openui-lang\nroot = Stack([])\n```\nDone.'), stepEnd()])
+    )
+    expect(logged('genui.turn')[0]).toMatchObject({ blocks: 0, nearMissFences: 1 })
+    expect(items.filter((i): i is string => typeof i === 'string').join('')).toContain(
+      'root = Stack([])'
+    )
+  })
+
+  it('counts a json fence holding createSurface as a near miss', async () => {
+    await run(
+      reply([
+        text('```json\n[{"version":"v1.0","createSurface":{"surfaceId":"s"}}]\n```\n'),
+        stepEnd(),
+      ])
+    )
+    expect(logged('genui.turn')[0]).toMatchObject({ nearMissFences: 1 })
+  })
+
+  it('does not count an ordinary json fence', async () => {
+    await run(reply([text('```json\n{"a":1}\n```\n'), stepEnd()]))
+    expect(logged('genui.turn')[0]).toMatchObject({ nearMissFences: 0 })
   })
 })

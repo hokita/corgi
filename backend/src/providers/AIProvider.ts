@@ -59,11 +59,13 @@ export type StreamItem =
 
 export interface TurnOptions {
   outputMode: OutputMode
+  requestedMode?: OutputMode
 }
 
 export type FunctionExecutor = (name: string, args: unknown) => Promise<Record<string, unknown>>
 
 export interface AIProvider {
+  effectiveMode(mode: OutputMode): OutputMode
   chatStream(
     history: Message[],
     newMessage: string,
