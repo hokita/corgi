@@ -87,7 +87,7 @@ const CORGI_SLOTS = ['Card.children', 'TabItem.content', 'AccordionItem.content'
 export const OPENUI_LIBRARY_PROMPT_OPTIONS: PromptOptions = {
   preamble:
     'You can add UI to your chat reply with openui-lang, a declarative UI language, written in a fenced block.',
-  inlineMode: true,
+  inlineMode: false,
   toolCalls: false,
   bindings: false,
   editMode: false,

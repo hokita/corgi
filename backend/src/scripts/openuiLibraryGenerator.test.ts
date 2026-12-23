@@ -53,6 +53,12 @@ describe('generateOpenUILibrary', () => {
     expect(diagram).toContain('Show a process as a flowchart')
   })
 
+  it('never asks for only the changed statements: every corgi block is a whole program', async () => {
+    const { prompt } = await generateOpenUILibrary()
+    expect(prompt).not.toContain('ONLY the changed')
+    expect(prompt).not.toContain('dashboard')
+  })
+
   it('opens with corgi inline guidance instead of an all-code response', async () => {
     const { prompt } = await generateOpenUILibrary()
     expect(prompt).not.toContain('ENTIRE response')
