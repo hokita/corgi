@@ -7,6 +7,7 @@ import type { ModelAdapter, StepEvent, StepRequest } from './model'
 import { MAX_UI_PARTS } from './limits'
 import type { Decoded, OutputFormat } from '../ui/formats/types'
 import type { TableProps } from '../ui/catalog'
+import { openUILibraryFormat } from '../ui/formats/openuiLibrary'
 
 const table: TableProps = {
   title: 'Rent',
@@ -354,6 +355,24 @@ describe('AgentLoop text output mode', () => {
       rendered: 1,
       fallbacks: 1,
       failureCodes: ['syntax'],
+    })
+  })
+
+  it('refuses an OpenUI program with Flashcards and no study material and counts the fallback', async () => {
+    const block =
+      '```openui-lang\nroot = Card([Flashcards("get", [{front: "get up", back: "rise from bed"}])])\n```\n'
+    const items = await run(reply([text(block), stepEnd()]), openui, {
+      ...options,
+      uiComponents: ['flashcards'],
+      formats: { openui: openUILibraryFormat },
+    })
+    expect(kinds(items)).toContain('notice:ui_fallback')
+    expect(kinds(items)).not.toContain('ui:openui')
+    expect(logged('genui.turn')[0]).toMatchObject({
+      blocks: 1,
+      rendered: 0,
+      fallbacks: 1,
+      failureCodes: ['refused'],
     })
   })
 

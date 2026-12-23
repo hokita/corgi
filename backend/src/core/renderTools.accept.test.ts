@@ -140,3 +140,39 @@ describe('RenderSession.accept for an OpenUI program', () => {
     expect(outcome.failure).toBe('invalid')
   })
 })
+
+describe('RenderSession.accept for an OpenUI program with Flashcards', () => {
+  const source = [
+    'root = Card([deck])',
+    'deck = Flashcards("Phrasal verbs", [{front: "get up", back: "rise from bed"}])',
+  ].join('\n')
+
+  it('refuses Flashcards without study material, like render_flashcards', () => {
+    const program = new RenderSession(['flashcards']).accept(
+      'openui',
+      { source },
+      { hasData: true }
+    )
+    const tool = new RenderSession(['flashcards']).accept(
+      'flashcards',
+      {
+        title: 'Phrasal verbs',
+        cards: [{ front: 'get up', back: 'rise from bed', note: null, tag: null }],
+      },
+      { hasData: true }
+    )
+    expect(tool.failure).toBe('refused')
+    expect(program.failure).toBe('refused')
+    expect(program.item).toBeUndefined()
+    expect(program.result).toEqual(tool.result)
+  })
+
+  it('accepts Flashcards once the conversation has study material', () => {
+    const outcome = new RenderSession([]).accept(
+      'openui',
+      { source },
+      { hasData: false, studyMaterial: true }
+    )
+    expect(outcome.item).toMatchObject({ component: 'openui' })
+  })
+})

@@ -219,6 +219,18 @@ describe('renderBlock with the OpenUI library format', () => {
     })
   })
 
+  it('refuses a card with Flashcards and no study material, and says why', () => {
+    const deck = 'root = Card([Flashcards("get", [{front: "get up", back: "rise from bed"}])])'
+    const result = renderBlock(deck, openUILibraryFormat, new RenderSession([]), {
+      hasData: true,
+    })
+    expect(result.failures).toEqual(['refused'])
+    expect(result.rendered).toBe(0)
+    expect(result.items[0]).toMatchObject({
+      text: "Couldn't show this as a card (there was no study material in this conversation), so here it is as text.",
+    })
+  })
+
   it('names a card when the program does not fit in the message', () => {
     const big = `root = Card([TextContent("${'x'.repeat(60 * 1024)}")])`
     const session = new RenderSession([], 10)

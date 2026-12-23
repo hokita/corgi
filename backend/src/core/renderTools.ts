@@ -24,7 +24,7 @@ import { MAX_UI_PARTS, MAX_UI_STORAGE_BYTES } from './limits'
 import type { ToolCall, ToolSpec } from './model'
 import { firestoreSize } from './storageSize'
 import { uiFallbackText } from './parts'
-import { openUISummary } from '../ui/formats/openuiProgram'
+import { openUIComponentNames, openUISummary } from '../ui/formats/openuiProgram'
 
 const MAX_INVALID_CALLS = 2
 const NO_DATA =
@@ -223,6 +223,21 @@ const RENDER_TOOLS: readonly RenderTool[] = [
   RENDER_FLASHCARDS,
 ]
 
+const PROGRAM_COMPONENTS: Record<string, UiComponent> = {
+  Diagram: 'diagram',
+  Sequence: 'sequence',
+  Flashcards: 'flashcards',
+}
+
+function programRefusal(source: string, context: RenderContext): Refusal | undefined {
+  for (const name of new Set(openUIComponentNames(source))) {
+    const tool = RENDER_TOOLS.find((t) => t.component === PROGRAM_COMPONENTS[name])
+    const missing = tool?.missingData(context)
+    if (missing) return missing
+  }
+  return undefined
+}
+
 function enabledTools(components: UiComponent[]): RenderTool[] {
   return RENDER_TOOLS.filter((tool) => components.includes(tool.component))
 }
@@ -301,7 +316,7 @@ export class RenderSession {
   }
 
   accept(component: RenderComponent, args: unknown, context: RenderContext): RenderOutcome {
-    if (component === 'openui') return this.acceptOpenUI(args)
+    if (component === 'openui') return this.acceptOpenUI(args, context)
     const tool = enabledTools(this.components).find((t) => t.component === component)
     if (!tool) {
       return {
@@ -323,11 +338,13 @@ export class RenderSession {
     return this.keep(built.props, tool.component, `Do not call ${name} for this data again.`)
   }
 
-  private acceptOpenUI(args: unknown): RenderOutcome {
+  private acceptOpenUI(args: unknown, context: RenderContext): RenderOutcome {
     const source = (args as { source?: unknown } | null)?.source
     if (typeof source !== 'string') {
       return { result: { ok: false, errors: ['The program has no source.'] }, failure: 'invalid' }
     }
+    const missing = programRefusal(source, context)
+    if (missing) return { result: { ok: false, ...missing }, failure: 'refused' }
     const item: UiItem = {
       type: 'ui',
       component: 'openui',

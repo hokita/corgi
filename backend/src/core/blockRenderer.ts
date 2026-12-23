@@ -35,7 +35,7 @@ const REFUSAL: Record<RenderComponent, string> = {
   diagram: 'it had no content',
   sequence: 'it had no content',
   flashcards: 'there was no study material in this conversation',
-  openui: 'it had no content',
+  openui: 'there was no study material in this conversation',
 }
 
 function reasonText(
