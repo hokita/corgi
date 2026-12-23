@@ -559,14 +559,34 @@ function strings(value: unknown, out: string[]): string[] {
   return out
 }
 
+const SCHEME_START = /^\s*[a-z][a-z0-9+.-]*:\S/i
+
+function dataModels(messages: unknown[]): unknown[] {
+  return messages.flatMap((message) => {
+    if (!isObject(message)) return []
+    const create = message.createSurface
+    const update = message.updateDataModel
+    return [
+      ...(isObject(create) && 'dataModel' in create ? [create.dataModel] : []),
+      ...(isObject(update) && 'value' in update ? [update.value] : []),
+    ]
+  })
+}
+
+function openUrlTarget(url: unknown): boolean {
+  if (typeof url === 'string') return safeHttpsUrl(url) !== undefined
+  if (isBinding(url)) return true
+  if (!isCall(url) || url['@call'] !== 'formatString' || !isObject(url.args)) return false
+  const template = url.args.value
+  return typeof template === 'string' && safeHttpsUrl(template.split('${')[0]) !== undefined
+}
+
 function checkLinks(messages: unknown[], calls: Json[]): void {
-  const bad = [
-    ...new Set(
-      strings(messages, [])
-        .flatMap(linksIn)
-        .filter((url) => !safeHttpsUrl(url))
-    ),
-  ]
+  const linked = strings(messages, []).flatMap(linksIn)
+  const schemed = strings(dataModels(messages), [])
+    .filter((text) => SCHEME_START.test(text))
+    .map((text) => text.trim())
+  const bad = [...new Set([...linked, ...schemed].filter((url) => !safeHttpsUrl(url)))]
   if (bad.length > 0) {
     throw new Rejection(
       'invalid',
@@ -575,9 +595,10 @@ function checkLinks(messages: unknown[], calls: Json[]): void {
   }
   for (const call of calls) {
     if (call['@call'] !== 'openUrl') continue
-    const url = isObject(call.args) ? call.args.url : undefined
-    if (typeof url !== 'string' || !safeHttpsUrl(url)) {
-      throw new Rejection('invalid', ['openUrl needs a literal https URL.'])
+    if (!openUrlTarget(isObject(call.args) ? call.args.url : undefined)) {
+      throw new Rejection('invalid', [
+        'openUrl needs an https URL, a data binding, or formatString starting with https://.',
+      ])
     }
   }
 }

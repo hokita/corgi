@@ -136,6 +136,28 @@ const accepted: [string, unknown[]][] = [
     ],
   ],
   [
+    'a templated list of links bound to https URLs in the data model',
+    [
+      create(
+        [
+          { id: 'root', component: 'List', children: { path: '/shops', componentId: 'shop' } },
+          {
+            id: 'shop',
+            component: 'Button',
+            child: 'name',
+            action: { functionCall: { '@call': 'openUrl', args: { url: { '@path': 'url' } } } },
+          },
+          text('name', { '@path': 'name' }),
+        ],
+        { dataModel: { shops: [{ name: 'Menbaka', url: 'https://maps.example.com/m' }] } }
+      ),
+    ],
+  ],
+  [
+    'data-model strings with a colon that are not URLs',
+    [create(tree(text('a', { '@path': '/n' })), { dataModel: { n: 'Note: open 10:30–22:00' } })],
+  ],
+  [
     'an updateDataModel message for the same surface',
     [
       create(tree(text('a', 'x'))),
@@ -335,7 +357,13 @@ const rejected: [string, unknown[], DecodeErrorCode, RegExp][] = [
     /https/,
   ],
   [
-    'an openUrl bound to the data model',
+    'a javascript URL in the data model',
+    [create(tree(text('a', { '@path': '/u' })), { dataModel: { u: 'javascript:alert(1)' } })],
+    'invalid',
+    /https/,
+  ],
+  [
+    'an openUrl built by formatString from a non-https template',
     [
       create(
         tree(
@@ -343,7 +371,12 @@ const rejected: [string, unknown[], DecodeErrorCode, RegExp][] = [
             id: 'b',
             component: 'Button',
             child: 'l',
-            action: { functionCall: { '@call': 'openUrl', args: { url: { '@path': '/u' } } } },
+            action: {
+              functionCall: {
+                '@call': 'openUrl',
+                args: { url: { '@call': 'formatString', args: { value: '${/u}' } } },
+              },
+            },
           },
           text('l', 'Go')
         )
