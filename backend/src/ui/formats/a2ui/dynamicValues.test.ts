@@ -148,3 +148,114 @@ describe('a2uiText', () => {
     expect(a2uiText(value, { model: MODEL, base: '/shops/1', index: 1 })).toBe(expected)
   })
 })
+
+const nestedArray = (levels: number): unknown => {
+  let value: unknown = true
+  for (let i = 0; i < levels; i++) value = [value]
+  return value
+}
+
+const HOSTILE_NUMBERS: unknown[] = [
+  -1,
+  101,
+  1.5,
+  1e308,
+  -1e308,
+  Number.NaN,
+  'NaN',
+  'Infinity',
+  '12abc',
+  {},
+  [],
+  null,
+  true,
+]
+
+const HOSTILE: Record<string, Record<string, unknown>[]> = {
+  formatString: [
+    { value: 12 },
+    { value: null },
+    { value: '${formatNumber(value:12, decimals:-1)}' },
+    { value: '${'.repeat(5000) },
+    { value: '${/a}'.repeat(3000) },
+  ],
+  formatNumber: [
+    ...HOSTILE_NUMBERS.map((decimals) => ({ value: 12, decimals })),
+    ...HOSTILE_NUMBERS.map((value) => ({ value })),
+    { value: 12, grouping: 'sometimes' },
+  ],
+  formatCurrency: [
+    ...HOSTILE_NUMBERS.map((decimals) => ({ value: 12, currency: 'JPY', decimals })),
+    ...['yen!', 'JPYX', 'J', '', 42, null, { code: 'JPY' }].map((currency) => ({
+      value: 12,
+      currency,
+    })),
+  ],
+  formatDate: [
+    ...[
+      'garbage',
+      '2026-13-45',
+      '+999999-01-01',
+      '-271821-04-19',
+      1e20,
+      -1e20,
+      Number.NaN,
+      {},
+      [],
+      true,
+    ].map((value) => ({ value, format: 'MMM d, yyyy' })),
+    { value: '2026-12-24', format: 42 },
+    { value: '2026-12-24', format: 'ISO' },
+  ],
+  pluralize: [
+    ...HOSTILE_NUMBERS.map((value) => ({ value, other: 'items' })),
+    { value: 3, other: { text: 'items' } },
+    { value: 3 },
+  ],
+  openUrl: [{ url: 42 }, { url: 'javascript:alert(1)' }, {}],
+  and: [{ values: 'yes' }, { values: [true] }, { values: nestedArray(20000) }],
+  or: [{ values: null }, { values: [nestedArray(20000), false] }],
+  not: [{ value: {} }, {}],
+  '@index': HOSTILE_NUMBERS.map((offset) => ({ offset })),
+}
+
+describe('a2uiText with hostile arguments', () => {
+  it('has hostile cases for every advertised function', () => {
+    expect(Object.keys(HOSTILE).sort()).toEqual(advertisedFunctions())
+  })
+
+  const rows = Object.entries(HOSTILE).flatMap(([name, list]) =>
+    list.map((args, i) => [`${name} #${i}`, name, args] as const)
+  )
+  it.each(rows)('%s never throws and leaves the rest of the text', (_, name, args) => {
+    const scope = { model: MODEL, base: '/shops/1', index: 1 }
+    const before = a2uiText(call('formatString', { value: 'before ${/name}' }), scope)
+    expect(() => a2uiText(call(name, args), scope)).not.toThrow()
+    expect(typeof a2uiText(call(name, args), scope)).toBe('string')
+    expect(a2uiText(call('formatString', { value: 'before ${/name}' }), scope)).toBe(before)
+  })
+
+  it.each([
+    ['formatNumber decimals -1', call('formatNumber', { value: 12, decimals: -1 })],
+    ['formatNumber decimals 101', call('formatNumber', { value: 12, decimals: 101 })],
+    ['formatNumber decimals 1.5', call('formatNumber', { value: 12, decimals: 1.5 })],
+    [
+      'formatCurrency decimals -1',
+      call('formatCurrency', { value: 12, currency: 'JPY', decimals: -1 }),
+    ],
+    [
+      'formatCurrency with a malformed code',
+      call('formatCurrency', { value: 12, currency: 'yen!' }),
+    ],
+    ['formatDate with an impossible date', call('formatDate', { value: '2026-13-45' })],
+  ])('treats %s as unknown: empty text', (_, value) => {
+    expect(a2uiText(value, { model: MODEL, base: '' })).toBe('')
+  })
+
+  it('keeps the other parts of a template when one part is invalid', () => {
+    const value = call('formatString', {
+      value: 'Total ${formatNumber(value:12, decimals:-1)} for ${/name}',
+    })
+    expect(a2uiText(value, { model: MODEL, base: '' })).toBe('Total  for Kyoto')
+  })
+})

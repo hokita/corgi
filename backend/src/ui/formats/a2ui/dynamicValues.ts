@@ -11,7 +11,9 @@ export interface A2uiScope {
 type Evaluator = (args: Json, scope: A2uiScope) => unknown
 
 export const A2UI_LOCALE = 'en-US'
-const MAX_CALL_DEPTH = 32
+const MAX_VALUE_DEPTH = 32
+const MAX_DECIMALS = 100
+const CURRENCY_CODE = /^[A-Za-z]{3}$/
 const DECIMAL = /^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/
 const DATE_TOKENS = /yyyy|yy|MMMM|MMM|MM|M|EEEE|E|dd|d|HH|H|hh|h|mm|ss|a/g
 const ISO_OFFSET = /(?:Z|[+-]\d{2}:?\d{2})$/
@@ -65,32 +67,39 @@ function optionalBoolean(value: unknown): boolean | undefined {
   return value === undefined ? undefined : truthy(value)
 }
 
+function decimalsOption(value: unknown, fallback: number | undefined): number | undefined | null {
+  if (value === undefined) return fallback
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_DECIMALS
+    ? value
+    : null
+}
+
 function digits(decimals: number | undefined) {
   return { minimumFractionDigits: decimals, maximumFractionDigits: decimals }
 }
 
-function formatNumber(args: Json): string {
+function formatNumber(args: Json): string | undefined {
   const n = numeric(args.value)
-  if (!Number.isFinite(n)) return ''
+  const decimals = decimalsOption(args.decimals, undefined)
+  if (!Number.isFinite(n) || decimals === null) return undefined
   return new Intl.NumberFormat(A2UI_LOCALE, {
-    ...digits(optionalNumber(args.decimals)),
+    ...digits(decimals),
     useGrouping: optionalBoolean(args.grouping),
   }).format(n)
 }
 
-function formatCurrency(args: Json): string {
+function formatCurrency(args: Json): string | undefined {
   const n = numeric(args.value)
-  if (!Number.isFinite(n) || typeof args.currency !== 'string') return ''
-  try {
-    return new Intl.NumberFormat(A2UI_LOCALE, {
-      style: 'currency',
-      currency: args.currency.toUpperCase(),
-      ...digits(optionalNumber(args.decimals) ?? 2),
-      useGrouping: optionalBoolean(args.grouping),
-    }).format(n)
-  } catch {
-    return ''
-  }
+  const decimals = decimalsOption(args.decimals, 2)
+  const currency = args.currency
+  if (!Number.isFinite(n) || decimals === null) return undefined
+  if (typeof currency !== 'string' || !CURRENCY_CODE.test(currency)) return undefined
+  return new Intl.NumberFormat(A2UI_LOCALE, {
+    style: 'currency',
+    currency: currency.toUpperCase(),
+    ...digits(decimals),
+    useGrouping: optionalBoolean(args.grouping),
+  }).format(n)
 }
 
 function parseTimestamp(value: string): Date | undefined {
@@ -218,7 +227,8 @@ export const A2UI_FUNCTIONS: Record<string, Evaluator> = {
 }
 
 function evaluate(value: unknown, scope: A2uiScope, depth: number): unknown {
-  if (Array.isArray(value)) return value.map((item) => evaluate(item, scope, depth))
+  if (depth >= MAX_VALUE_DEPTH) return undefined
+  if (Array.isArray(value)) return value.map((item) => evaluate(item, scope, depth + 1))
   if (!isObject(value)) return value
   if (typeof value['@path'] === 'string') {
     return lookup(scope.model, pointer(absolutePath(scope, value['@path'])))
@@ -226,7 +236,7 @@ function evaluate(value: unknown, scope: A2uiScope, depth: number): unknown {
   if (!('@call' in value)) return value
   const name = value['@call']
   const evaluator = typeof name === 'string' ? A2UI_FUNCTIONS[name] : undefined
-  if (!evaluator || depth >= MAX_CALL_DEPTH) return undefined
+  if (!evaluator) return undefined
   const raw = isObject(value.args) ? value.args : {}
   const args = Object.fromEntries(
     Object.entries(raw).map(([key, arg]) => [key, evaluate(arg, scope, depth + 1)])

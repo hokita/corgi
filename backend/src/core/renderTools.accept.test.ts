@@ -252,6 +252,24 @@ describe('RenderSession.accept for an A2UI surface', () => {
     ).toMatchObject({ component: 'a2ui' })
   })
 
+  it('keeps a surface with one bad formatNumber and summarizes its other parts', () => {
+    const bad = surface([
+      { id: 'h', component: 'Text', text: 'Kyoto ramen' },
+      {
+        id: 'n',
+        component: 'Text',
+        text: { '@call': 'formatNumber', args: { value: 12, decimals: -1 } },
+      },
+      { id: 'f', component: 'Text', text: 'Menbaka Ichidai' },
+    ])
+    const outcome = new RenderSession([]).accept('a2ui', { messages: bad }, { hasData: false })
+    expect(outcome.result).toEqual({ ok: true })
+    expect(outcome.item).toMatchObject({
+      component: 'a2ui',
+      fallbackText: 'Kyoto ramen\n\nMenbaka Ichidai',
+    })
+  })
+
   it('rejects args without messages as "invalid"', () => {
     const outcome = new RenderSession([]).accept('a2ui', { messages: 'x' } as never, {
       hasData: false,
