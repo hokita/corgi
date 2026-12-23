@@ -2,6 +2,7 @@ import { auth } from './firebase'
 import { BUILD_ID } from './buildId'
 import type { Conversation, Message, MessageEnd, PartEvent } from './types'
 import type { OutputMode } from './outputMode'
+import type { UiAction } from './ui/actions'
 
 const RENDERABLE_COMPONENTS = [
   'table',
@@ -177,6 +178,20 @@ export const api = {
     streamRequest(
       `/api/conversations/${conversationId}/messages`,
       { message, protocol: 2, outputMode, components: RENDERABLE_COMPONENTS },
+      callbacks,
+      signal
+    ),
+
+  sendAction: (
+    conversationId: string,
+    action: UiAction,
+    outputMode: OutputMode,
+    callbacks: StreamCallbacks,
+    signal?: AbortSignal
+  ) =>
+    streamRequest(
+      `/api/conversations/${conversationId}/messages`,
+      { action, protocol: 2, outputMode, components: RENDERABLE_COMPONENTS },
       callbacks,
       signal
     ),

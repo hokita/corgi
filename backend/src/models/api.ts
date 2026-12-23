@@ -9,7 +9,8 @@ export interface CreateConversationRequest {
 }
 
 export interface SendMessageRequest {
-  message: string
+  message?: string
+  action?: unknown
   protocol?: number
   components?: unknown
   outputMode?: unknown

@@ -23,6 +23,7 @@ import { inlineText, partEvents } from '../core/streamParts'
 import type { PartFeatures } from '../core/streamParts'
 import { OUTPUT_MODES, resolveOutputMode } from '../ui/outputMode'
 import type { OutputMode } from '../ui/outputMode'
+import { formatActionMessage, parseUiAction } from '../ui/actions'
 
 export interface PendingReplyWait {
   timeoutMs: number
@@ -61,6 +62,16 @@ async function settledHistory(
     if (!awaitsReply(history[history.length - 1]) || Date.now() >= deadline) return history
     await sleep(wait.pollMs)
   }
+}
+
+function userTurnMessage(body: SendMessageRequest): { message: string } | { error: string } {
+  if (body.action === undefined) {
+    return body.message?.trim() ? { message: body.message } : { error: 'message is required' }
+  }
+  if (body.message !== undefined) return { error: 'send either message or action' }
+  const parsed = parseUiAction(body.action)
+  if (!parsed.ok) return { error: parsed.tooLarge ? 'action is too large' : 'invalid action' }
+  return { message: formatActionMessage(parsed.action) }
 }
 
 async function addUserTurn(
@@ -433,12 +444,14 @@ export function createConversationsRouter(
 
   router.post<{ id: string }, unknown, SendMessageRequest>('/:id/messages', async (req, res) => {
     const disconnected = clientDisconnectSignal(res)
-    const { message, protocol, components } = req.body
+    const { protocol, components } = req.body
     const { id } = req.params
-    if (!message?.trim()) {
-      res.status(400).json({ error: 'message is required' } as ErrorResponse)
+    const turnMessage = userTurnMessage(req.body)
+    if ('error' in turnMessage) {
+      res.status(400).json({ error: turnMessage.error } as ErrorResponse)
       return
     }
+    const { message } = turnMessage
     const sse = openSSE(res, wantsV2(protocol), features, components)
     const outputMode = turnModeOf(sse, req.body.outputMode)
     await withSSEErrorHandling(res, sse, async () => {

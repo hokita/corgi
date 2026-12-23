@@ -104,6 +104,24 @@ describe('api.createConversation', () => {
   })
 })
 
+describe('api.sendAction', () => {
+  it('posts the action without a message, with the mode and components', async () => {
+    mockStreamResponse([{ type: 'done' }])
+    const action = { source: 'a2ui' as const, name: 'Plan my trip', values: { pace: 'relaxed' } }
+    await api.sendAction('c1', action, 'a2ui', {
+      onChunk: vi.fn(),
+      onDone: vi.fn(),
+      onError: vi.fn(),
+    })
+    const [url, init] = mockFetch.mock.calls[0]
+    expect(url).toContain('/api/conversations/c1/messages')
+    const body = JSON.parse(init.body)
+    expect(body).toMatchObject({ action, protocol: 2, outputMode: 'a2ui' })
+    expect(body).not.toHaveProperty('message')
+    expect(body.components).toEqual(expect.any(Array))
+  })
+})
+
 describe('api.sendMessage', () => {
   it('calls onChunk for each chunk and onDone', async () => {
     mockStreamResponse([

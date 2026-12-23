@@ -9,6 +9,9 @@ import UserMenu from '../components/UserMenu'
 import MorningBriefingButton from '../components/MorningBriefingButton'
 import ClaudeCodeNewsButton from '../components/ClaudeCodeNewsButton'
 import OutputModePicker from '../components/OutputModePicker'
+import GenuiActionsProvider from '../components/genui/GenuiActionsProvider'
+import { formatActionMessage } from '../ui/actions'
+import type { UiAction } from '../ui/actions'
 import { availableOutputModes, resolveOutputMode } from '../outputMode'
 import type { OutputMode } from '../outputMode'
 import { useToast } from '../hooks/useToast'
@@ -98,6 +101,11 @@ export default function ChatPage({ user }: Props) {
   function handleSend(text: string) {
     invalidateHistoryLoads()
     void startSend(text, outputMode)
+  }
+
+  function handleAction(action: UiAction) {
+    invalidateHistoryLoads()
+    void startSend(formatActionMessage(action), outputMode, action)
   }
 
   const loadConversation = useCallback(
@@ -194,13 +202,15 @@ export default function ChatPage({ user }: Props) {
             </div>
           </div>
         ) : (
-          <MessageList
-            messages={messages}
-            onSuggestionClick={handleSend}
-            currentStep={currentStep}
-            streaming={sending}
-            conversationId={activeId}
-          />
+          <GenuiActionsProvider messages={messages} busy={sending} sendAction={handleAction}>
+            <MessageList
+              messages={messages}
+              onSuggestionClick={handleSend}
+              currentStep={currentStep}
+              streaming={sending}
+              conversationId={activeId}
+            />
+          </GenuiActionsProvider>
         )}
 
         {updateReady && <UpdateBar onReload={reloadNow} />}

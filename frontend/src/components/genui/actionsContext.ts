@@ -1,0 +1,18 @@
+import { createContext, useContext } from 'react'
+import type { UiAction } from '../../ui/actions'
+
+export interface GenuiActions {
+  interactive(messageId: string): boolean
+  sendAction(action: UiAction): void
+}
+
+const READ_ONLY: GenuiActions = {
+  interactive: () => false,
+  sendAction: () => {},
+}
+
+export const GenuiActionsContext = createContext<GenuiActions>(READ_ONLY)
+
+export function useGenuiActions(): GenuiActions {
+  return useContext(GenuiActionsContext)
+}
