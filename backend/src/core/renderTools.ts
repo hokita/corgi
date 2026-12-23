@@ -40,6 +40,7 @@ interface RenderToolDefinition {
   component: UiComponent
   name: string
   guidance: string
+  toolNotes: string
   props: z.ZodType
   missingData(context: RenderContext): Refusal | undefined
   giveUp: string
@@ -55,7 +56,7 @@ function renderTool(definition: RenderToolDefinition): RenderTool {
     ...definition,
     spec: {
       name: definition.name,
-      description: definition.guidance,
+      description: `${definition.guidance} ${definition.toolNotes}`,
       inputSchema: portableSchema(z.toJSONSchema(definition.props)),
     },
   }
@@ -67,6 +68,8 @@ const RENDER_TABLE = renderTool({
   giveUp:
     'Do not call render_table again. Write the table as a markdown table in your reply instead.',
   name: 'render_table',
+  toolNotes:
+    'Cells cannot hold links: when links matter, list them after the table as markdown links. Fill the optional caption (for example the source and date) and column format; they improve the card.',
   guidance:
     'Show data to the user as a table. Use it instead of writing a markdown table when you present 4 or more rows or compare numbers across items. ' +
     'Cells are plain text or numbers; put units in the column label, for example "Rent (JPY)". ' +
@@ -99,6 +102,7 @@ const RENDER_CHART = renderTool({
         },
   giveUp: 'Do not call render_chart again. Describe the numbers in your reply instead.',
   name: 'render_chart',
+  toolNotes: 'Fill the optional yLabel and unit; they improve the card.',
   guidance:
     'Show numbers as a bar chart (compare items) or a line chart (change over x). ' +
     'Only chart numbers that a tool or web search returned earlier in this turn, or numbers the user wrote; never numbers from memory. ' +
@@ -126,6 +130,7 @@ const RENDER_DIAGRAM = renderTool({
   giveUp:
     'Do not call render_diagram again. Describe the steps as a numbered list in your reply instead.',
   name: 'render_diagram',
+  toolNotes: 'Fill the optional edge labels and caption; they improve the card.',
   guidance:
     'Show a process as a flowchart (steps and decisions) or a state diagram (states and the events that move between them) when branches, loops or transitions matter. ' +
     "Explain; don't invent facts: if the user needs facts you don't know, search first. " +
@@ -153,6 +158,7 @@ const RENDER_SEQUENCE = renderTool({
   giveUp:
     'Do not call render_sequence again. List the messages as a numbered list in your reply instead.',
   name: 'render_sequence',
+  toolNotes: 'Fill the optional caption; it improves the card.',
   guidance:
     'Show who sends what to whom, in order, as a sequence diagram: a request flow, a protocol or an API handshake. ' +
     "Explain; don't invent facts: if the user needs facts you don't know, search first. " +
@@ -186,6 +192,7 @@ const RENDER_FLASHCARDS = renderTool({
   giveUp:
     'Do not call render_flashcards again. List the cards as a numbered list in your reply instead.',
   name: 'render_flashcards',
+  toolNotes: 'Fill the optional note and tag on each card; they improve the card.',
   guidance:
     'Show study flashcards the user can flip and mark as known. Only use material from get_english_mistakes called earlier in this turn, or material the user pasted; never cards from memory. ' +
     'For saved mistakes, use the saved sentence verbatim as the front with the mistake blanked as ___, the correction as the back, and what the user wrote and when as the note. ' +

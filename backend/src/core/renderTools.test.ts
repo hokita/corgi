@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { toolActivity } from '../tools/registry'
 import { z } from 'zod'
-import { RenderSession, renderToolSpecs } from './renderTools'
+import { RenderSession, componentGuides, renderToolSpecs } from './renderTools'
 import { MAX_UI_PARTS, MAX_UI_STORAGE_BYTES } from './limits'
 import { portableSchema } from '../ui/portableSchema'
 import { firestoreSize } from './storageSize'
@@ -158,5 +158,37 @@ describe('render tools and activity rows', () => {
     )
     expect(names.length).toBeGreaterThan(0)
     expect(names.filter((name) => toolActivity(name) !== undefined)).toEqual([])
+  })
+})
+
+describe('render tool descriptions', () => {
+  const description = (name: string) =>
+    renderToolSpecs(['table', 'chart', 'diagram', 'sequence', 'flashcards']).find(
+      (spec) => spec.name === name
+    )!.description
+
+  it('render_table description mentions that cells cannot hold links', () => {
+    expect(description('render_table')).toContain(
+      'Cells cannot hold links: when links matter, list them after the table as markdown links.'
+    )
+  })
+
+  it.each([
+    ['render_table', ['caption', 'format']],
+    ['render_chart', ['yLabel', 'unit']],
+    ['render_diagram', ['edge labels', 'caption']],
+    ['render_sequence', ['caption']],
+    ['render_flashcards', ['note', 'tag']],
+  ])('%s description says its optional fields improve the card', (name, fields) => {
+    const text = description(name)
+    for (const field of fields) expect(text).toContain(field)
+    expect(text).toMatch(/improves? the card\.$/)
+  })
+
+  it('keeps the tool-only notes out of the guidance the text modes use', () => {
+    for (const guide of componentGuides(['table', 'chart', 'diagram', 'sequence', 'flashcards'])) {
+      expect(guide.guidance).not.toContain('Cells cannot hold links')
+      expect(guide.guidance).not.toContain('the card.')
+    }
   })
 })
