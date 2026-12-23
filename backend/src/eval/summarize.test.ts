@@ -55,6 +55,24 @@ const flashcards = {
   fallbackText: 'get',
 } as unknown as UiItem
 
+function program(source: string): UiItem {
+  return { type: 'ui', component: 'openui', version: 1, props: { source }, fallbackText: '' }
+}
+
+const kyotoForm = program(
+  [
+    'root = Card([header, form, table])',
+    'header = CardHeader("Kyoto")',
+    'form = Form("trip", buttons, [FormControl("Pace", RadioGroup("pace", [RadioItem("Relaxed", "Slow", "relaxed")]))])',
+    'buttons = Buttons([Button("Plan", @ToAssistant("Plan my trip"))])',
+    'table = Table([Col("Day", ["1"])])',
+  ].join('\n')
+)
+
+const linkedCard = program(
+  'root = Card([TextContent("Shop")], [{title: "Gloves", sourceName: "Rakuten", url: "https://item.rakuten.co.jp/x"}])'
+)
+
 function record(
   id: string,
   items: StreamItem[],
@@ -147,6 +165,21 @@ describe('summarize', () => {
       record('P10', [flashcards], line()),
     ])
     expect(summary).toMatchObject({ linkTurns: 1, interactiveTurns: 1, uiTurns: 2 })
+  })
+
+  it('counts the blocks of an OpenUI program as its components', () => {
+    const [summary] = summarize([record('P04', [kyotoForm], line())])
+    expect(summary).toMatchObject({
+      uiTurns: 1,
+      componentsPerTurn: 4,
+      distinctKinds: ['Buttons', 'CardHeader', 'Form', 'Table'],
+      tableShare: 0.25,
+      interactiveTurns: 1,
+    })
+  })
+
+  it('counts an https link inside an OpenUI program', () => {
+    expect(summarize([record('P03', [linkedCard], line())])[0].linkTurns).toBe(1)
   })
 
   it('does not count an http link', () => {

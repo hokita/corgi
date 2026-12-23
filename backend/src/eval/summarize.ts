@@ -2,6 +2,7 @@ import type { StreamItem, UiItem } from '../providers/AIProvider'
 import type { Part } from '../core/parts'
 import { OUTPUT_MODES } from '../ui/outputMode'
 import type { OutputMode } from '../ui/outputMode'
+import { openUIBlockNames } from '../ui/formats/openuiProgram'
 
 export interface GenuiTurnLine {
   event: 'genui.turn'
@@ -66,7 +67,14 @@ export interface ModeSummary extends Omit<PromptSummary, 'kinds'> {
   byPrompt: Record<string, PromptSummary>
 }
 
-const INTERACTIVE_COMPONENTS: readonly string[] = ['flashcards']
+const INTERACTIVE_COMPONENTS: readonly string[] = [
+  'flashcards',
+  'Flashcards',
+  'Form',
+  'Buttons',
+  'FollowUpBlock',
+]
+const TABLE_COMPONENTS: readonly string[] = ['table', 'Table']
 const HTTPS_URL = /"https:\/\/[^"\s]+"/
 
 function uiItems(record: EvalRecord): UiItem[] {
@@ -75,12 +83,18 @@ function uiItems(record: EvalRecord): UiItem[] {
   )
 }
 
+function componentsOf(record: EvalRecord): string[] {
+  return uiItems(record).flatMap((item) =>
+    item.component === 'openui' ? openUIBlockNames(item.props.source) : [item.component]
+  )
+}
+
 function hasLink(record: EvalRecord): boolean {
   return uiItems(record).some((item) => HTTPS_URL.test(JSON.stringify(item.props)))
 }
 
 function isInteractive(record: EvalRecord): boolean {
-  return uiItems(record).some((item) => INTERACTIVE_COMPONENTS.includes(item.component))
+  return componentsOf(record).some((component) => INTERACTIVE_COMPONENTS.includes(component))
 }
 
 function median(values: number[]): number | null {
@@ -95,7 +109,7 @@ function sum(values: number[]): number {
 }
 
 function kindsOf(records: EvalRecord[]): string[] {
-  return [...new Set(records.flatMap((r) => uiItems(r).map((item) => item.component)))].sort()
+  return [...new Set(records.flatMap(componentsOf))].sort()
 }
 
 function succeeded(records: EvalRecord[]): EvalRecord[] {
@@ -123,7 +137,7 @@ function countCodes(codes: string[]): Record<string, number> {
 function modeSummary(mode: OutputMode, records: EvalRecord[]): ModeSummary {
   const ok = succeeded(records)
   const lines = ok.flatMap((r) => (r.metrics ? [r.metrics] : []))
-  const components = ok.flatMap(uiItems)
+  const components = ok.flatMap(componentsOf)
   const blocks = sum(lines.map((l) => l.blocks))
   const fallbacks = sum(lines.map((l) => l.fallbacks))
   const ids = [...new Set(records.map((r) => r.id))].sort()
@@ -135,7 +149,7 @@ function modeSummary(mode: OutputMode, records: EvalRecord[]): ModeSummary {
     distinctKinds: kinds,
     tableShare:
       components.length > 0
-        ? components.filter((c) => c.component === 'table').length / components.length
+        ? components.filter((c) => TABLE_COMPONENTS.includes(c)).length / components.length
         : 0,
     fallbacks,
     blocks,

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { openUIComponentNames, openUISummary } from './openuiProgram'
+import { openUIBlockNames, openUIComponentNames, openUISummary } from './openuiProgram'
 
 function fixture(name: string): string {
   return readFileSync(resolve(__dirname, 'fixtures/openui-library', name), 'utf8')
@@ -55,5 +55,24 @@ describe('openUIComponentNames', () => {
 
   it('is empty for a block that does not parse', () => {
     expect(openUIComponentNames('root = Card([')).toEqual([])
+  })
+})
+
+describe('openUIBlockNames', () => {
+  it('lists every component of a kind a Card, TabItem or AccordionItem can hold', () => {
+    expect(openUIBlockNames(fixture('card-steps.txt'))).toEqual([
+      'CardHeader',
+      'Callout',
+      'Steps',
+      'Accordion',
+      'TextContent',
+      'Diagram',
+      'FollowUpBlock',
+    ])
+  })
+
+  it('leaves out the root Card and item-level components such as RadioItem', () => {
+    const names = openUIBlockNames(fixture('card-form.txt'))
+    expect(names).toEqual(['CardHeader', 'Form', 'Buttons', 'FollowUpBlock'])
   })
 })

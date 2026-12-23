@@ -33,6 +33,32 @@ const SUMMARY_SKIPPED_KEYS = new Set([
   'rules',
 ])
 
+const BLOCK_SLOTS: readonly [string, string][] = [
+  ['Card', 'children'],
+  ['TabItem', 'content'],
+  ['AccordionItem', 'content'],
+]
+
+interface SchemaNode {
+  $ref?: string
+  items?: { anyOf?: SchemaNode[] }
+  properties?: Record<string, SchemaNode>
+}
+
+function slotNames(
+  defs: Record<string, SchemaNode>,
+  [component, prop]: [string, string]
+): string[] {
+  const options = defs[component]?.properties?.[prop]?.items?.anyOf ?? []
+  return options.flatMap((option) => (option.$ref ? [option.$ref.split('/').pop()!] : []))
+}
+
+const BLOCK_COMPONENTS = new Set(
+  BLOCK_SLOTS.flatMap((slot) =>
+    slotNames((librarySchema as { $defs: Record<string, SchemaNode> }).$defs, slot)
+  )
+)
+
 const parser = createParser(librarySchema as LibraryJSONSchema, OPENUI_LIBRARY_ROOT)
 
 export function parseOpenUI(source: string): ParseResult | undefined {
@@ -96,4 +122,8 @@ export function openUIComponentNames(source: string): string[] {
   const out: string[] = []
   names(result.root, out)
   return out
+}
+
+export function openUIBlockNames(source: string): string[] {
+  return openUIComponentNames(source).filter((name) => BLOCK_COMPONENTS.has(name))
 }
