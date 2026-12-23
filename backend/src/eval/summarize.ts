@@ -37,6 +37,7 @@ export interface EvalRecord {
 
 export interface PromptSummary {
   turns: number
+  errors: number
   uiTurns: number
   linkTurns: number
   interactiveTurns: number
@@ -97,13 +98,19 @@ function kindsOf(records: EvalRecord[]): string[] {
   return [...new Set(records.flatMap((r) => uiItems(r).map((item) => item.component)))].sort()
 }
 
+function succeeded(records: EvalRecord[]): EvalRecord[] {
+  return records.filter((r) => r.error === undefined)
+}
+
 function promptSummary(records: EvalRecord[]): PromptSummary {
+  const ok = succeeded(records)
   return {
-    turns: records.length,
-    uiTurns: records.filter((r) => uiItems(r).length > 0).length,
-    linkTurns: records.filter(hasLink).length,
-    interactiveTurns: records.filter(isInteractive).length,
-    kinds: kindsOf(records),
+    turns: ok.length,
+    errors: records.length - ok.length,
+    uiTurns: ok.filter((r) => uiItems(r).length > 0).length,
+    linkTurns: ok.filter(hasLink).length,
+    interactiveTurns: ok.filter(isInteractive).length,
+    kinds: kindsOf(ok),
   }
 }
 
@@ -114,8 +121,9 @@ function countCodes(codes: string[]): Record<string, number> {
 }
 
 function modeSummary(mode: OutputMode, records: EvalRecord[]): ModeSummary {
-  const lines = records.flatMap((r) => (r.metrics ? [r.metrics] : []))
-  const components = records.flatMap(uiItems)
+  const ok = succeeded(records)
+  const lines = ok.flatMap((r) => (r.metrics ? [r.metrics] : []))
+  const components = ok.flatMap(uiItems)
   const blocks = sum(lines.map((l) => l.blocks))
   const fallbacks = sum(lines.map((l) => l.fallbacks))
   const ids = [...new Set(records.map((r) => r.id))].sort()
@@ -123,7 +131,7 @@ function modeSummary(mode: OutputMode, records: EvalRecord[]): ModeSummary {
   return {
     mode,
     ...overall,
-    componentsPerTurn: records.length > 0 ? components.length / records.length : 0,
+    componentsPerTurn: ok.length > 0 ? components.length / ok.length : 0,
     distinctKinds: kinds,
     tableShare:
       components.length > 0
@@ -142,7 +150,7 @@ function modeSummary(mode: OutputMode, records: EvalRecord[]): ModeSummary {
     medianOutputTokens: median(lines.map((l) => l.outputTokens)),
     medianFirstUiMs: median(lines.flatMap((l) => (l.firstUiMs === null ? [] : [l.firstUiMs]))),
     medianTotalMs: median(lines.map((l) => l.totalMs)),
-    missingMetrics: records.length - lines.length,
+    missingMetrics: ok.length - lines.length,
     byPrompt: Object.fromEntries(
       ids.map((id) => [id, promptSummary(records.filter((r) => r.id === id))])
     ),

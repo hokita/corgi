@@ -36,4 +36,6 @@ Score each column 1–5 on:
 
 ## Summary fields
 
-Per mode: `turns`, `uiTurns`, `componentsPerTurn`, `distinctKinds`, `tableShare`, `blocks`, `fallbacks`, `fallbackRate`, `failureCodes`, `invalidCalls`, `overflow`, `nearMissFences`, the medians of steps, input and output tokens, first-UI and total ms, `interactiveTurns` (flashcards today), `linkTurns` (a UI part holds an https URL; today that is a table cell, shown as plain text, not a clickable link), `missingMetrics`, and `byPrompt`.
+Turns are grouped by the mode that ran (`effectiveMode` in the `genui.turn` line). The runner refuses a text mode the loop would run as Tools (no `AGENT_MAX_STEPS` or `GENUI_UI_COMPONENTS`), and `mismatchedTurns` counts any turn whose requested mode still differs from the one that ran. Turns that threw (`error` in the record, e.g. a rate limit) are counted in `errors` and left out of every other number.
+
+Per mode: `turns` (successful), `errors`, `uiTurns`, `componentsPerTurn`, `distinctKinds`, `tableShare`, `blocks`, `fallbacks`, `fallbackRate`, `failureCodes`, `invalidCalls`, `overflow`, `nearMissFences`, the medians of steps, input and output tokens, first-UI and total ms, `interactiveTurns` (flashcards today), `linkTurns` (a UI part holds an https URL; today that is a table cell, shown as plain text, not a clickable link), `missingMetrics`, and `byPrompt`.

@@ -65,6 +65,10 @@ function record(
   return { id, mode, run, metrics, items, message: { content: '', parts: [] } }
 }
 
+function failed(id: string, metrics: GenuiTurnLine | null): EvalRecord {
+  return { ...record(id, [], metrics), error: 'ApiError' }
+}
+
 const fixture: EvalRecord[] = [
   record(
     'P01',
@@ -159,7 +163,7 @@ describe('summarize', () => {
       record('P03', ['text only'], line(), 'openui', 'r2'),
     ])
     expect(summary.byPrompt).toEqual({
-      P03: { turns: 2, uiTurns: 1, linkTurns: 1, interactiveTurns: 0, kinds: ['table'] },
+      P03: { turns: 2, errors: 0, uiTurns: 1, linkTurns: 1, interactiveTurns: 0, kinds: ['table'] },
     })
   })
 
@@ -190,5 +194,36 @@ describe('summarize', () => {
 
   it('reports no mismatch when the mode ran as requested', () => {
     expect(summarize(fixture)[0].mismatchedTurns).toBe(0)
+  })
+
+  it('leaves failed turns out of every rate and median and counts them as errors', () => {
+    const withFailure = [
+      ...fixture,
+      failed('P05', line({ steps: 9, inputTokens: 9000, outputTokens: 900, totalMs: 90000 })),
+      failed('P05', null),
+    ]
+    expect(summarize(withFailure)[0]).toMatchObject({
+      turns: 3,
+      errors: 2,
+      uiTurns: 1,
+      componentsPerTurn: 1 / 3,
+      blocks: 2,
+      medianSteps: 1,
+      medianInputTokens: 200,
+      medianTotalMs: 2000,
+      missingMetrics: 0,
+    })
+    expect(summarize(withFailure)[0].byPrompt.P05).toEqual({
+      turns: 0,
+      errors: 2,
+      uiTurns: 0,
+      linkTurns: 0,
+      interactiveTurns: 0,
+      kinds: [],
+    })
+  })
+
+  it('reports zero errors for a clean run', () => {
+    expect(summarize(fixture)[0].errors).toBe(0)
   })
 })
