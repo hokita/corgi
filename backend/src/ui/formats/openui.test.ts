@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { createOpenUIFormat, openUIFormat, openUISignature, preScanOpenUI } from './openui'
+import {
+  OVERLAY_RULES,
+  createOpenUIFormat,
+  openUIFormat,
+  openUISignature,
+  preScanOpenUI,
+} from './openui'
 import {
   validateChart,
   validateDiagram,
@@ -32,11 +38,42 @@ describe('openUIFormat', () => {
 describe('openUIFormat.prompt', () => {
   const prompt = openUIFormat.prompt(['table', 'chart', 'diagram', 'sequence', 'flashcards'])
 
-  it('states the syntax rules and the inline single-statement form', () => {
+  it('states the syntax rules', () => {
     expect(prompt).toContain('```openui-lang')
     expect(prompt).toContain('root = Stack([')
     expect(prompt).toContain('Arguments are POSITIONAL')
     expect(prompt).toContain('write null to skip')
+  })
+
+  it('does not ask for one line or forbid variables, comments or trailing commas', () => {
+    for (const banned of [
+      'one line',
+      'Do not define other variables',
+      'No expressions, comments',
+      'trailing commas',
+    ]) {
+      expect(prompt).not.toContain(banned)
+    }
+  })
+
+  it('shows an example that uses references across lines', () => {
+    const example = prompt.slice(
+      prompt.indexOf('```openui-lang\n') + 15,
+      prompt.indexOf('\n```', prompt.indexOf('```openui-lang\n'))
+    )
+    expect(example.split('\n')).toEqual([
+      'root = Stack([rent])',
+      'rent = Table("Rent", cols, rows, null)',
+      'cols = [{label: "City"}, {label: "Rent (JPY)", format: "currency"}]',
+      'rows = [{cells: ["Tokyo", 152000]}, {cells: ["Osaka", 98000]}]',
+    ])
+    expect(openUIFormat.decode(example).ok).toBe(true)
+  })
+
+  it('has 5 numbered rules, all from OVERLAY_RULES', () => {
+    expect(OVERLAY_RULES).toHaveLength(5)
+    OVERLAY_RULES.forEach((rule, i) => expect(prompt).toContain(`${i + 1}. ${rule}`))
+    expect(prompt).not.toContain('6. ')
   })
 
   it('lists every enabled component with its signature, guidance, descriptions and limits', () => {
@@ -107,6 +144,32 @@ describe('preScanOpenUI', () => {
     expect(preScanOpenUI('  \n ')).toMatchObject({ ok: false, code: 'empty' })
   })
 
+  it('accepts single-quoted strings, with escapes and double quotes inside', () => {
+    expect(
+      preScanOpenUI(
+        "root = Stack([t])\nt = Table('Rent \\'s \"x\" (', [{label: 'City'}], [{cells: ['Tokyo']}])"
+      )
+    ).toBeUndefined()
+  })
+
+  it('ignores "# comment" and "// comment" lines and comments after code', () => {
+    const source = [
+      '# rents table',
+      '// built from the search results',
+      'root = Stack([t]) # the only component',
+      't = Table("Rent", [{label: "City"}], rows) // three cities',
+      'rows = [{cells: ["Tokyo"]}]',
+    ].join('\n')
+    expect(preScanOpenUI(source)).toBeUndefined()
+    expect(openUIFormat.decode(source).ok).toBe(true)
+  })
+
+  it('does not treat # or // inside a string as a comment', () => {
+    expect(
+      preScanOpenUI('root = Stack([t])\nt = Table("C# // tips", [{label: "#"}], [{cells: ["a"]}])')
+    ).toBeUndefined()
+  })
+
   it(`rejects a block over ${MAX_BLOCK_BYTES} bytes`, () => {
     expect(preScanOpenUI('x'.repeat(MAX_BLOCK_BYTES + 1))).toMatchObject({
       ok: false,
@@ -142,6 +205,19 @@ describe('openUIFormat.decode', () => {
     const [item] = items(openUIFormat.decode(fixture(name)))
     expect(item.component).toBe(component)
     expect(validate(item.args).ok).toBe(true)
+  })
+
+  it('decodes the multi-statement gloves block to a table', () => {
+    const [table] = items(openUIFormat.decode(fixture('gloves-multistatement.txt')))
+    expect(table.component).toBe('table')
+    expect(validateTable(table.args).ok).toBe(true)
+  })
+
+  it('still rejects the one-line gloves block with a missing bracket as syntax', () => {
+    expect(openUIFormat.decode(fixture('gloves-one-line.txt'))).toMatchObject({
+      ok: false,
+      code: 'syntax',
+    })
   })
 
   it('decodes two components in order', () => {
