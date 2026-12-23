@@ -14,6 +14,7 @@ npm run mode-eval -- --runs 3
 - `.env` needs only `GEMINI_API_KEY`. The runner drops every `LANGFUSE_*` variable before the turns start.
 - `--modes tools,openui`, `--prompts P03,P04`, `--out DIR` and `--grid FILE` narrow a run.
 - `--summarize DIR` rebuilds `summary.json` from the records in DIR.
+- `GENUI_OPENUI_LIBRARY=chat` runs OpenUI with its own component library (one `openui` part per program) instead of corgi's five components.
 - `--prompt-sizes` prints `{mode, chars, tokens}` for each mode's UI prompt (Tools: the render tool specs).
 
 A run writes:
