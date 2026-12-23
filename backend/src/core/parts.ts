@@ -73,6 +73,7 @@ export type Part = TextPart | ActivityPart | NoticePart | ReasoningPart | Source
 
 function uiSummary(part: UiPart): string | undefined {
   if (part.component === 'openui') return 'OpenUI card'
+  if (part.component === 'a2ui') return 'A2UI card'
   if (part.component === 'table') {
     const table = validateTable(part.props)
     if (!table.ok) return undefined

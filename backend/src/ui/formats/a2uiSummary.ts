@@ -1,5 +1,3 @@
-import { componentGuides } from '../../core/renderTools'
-import type { UiComponent } from '../../providers/AIProvider'
 import {
   chartFallbackText,
   diagramFallbackText,
@@ -15,7 +13,7 @@ import {
 import type { Validation } from '../catalog'
 import { safeHttpsUrl } from '../links'
 import type { A2uiBasicComponent, CorgiA2uiComponent } from './a2uiAgentCatalog'
-import { fillNulls } from './jsonSchema'
+import { corgiA2uiProps } from './a2uiSurface'
 import { cappedSummary } from './openuiProgram'
 import type { SummaryLine } from './openuiProgram'
 
@@ -56,26 +54,21 @@ export const A2UI_SUMMARY_FIELDS: Record<A2uiBasicComponent | CorgiA2uiComponent
   Flashcards: 'corgi',
 }
 
-const CORGI_TEXT: Record<string, (props: Json) => string | undefined> = {
-  Table: corgiText('table', validateTable, tableFallbackText),
-  Chart: corgiText('chart', validateChart, chartFallbackText),
-  Diagram: corgiText('diagram', validateDiagram, diagramFallbackText),
-  Sequence: corgiText('sequence', validateSequence, sequenceFallbackText),
-  Flashcards: corgiText('flashcards', validateFlashcards, flashcardsFallbackText),
+const CORGI_TEXT: Record<CorgiA2uiComponent, (component: Json) => string | undefined> = {
+  Table: corgiText('Table', validateTable, tableFallbackText),
+  Chart: corgiText('Chart', validateChart, chartFallbackText),
+  Diagram: corgiText('Diagram', validateDiagram, diagramFallbackText),
+  Sequence: corgiText('Sequence', validateSequence, sequenceFallbackText),
+  Flashcards: corgiText('Flashcards', validateFlashcards, flashcardsFallbackText),
 }
 
 function corgiText<T>(
-  component: UiComponent,
+  name: CorgiA2uiComponent,
   validate: (value: unknown) => Validation<T>,
   fallback: (props: T) => string
-): (props: Json) => string | undefined {
-  return (props) => {
-    const own = Object.fromEntries(
-      Object.entries(props).filter(
-        ([key]) => key !== 'id' && key !== 'component' && !key.startsWith('@')
-      )
-    )
-    const checked = validate(fillNulls(componentGuides([component])[0].schema, own))
+): (component: Json) => string | undefined {
+  return (component) => {
+    const checked = validate(corgiA2uiProps(name, component))
     return checked.ok ? fallback(checked.props) : undefined
   }
 }
@@ -186,7 +179,7 @@ class Summary {
     else if (rule === 'label') this.push(shown(component.label, scope))
     else if (rule === 'choices') this.choices(component, scope)
     else if (rule === 'slider') this.slider(component, scope)
-    else if (rule === 'corgi') this.push(CORGI_TEXT[name]?.(component))
+    else if (rule === 'corgi') this.push(CORGI_TEXT[name as CorgiA2uiComponent](component))
   }
 
   private visitId(id: unknown, scope: Scope, depth: number): void {

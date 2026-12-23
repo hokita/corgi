@@ -4,6 +4,7 @@ import { RenderSession, componentGuides, renderToolSpecs } from './renderTools'
 import { MAX_UI_PARTS } from './limits'
 import { chartProps, tableProps } from '../ui/catalog'
 import type { TableProps } from '../ui/catalog'
+import { CORGI_A2UI_AGENT_CATALOG_ID } from '../ui/formats/a2uiAgentCatalog'
 
 const table: TableProps = {
   title: 'Rent',
@@ -174,5 +175,87 @@ describe('RenderSession.accept for an OpenUI program with Flashcards', () => {
       { hasData: false, studyMaterial: true }
     )
     expect(outcome.item).toMatchObject({ component: 'openui' })
+  })
+})
+
+describe('RenderSession.accept for an A2UI surface', () => {
+  const surface = (components: Record<string, unknown>[]) => [
+    {
+      version: '1.0',
+      createSurface: {
+        surfaceId: 'answer',
+        catalogId: CORGI_A2UI_AGENT_CATALOG_ID,
+        components: [
+          { id: 'root', component: 'Column', children: components.map((c) => c.id) },
+          ...components,
+        ],
+      },
+    },
+  ]
+  const messages = surface([
+    { id: 'h', component: 'Text', text: 'Kyoto ramen' },
+    { id: 'n', component: 'Text', text: 'Menbaka Ichidai' },
+  ])
+
+  it('keeps the surface as one ui part with its text summary as fallback', () => {
+    const outcome = new RenderSession([]).accept('a2ui', { messages }, { hasData: false })
+    expect(outcome.item).toEqual({
+      type: 'ui',
+      component: 'a2ui',
+      version: 1,
+      props: { messages },
+      fallbackText: 'Kyoto ramen\n\nMenbaka Ichidai',
+    })
+    expect(outcome.result).toEqual({ ok: true })
+  })
+
+  it('counts against the part cap like any component', () => {
+    const session = new RenderSession(['table'])
+    for (let i = 0; i < MAX_UI_PARTS; i++) session.accept('table', table, { hasData: false })
+    const outcome = session.accept('a2ui', { messages }, { hasData: false })
+    expect(outcome.item).toBeUndefined()
+    expect(outcome.fallbackText).toContain('Menbaka Ichidai')
+    expect(outcome.overflow).toBe(true)
+  })
+
+  it('refuses a Chart without data from this conversation, like render_chart', () => {
+    const withChart = surface([{ id: 'c', component: 'Chart', ...chart }])
+    const program = new RenderSession(['chart']).accept(
+      'a2ui',
+      { messages: withChart },
+      { hasData: false }
+    )
+    const tool = new RenderSession(['chart']).accept('chart', chart, { hasData: false })
+    expect(tool.failure).toBe('refused')
+    expect(program.failure).toBe('refused')
+    expect(program.result).toEqual(tool.result)
+  })
+
+  it('refuses Flashcards without study material, like render_flashcards', () => {
+    const deck = surface([
+      {
+        id: 'd',
+        component: 'Flashcards',
+        title: 'Verbs',
+        cards: [{ front: 'get up', back: 'rise' }],
+      },
+    ])
+    expect(
+      new RenderSession([]).accept('a2ui', { messages: deck }, { hasData: true }).failure
+    ).toBe('refused')
+    expect(
+      new RenderSession([]).accept(
+        'a2ui',
+        { messages: deck },
+        { hasData: true, studyMaterial: true }
+      ).item
+    ).toMatchObject({ component: 'a2ui' })
+  })
+
+  it('rejects args without messages as "invalid"', () => {
+    const outcome = new RenderSession([]).accept('a2ui', { messages: 'x' } as never, {
+      hasData: false,
+    })
+    expect(outcome.failure).toBe('invalid')
   })
 })

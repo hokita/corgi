@@ -1,0 +1,3 @@
+surface("main")
+root = Column([note])
+note = Text("See [the guide](http://example.com/guide).")

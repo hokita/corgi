@@ -1,3 +1,4 @@
+import type { BlockDelimiter } from '../../core/blockExtractor'
 import type { UiComponent } from '../../providers/AIProvider'
 
 export type DecodeErrorCode =
@@ -16,6 +17,7 @@ export type DecodeErrorCode =
 export type DecodedItem =
   | { component: UiComponent; args: unknown }
   | { component: 'openui'; args: { source: string } }
+  | { component: 'a2ui'; args: { messages: unknown[] } }
 
 export type Decoded =
   | { ok: true; items: DecodedItem[] }
@@ -23,7 +25,7 @@ export type Decoded =
 
 export interface OutputFormat {
   mode: 'openui' | 'a2ui'
-  fence: string
+  fence: BlockDelimiter
   label: string
   prompt(components: UiComponent[]): string
   decode(source: string): Decoded

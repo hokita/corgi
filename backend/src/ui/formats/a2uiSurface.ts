@@ -1,5 +1,3 @@
-import { componentGuides } from '../../core/renderTools'
-import type { UiComponent } from '../../providers/AIProvider'
 import {
   MAX_REPORTED_ERRORS,
   MAX_UI_PROPS_BYTES,
@@ -77,15 +75,19 @@ const LOCAL_PREFIX = '#/$defs/'
 const INDEX_CALL = '@index'
 
 const CORGI_NAMES: readonly string[] = CORGI_A2UI_COMPONENTS
-const CORGI: Record<
-  CorgiA2uiComponent,
-  { component: UiComponent; validate: (value: unknown) => Validation<unknown> }
-> = {
-  Table: { component: 'table', validate: validateTable },
-  Chart: { component: 'chart', validate: validateChart },
-  Diagram: { component: 'diagram', validate: validateDiagram },
-  Sequence: { component: 'sequence', validate: validateSequence },
-  Flashcards: { component: 'flashcards', validate: validateFlashcards },
+const CORGI: Record<CorgiA2uiComponent, (value: unknown) => Validation<unknown>> = {
+  Table: validateTable,
+  Chart: validateChart,
+  Diagram: validateDiagram,
+  Sequence: validateSequence,
+  Flashcards: validateFlashcards,
+}
+
+export function corgiA2uiProps(name: CorgiA2uiComponent, component: Json): unknown {
+  const props = Object.fromEntries(
+    Object.entries(component).filter(([key]) => !ENVELOPE_KEYS.has(key) && !key.startsWith('@'))
+  )
+  return fillNulls(catalog.components[name], props)
 }
 
 class Rejection {
@@ -441,9 +443,8 @@ function componentsOf(create: Json, others: Json[]): Json[] {
   return components
 }
 
-function checkCorgi(name: CorgiA2uiComponent, props: Json, prefix: string): string[] {
-  const { component, validate } = CORGI[name]
-  const checked = validate(fillNulls(componentGuides([component])[0].schema, props))
+function checkCorgi(name: CorgiA2uiComponent, component: Json, prefix: string): string[] {
+  const checked = CORGI[name](corgiA2uiProps(name, component))
   return checked.ok ? [] : checked.errors.map((error) => `${prefix}: ${error}`)
 }
 
@@ -463,7 +464,7 @@ function checkComponent(component: Json, prefix: string, walk: Walk): void {
     Object.entries(component).filter(([key]) => !ENVELOPE_KEYS.has(key) && !key.startsWith('@'))
   )
   if (CORGI_NAMES.includes(name)) {
-    walk.errors.push(...checkCorgi(name as CorgiA2uiComponent, props, prefix))
+    walk.errors.push(...checkCorgi(name as CorgiA2uiComponent, component, prefix))
     return
   }
   const schema = catalog.components[name]
@@ -617,4 +618,20 @@ export function validateA2uiSurface(messages: unknown[]): A2uiSurfaceResult {
     if (!(err instanceof Rejection)) throw err
     return { ok: false, code: err.code, errors: err.errors.slice(0, MAX_REPORTED_ERRORS) }
   }
+}
+
+export function a2uiComponentNames(messages: unknown[]): string[] {
+  const names: string[] = []
+  for (const message of messages) {
+    if (!isObject(message)) continue
+    for (const body of [message.createSurface, message.updateComponents]) {
+      if (!isObject(body) || !Array.isArray(body.components)) continue
+      for (const component of body.components) {
+        if (isObject(component) && typeof component.component === 'string') {
+          names.push(component.component)
+        }
+      }
+    }
+  }
+  return names
 }

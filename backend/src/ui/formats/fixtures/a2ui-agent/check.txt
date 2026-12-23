@@ -1,0 +1,3 @@
+surface("main")
+root = Column([email])
+email = TextField("Email", $/form/email, ?email("Enter an email address."))

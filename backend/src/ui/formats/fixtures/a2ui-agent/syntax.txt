@@ -1,0 +1,3 @@
+surface("main")
+root = Column([a
+a = Text("x")

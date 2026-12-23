@@ -1,0 +1,3 @@
+surface("main")
+root = Column([a, b])
+a = Text("Only a")
