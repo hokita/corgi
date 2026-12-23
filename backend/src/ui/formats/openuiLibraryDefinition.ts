@@ -8,7 +8,7 @@ import type {
 import type { UiComponent } from '../../providers/AIProvider'
 import { componentGuides } from '../../core/renderTools'
 import { blockGuidance } from './guidance'
-import { optionalNullables } from './jsonSchema'
+import { nonNull, optionalNullables } from './jsonSchema'
 import type { JsonSchema } from './jsonSchema'
 import { OPENUI_LIBRARY_ROOT } from './openuiProgram'
 
@@ -112,6 +112,27 @@ export function corgiComponentSchema(name: CorgiOpenUIComponent): JsonSchema {
   return componentGuides([CORGI_COMPONENTS[name]])[0].schema
 }
 
+function limits(schema: JsonSchema, path: string, out: string[]): void {
+  const { schema: inner } = nonNull(schema)
+  if (typeof inner.maxLength === 'number') out.push(`${path} ≤${inner.maxLength} chars`)
+  if (inner.type === 'array') {
+    const min = typeof inner.minItems === 'number' ? inner.minItems : 0
+    if (typeof inner.maxItems === 'number') out.push(`${path} ${min}–${inner.maxItems} items`)
+    if (inner.items) limits(inner.items as JsonSchema, `${path}[]`, out)
+  }
+  for (const [name, prop] of Object.entries(
+    (inner.properties ?? {}) as Record<string, JsonSchema>
+  )) {
+    limits(prop, path ? `${path}.${name}` : name, out)
+  }
+}
+
+function limitsText(schema: JsonSchema): string {
+  const out: string[] = []
+  limits(schema, '', out)
+  return out.length > 0 ? ` Limits: ${out.join('; ')}.` : ''
+}
+
 function corgiComponent<C>(
   kit: OpenUILibraryKit,
   name: CorgiOpenUIComponent,
@@ -121,7 +142,7 @@ function corgiComponent<C>(
   return kit.defineComponent({
     name,
     props: kit.fromJSONSchema(optionalNullables(guide.schema)) as z.ZodObject,
-    description: blockGuidance(guide.guidance),
+    description: blockGuidance(guide.guidance) + limitsText(guide.schema),
     component,
   })
 }

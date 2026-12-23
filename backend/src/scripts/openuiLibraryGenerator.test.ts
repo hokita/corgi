@@ -59,6 +59,16 @@ describe('generateOpenUILibrary', () => {
     expect(prompt).not.toContain('dashboard')
   })
 
+  it('states the length and size limits of corgi components, which the parser does not check', async () => {
+    const { prompt } = await generateOpenUILibrary()
+    const line = (name: string) => prompt.split('\n').find((l) => l.startsWith(`${name}(`))!
+    expect(line('Sequence')).toContain('participants[].label ≤30 chars')
+    expect(line('Sequence')).toContain('messages[].label ≤60 chars')
+    expect(line('Sequence')).toMatch(/participants 2–\d+ items/)
+    expect(line('Diagram')).toMatch(/nodes[^;]*items/)
+    expect(line('Flashcards')).toContain('cards[].front ≤')
+  })
+
   it('opens with corgi inline guidance instead of an all-code response', async () => {
     const { prompt } = await generateOpenUILibrary()
     expect(prompt).not.toContain('ENTIRE response')

@@ -1655,7 +1655,7 @@
         "edges"
       ],
       "additionalProperties": false,
-      "description": "Show a process as a flowchart (steps and decisions) or a state diagram (states and the events that move between them) when branches, loops or transitions matter. Explain; don't invent facts: if the user needs facts you don't know, search first. Use short labels and at most 24 nodes; after the block, add at most one or two sentences."
+      "description": "Show a process as a flowchart (steps and decisions) or a state diagram (states and the events that move between them) when branches, loops or transitions matter. Explain; don't invent facts: if the user needs facts you don't know, search first. Use short labels and at most 24 nodes; after the block, add at most one or two sentences. Limits: title ≤120 chars; nodes 2–24 items; nodes[].id ≤32 chars; nodes[].label ≤60 chars; edges 1–40 items; edges[].label ≤40 chars; caption ≤300 chars."
     },
     "Sequence": {
       "type": "object",
@@ -1750,7 +1750,7 @@
         "messages"
       ],
       "additionalProperties": false,
-      "description": "Show who sends what to whom, in order, as a sequence diagram: a request flow, a protocol or an API handshake. Explain; don't invent facts: if the user needs facts you don't know, search first. Use 2-6 participants and short message labels; after the block, add at most one or two sentences."
+      "description": "Show who sends what to whom, in order, as a sequence diagram: a request flow, a protocol or an API handshake. Explain; don't invent facts: if the user needs facts you don't know, search first. Use 2-6 participants and short message labels; after the block, add at most one or two sentences. Limits: title ≤120 chars; participants 2–6 items; participants[].id ≤32 chars; participants[].label ≤30 chars; messages 1–30 items; messages[].label ≤60 chars; caption ≤300 chars."
     },
     "Flashcards": {
       "type": "object",
@@ -1813,7 +1813,7 @@
         "cards"
       ],
       "additionalProperties": false,
-      "description": "Show study flashcards the user can flip and mark as known. Only use material from get_english_mistakes called earlier in this turn, or material the user pasted; never cards from memory. For saved mistakes, use the saved sentence verbatim as the front with the mistake blanked as ___, the correction as the back, and what the user wrote and when as the note. After the block, add at most one sentence."
+      "description": "Show study flashcards the user can flip and mark as known. Only use material from get_english_mistakes called earlier in this turn, or material the user pasted; never cards from memory. For saved mistakes, use the saved sentence verbatim as the front with the mistake blanked as ___, the correction as the back, and what the user wrote and when as the note. After the block, add at most one sentence. Limits: title ≤120 chars; cards 1–30 items; cards[].front ≤200 chars; cards[].back ≤200 chars; cards[].note ≤200 chars; cards[].tag ≤40 chars."
     },
     "Slice": {
       "type": "object",

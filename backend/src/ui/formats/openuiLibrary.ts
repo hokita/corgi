@@ -21,7 +21,7 @@ export const MAX_OPENUI_LIBRARY_STATEMENTS = 120
 
 export const LIBRARY_OVERLAY_RULES: readonly string[] = [
   'Answer in chat text. Add ONE openui-lang block only when structure helps (a list with links, a comparison, a form to collect answers, steps, several sections); otherwise answer in text with no block.',
-  'Write a short sentence before the block. Write nothing inside the block except statements, and nothing after the block except, at most, one short sentence.',
+  'Write a short sentence before the block and at most one short sentence after it.',
   "Link only to URLs that came from this turn's web search or tool results, and only https URLs. Never invent a URL.",
   'Put the replies the user can tap in a FollowUpBlock, not in your prose.',
 ]
