@@ -1,0 +1,24 @@
+import { useMemo } from 'react'
+import type { ReactNode } from 'react'
+import type { Message } from '../../types'
+import type { UiAction } from '../../ui/actions'
+import { GenuiActionsContext } from './actionsContext'
+import { isInteractive } from './interactive'
+
+interface Props {
+  messages: Message[]
+  busy: boolean
+  sendAction(action: UiAction): void
+  children: ReactNode
+}
+
+export default function GenuiActionsProvider({ messages, busy, sendAction, children }: Props) {
+  const value = useMemo(
+    () => ({
+      interactive: (messageId: string) => !busy && isInteractive(messageId, messages),
+      sendAction,
+    }),
+    [messages, busy, sendAction]
+  )
+  return <GenuiActionsContext.Provider value={value}>{children}</GenuiActionsContext.Provider>
+}

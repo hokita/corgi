@@ -4,6 +4,7 @@ import { api } from '../api'
 import type { StreamCallbacks } from '../api'
 import type { Conversation, Message, Part } from '../types'
 import type { OutputMode } from '../outputMode'
+import type { UiAction } from '../ui/actions'
 import { applyPartEvent, finishOpenParts, textOf } from '../parts'
 
 interface UseChatStreamArgs {
@@ -43,7 +44,7 @@ export function useChatStream({
     stopCurrent.current?.()
   }
 
-  async function send(text: string, outputMode: OutputMode) {
+  async function send(text: string, outputMode: OutputMode, action?: UiAction) {
     if (sending) return
     const myGeneration = ++generation.current
     const isCurrent = () => generation.current === myGeneration
@@ -195,9 +196,11 @@ export function useChatStream({
     }
 
     try {
-      await (activeId
-        ? api.sendMessage(activeId, text, outputMode, callbacks, controller.signal)
-        : api.createConversation(text, outputMode, callbacks, controller.signal))
+      await (activeId && action
+        ? api.sendAction(activeId, action, outputMode, callbacks, controller.signal)
+        : activeId
+          ? api.sendMessage(activeId, text, outputMode, callbacks, controller.signal)
+          : api.createConversation(text, outputMode, callbacks, controller.signal))
     } catch (e) {
       console.error(e)
       onError('Failed to send message')
