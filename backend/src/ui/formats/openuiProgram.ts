@@ -10,9 +10,11 @@ import {
   flashcardsProps,
   sequenceFallbackText,
   sequenceProps,
+  tableFallbackText,
   validateDiagram,
   validateFlashcards,
   validateSequence,
+  validateTable,
 } from '../catalog'
 import type { Validation } from '../catalog'
 import { fillNulls } from './jsonSchema'
@@ -27,28 +29,6 @@ export interface AstNode {
   v?: unknown
   args?: unknown[]
 }
-
-const SUMMARY_SKIPPED_KEYS = new Set([
-  'size',
-  'variant',
-  'orientation',
-  'appearance',
-  'type',
-  'direction',
-  'kind',
-  'shape',
-  'tone',
-  'style',
-  'name',
-  'value',
-  'id',
-  'from',
-  'to',
-  'url',
-  'height',
-  'stackGroups',
-  'rules',
-])
 
 const BLOCK_SLOTS: readonly [string, string][] = [
   ['Card', 'children'],
@@ -92,6 +72,53 @@ export function isElement(value: unknown): value is ElementNode {
 
 export function isAst(value: unknown): value is AstNode {
   return typeof value === 'object' && value !== null && typeof (value as AstNode).k === 'string'
+}
+
+type SummaryRule = readonly string[] | 'corgi' | 'table' | 'named'
+
+export const OPENUI_SUMMARY_FIELDS: Record<string, SummaryRule> = {
+  Card: ['children', 'sources'],
+  CardHeader: ['title', 'subtitle'],
+  TextContent: ['text'],
+  MarkDownRenderer: ['textMarkdown'],
+  Callout: ['title', 'description'],
+  Separator: [],
+  Table: 'table',
+  Col: ['label', 'data'],
+  BarChart: ['labels', 'series', 'xLabel', 'yLabel'],
+  LineChart: ['labels', 'series', 'xLabel', 'yLabel'],
+  Series: 'named',
+  PieChart: 'named',
+  Slice: 'named',
+  Form: ['fields', 'buttons'],
+  FormControl: ['label', 'input', 'hint'],
+  Input: ['placeholder'],
+  TextArea: ['placeholder'],
+  Select: ['items', 'placeholder'],
+  SelectItem: ['label'],
+  Slider: ['label', 'min', 'max'],
+  CheckBoxGroup: ['items'],
+  CheckBoxItem: ['label', 'description'],
+  RadioGroup: ['items'],
+  RadioItem: ['label', 'description'],
+  Button: ['label'],
+  Buttons: ['buttons'],
+  Icon: [],
+  ListBlock: ['items'],
+  ListItem: ['title', 'subtitle', 'actionLabel'],
+  FollowUpBlock: ['items'],
+  FollowUpItem: ['text'],
+  Tabs: ['items'],
+  TabItem: ['trigger', 'content'],
+  Accordion: ['items'],
+  AccordionItem: ['trigger', 'content'],
+  Steps: ['items'],
+  StepsItem: ['title', 'details'],
+  TagBlock: ['tags'],
+  Tag: ['text'],
+  Diagram: 'corgi',
+  Sequence: 'corgi',
+  Flashcards: 'corgi',
 }
 
 const LINK_TEXT_KEYS = ['actionLabel', 'label', 'title']
@@ -158,51 +185,90 @@ const CORGI_FALLBACKS: Record<string, (value: unknown) => string | undefined> = 
   Flashcards: corgiFallback(flashcardsProps, validateFlashcards, flashcardsFallbackText),
 }
 
-function withLink(
-  fields: Record<string, unknown>,
-  url: string | undefined,
-  out: SummaryLine[]
-): void {
-  const textKey = url ? LINK_TEXT_KEYS.find((key) => typeof fields[key] === 'string') : undefined
-  for (const [key, child] of Object.entries(fields)) {
-    if (key !== textKey) texts(child, key, out)
-  }
-  if (url)
-    out.push({ text: markdownLink(textKey ? String(fields[textKey]) : url, url), link: true })
+function linkLine(text: string, url: string): SummaryLine {
+  return { text: markdownLink(text, url), link: true }
 }
 
-function texts(value: unknown, key: string | undefined, out: SummaryLine[]): void {
-  if (key !== undefined && SUMMARY_SKIPPED_KEYS.has(key)) return
+function elementTexts(
+  props: Record<string, unknown>,
+  keys: readonly string[],
+  out: SummaryLine[]
+): void {
+  const url = openUrlIn(Object.values(props))
+  const textKey = url
+    ? LINK_TEXT_KEYS.find((key) => keys.includes(key) && typeof props[key] === 'string')
+    : undefined
+  for (const key of keys) {
+    if (key !== textKey) texts(props[key], out)
+  }
+  if (url) out.push(linkLine(textKey ? String(props[textKey]) : url, url))
+}
+
+function objectTexts(fields: Record<string, unknown>, out: SummaryLine[]): void {
+  const url = typeof fields.url === 'string' ? safeHttpsUrl(fields.url) : undefined
+  const textKey = url ? LINK_TEXT_KEYS.find((key) => typeof fields[key] === 'string') : undefined
+  for (const [key, child] of Object.entries(fields)) {
+    if (key !== textKey && key !== 'url') texts(child, out)
+  }
+  if (url) out.push(linkLine(textKey ? String(fields[textKey]) : url, url))
+}
+
+function cellOf(value: unknown): string | number | null {
+  return typeof value === 'string' || typeof value === 'number' ? value : null
+}
+
+function tableText(props: Record<string, unknown>): string | undefined {
+  const columns = (Array.isArray(props.columns) ? props.columns : []).filter(isElement)
+  const data = columns.map((column) =>
+    Array.isArray(column.props.data) ? (column.props.data as unknown[]) : []
+  )
+  const rowCount = Math.max(0, ...data.map((cells) => cells.length))
+  const table = validateTable({
+    title: null,
+    columns: columns.map((column) => ({
+      label: String(column.props.label ?? ''),
+      align: null,
+      format: column.props.type === 'number' ? 'number' : null,
+    })),
+    rows: Array.from({ length: rowCount }, (_, row) => ({
+      cells: data.map((cells) => cellOf(cells[row])),
+    })),
+    caption: null,
+  })
+  return table.ok ? tableFallbackText(table.props) : undefined
+}
+
+function blockText(text: string | undefined, out: SummaryLine[]): boolean {
+  if (text === undefined) return false
+  out.push({ text, link: false })
+  return true
+}
+
+function elementSummary(element: ElementNode, out: SummaryLine[]): void {
+  const rule = OPENUI_SUMMARY_FIELDS[element.typeName] ?? []
+  const props = element.props
+  if (rule === 'corgi' && blockText(CORGI_FALLBACKS[element.typeName]?.(props), out)) return
+  if (rule === 'table' && blockText(tableText(props), out)) return
+  if (rule === 'named') {
+    namedValues(props)?.forEach((text) => out.push({ text, link: false }))
+    return
+  }
+  if (Array.isArray(rule)) elementTexts(props, rule, out)
+  else objectTexts(props, out)
+}
+
+function texts(value: unknown, out: SummaryLine[]): void {
   if (typeof value === 'string' || typeof value === 'number') {
     out.push({ text: String(value), link: false })
     return
   }
   if (Array.isArray(value)) {
-    value.forEach((item) => texts(item, undefined, out))
+    value.forEach((item) => texts(item, out))
     return
   }
   if (typeof value !== 'object' || value === null || isAst(value)) return
-  if (isElement(value)) {
-    if (value.typeName === 'Icon') return
-    const corgi = CORGI_FALLBACKS[value.typeName]?.(value.props)
-    if (corgi) {
-      out.push({ text: corgi, link: false })
-      return
-    }
-    const named = namedValues(value.props)
-    if (named) {
-      named.forEach((text) => out.push({ text, link: false }))
-      const rest = Object.entries(value.props).filter(
-        ([key]) => !['category', 'values', 'value', 'labels'].includes(key)
-      )
-      rest.forEach(([key, child]) => texts(child, key, out))
-      return
-    }
-    withLink(value.props, openUrlIn(Object.values(value.props)), out)
-    return
-  }
-  const fields = value as Record<string, unknown>
-  withLink(fields, typeof fields.url === 'string' ? safeHttpsUrl(fields.url) : undefined, out)
+  if (isElement(value)) elementSummary(value, out)
+  else objectTexts(value as Record<string, unknown>, out)
 }
 
 function capped(lines: SummaryLine[]): string {
@@ -226,7 +292,7 @@ export function openUISummary(source: string): string {
   const result = parseOpenUI(source)
   if (!result?.root) return ''
   const out: SummaryLine[] = []
-  texts(result.root, undefined, out)
+  texts(result.root, out)
   return capped(out.filter((line, i) => line.text.trim() && line.text !== out[i - 1]?.text))
 }
 
