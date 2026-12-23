@@ -1,4 +1,4 @@
-import type { UiComponent } from '../providers/AIProvider'
+import type { AIProvider, UiComponent } from '../providers/AIProvider'
 import { RenderSession } from '../core/renderTools'
 import type { Part } from '../core/parts'
 import type { OutputFormat } from '../ui/formats/types'
@@ -99,4 +99,11 @@ export function gridEntries(records: EvalRecord[], prompts: ModePrompt[]): GridE
     prompt: textOf.get(r.id) ?? '',
     message: r.message,
   }))
+}
+
+export function unrunnableModes(
+  modes: OutputMode[],
+  loop: Pick<AIProvider, 'effectiveMode'>
+): OutputMode[] {
+  return modes.filter((mode) => loop.effectiveMode(mode) !== mode)
 }

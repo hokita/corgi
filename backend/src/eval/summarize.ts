@@ -53,6 +53,7 @@ export interface ModeSummary extends Omit<PromptSummary, 'kinds'> {
   fallbackRate: number
   failureCodes: Record<string, number>
   invalidCalls: number
+  mismatchedTurns: number
   overflow: number
   nearMissFences: number
   medianSteps: number | null
@@ -133,6 +134,7 @@ function modeSummary(mode: OutputMode, records: EvalRecord[]): ModeSummary {
     fallbackRate: blocks > 0 ? fallbacks / blocks : 0,
     failureCodes: countCodes(lines.flatMap((l) => l.failureCodes)),
     invalidCalls: sum(lines.map((l) => l.toolInvalidCalls)),
+    mismatchedTurns: lines.filter((l) => l.requestedMode !== l.effectiveMode).length,
     overflow: sum(lines.map((l) => l.overflow)),
     nearMissFences: sum(lines.map((l) => l.nearMissFences)),
     medianSteps: median(lines.map((l) => l.steps)),
@@ -147,9 +149,13 @@ function modeSummary(mode: OutputMode, records: EvalRecord[]): ModeSummary {
   }
 }
 
+function ranAs(record: EvalRecord): OutputMode {
+  return record.metrics?.effectiveMode ?? record.mode
+}
+
 export function summarize(records: EvalRecord[]): ModeSummary[] {
   return OUTPUT_MODES.flatMap((mode) => {
-    const ofMode = records.filter((r) => r.mode === mode)
+    const ofMode = records.filter((r) => ranAs(r) === mode)
     return ofMode.length > 0 ? [modeSummary(mode, ofMode)] : []
   })
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gridEntries, parseEvalArgs, promptTexts } from './evalCli'
+import { gridEntries, parseEvalArgs, promptTexts, unrunnableModes } from './evalCli'
 import type { ModePrompt } from './evalTurn'
 import type { EvalRecord } from './summarize'
 import type { OutputFormat } from '../ui/formats/types'
@@ -117,5 +117,16 @@ describe('gridEntries', () => {
         message: { content: 'Hi', parts: [] },
       },
     ])
+  })
+})
+
+describe('unrunnableModes', () => {
+  it('names the modes the loop would run as tools instead', () => {
+    const loop = { effectiveMode: (mode: string) => (mode === 'a2ui' ? 'a2ui' : 'tools') } as const
+    expect(unrunnableModes(['tools', 'openui', 'a2ui'], loop as never)).toEqual(['openui'])
+  })
+
+  it('is empty when every mode runs as asked', () => {
+    expect(unrunnableModes(['tools', 'openui'], { effectiveMode: (mode) => mode })).toEqual([])
   })
 })

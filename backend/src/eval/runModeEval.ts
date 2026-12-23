@@ -6,7 +6,7 @@ import { GeminiAdapter } from '../providers/gemini/GeminiAdapter'
 import { GEMINI_CHAT_MODEL } from '../providers/gemini/config'
 import { agentLoopOptions } from '../app'
 import { enabledOutputModes } from '../ui/outputMode'
-import { gridEntries, parseEvalArgs, promptTexts } from './evalCli'
+import { gridEntries, parseEvalArgs, promptTexts, unrunnableModes } from './evalCli'
 import { TurnLineCapture, evalTurn } from './evalTurn'
 import type { ModePrompt } from './evalTurn'
 import { summarize } from './summarize'
@@ -72,6 +72,12 @@ async function main(): Promise<void> {
     (p) => command.promptIds.length === 0 || command.promptIds.includes(p.id)
   )
   const loop = new AgentLoop(new GeminiAdapter(apiKey()), options)
+  const unrunnable = unrunnableModes(command.modes, loop)
+  if (unrunnable.length > 0) {
+    throw new Error(
+      `Mode ${unrunnable.join(',')} would run as tools: set AGENT_MAX_STEPS and GENUI_UI_COMPONENTS`
+    )
+  }
   const capture = new TurnLineCapture()
   const log = console.log
   console.info = (...args: unknown[]) => capture.hook(String(args[0]))

@@ -164,11 +164,31 @@ describe('summarize', () => {
   })
 
   it('lists modes in the tools, openui, a2ui order', () => {
-    const modes = summarize([
-      record('P01', [], line(), 'a2ui'),
-      record('P01', [], line(), 'tools'),
-      record('P01', [], line(), 'openui'),
-    ]).map((s) => s.mode)
+    const ran = (mode: OutputMode) =>
+      record('P01', [], line({ mode, requestedMode: mode, effectiveMode: mode }), mode)
+    const modes = summarize([ran('a2ui'), ran('tools'), ran('openui')]).map((s) => s.mode)
     expect(modes).toEqual(['tools', 'openui', 'a2ui'])
+  })
+
+  it('groups a turn by the mode that ran and counts it as a mismatch, never as the requested mode', () => {
+    const summaries = summarize([
+      record(
+        'P01',
+        [table],
+        line({ mode: 'tools', requestedMode: 'openui', effectiveMode: 'tools' })
+      ),
+      record(
+        'P01',
+        [table],
+        line({ mode: 'tools', requestedMode: 'tools', effectiveMode: 'tools' }),
+        'tools'
+      ),
+    ])
+    expect(summaries.map((s) => s.mode)).toEqual(['tools'])
+    expect(summaries[0]).toMatchObject({ turns: 2, mismatchedTurns: 1 })
+  })
+
+  it('reports no mismatch when the mode ran as requested', () => {
+    expect(summarize(fixture)[0].mismatchedTurns).toBe(0)
   })
 })
