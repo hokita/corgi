@@ -220,7 +220,7 @@ describe('renderBlock with the OpenUI library format', () => {
   })
 
   it('names a card when the program does not fit in the message', () => {
-    const big = `root = Card([TextContent("${'x'.repeat(95 * 1024)}")])`
+    const big = `root = Card([TextContent("${'x'.repeat(60 * 1024)}")])`
     const session = new RenderSession([], 10)
     let result = renderBlock(big, openUILibraryFormat, session, { hasData: false })
     for (let i = 0; i < 10 && result.failures.length === 0; i++) {

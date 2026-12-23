@@ -162,6 +162,11 @@ describe('openUILibraryFormat.decode', () => {
     })
   })
 
+  it('a program over MAX_UI_PROPS_BYTES (64 KiB) → too_large: one program is one part', () => {
+    const source = `root = Card([TextContent("${'x'.repeat(65 * 1024)}")])`
+    expect(decode(source)).toMatchObject({ ok: false, code: 'too_large' })
+  })
+
   it('a block over 96 KiB → too_large', () => {
     const source = `root = Card([TextContent("${'x'.repeat(100 * 1024)}")])`
     expect(decode(source)).toMatchObject({ ok: false, code: 'too_large' })

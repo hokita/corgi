@@ -4,6 +4,7 @@ import {
   validateFlashcards,
   validateSequence,
   MAX_REPORTED_ERRORS,
+  MAX_UI_PROPS_BYTES,
 } from '../catalog'
 import type { Validation } from '../catalog'
 import { safeHttpsUrl } from '../links'
@@ -157,6 +158,9 @@ function decodeResult(result: ParseResult): Decoded {
 function decode(source: string): Decoded {
   const rejected = preScanOpenUI(source, MAX_OPENUI_LIBRARY_STATEMENTS)
   if (rejected) return rejected
+  if (new TextEncoder().encode(JSON.stringify({ source })).length > MAX_UI_PROPS_BYTES) {
+    return failure('too_large', [`The program is larger than ${MAX_UI_PROPS_BYTES} bytes.`])
+  }
   const result = parseOpenUI(source)
   if (!result) return failure('syntax', ['The block could not be parsed.'])
   const decoded = decodeResult(result)
