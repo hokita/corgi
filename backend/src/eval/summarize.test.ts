@@ -182,6 +182,41 @@ describe('summarize', () => {
     expect(summarize([record('P03', [linkedCard], line())])[0].linkTurns).toBe(1)
   })
 
+  it('counts the components of an A2UI surface and a markdown https link inside it', () => {
+    const surface: UiItem = {
+      type: 'ui',
+      component: 'a2ui',
+      version: 1,
+      props: {
+        messages: [
+          {
+            version: '1.0',
+            createSurface: {
+              surfaceId: 'answer',
+              catalogId: 'c',
+              components: [
+                { id: 'root', component: 'Column', children: ['t', 'p', 'go'] },
+                { id: 't', component: 'Text', text: 'See [the guide](https://example.com/kyoto)' },
+                { id: 'p', component: 'ChoicePicker', options: [], value: { '@path': '/form/p' } },
+                { id: 'go', component: 'Button', child: 'l', action: { event: { name: 'go' } } },
+                { id: 'l', component: 'Text', text: 'Go' },
+              ],
+            },
+          },
+        ],
+      },
+      fallbackText: '',
+    }
+    const [summary] = summarize([record('P04', [surface], line(), 'a2ui')])
+    expect(summary).toMatchObject({
+      uiTurns: 1,
+      componentsPerTurn: 5,
+      distinctKinds: ['Button', 'ChoicePicker', 'Column', 'Text'],
+      linkTurns: 1,
+      interactiveTurns: 1,
+    })
+  })
+
   it('does not count an http link', () => {
     const insecure = {
       ...table,
