@@ -355,3 +355,43 @@ describe('a2uiSummary dynamic text', () => {
     )
   })
 })
+
+describe('a2uiSummary on self-referencing and chained templates', () => {
+  const fs = (path: string) => ({ '@call': 'formatString', args: { value: { '@path': path } } })
+  const nested = (path: string) => '${formatString(value:${' + path + '})}'
+
+  function timed(model: Record<string, unknown>): { summary: string; ms: number } {
+    const started = performance.now()
+    const summary = a2uiSummary(surface(column(text('a', fs('/x0')), text('b', 'after')), model))
+    return { summary, ms: performance.now() - started }
+  }
+
+  it('stops a data-model string that formats itself', () => {
+    const { summary, ms } = timed({ x0: `loop ${nested('/x0')} end` })
+    expect(ms).toBeLessThan(200)
+    expect(summary).toBe('loop  end\n\nafter')
+  })
+
+  it('resolves a short chain', () => {
+    const model = { x0: nested('/x1'), x1: nested('/x2'), x2: 'end' }
+    expect(timed(model).summary).toBe('end\n\nafter')
+  })
+
+  it('stops a long finite chain at the depth limit with empty text for that part', () => {
+    const model: Record<string, unknown> = { x199: 'end' }
+    for (let i = 0; i < 199; i++) model[`x${i}`] = nested(`/x${i + 1}`)
+    const { summary, ms } = timed(model)
+    expect(ms).toBeLessThan(200)
+    expect(summary).toBe('after')
+  })
+
+  it('stops a chain that interpolates the next string twice within the character budget', () => {
+    const model: Record<string, unknown> = { x6: 'ab'.repeat(500) }
+    for (let i = 0; i < 6; i++) model[`x${i}`] = nested(`/x${i + 1}`) + nested(`/x${i + 1}`)
+    const { summary, ms } = timed(model)
+    expect(ms).toBeLessThan(200)
+    expect(summary.length).toBeLessThanOrEqual(MAX_OPENUI_SUMMARY_CHARS)
+    expect(summary.startsWith('abab')).toBe(true)
+    expect(summary.endsWith('\n\nafter')).toBe(true)
+  })
+})

@@ -14,8 +14,17 @@ import type { Validation } from '../catalog'
 import { safeHttpsUrl } from '../links'
 import type { A2uiBasicComponent, CorgiA2uiComponent } from './a2uiAgentCatalog'
 import { corgiA2uiProps } from './a2ui/corgiComponents'
-import { a2uiText, absolutePath, lookup, pointer } from './a2ui/dynamicValues'
-import type { A2uiScope } from './a2ui/dynamicValues'
+import {
+  a2uiText,
+  absolutePath,
+  chargeA2uiText,
+  enterA2uiEvaluation,
+  lookup,
+  pointer,
+  startA2uiEvaluation,
+  withA2uiValueBudget,
+} from './a2ui/dynamicValues'
+import type { A2uiEvaluation, A2uiScope } from './a2ui/dynamicValues'
 import { cappedSummary } from './openuiProgram'
 import type { SummaryLine } from './openuiProgram'
 
@@ -75,9 +84,6 @@ function corgiText<T>(
   }
 }
 
-const MAX_DEPTH = 24
-export const MAX_A2UI_SUMMARY_VISITS = 2000
-
 function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -94,8 +100,10 @@ function assign(model: Json, path: string | undefined, value: unknown): Json {
   return model
 }
 
-function shown(value: unknown, scope: A2uiScope): string | undefined {
-  const text = a2uiText(value, scope)
+function shown(value: unknown, scope: A2uiScope, ctx: A2uiEvaluation): string | undefined {
+  const text = withA2uiValueBudget(ctx, (valueEvaluation) =>
+    a2uiText(value, scope, valueEvaluation)
+  )
   return text.trim() ? text : undefined
 }
 
@@ -104,39 +112,39 @@ class Summary {
 
   constructor(
     private readonly components: Map<string, Json>,
-    private readonly model: Json,
-    private readonly budget = { visits: MAX_A2UI_SUMMARY_VISITS }
+    private readonly model: Json
   ) {}
 
-  push(text: string | undefined, link = false): void {
-    if (text) this.lines.push({ text, link })
+  push(ctx: A2uiEvaluation, text: string | undefined, link = false): void {
+    const kept = text ? chargeA2uiText(ctx, text) : ''
+    if (kept) this.lines.push({ text: kept, link })
   }
 
-  visit(id: string, scope: A2uiScope, depth: number): void {
+  visit(id: string, scope: A2uiScope, parent: A2uiEvaluation): void {
     const component = this.components.get(id)
-    if (!component || depth > MAX_DEPTH || this.budget.visits <= 0) return
-    this.budget.visits -= 1
+    const ctx = component ? enterA2uiEvaluation(parent) : undefined
+    if (!component || !ctx) return
     const name = component.component as keyof typeof A2UI_SUMMARY_FIELDS
     const rule = A2UI_SUMMARY_FIELDS[name]
-    if (rule === 'text') this.push(shown(component.text, scope))
-    else if (rule === 'children') this.children(component.children, scope, depth)
-    else if (rule === 'child') this.visitId(component.child, scope, depth)
-    else if (rule === 'tabs') this.tabs(component.tabs, scope, depth)
-    else if (rule === 'button') this.button(component, scope, depth)
-    else if (rule === 'labelled') this.labelled(component, scope)
-    else if (rule === 'label') this.push(shown(component.label, scope))
-    else if (rule === 'choices') this.choices(component, scope)
-    else if (rule === 'slider') this.slider(component, scope)
-    else if (rule === 'corgi') this.push(CORGI_TEXT[name as CorgiA2uiComponent](component))
+    if (rule === 'text') this.push(ctx, shown(component.text, scope, ctx))
+    else if (rule === 'children') this.children(component.children, scope, ctx)
+    else if (rule === 'child') this.visitId(component.child, scope, ctx)
+    else if (rule === 'tabs') this.tabs(component.tabs, scope, ctx)
+    else if (rule === 'button') this.button(component, scope, ctx)
+    else if (rule === 'labelled') this.labelled(component, scope, ctx)
+    else if (rule === 'label') this.push(ctx, shown(component.label, scope, ctx))
+    else if (rule === 'choices') this.choices(component, scope, ctx)
+    else if (rule === 'slider') this.slider(component, scope, ctx)
+    else if (rule === 'corgi') this.push(ctx, CORGI_TEXT[name as CorgiA2uiComponent](component))
   }
 
-  private visitId(id: unknown, scope: A2uiScope, depth: number): void {
-    if (typeof id === 'string') this.visit(id, scope, depth + 1)
+  private visitId(id: unknown, scope: A2uiScope, ctx: A2uiEvaluation): void {
+    if (typeof id === 'string') this.visit(id, scope, ctx)
   }
 
-  private children(children: unknown, scope: A2uiScope, depth: number): void {
+  private children(children: unknown, scope: A2uiScope, ctx: A2uiEvaluation): void {
     if (Array.isArray(children)) {
-      children.forEach((id) => this.visitId(id, scope, depth))
+      children.forEach((id) => this.visitId(id, scope, ctx))
       return
     }
     if (!isObject(children) || typeof children.path !== 'string') return
@@ -144,56 +152,56 @@ class Summary {
     const items = lookup(this.model, pointer(path))
     if (!Array.isArray(items)) return
     items.forEach((_, i) =>
-      this.visitId(
-        children.componentId,
-        { model: this.model, base: `${path}/${i}`, index: i },
-        depth
-      )
+      this.visitId(children.componentId, { model: this.model, base: `${path}/${i}`, index: i }, ctx)
     )
   }
 
-  private tabs(tabs: unknown, scope: A2uiScope, depth: number): void {
+  private tabs(tabs: unknown, scope: A2uiScope, ctx: A2uiEvaluation): void {
     if (!Array.isArray(tabs)) return
     for (const tab of tabs) {
       if (!isObject(tab)) continue
-      this.push(shown(tab.title, scope))
-      this.visitId(tab.child, scope, depth)
+      this.push(ctx, shown(tab.title, scope, ctx))
+      this.visitId(tab.child, scope, ctx)
     }
   }
 
-  private button(component: Json, scope: A2uiScope, depth: number): void {
-    const inner = new Summary(this.components, this.model, this.budget)
-    inner.visitId(component.child, scope, depth)
+  private button(component: Json, scope: A2uiScope, ctx: A2uiEvaluation): void {
+    const inner = new Summary(this.components, this.model)
+    inner.visitId(component.child, scope, ctx)
     const label = inner.lines.map((line) => line.text).join(' ')
     const action = isObject(component.action) ? component.action.functionCall : undefined
     const args = isObject(action) && action['@call'] === 'openUrl' ? action.args : undefined
-    const url = isObject(args) ? safeHttpsUrl(a2uiText(args.url, scope)) : undefined
-    if (url && label) this.push(`[${label.replace(/[[\]\\]/g, '\\$&')}](${url})`, true)
-    else this.push(label)
+    const url = isObject(args)
+      ? safeHttpsUrl(
+          withA2uiValueBudget(ctx, (urlEvaluation) => a2uiText(args.url, scope, urlEvaluation))
+        )
+      : undefined
+    if (url && label) this.push(ctx, `[${label.replace(/[[\]\\]/g, '\\$&')}](${url})`, true)
+    else this.push(ctx, label)
   }
 
-  private labelled(component: Json, scope: A2uiScope): void {
-    const label = shown(component.label, scope)
-    const value = shown(component.value, scope)
-    this.push(label && value ? `${label}: ${value}` : (label ?? value))
+  private labelled(component: Json, scope: A2uiScope, ctx: A2uiEvaluation): void {
+    const label = shown(component.label, scope, ctx)
+    const value = shown(component.value, scope, ctx)
+    this.push(ctx, label && value ? `${label}: ${value}` : (label ?? value))
   }
 
-  private choices(component: Json, scope: A2uiScope): void {
+  private choices(component: Json, scope: A2uiScope, ctx: A2uiEvaluation): void {
     const options = Array.isArray(component.options) ? component.options : []
     const labels = options
-      .map((option) => (isObject(option) ? shown(option.label, scope) : undefined))
+      .map((option) => (isObject(option) ? shown(option.label, scope, ctx) : undefined))
       .filter((text): text is string => text !== undefined)
-    const label = shown(component.label, scope)
-    this.push([...(label ? [label] : []), ...labels.map((text) => `- ${text}`)].join('\n'))
+    const label = shown(component.label, scope, ctx)
+    this.push(ctx, [...(label ? [label] : []), ...labels.map((text) => `- ${text}`)].join('\n'))
   }
 
-  private slider(component: Json, scope: A2uiScope): void {
-    const label = shown(component.label, scope)
-    const value = shown(component.value, scope)
-    const min = shown(component.min, scope) ?? '0'
-    const max = shown(component.max, scope)
+  private slider(component: Json, scope: A2uiScope, ctx: A2uiEvaluation): void {
+    const label = shown(component.label, scope, ctx)
+    const value = shown(component.value, scope, ctx)
+    const min = shown(component.min, scope, ctx) ?? '0'
+    const max = shown(component.max, scope, ctx)
     const range = max ? ` (${min}–${max})` : ''
-    this.push(label ? `${label}${value ? `: ${value}` : ''}${range}` : value)
+    this.push(ctx, label ? `${label}${value ? `: ${value}` : ''}${range}` : value)
   }
 }
 
@@ -224,7 +232,7 @@ function surfaceOf(messages: unknown[]): { components: Map<string, Json>; model:
 export function a2uiSummary(messages: unknown[]): string {
   const { components, model } = surfaceOf(messages)
   const summary = new Summary(components, model)
-  summary.visit('root', { model, base: '' }, 1)
+  summary.visit('root', { model, base: '' }, startA2uiEvaluation())
   const lines = summary.lines
   return cappedSummary(lines.filter((line, i) => line.text !== lines[i - 1]?.text))
 }

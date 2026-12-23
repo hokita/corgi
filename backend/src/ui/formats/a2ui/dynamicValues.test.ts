@@ -1,8 +1,12 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import catalog from '../a2ui-agent-catalog.json'
 import { a2uiAgentFormat } from '../a2uiAgent'
-import { A2UI_FUNCTIONS, a2uiText } from './dynamicValues'
+import { A2UI_FUNCTIONS, a2uiText, startA2uiEvaluation } from './dynamicValues'
 import type { A2uiScope } from './dynamicValues'
+
+const textOf = (value: unknown, scope: A2uiScope) => a2uiText(value, scope, startA2uiEvaluation())
 
 type Case = [label: string, value: unknown, expected: string, scope?: Partial<A2uiScope>]
 
@@ -131,7 +135,7 @@ describe('a2uiText', () => {
     )
   )
   it.each(rows)('%s', (_, value, expected, scope) => {
-    expect(a2uiText(value, { model: MODEL, base: '', ...scope })).toBe(expected)
+    expect(textOf(value, { model: MODEL, base: '', ...scope })).toBe(expected)
   })
 
   it.each([
@@ -145,7 +149,7 @@ describe('a2uiText', () => {
     ['a call without a name', { '@call': 7, args: {} }, ''],
     ['null', null, ''],
   ])('%s', (_, value, expected) => {
-    expect(a2uiText(value, { model: MODEL, base: '/shops/1', index: 1 })).toBe(expected)
+    expect(textOf(value, { model: MODEL, base: '/shops/1', index: 1 })).toBe(expected)
   })
 })
 
@@ -229,10 +233,10 @@ describe('a2uiText with hostile arguments', () => {
   )
   it.each(rows)('%s never throws and leaves the rest of the text', (_, name, args) => {
     const scope = { model: MODEL, base: '/shops/1', index: 1 }
-    const before = a2uiText(call('formatString', { value: 'before ${/name}' }), scope)
-    expect(() => a2uiText(call(name, args), scope)).not.toThrow()
-    expect(typeof a2uiText(call(name, args), scope)).toBe('string')
-    expect(a2uiText(call('formatString', { value: 'before ${/name}' }), scope)).toBe(before)
+    const before = textOf(call('formatString', { value: 'before ${/name}' }), scope)
+    expect(() => textOf(call(name, args), scope)).not.toThrow()
+    expect(typeof textOf(call(name, args), scope)).toBe('string')
+    expect(textOf(call('formatString', { value: 'before ${/name}' }), scope)).toBe(before)
   })
 
   it.each([
@@ -249,13 +253,27 @@ describe('a2uiText with hostile arguments', () => {
     ],
     ['formatDate with an impossible date', call('formatDate', { value: '2026-13-45' })],
   ])('treats %s as unknown: empty text', (_, value) => {
-    expect(a2uiText(value, { model: MODEL, base: '' })).toBe('')
+    expect(textOf(value, { model: MODEL, base: '' })).toBe('')
   })
 
   it('keeps the other parts of a template when one part is invalid', () => {
     const value = call('formatString', {
       value: 'Total ${formatNumber(value:12, decimals:-1)} for ${/name}',
     })
-    expect(a2uiText(value, { model: MODEL, base: '' })).toBe('Total  for Kyoto')
+    expect(textOf(value, { model: MODEL, base: '' })).toBe('Total  for Kyoto')
+  })
+})
+
+describe('startA2uiEvaluation', () => {
+  it('is called only by the summary entry point outside tests', () => {
+    const root = join(__dirname, '..', '..', '..')
+    const callers = readdirSync(root, { recursive: true })
+      .map(String)
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .filter((file) => readFileSync(join(root, file), 'utf8').includes('startA2uiEvaluation('))
+    expect(callers.sort()).toEqual([
+      'ui/formats/a2ui/dynamicValues.ts',
+      'ui/formats/a2uiSummary.ts',
+    ])
   })
 })

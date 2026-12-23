@@ -1,4 +1,5 @@
 import { ExpressionParser } from '@a2ui/web_core/expressions'
+import { MAX_OPENUI_SUMMARY_CHARS } from '../openuiProgram'
 
 type Json = Record<string, unknown>
 
@@ -8,10 +9,31 @@ export interface A2uiScope {
   index?: number
 }
 
-type Evaluator = (args: Json, scope: A2uiScope) => unknown
+interface Budget {
+  visits: number
+  chars: number
+}
+
+export interface A2uiEvaluation {
+  readonly depth: number
+  readonly budget: Budget
+  readonly expanding: ReadonlySet<string>
+}
+
+interface Call {
+  readonly raw: Json
+  readonly scope: A2uiScope
+  readonly evaluation: A2uiEvaluation
+}
+
+type Evaluator = (args: Json, call: Call) => unknown
 
 export const A2UI_LOCALE = 'en-US'
-const MAX_VALUE_DEPTH = 32
+export const MAX_A2UI_EVALUATION_DEPTH = 64
+export const MAX_A2UI_EVALUATION_VISITS = 20_000
+export const MAX_A2UI_EVALUATION_CHARS = 4 * MAX_OPENUI_SUMMARY_CHARS
+export const MAX_A2UI_VALUE_VISITS = 2_000
+export const MAX_A2UI_VALUE_CHARS = MAX_OPENUI_SUMMARY_CHARS / 2
 const MAX_DECIMALS = 100
 const CURRENCY_CODE = /^[A-Za-z]{3}$/
 const DECIMAL = /^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/
@@ -206,14 +228,77 @@ function templateParts(template: string): unknown[] | undefined {
   }
 }
 
-function formatString(args: Json, scope: A2uiScope): string {
-  if (typeof args.value !== 'string') return ''
-  const parts = templateParts(args.value)
-  return parts ? parts.map((part) => a2uiText(part, scope)).join('') : ''
+export function startA2uiEvaluation(): A2uiEvaluation {
+  return {
+    depth: 0,
+    budget: { visits: MAX_A2UI_EVALUATION_VISITS, chars: MAX_A2UI_EVALUATION_CHARS },
+    expanding: new Set(),
+  }
+}
+
+export function enterA2uiEvaluation(
+  evaluation: A2uiEvaluation,
+  expandingPath?: string
+): A2uiEvaluation | undefined {
+  const { budget, depth, expanding } = evaluation
+  if (depth >= MAX_A2UI_EVALUATION_DEPTH || budget.visits <= 0 || budget.chars <= 0)
+    return undefined
+  if (expandingPath !== undefined && expanding.has(expandingPath)) return undefined
+  budget.visits -= 1
+  return {
+    depth: depth + 1,
+    budget,
+    expanding: expandingPath === undefined ? expanding : new Set([...expanding, expandingPath]),
+  }
+}
+
+export function withA2uiValueBudget<T>(
+  parent: A2uiEvaluation,
+  run: (evaluation: A2uiEvaluation) => T
+): T {
+  const budget = {
+    visits: Math.min(parent.budget.visits, MAX_A2UI_VALUE_VISITS),
+    chars: Math.min(parent.budget.chars, MAX_A2UI_VALUE_CHARS),
+  }
+  const granted = { ...budget }
+  const result = run({ ...parent, budget })
+  parent.budget.visits -= granted.visits - budget.visits
+  parent.budget.chars -= granted.chars - budget.chars
+  return result
+}
+
+export function chargeA2uiText(evaluation: A2uiEvaluation, text: string): string {
+  const kept = text.slice(0, Math.max(evaluation.budget.chars, 0))
+  evaluation.budget.chars -= kept.length
+  return kept
+}
+
+function boundPath(value: unknown, scope: A2uiScope): string | undefined {
+  return isObject(value) && typeof value['@path'] === 'string'
+    ? absolutePath(scope, value['@path'])
+    : undefined
+}
+
+function isFormatString(part: unknown): boolean {
+  return isObject(part) && part['@call'] === 'formatString'
+}
+
+function formatString(args: Json, { raw, scope, evaluation }: Call): string | undefined {
+  if (typeof args.value !== 'string') return undefined
+  const inner = enterA2uiEvaluation(evaluation, boundPath(raw.value, scope))
+  const parts = inner ? templateParts(args.value) : undefined
+  if (!inner || !parts) return undefined
+  let out = ''
+  for (const part of parts) {
+    if (inner.budget.chars <= 0) break
+    const piece = a2uiText(part, scope, inner)
+    out += isFormatString(part) ? piece : chargeA2uiText(inner, piece)
+  }
+  return out
 }
 
 export const A2UI_FUNCTIONS: Record<string, Evaluator> = {
-  formatString: (args, scope) => formatString(args, scope),
+  formatString,
   formatNumber,
   formatCurrency,
   formatDate,
@@ -222,13 +307,14 @@ export const A2UI_FUNCTIONS: Record<string, Evaluator> = {
   and: (args) => logical(args, true),
   or: (args) => logical(args, false),
   not: (args) => !truthy(args.value),
-  '@index': (args, scope) =>
+  '@index': (args, { scope }) =>
     scope.index === undefined ? undefined : scope.index + (optionalNumber(args.offset) ?? 0),
 }
 
-function evaluate(value: unknown, scope: A2uiScope, depth: number): unknown {
-  if (depth >= MAX_VALUE_DEPTH) return undefined
-  if (Array.isArray(value)) return value.map((item) => evaluate(item, scope, depth + 1))
+function evaluate(value: unknown, scope: A2uiScope, evaluation: A2uiEvaluation): unknown {
+  const inner = enterA2uiEvaluation(evaluation)
+  if (!inner) return undefined
+  if (Array.isArray(value)) return value.map((item) => evaluate(item, scope, inner))
   if (!isObject(value)) return value
   if (typeof value['@path'] === 'string') {
     return lookup(scope.model, pointer(absolutePath(scope, value['@path'])))
@@ -239,13 +325,17 @@ function evaluate(value: unknown, scope: A2uiScope, depth: number): unknown {
   if (!evaluator) return undefined
   const raw = isObject(value.args) ? value.args : {}
   const args = Object.fromEntries(
-    Object.entries(raw).map(([key, arg]) => [key, evaluate(arg, scope, depth + 1)])
+    Object.entries(raw).map(([key, arg]) => [key, evaluate(arg, scope, inner)])
   )
-  return evaluator(args, scope)
+  return evaluator(args, { raw, scope, evaluation: inner })
 }
 
-export function evaluateA2uiValue(value: unknown, scope: A2uiScope): unknown {
-  return evaluate(value, scope, 0)
+export function evaluateA2uiValue(
+  value: unknown,
+  scope: A2uiScope,
+  evaluation: A2uiEvaluation
+): unknown {
+  return evaluate(value, scope, evaluation)
 }
 
 function text(value: unknown): string {
@@ -255,6 +345,6 @@ function text(value: unknown): string {
   return ''
 }
 
-export function a2uiText(value: unknown, scope: A2uiScope): string {
-  return text(evaluateA2uiValue(value, scope))
+export function a2uiText(value: unknown, scope: A2uiScope, evaluation: A2uiEvaluation): string {
+  return text(evaluate(value, scope, evaluation))
 }
