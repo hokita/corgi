@@ -1,0 +1,3 @@
+surface("main")
+root = Column([clip])
+clip = Video("https://example.com/a.mp4")

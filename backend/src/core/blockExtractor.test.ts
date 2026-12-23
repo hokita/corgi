@@ -179,6 +179,76 @@ describe('BlockExtractor', () => {
   })
 })
 
+const TAGS = { open: '<a2ui>', close: '</a2ui>' }
+
+function runTags(deltas: string[]): BlockEvent[] {
+  const extractor = new BlockExtractor(TAGS)
+  return merged([...deltas.flatMap((d) => extractor.push(d)), ...extractor.end()])
+}
+
+describe('BlockExtractor with tags', () => {
+  it('extracts a block between an <a2ui> line and an </a2ui> line', () => {
+    expect(runTags(['Here:\n<a2ui>\nroot = Column([a])\na = Text("x")\n</a2ui>\nDone.'])).toEqual([
+      { type: 'text', text: 'Here:\n' },
+      { type: 'block.open' },
+      { type: 'block', source: 'root = Column([a])\na = Text("x")' },
+      { type: 'text', text: 'Done.' },
+    ])
+  })
+
+  it('drops a code fence wrapped around the tags, split across deltas', () => {
+    expect(
+      runTags(['Here:\n``', '`a2ui\n<a2', 'ui>\nroot = Text("x")\n</a2ui>\n`', '``\nDone.'])
+    ).toEqual([
+      { type: 'text', text: 'Here:\n' },
+      { type: 'block.open' },
+      { type: 'block', source: 'root = Text("x")' },
+      { type: 'text', text: 'Done.' },
+    ])
+  })
+
+  it('drops a bare fence after the closing tag at the end of the reply', () => {
+    expect(runTags(['```\n<a2ui>\nroot = Text("x")\n</a2ui>\n```'])).toEqual([
+      { type: 'block.open' },
+      { type: 'block', source: 'root = Text("x")' },
+    ])
+  })
+
+  it('keeps a fence after a block that had no wrapping fence', () => {
+    expect(runTags(['<a2ui>\nroot = Text("x")\n</a2ui>\n```sh\nls\n```\n'])).toEqual([
+      { type: 'block.open' },
+      { type: 'block', source: 'root = Text("x")' },
+      { type: 'text', text: '```sh\nls\n```\n' },
+    ])
+  })
+
+  it('keeps a code fence that is not followed by the tag', () => {
+    expect(runTags(['Run:\n```', 'sh\nls\n```\nok'])).toEqual([
+      { type: 'text', text: 'Run:\n```sh\nls\n```\nok' },
+    ])
+  })
+
+  it('holds a fence line only until the next line shows whether the tag follows', () => {
+    const extractor = new BlockExtractor(TAGS)
+    expect(extractor.push('```\n')).toEqual([])
+    expect(extractor.push('ls\n')).toEqual([{ type: 'text', text: '```\nls\n' }])
+  })
+
+  it('does not close a tag block on a backtick fence inside it', () => {
+    expect(runTags(['<a2ui>\nroot = Text("```")\n```\n</a2ui>\n'])).toEqual([
+      { type: 'block.open' },
+      { type: 'block', source: 'root = Text("```")\n```' },
+    ])
+  })
+
+  it('reports an unclosed tag block', () => {
+    expect(runTags(['<a2ui>\nroot = Text("x")'])).toEqual([
+      { type: 'block.open' },
+      { type: 'block.failed', reason: 'unclosed', source: 'root = Text("x")' },
+    ])
+  })
+})
+
 describe('BlockExtractor chunk boundaries', () => {
   const inputs: [string, string, number?][] = [
     ['a block at the byte limit', 'Here:\n```openui-lang\n1234567890\n```\nDone.', 10],
@@ -216,6 +286,32 @@ describe('BlockExtractor chunk boundaries', () => {
   })
 })
 
+describe('BlockExtractor with tags, chunk boundaries', () => {
+  const inputs: [string, string][] = [
+    ['a wrapped block', 'Here:\n```a2ui\n<a2ui>\nroot = Text("x")\n</a2ui>\n```\nDone.'],
+    ['a bare block', 'Hi\n<a2ui>\na\n</a2ui>\nok'],
+    ['a fence not followed by the tag', 'Run:\n```sh\nls\n```\n<a2ui>\nb\n</a2ui>\n'],
+    ['an unclosed block', '```\n<a2ui>\nroot = Column(['],
+  ]
+
+  it.each(inputs)('gives the same events for %s split at every pair of positions', (_, input) => {
+    const whole = runTags([input])
+    for (let i = 1; i < input.length; i++) {
+      for (let j = i + 1; j < input.length; j++) {
+        expect(runTags([input.slice(0, i), input.slice(i, j), input.slice(j)])).toEqual(whole)
+      }
+    }
+  })
+
+  it('gives the expected events for a fence not followed by the tag', () => {
+    expect(runTags([inputs[2][1]])).toEqual([
+      { type: 'text', text: 'Run:\n```sh\nls\n```\n' },
+      { type: 'block.open' },
+      { type: 'block', source: 'b' },
+    ])
+  })
+})
+
 describe('NearMissDetector', () => {
   function feed(fence: string, ...chunks: string[]): number {
     const detector = new NearMissDetector(fence)
@@ -244,6 +340,11 @@ describe('NearMissDetector', () => {
 
   it('ignores an ordinary json fence', () => {
     expect(feed('a2ui', '```json\n{"a":1}\n```\n')).toBe(0)
+  })
+
+  it('in tag mode, reports an a2ui fence as a near miss', () => {
+    const detector = new NearMissDetector({ open: '<a2ui>', close: '</a2ui>' })
+    expect(detector.push('```a2ui\n') + detector.end()).toBe(1)
   })
 
   it('reports a near miss for an <a2ui> tag line', () => {

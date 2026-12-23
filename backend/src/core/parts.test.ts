@@ -381,6 +381,21 @@ describe('historyText for OpenUI programs', () => {
     ]
     expect(historyText(parts)).toBe('\n\n[OpenUI card]\nKyoto ramen\n\n')
   })
+
+  it('stands in for an A2UI surface with its summary, not its messages', () => {
+    const parts: Part[] = [
+      {
+        id: 'p0',
+        index: 0,
+        type: 'ui',
+        component: 'a2ui',
+        version: 1,
+        props: { messages: [{ version: '1.0', createSurface: { surfaceId: 'answer' } }] },
+        fallbackText: 'Kyoto ramen',
+      },
+    ]
+    expect(historyText(parts)).toBe('\n\n[A2UI card]\nKyoto ramen\n\n')
+  })
 })
 
 describe('degradedForStorage', () => {

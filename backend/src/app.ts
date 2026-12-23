@@ -12,6 +12,7 @@ import { createConversationsRouter } from './routes/conversations'
 import { enabledOutputModes } from './ui/outputMode'
 import { openUIFormat } from './ui/formats/openui'
 import { a2uiFormat } from './ui/formats/a2ui'
+import { a2uiAgentFormat } from './ui/formats/a2uiAgent'
 import { openUILibraryFormat } from './ui/formats/openuiLibrary'
 
 interface CreateAppOptions {
@@ -40,7 +41,8 @@ export function uiComponents(value: string | undefined): UiComponent[] {
 function outputFormats(value: string | undefined): Pick<AgentLoopOptions, 'formats'> {
   const enabled = enabledOutputModes(value)
   const openui = process.env.GENUI_OPENUI_LIBRARY === 'chat' ? openUILibraryFormat : openUIFormat
-  const formats = [openui, a2uiFormat].filter((format) => enabled.includes(format.mode))
+  const a2ui = process.env.GENUI_A2UI_CATALOG === 'basic' ? a2uiAgentFormat : a2uiFormat
+  const formats = [openui, a2ui].filter((format) => enabled.includes(format.mode))
   if (formats.length === 0) return {}
   return { formats: Object.fromEntries(formats.map((format) => [format.mode, format])) }
 }

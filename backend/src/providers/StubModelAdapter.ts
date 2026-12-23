@@ -35,6 +35,30 @@ const QUIZ_PREFIX = '/quiz'
 const FLASHCARDS_PREFIX = '/flashcards'
 const OPENUI_LIBRARY_PREFIX = '/openui-'
 const OPENUI_LIBRARY_MARK = 'root = Card('
+const A2UI_AGENT_PREFIX = '/a2ui-'
+const A2UI_AGENT_MARK = '# A2UI Express DSL Output Contract'
+const A2UI_AGENT_BLOCKS: Record<string, string> = {
+  '/a2ui-form': [
+    'surface("answer")',
+    '$/form/budget = ["moderate"]',
+    '$/form/name = ""',
+    '$/form/cheap = false',
+    '$/form/pace = 3',
+    'root = Column([intro, budget, name, cheap, pace, go])',
+    'intro = Text("**A few questions first.** [Kyoto guide](https://example.com/kyoto)")',
+    'budget = ChoicePicker("Budget", _, [{label: "Low", value: "low"}, {label: "Moderate", value: "moderate"}, {label: "High", value: "high"}], $/form/budget)',
+    'name = TextField("Your name", $/form/name, "Optional")',
+    'cheap = CheckBox("Prefer free sights", $/form/cheap)',
+    'pace = Slider("Sights a day", 1, 6, $/form/pace)',
+    'go = Button(Text("Plan my trip"), "primary", Event("plan_trip", {budget: $/form/budget, name: $/form/name, cheap: $/form/cheap, pace: $/form/pace}, userMessage="Plan my trip"))',
+  ].join('\n'),
+  '/a2ui-tabs': [
+    'surface("answer")',
+    'root = Tabs([{title: "Overview", child: overview}, {title: "Costs", child: costs}])',
+    'overview = Card(Column([Row([Icon("home"), Text("**Living in Osaka**")]), Divider(), Text("Cheaper rent than Tokyo and a short train ride to Kyoto.")]))',
+    'costs = Table(title="Monthly costs", columns=[{label: "Item"}, {label: "JPY", format: "currency"}], rows=[{cells: ["Rent", 98000]}, {cells: ["Food", 52000]}])',
+  ].join('\n'),
+}
 const OPENUI_LIBRARY_BLOCKS: Record<string, string> = {
   '/openui-card': [
     'root = Card([header, steps, details, followUp])',
@@ -259,6 +283,10 @@ export class StubModelAdapter implements ModelAdapter {
   readonly name = 'stub'
 
   async *streamStep(req: StepRequest): AsyncIterable<StepEvent> {
+    if (req.userMessage.startsWith(A2UI_AGENT_PREFIX)) {
+      yield* this.a2uiAgentReply(req)
+      return
+    }
     if (req.userMessage.startsWith(OPENUI_LIBRARY_PREFIX)) {
       yield* this.openUILibraryReply(req)
       return
@@ -550,6 +578,21 @@ export class StubModelAdapter implements ModelAdapter {
       return
     }
     yield { type: 'text.delta', text: 'Tokyo is the most expensive.' }
+    yield this.end()
+  }
+
+  private async *a2uiAgentReply(req: StepRequest): AsyncIterable<StepEvent> {
+    const source = A2UI_AGENT_BLOCKS[req.userMessage.split(/\s/)[0]]
+    if (!source || !req.system.includes(A2UI_AGENT_MARK)) {
+      yield { type: 'text.delta', text: 'The A2UI agent SDK is not enabled for this reply.' }
+      yield this.end()
+      return
+    }
+    const block = `Here you go.\n<a2ui>\n${source}\n</a2ui>\nAsk if you need more.`
+    const half = Math.floor(block.length / 2)
+    yield { type: 'text.delta', text: block.slice(0, 18) }
+    yield { type: 'text.delta', text: block.slice(18, half) }
+    yield { type: 'text.delta', text: block.slice(half) }
     yield this.end()
   }
 

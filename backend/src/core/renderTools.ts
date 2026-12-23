@@ -25,6 +25,8 @@ import type { ToolCall, ToolSpec } from './model'
 import { firestoreSize } from './storageSize'
 import { uiFallbackText } from './parts'
 import { openUIComponentNames, openUISummary } from '../ui/formats/openuiProgram'
+import { a2uiSummary } from '../ui/formats/a2uiSummary'
+import { a2uiComponentNames } from '../ui/formats/a2ui/surfaceMessages'
 
 const MAX_INVALID_CALLS = 2
 const NO_DATA =
@@ -238,6 +240,21 @@ function programRefusal(source: string, context: RenderContext): Refusal | undef
   return undefined
 }
 
+const SURFACE_COMPONENTS: Record<string, UiComponent> = {
+  Table: 'table',
+  Chart: 'chart',
+  ...PROGRAM_COMPONENTS,
+}
+
+function surfaceRefusal(messages: unknown[], context: RenderContext): Refusal | undefined {
+  for (const name of new Set(a2uiComponentNames(messages))) {
+    const tool = RENDER_TOOLS.find((t) => t.component === SURFACE_COMPONENTS[name])
+    const missing = tool?.missingData(context)
+    if (missing) return missing
+  }
+  return undefined
+}
+
 function enabledTools(components: UiComponent[]): RenderTool[] {
   return RENDER_TOOLS.filter((tool) => components.includes(tool.component))
 }
@@ -317,6 +334,7 @@ export class RenderSession {
 
   accept(component: RenderComponent, args: unknown, context: RenderContext): RenderOutcome {
     if (component === 'openui') return this.acceptOpenUI(args, context)
+    if (component === 'a2ui') return this.acceptA2UI(args, context)
     const tool = enabledTools(this.components).find((t) => t.component === component)
     if (!tool) {
       return {
@@ -351,6 +369,23 @@ export class RenderSession {
       version: UI_COMPONENT_VERSION,
       props: { source },
       fallbackText: openUISummary(source),
+    }
+    return this.keep(item, 'card', 'Do not show this as a card again.')
+  }
+
+  private acceptA2UI(args: unknown, context: RenderContext): RenderOutcome {
+    const messages = (args as { messages?: unknown } | null)?.messages
+    if (!Array.isArray(messages)) {
+      return { result: { ok: false, errors: ['The surface has no messages.'] }, failure: 'invalid' }
+    }
+    const missing = surfaceRefusal(messages, context)
+    if (missing) return { result: { ok: false, ...missing }, failure: 'refused' }
+    const item: UiItem = {
+      type: 'ui',
+      component: 'a2ui',
+      version: UI_COMPONENT_VERSION,
+      props: { messages },
+      fallbackText: a2uiSummary(messages),
     }
     return this.keep(item, 'card', 'Do not show this as a card again.')
   }

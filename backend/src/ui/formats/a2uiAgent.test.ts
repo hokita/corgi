@@ -1,0 +1,158 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import {
+  A2UI_AGENT_EXAMPLES,
+  A2UI_AGENT_OVERLAY_RULES,
+  a2uiAgentFormat,
+  a2uiAgentSdkPrompt,
+  rawExpressSnippet,
+} from './a2uiAgent'
+import catalogDocument from './a2ui-agent-catalog.json'
+import { CORGI_A2UI_COMPONENTS } from './a2uiAgentCatalog'
+import { a2uiSummary } from './a2uiSummary'
+
+const fixture = (name: string) =>
+  readFileSync(join(__dirname, 'fixtures', 'a2ui-agent', `${name}.txt`), 'utf8')
+
+function decodeFailure(source: string) {
+  const decoded = a2uiAgentFormat.decode(source)
+  if (decoded.ok) throw new Error('expected a failure')
+  return decoded
+}
+
+function nestedEnums(schema: unknown, depth = 0): string[][] {
+  if (Array.isArray(schema)) return schema.flatMap((item) => nestedEnums(item, depth))
+  if (typeof schema !== 'object' || schema === null) return []
+  const node = schema as Record<string, unknown>
+  const own = depth > 1 && Array.isArray(node.enum) ? [node.enum.map(String)] : []
+  const below = Object.entries(node).flatMap(([key, value]) =>
+    key === 'enum' ? [] : nestedEnums(value, key === 'properties' ? depth + 1 : depth)
+  )
+  return [...own, ...below]
+}
+
+describe('a2uiAgentFormat nested choices', () => {
+  it('names the allowed values of every nested choice in a corgi component', () => {
+    const corgi = catalogDocument.components as Record<string, unknown>
+    const enums = CORGI_A2UI_COMPONENTS.flatMap((name) => nestedEnums(corgi[name]))
+    expect(enums).toContainEqual(['left', 'right'])
+    const text = a2uiAgentFormat.prompt([])
+    for (const values of enums) {
+      expect(text).toContain(`Must be one of: ${values.map((v) => `'${v}'`).join(', ')}`)
+    }
+  })
+})
+
+describe('a2uiAgentFormat', () => {
+  it('reads <a2ui> tag blocks', () => {
+    expect(a2uiAgentFormat.mode).toBe('a2ui')
+    expect(a2uiAgentFormat.fence).toEqual({ open: '<a2ui>', close: '</a2ui>' })
+  })
+
+  it('prompt contains the SDK snippet and 4 overlay rules', () => {
+    const prompt = a2uiAgentFormat.prompt([])
+    expect(prompt.startsWith(a2uiAgentSdkPrompt())).toBe(true)
+    expect(A2UI_AGENT_OVERLAY_RULES).toHaveLength(4)
+    for (const rule of A2UI_AGENT_OVERLAY_RULES) expect(prompt).toContain(rule)
+    expect(prompt).toContain('# A2UI Express DSL Output Contract')
+    expect(prompt).toContain('• ChoicePicker(')
+    expect(prompt).toContain('• Table(')
+  })
+
+  it('prompt teaches no form checks', () => {
+    const prompt = a2uiAgentFormat.prompt([])
+    expect(rawExpressSnippet()).toContain('7. Logic and validation')
+    expect(prompt).not.toContain('Logic and validation')
+    expect(prompt).not.toMatch(/\?required|\?regex|check rules?|checks\?|@checks|email\(/)
+  })
+
+  it('prompt names none of the left-out components', () => {
+    const prompt = a2uiAgentFormat.prompt([])
+    for (const name of ['Image', 'Video', 'AudioPlayer', 'Modal']) {
+      expect(prompt).not.toContain(`• ${name}(`)
+    }
+  })
+
+  it('has 2 examples, each a valid surface', () => {
+    expect(A2UI_AGENT_EXAMPLES).toHaveLength(2)
+    const prompt = a2uiAgentFormat.prompt([])
+    for (const example of A2UI_AGENT_EXAMPLES) {
+      expect(prompt).toContain(`<a2ui>\n${example}\n</a2ui>`)
+      expect(a2uiAgentFormat.decode(example)).toMatchObject({ ok: true })
+    }
+  })
+
+  it('the form example binds inputs to /form and submits them with a Button event', () => {
+    expect(A2UI_AGENT_EXAMPLES[0]).toMatch(/\$\/form\//)
+    expect(A2UI_AGENT_EXAMPLES[0]).toMatch(/Button\(.*Event\(/)
+  })
+
+  it('the list example links with https', () => {
+    expect(A2UI_AGENT_EXAMPLES[1]).toMatch(/https:\/\//)
+  })
+
+  it('express fixture form-binding.txt → ok with a data model and a Button event action', () => {
+    const decoded = a2uiAgentFormat.decode(fixture('form-binding'))
+    expect(decoded.ok).toBe(true)
+    if (!decoded.ok) return
+    expect(decoded.items).toHaveLength(1)
+    const [item] = decoded.items
+    expect(item.component).toBe('a2ui')
+    const text = JSON.stringify(item.args)
+    expect(text).toContain('"dataModel":{"form":{"budget":["moderate"],"pace":3}}')
+    expect(text).toContain('"event":{"name":"plan_trip"')
+    expect(a2uiSummary((item.args as { messages: unknown[] }).messages)).toContain(
+      'Budget\n- Low\n- Moderate'
+    )
+  })
+
+  it.each([
+    ['image', 'unknown_component', /Image/],
+    ['video', 'unknown_component', /Video/],
+    ['http-link', 'invalid', /https/],
+    ['components-121', 'too_many', /120/],
+    ['check', 'invalid', /check/i],
+    ['missing-child', 'unresolved', /"b"/],
+    ['syntax', 'syntax', /./],
+  ])('%s.txt → %s', (name, code, error) => {
+    const failure = decodeFailure(fixture(name))
+    expect(failure.code).toBe(code)
+    expect(failure.errors.join('\n')).toMatch(error)
+  })
+
+  it('rejects an empty block', () => {
+    expect(decodeFailure('  \n').code).toBe('empty')
+  })
+
+  it('rejects a block over 96 KiB as too_large', () => {
+    expect(decodeFailure('x'.repeat(97 * 1024)).code).toBe('too_large')
+  })
+
+  it.each([
+    'root = ',
+    'root = Column([',
+    '"""',
+    'surface("a")\nsurface("b")\nroot = Text("x")',
+    'deleteSurface("main")',
+    '$/a = {b: [1, {c: null}]}\nroot = Text($/a/b)',
+    'root = Text(formatString("${/x}"))\n$/x = 1',
+    'root = Column([Text("a"), Column([Card(Text("b"))])])',
+    'root = List(_template($/rows, row))\nrow = Text($name)',
+    'root = Button(Text("x"), "primary", openUrl($/u))',
+    'root = Text(@index())',
+  ])('never throws for %j', (source) => {
+    expect(() => a2uiAgentFormat.decode(source)).not.toThrow()
+  })
+})
+
+describe('the summary of the templated shop-list example', () => {
+  it('keeps each shop link resolved from the template item', () => {
+    const decoded = a2uiAgentFormat.decode(A2UI_AGENT_EXAMPLES[1])
+    if (!decoded.ok) throw new Error(decoded.errors.join('; '))
+    const item = decoded.items[0] as { args: { messages: unknown[] } }
+    const summary = a2uiSummary(item.args.messages)
+    expect(summary).toContain('[Map](https://maps.example.com/menbaka)')
+    expect(summary).toContain('[Map](https://maps.example.com/asahi)')
+  })
+})

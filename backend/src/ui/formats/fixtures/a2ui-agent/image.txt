@@ -1,0 +1,3 @@
+surface("main")
+root = Column([pic])
+pic = Image("https://example.com/a.png")

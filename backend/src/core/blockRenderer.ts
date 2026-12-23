@@ -27,6 +27,7 @@ const NOUN: Record<RenderComponent, string> = {
   sequence: 'a sequence diagram',
   flashcards: 'flashcards',
   openui: 'a card',
+  a2ui: 'a card',
 }
 
 const REFUSAL: Record<RenderComponent, string> = {
@@ -36,6 +37,7 @@ const REFUSAL: Record<RenderComponent, string> = {
   sequence: 'it had no content',
   flashcards: 'there was no study material in this conversation',
   openui: 'there was no study material in this conversation',
+  a2ui: 'there was no study material in this conversation',
 }
 
 function reasonText(

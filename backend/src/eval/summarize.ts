@@ -3,6 +3,7 @@ import type { Part } from '../core/parts'
 import { OUTPUT_MODES } from '../ui/outputMode'
 import type { OutputMode } from '../ui/outputMode'
 import { openUIBlockNames } from '../ui/formats/openuiProgram'
+import { a2uiComponentNames } from '../ui/formats/a2ui/surfaceMessages'
 
 export interface GenuiTurnLine {
   event: 'genui.turn'
@@ -73,9 +74,15 @@ const INTERACTIVE_COMPONENTS: readonly string[] = [
   'Form',
   'Buttons',
   'FollowUpBlock',
+  'Button',
+  'TextField',
+  'CheckBox',
+  'ChoicePicker',
+  'Slider',
+  'DateTimeInput',
 ]
 const TABLE_COMPONENTS: readonly string[] = ['table', 'Table']
-const HTTPS_URL = /"https:\/\/[^"\s]+"/
+const HTTPS_URL = /["(<]https:\/\/[^"\s)>]+/
 
 function uiItems(record: EvalRecord): UiItem[] {
   return record.items.filter(
@@ -84,9 +91,11 @@ function uiItems(record: EvalRecord): UiItem[] {
 }
 
 function componentsOf(record: EvalRecord): string[] {
-  return uiItems(record).flatMap((item) =>
-    item.component === 'openui' ? openUIBlockNames(item.props.source) : [item.component]
-  )
+  return uiItems(record).flatMap((item) => {
+    if (item.component === 'openui') return openUIBlockNames(item.props.source)
+    if (item.component === 'a2ui') return a2uiComponentNames(item.props.messages)
+    return [item.component]
+  })
 }
 
 function hasLink(record: EvalRecord): boolean {

@@ -6,6 +6,15 @@ const BACKTICKS = '```'
 
 export type BlockFailure = 'too_large' | 'unclosed'
 
+export interface BlockTags {
+  open: string
+  close: string
+}
+
+export type BlockDelimiter = string | BlockTags
+
+const CODE_FENCE = /^```[\w-]*$/
+
 export type BlockEvent =
   | { type: 'text'; text: string }
   | { type: 'block.open' }
@@ -22,8 +31,17 @@ function couldBeFence(fence: string, tail: string): boolean {
   return line.startsWith(fence) && /^[ \t]*$/.test(line.slice(fence.length))
 }
 
+function couldBeCodeFence(tail: string): boolean {
+  const line = tail.replace(/\r$/, '')
+  return BACKTICKS.startsWith(line) || CODE_FENCE.test(line.trimEnd())
+}
+
 export class BlockExtractor {
   private readonly open: string
+  private readonly close: string
+  private readonly tags: boolean
+  private dropClosingFence = false
+  private inCode = false
   private pending = ''
   private atLineStart = true
   private inBlock = false
@@ -34,10 +52,12 @@ export class BlockExtractor {
   private prefix = ''
 
   constructor(
-    fence: string,
+    delimiter: BlockDelimiter,
     private readonly maxBytes = MAX_BLOCK_BYTES
   ) {
-    this.open = BACKTICKS + fence
+    this.tags = typeof delimiter !== 'string'
+    this.open = typeof delimiter === 'string' ? BACKTICKS + delimiter : delimiter.open
+    this.close = typeof delimiter === 'string' ? BACKTICKS : delimiter.close
   }
 
   push(delta: string): BlockEvent[] {
@@ -50,7 +70,7 @@ export class BlockExtractor {
   end(): BlockEvent[] {
     const events: BlockEvent[] = []
     if (this.inBlock) {
-      if (!this.skippingLine && fenceLine(this.pending) === BACKTICKS) {
+      if (!this.skippingLine && fenceLine(this.pending) === this.close) {
         this.closeBlock(events)
       } else {
         if (this.skippingLine) this.appendPrefix(this.pending.replace(/\r$/, ''))
@@ -62,38 +82,68 @@ export class BlockExtractor {
         })
         this.inBlock = false
       }
-    } else if (this.pending) {
+    } else if (this.pending && !(this.dropClosingFence && fenceLine(this.pending) === BACKTICKS)) {
       events.push({ type: 'text', text: this.pending })
     }
     this.pending = ''
+    this.dropClosingFence = false
     return events
   }
 
   private readText(events: BlockEvent[]): boolean {
+    if (this.dropClosingFence && !this.skipClosingFence()) return false
     let lineStart = 0
     if (!this.atLineStart) {
       const firstBreak = this.pending.indexOf('\n')
       lineStart = firstBreak === -1 ? this.pending.length : firstBreak + 1
     }
+    let fenceStart: number | undefined
+    let inCode = this.inCode
     for (;;) {
       const lineEnd = this.pending.indexOf('\n', lineStart)
       if (lineEnd === -1) break
-      if (fenceLine(this.pending.slice(lineStart, lineEnd)) === this.open) {
-        this.emitText(events, this.pending.slice(0, lineStart))
+      const line = fenceLine(this.pending.slice(lineStart, lineEnd))
+      if (line === this.open) {
+        this.emitText(events, this.pending.slice(0, fenceStart ?? lineStart))
         this.pending = this.pending.slice(lineEnd + 1)
+        this.dropClosingFence = fenceStart !== undefined
+        if (fenceStart !== undefined) this.inCode = false
         this.startBlock(events)
         return true
+      }
+      fenceStart = undefined
+      if (this.tags && inCode && line === BACKTICKS) inCode = false
+      else if (this.tags && !inCode && CODE_FENCE.test(line)) {
+        fenceStart = lineStart
+        inCode = true
       }
       lineStart = lineEnd + 1
     }
     const tail = this.pending.slice(lineStart)
-    const held = couldBeFence(this.open, tail) ? tail : ''
-    const released = this.pending.slice(0, this.pending.length - held.length)
+    const mayOpen = couldBeFence(this.open, tail) || (this.tags && couldBeCodeFence(tail))
+    const heldFrom = mayOpen ? (fenceStart ?? lineStart) : this.pending.length
+    this.inCode = heldFrom === fenceStart ? !inCode : inCode
+    const held = this.pending.slice(heldFrom)
+    const released = this.pending.slice(0, heldFrom)
     this.emitText(events, released)
     if (held) this.atLineStart = true
     else if (released) this.atLineStart = released.endsWith('\n')
     this.pending = held
     return false
+  }
+
+  private skipClosingFence(): boolean {
+    const lineEnd = this.pending.indexOf('\n')
+    if (lineEnd === -1) {
+      if (couldBeFence(BACKTICKS, this.pending)) return false
+      this.dropClosingFence = false
+      return true
+    }
+    if (fenceLine(this.pending.slice(0, lineEnd)) === BACKTICKS) {
+      this.pending = this.pending.slice(lineEnd + 1)
+    }
+    this.dropClosingFence = false
+    return true
   }
 
   private readBlock(events: BlockEvent[]): boolean {
@@ -108,7 +158,7 @@ export class BlockExtractor {
         const mayClose =
           !this.skippingLine &&
           pendingBytes <= this.maxBytes &&
-          couldBeFence(BACKTICKS, this.pending)
+          couldBeFence(this.close, this.pending)
         if (!mayClose && this.bytes + pendingBytes > this.maxBytes) {
           this.overflow(this.takeLineSoFar())
           this.skippingLine = true
@@ -122,7 +172,7 @@ export class BlockExtractor {
         this.skippingLine = false
         continue
       }
-      if (fenceLine(line) === BACKTICKS) {
+      if (fenceLine(line) === this.close) {
         this.closeBlock(events)
         return true
       }
@@ -201,7 +251,7 @@ export class NearMissDetector {
   private inJson = false
   private jsonHasSurface = false
 
-  constructor(private readonly fence: string) {}
+  constructor(private readonly fence: BlockDelimiter) {}
 
   push(text: string): number {
     this.line += text

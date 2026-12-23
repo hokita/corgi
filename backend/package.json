@@ -8,6 +8,7 @@
     "start": "node dist/index.js",
     "start:e2e": "tsx --env-file=.env.e2e src/index.e2e.ts",
     "gen:a2ui-catalog": "tsx src/scripts/genA2uiCatalog.ts",
+    "gen:a2ui-agent-catalog": "tsx src/scripts/genA2uiAgentCatalog.ts",
     "mode-eval": "tsx --env-file=.env src/eval/runModeEval.ts",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -17,6 +18,8 @@
     "gen:openui-library": "tsx src/scripts/genOpenuiLibrarySchema.ts"
   },
   "dependencies": {
+    "@a2ui/agent": "0.4.1",
+    "@a2ui/web_core": "0.19.0",
     "@google/genai": "^3.9.0",
     "@langfuse/otel": "^5.9.1",
     "@langfuse/tracing": "^5.9.1",

@@ -1,0 +1,8 @@
+surface("trip")
+$/form/budget = ["moderate"]
+$/form/pace = 3
+root = Column([intro, budget, pace, go])
+intro = Text("A few questions first.")
+budget = ChoicePicker("Budget", _, [{label: "Low", value: "low"}, {label: "Moderate", value: "moderate"}], $/form/budget)
+pace = Slider("Sights a day", 1, 6, $/form/pace)
+go = Button(Text("Plan my trip"), "primary", Event("plan_trip", {budget: $/form/budget, pace: $/form/pace}, userMessage="Plan my trip"))

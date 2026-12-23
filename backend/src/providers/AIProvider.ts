@@ -34,10 +34,14 @@ export interface ActivityEnd {
 
 export type UiComponent = 'table' | 'chart' | 'diagram' | 'sequence' | 'flashcards'
 
-export type RenderComponent = UiComponent | 'openui'
+export type RenderComponent = UiComponent | 'openui' | 'a2ui'
 
 export interface OpenUIProps {
   source: string
+}
+
+export interface A2UIProps {
+  messages: unknown[]
 }
 
 interface UiItemBase {
@@ -53,6 +57,7 @@ export type UiItem =
   | (UiItemBase & { component: 'sequence_diagram'; props: SequenceProps })
   | (UiItemBase & { component: 'flashcards'; props: FlashcardsProps })
   | (UiItemBase & { component: 'openui'; props: OpenUIProps })
+  | (UiItemBase & { component: 'a2ui'; props: A2UIProps })
 
 export type StreamItem =
   | string

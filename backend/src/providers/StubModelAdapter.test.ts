@@ -11,6 +11,7 @@ import {
 import { openUIFormat } from '../ui/formats/openui'
 import { a2uiFormat } from '../ui/formats/a2ui'
 import { openUILibraryFormat } from '../ui/formats/openuiLibrary'
+import { a2uiAgentFormat } from '../ui/formats/a2uiAgent'
 
 const STUB_TABLE_FOR_TEST = {
   title: 'Average monthly rent, one-bedroom',
@@ -766,5 +767,50 @@ describe('StubModelAdapter OpenUI library commands', () => {
     const text = await reply('/openui-card', 'Rules')
     expect(text).not.toContain('```')
     expect(text).toContain('OpenUI library')
+  })
+})
+
+describe('StubModelAdapter A2UI agent SDK commands', () => {
+  const system = a2uiAgentFormat.prompt([])
+
+  async function reply(userMessage: string, prompt = system): Promise<string[]> {
+    const deltas: string[] = []
+    for await (const e of new StubModelAdapter().streamStep({
+      ...request,
+      system: prompt,
+      userMessage,
+    })) {
+      if (e.type === 'text.delta') deltas.push(e.text)
+    }
+    return deltas
+  }
+
+  function block(text: string): string | undefined {
+    return /\n<a2ui>\n([\s\S]*?)\n<\/a2ui>\n/.exec(text)?.[1]
+  }
+
+  it('/a2ui-form writes a tag block split across deltas with a bound form that decodes', async () => {
+    const deltas = await reply('/a2ui-form')
+    expect(deltas.length).toBeGreaterThan(1)
+    const source = block(deltas.join(''))!
+    expect(a2uiAgentFormat.decode(source)).toMatchObject({ ok: true })
+    expect(source).toContain('ChoicePicker(')
+    expect(source).toContain('TextField(')
+    expect(source).toContain('$/form/')
+    expect(source).toContain('Event(')
+    expect(source).not.toMatch(/\?\w+\(/)
+  })
+
+  it('/a2ui-tabs writes tabs with a corgi table that decode', async () => {
+    const source = block((await reply('/a2ui-tabs')).join(''))!
+    expect(a2uiAgentFormat.decode(source)).toMatchObject({ ok: true })
+    expect(source).toContain('Tabs(')
+    expect(source).toContain('Table(')
+  })
+
+  it('says the format is off when the prompt is not the A2UI SDK prompt', async () => {
+    expect((await reply('/a2ui-form', 'plain')).join('')).toBe(
+      'The A2UI agent SDK is not enabled for this reply.'
+    )
   })
 })
