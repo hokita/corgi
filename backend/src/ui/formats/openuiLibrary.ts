@@ -6,7 +6,6 @@ import {
   MAX_REPORTED_ERRORS,
 } from '../catalog'
 import type { Validation } from '../catalog'
-import type { UiComponent } from '../../providers/AIProvider'
 import { safeHttpsUrl } from '../links'
 import libraryPrompt from './openui-library.prompt.json'
 import { preScanOpenUI } from './openui'
@@ -81,8 +80,7 @@ function checkStep(node: AstNode): void {
 
 function checkCorgiComponent(element: ElementNode): void {
   const name = element.typeName as CorgiOpenUIComponent
-  const component: UiComponent | undefined = corgiComponentOf(name)
-  if (!component) return
+  if (!corgiComponentOf(name)) return
   const checked = VALIDATORS[name](fillNulls(corgiComponentSchema(name), element.props))
   if (!checked.ok) {
     throw new Rejection(
@@ -98,7 +96,7 @@ function check(value: unknown, key?: string): void {
     return
   }
   if (typeof value !== 'object' || value === null) {
-    if (key === 'url' && value !== undefined && value !== null && !safeHttpsUrl(value)) {
+    if (key === 'url' && typeof value === 'string' && !safeHttpsUrl(value)) {
       throw new Rejection('invalid', ['Links must be https URLs.'])
     }
     return

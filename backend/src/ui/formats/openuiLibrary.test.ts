@@ -96,6 +96,15 @@ describe('openUILibraryFormat.decode', () => {
     expect(decode(source)).toMatchObject({ ok: false, code: 'invalid' })
   })
 
+  it('an Input whose rules ask for a URL (rules.url: true) decodes', () => {
+    const source = [
+      'root = Card([form])',
+      'form = Form("site", buttons, [FormControl("Website", Input("site", "https://", "url", {required: true, url: true}))])',
+      'buttons = Buttons([Button("Send", @ToAssistant("Check my site"))])',
+    ].join('\n')
+    expect(decode(source)).toMatchObject({ ok: true })
+  })
+
   it('$state and @Set → binding_unsupported', () => {
     const source = '$open = false\nroot = Card([b])\nb = Buttons([Button("Go", @Set($open, true))])'
     expect(decode(source)).toMatchObject({ ok: false, code: 'binding_unsupported' })
