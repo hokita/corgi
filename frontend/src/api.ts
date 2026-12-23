@@ -3,6 +3,7 @@ import { BUILD_ID } from './buildId'
 import type { Conversation, Message, MessageEnd, PartEvent } from './types'
 import type { OutputMode } from './outputMode'
 import type { UiAction } from './ui/actions'
+import { openUiLibraryEnabled } from './components/genui/openuiFlag'
 
 const RENDERABLE_COMPONENTS = [
   'table',
@@ -13,6 +14,10 @@ const RENDERABLE_COMPONENTS = [
   'sequence_diagram',
   'flashcards',
 ]
+
+function renderableComponents(): string[] {
+  return openUiLibraryEnabled() ? [...RENDERABLE_COMPONENTS, 'openui'] : RENDERABLE_COMPONENTS
+}
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? ''
 
@@ -152,7 +157,7 @@ export const api = {
 
   getMessages: (conversationId: string) =>
     request<Message[]>(
-      `/api/conversations/${conversationId}/messages?components=${RENDERABLE_COMPONENTS.join(',')}`
+      `/api/conversations/${conversationId}/messages?components=${renderableComponents().join(',')}`
     ),
 
   createConversation: (
@@ -163,7 +168,7 @@ export const api = {
   ) =>
     streamRequest(
       '/api/conversations',
-      { message, protocol: 2, outputMode, components: RENDERABLE_COMPONENTS },
+      { message, protocol: 2, outputMode, components: renderableComponents() },
       callbacks,
       signal
     ),
@@ -177,7 +182,7 @@ export const api = {
   ) =>
     streamRequest(
       `/api/conversations/${conversationId}/messages`,
-      { message, protocol: 2, outputMode, components: RENDERABLE_COMPONENTS },
+      { message, protocol: 2, outputMode, components: renderableComponents() },
       callbacks,
       signal
     ),
@@ -191,7 +196,7 @@ export const api = {
   ) =>
     streamRequest(
       `/api/conversations/${conversationId}/messages`,
-      { action, protocol: 2, outputMode, components: RENDERABLE_COMPONENTS },
+      { action, protocol: 2, outputMode, components: renderableComponents() },
       callbacks,
       signal
     ),
