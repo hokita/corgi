@@ -123,7 +123,7 @@ export const OPENUI_SUMMARY_FIELDS: Record<string, SummaryRule> = {
 
 const LINK_TEXT_KEYS = ['actionLabel', 'label', 'title']
 
-interface SummaryLine {
+export interface SummaryLine {
   text: string
   link: boolean
 }
@@ -273,7 +273,7 @@ function texts(value: unknown, out: SummaryLine[]): void {
 
 const PARAGRAPH = '\n\n'
 
-function capped(lines: SummaryLine[]): string {
+export function cappedSummary(lines: SummaryLine[]): string {
   const kept: string[] = []
   let used = 0
   for (const line of lines) {
@@ -296,7 +296,7 @@ export function openUISummary(source: string): string {
   if (!result?.root) return ''
   const out: SummaryLine[] = []
   texts(result.root, out)
-  return capped(out.filter((line, i) => line.text.trim() && line.text !== out[i - 1]?.text))
+  return cappedSummary(out.filter((line, i) => line.text.trim() && line.text !== out[i - 1]?.text))
 }
 
 function names(value: unknown, out: string[]): void {
