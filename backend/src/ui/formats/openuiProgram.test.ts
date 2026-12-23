@@ -2,6 +2,14 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { openUIBlockNames, openUIComponentNames, openUISummary } from './openuiProgram'
+import {
+  diagramFallbackText,
+  flashcardsFallbackText,
+  sequenceFallbackText,
+  validateDiagram,
+  validateFlashcards,
+  validateSequence,
+} from '../catalog'
 
 function fixture(name: string): string {
   return readFileSync(resolve(__dirname, 'fixtures/openui-library', name), 'utf8')
@@ -106,6 +114,50 @@ describe('openUISummary', () => {
   it('names the one series of a single-series chart', () => {
     expect(openUISummary('root = Card([BarChart(["Q1"], [Series("Sales", [1])])])')).toBe(
       'Q1\nSales: 1'
+    )
+  })
+
+  it("uses the Tools-mode fallback text for corgi's Diagram, Sequence and Flashcards", () => {
+    const diagram = validateDiagram({
+      kind: 'flowchart',
+      title: 'Sign-in',
+      direction: null,
+      nodes: [
+        { id: 'app', label: 'App', shape: null, tone: null },
+        { id: 'auth', label: 'Auth server', shape: null, tone: null },
+      ],
+      edges: [{ from: 'app', to: 'auth', label: 'code + verifier' }],
+      caption: null,
+    })
+    const sequence = validateSequence({
+      title: 'Token exchange',
+      participants: [
+        { id: 'client', label: 'Client' },
+        { id: 'auth', label: 'Auth server' },
+      ],
+      messages: [
+        { from: 'client', to: 'auth', label: 'POST /token', style: null },
+        { from: 'auth', to: 'client', label: 'Access token', style: 'reply' },
+      ],
+      caption: null,
+    })
+    const deck = validateFlashcards({
+      title: 'get',
+      cards: [{ front: 'get up', back: 'rise from bed', note: null, tag: null }],
+    })
+    if (!diagram.ok || !sequence.ok || !deck.ok) throw new Error('fixture props are invalid')
+    const source = [
+      'root = Card([d, s, f])',
+      'd = Diagram("flowchart", "Sign-in", null, [{id: "app", label: "App"}, {id: "auth", label: "Auth server"}], [{from: "app", to: "auth", label: "code + verifier"}])',
+      's = Sequence("Token exchange", [{id: "client", label: "Client"}, {id: "auth", label: "Auth server"}], [{from: "client", to: "auth", label: "POST /token"}, {from: "auth", to: "client", label: "Access token", style: "reply"}])',
+      'f = Flashcards("get", [{front: "get up", back: "rise from bed"}])',
+    ].join('\n')
+    expect(openUISummary(source)).toBe(
+      [
+        diagramFallbackText(diagram.props),
+        sequenceFallbackText(sequence.props),
+        flashcardsFallbackText(deck.props),
+      ].join('\n')
     )
   })
 

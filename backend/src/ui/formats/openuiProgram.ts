@@ -1,7 +1,22 @@
 import { createParser } from '@openuidev/lang-core'
 import type { ElementNode, LibraryJSONSchema, ParseResult } from '@openuidev/lang-core'
 import librarySchema from './openui-library.schema.json'
+import { z } from 'zod'
 import { safeHttpsUrl } from '../links'
+import {
+  diagramFallbackText,
+  diagramProps,
+  flashcardsFallbackText,
+  flashcardsProps,
+  sequenceFallbackText,
+  sequenceProps,
+  validateDiagram,
+  validateFlashcards,
+  validateSequence,
+} from '../catalog'
+import type { Validation } from '../catalog'
+import { fillNulls } from './jsonSchema'
+import type { JsonSchema } from './jsonSchema'
 
 export const OPENUI_LIBRARY_ROOT = 'Card'
 export const MAX_OPENUI_SUMMARY_CHARS = 2000
@@ -125,6 +140,24 @@ function namedValues(props: Record<string, unknown>): string[] | undefined {
   return undefined
 }
 
+function corgiFallback<P>(
+  props: z.ZodType,
+  validate: (value: unknown) => Validation<P>,
+  text: (props: P) => string
+): (value: unknown) => string | undefined {
+  const schema = z.toJSONSchema(props) as JsonSchema
+  return (value) => {
+    const checked = validate(fillNulls(schema, value))
+    return checked.ok ? text(checked.props) : undefined
+  }
+}
+
+const CORGI_FALLBACKS: Record<string, (value: unknown) => string | undefined> = {
+  Diagram: corgiFallback(diagramProps, validateDiagram, diagramFallbackText),
+  Sequence: corgiFallback(sequenceProps, validateSequence, sequenceFallbackText),
+  Flashcards: corgiFallback(flashcardsProps, validateFlashcards, flashcardsFallbackText),
+}
+
 function withLink(
   fields: Record<string, unknown>,
   url: string | undefined,
@@ -151,6 +184,11 @@ function texts(value: unknown, key: string | undefined, out: SummaryLine[]): voi
   if (typeof value !== 'object' || value === null || isAst(value)) return
   if (isElement(value)) {
     if (value.typeName === 'Icon') return
+    const corgi = CORGI_FALLBACKS[value.typeName]?.(value.props)
+    if (corgi) {
+      out.push({ text: corgi, link: false })
+      return
+    }
     const named = namedValues(value.props)
     if (named) {
       named.forEach((text) => out.push({ text, link: false }))
