@@ -5,12 +5,6 @@ import { safeHttpsUrl } from '../../ui/links'
 
 export type OpenUiIntent = { kind: 'message'; action: UiAction } | { kind: 'link'; url: string }
 
-export function openUiLibraryEnabled(
-  value: string | undefined = import.meta.env.VITE_GENUI_OPENUI_LIBRARY
-): boolean {
-  return value === 'chat'
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, afterEach } from 'vitest'
+import { describe, expect, it, vi, afterEach, beforeAll } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { UiPart } from '../../types'
 import { GenuiActionsContext } from './actionsContext'
@@ -34,6 +34,10 @@ function show(interactive: boolean, enabled = true) {
   )
   return { sendAction, isInteractive }
 }
+
+beforeAll(async () => {
+  await import('./openui/OpenUiProgram')
+})
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -84,6 +88,12 @@ describe('OpenUiPartView', () => {
   it('shows the fallback text when the OpenUI library is off', () => {
     show(true, false)
     expect(screen.getByTestId('ui-fallback')).toHaveTextContent('Fallback summary')
+    expect(screen.queryByText('Trip planner')).toBeNull()
+  })
+
+  it('shows the fallback text for a part version it does not know', async () => {
+    render(<OpenUiPartView part={{ ...part(PROGRAM), version: 2 }} messageId="m1" enabled />)
+    expect(await screen.findByTestId('ui-fallback')).toHaveTextContent('Fallback summary')
     expect(screen.queryByText('Trip planner')).toBeNull()
   })
 

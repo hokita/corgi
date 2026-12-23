@@ -4,19 +4,21 @@ import { Renderer } from '@openuidev/react-lang'
 import type { ActionEvent, OpenUIError } from '@openuidev/react-lang'
 import '@openuidev/react-ui/components.css'
 import type { UiAction } from '../../../ui/actions'
+import { UI_COMPONENT_VERSION } from '../../../ui/catalog'
 import { intentOf } from '../openuiActions'
 import { openUiLibrary } from './library'
 
 interface Props {
   source: string
+  version: number
   interactive: boolean
   onAction(action: UiAction): void
   fallback: ReactNode
 }
 
-export default function OpenUiProgram({ source, interactive, onAction, fallback }: Props) {
+export default function OpenUiProgram({ source, version, interactive, onAction, fallback }: Props) {
   const [invalid, setInvalid] = useState(false)
-  if (invalid) return fallback
+  if (invalid || version !== UI_COMPONENT_VERSION) return fallback
   const handle = (event: ActionEvent) => {
     if (!interactive) return
     const intent = intentOf(event)

@@ -40,6 +40,15 @@ jobs:
         working-directory: frontend
         run: npm test
 
+      - name: Build
+        working-directory: frontend
+        run: npm run build
+
+      - name: Check the bundle
+        env:
+          BUNDLE_CHECK_REQUIRED: '1'
+        run: node --test .github/scripts/bundle-telemetry.test.mjs
+
   backend:
     name: Backend
     runs-on: ubuntu-latest

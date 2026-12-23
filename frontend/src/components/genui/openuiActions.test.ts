@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { intentOf, openUiLibraryEnabled } from './openuiActions'
+import { intentOf } from './openuiActions'
+import { openUiLibraryEnabled } from './openuiFlag'
 
 const submit = {
   type: 'continue_conversation',

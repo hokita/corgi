@@ -1,10 +1,9 @@
 import { Suspense, lazy } from 'react'
 import type { UiPart } from '../../types'
-import { UI_COMPONENT_VERSION } from '../../ui/catalog'
 import MarkdownMessage from '../MarkdownMessage'
 import { useGenuiActions } from './actionsContext'
 import FallbackBoundary from './FallbackBoundary'
-import { openUiLibraryEnabled } from './openuiActions'
+import { openUiLibraryEnabled } from './openuiFlag'
 
 const OpenUiProgram = lazy(() => import('./openui/OpenUiProgram'))
 
@@ -31,12 +30,13 @@ export default function OpenUiPartView({
     </div>
   )
   const source = sourceOf(part)
-  if (!enabled || !source || part.version !== UI_COMPONENT_VERSION) return fallback
+  if (!enabled || !source) return fallback
   return (
     <FallbackBoundary fallback={fallback}>
       <Suspense fallback={null}>
         <OpenUiProgram
           source={source}
+          version={part.version}
           interactive={actions.interactive(messageId)}
           onAction={actions.sendAction}
           fallback={fallback}

@@ -35,6 +35,16 @@ const CORGI_CARDS: Record<string, View> = {
   Flashcards: FlashcardsView,
 }
 
+function argumentsOf(def: JsonSchema): z.ZodObject {
+  const required = new Set((def.required ?? []) as string[])
+  const names = Object.keys((def.properties ?? {}) as JsonSchema)
+  return z.object(
+    Object.fromEntries(
+      names.map((name) => [name, required.has(name) ? z.unknown() : z.unknown().optional()])
+    )
+  )
+}
+
 function descriptionOf(name: string): string {
   return String(defs[name]?.description ?? '')
 }
@@ -61,7 +71,7 @@ function build(): Library {
         ),
       ],
       add: Object.entries(CORGI_CARDS).map(([name, view]) => ({
-        component: redefined(name, z.fromJSONSchema(defs[name] as never) as z.ZodObject, view),
+        component: redefined(name, argumentsOf(defs[name]), view),
         slots: CORGI_SLOTS,
       })),
     },

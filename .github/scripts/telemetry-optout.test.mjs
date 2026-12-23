@@ -51,3 +51,33 @@ test("every Dockerfile stage disables OpenUI telemetry before installing package
     }
   }
 });
+
+const frontendInstallers = readdirSync(root + ".github/workflows")
+  .filter((name) => name.endsWith(".yml"))
+  .filter((name) =>
+    /working-directory: frontend\n\s+run: npm ci/.test(read(`.github/workflows/${name}`)),
+  );
+
+test("the workflows that install frontend packages are the expected ones", () => {
+  assert.deepEqual(frontendInstallers.sort(), ["ci.yml", "frontend.yml"]);
+});
+
+for (const name of frontendInstallers) {
+  test(`${name} disables OpenUI telemetry before installing frontend packages`, () => {
+    const env = topLevelEnv(read(`.github/workflows/${name}`));
+    for (const [key, value] of Object.entries(OPT_OUT)) assert.equal(env[key], value, key);
+  });
+}
+
+const BUNDLE_CHECK = "node --test .github/scripts/bundle-telemetry.test.mjs";
+
+for (const name of ["ci.yml", "frontend.yml"]) {
+  test(`${name} checks the frontend bundle right after building it`, () => {
+    const workflow = read(`.github/workflows/${name}`);
+    const build = workflow.indexOf("run: npm run build");
+    const check = workflow.indexOf(`run: ${BUNDLE_CHECK}`);
+    assert.ok(build > 0, "the workflow builds the frontend");
+    assert.ok(check > build, "the bundle check runs after the build");
+    assert.match(workflow.slice(build, check), /BUNDLE_CHECK_REQUIRED: '1'/);
+  });
+}

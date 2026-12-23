@@ -19,9 +19,31 @@ function anchors(container: HTMLElement) {
 const LINKS = '[Shop](https://shop.example.com/a) and [Old](http://old.example.com/b)'
 
 describe('openUiLibrary', () => {
-  it('has the same JSON schema as the backend library', () => {
-    expect(openUiLibrary.toJSONSchema()).toEqual(checkedIn)
+  const CORGI = ['Diagram', 'Sequence', 'Flashcards']
+  const generated = openUiLibrary.toJSONSchema() as typeof checkedIn
+  const defs = (schema: typeof checkedIn) => schema.$defs as Record<string, Record<string, unknown>>
+
+  it('has the same JSON schema as the backend library for its own components', () => {
+    const without = (schema: typeof checkedIn) => ({
+      ...schema,
+      $defs: Object.fromEntries(
+        Object.entries(defs(schema)).filter(([name]) => !CORGI.includes(name))
+      ),
+    })
+    expect(without(generated)).toEqual(without(checkedIn))
+    expect(Object.keys(defs(generated)).sort()).toEqual(Object.keys(defs(checkedIn)).sort())
   })
+
+  it.each(CORGI)(
+    'reads %s arguments in the backend order and with the same required ones',
+    (name) => {
+      const shape = (def: Record<string, unknown>) => ({
+        names: Object.keys(def.properties as object),
+        required: def.required,
+      })
+      expect(shape(defs(generated)[name])).toEqual(shape(defs(checkedIn)[name]))
+    }
+  )
 
   it.each([
     ['TextContent', `root = Card([TextContent("${LINKS}")])`],
