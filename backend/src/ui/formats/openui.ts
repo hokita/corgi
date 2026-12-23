@@ -100,8 +100,20 @@ function describeProps(schema: JsonSchema, path: string, lines: string[]): void 
   }
 }
 
-const TABLE_EXAMPLE =
-  'root = Stack([Table("Rent", [{label: "City"}, {label: "Rent (JPY)", format: "currency"}], [{cells: ["Tokyo", 152000]}, {cells: ["Osaka", 98000]}], null)])'
+const TABLE_EXAMPLE = [
+  'root = Stack([rent])',
+  'rent = Table("Rent", cols, rows, null)',
+  'cols = [{label: "City"}, {label: "Rent (JPY)", format: "currency"}]',
+  'rows = [{cells: ["Tokyo", 152000]}, {cells: ["Osaka", 98000]}]',
+].join('\n')
+
+export const OVERLAY_RULES: readonly string[] = [
+  "Write a short sentence before the block and, if useful, one or two after it. Text outside the block is shown as chat. Never put prose inside the block, and do not repeat the block's data in your prose.",
+  'Arguments are POSITIONAL, in the order of the signature below. Never write `name: value` for a component argument. Object literals such as {label: "City"} do use keys.',
+  'Arguments marked ? are optional and can be left out only from the end; write null to skip an optional argument that comes before one you use. Object keys marked ? can be left out.',
+  'Values are strings in quotes with backslash escaping, numbers, true/false, null, arrays [...], objects {...} and the names of other statements. No arithmetic or other expressions.',
+  'Use at most one block per reply, with at most 4 components. Use a component only when it fits better than prose; otherwise answer in plain text with no block.',
+]
 
 function prompt(components: UiComponent[]): string {
   const guides = componentGuides(components)
@@ -125,14 +137,10 @@ function prompt(components: UiComponent[]): string {
     example,
     '```',
     '',
+    'Write one short statement per line. `root = Stack([...])` comes first; give each component, and any long list of columns or rows, its own name on its own line and refer to it by that name.',
+    '',
     'Rules:',
-    '1. Write a short sentence before the block and, if useful, one or two after it. Text outside the block is shown as chat. Never put prose inside the block.',
-    '2. The block holds exactly one statement on one line: `root = Stack([...])` with every component written inline inside the array. Do not define other variables.',
-    '3. Arguments are POSITIONAL, in the order of the signature below. Never write `name: value` for a component argument. Object literals such as {label: "City"} do use keys.',
-    '4. Arguments marked ? are optional and can be left out only from the end; write null to skip an optional argument that comes before one you use. Object keys marked ? can be left out.',
-    '5. Values are strings in double quotes with backslash escaping, numbers, true/false, null, arrays [...] and objects {...}. No expressions, comments or trailing commas.',
-    '6. Use at most one block per reply, with at most 4 components. Use a component only when it fits better than prose; otherwise answer in plain text with no block.',
-    "7. Do not repeat the block's data in your prose.",
+    ...OVERLAY_RULES.map((rule, i) => `${i + 1}. ${rule}`),
     '',
     'Component signatures (array sizes in parentheses):',
     `${ROOT}(children: ${children}[]) — Vertical container for the components in one reply`,
@@ -189,11 +197,16 @@ function scan(source: string): Scan | Decoded {
       i++
       continue
     }
-    if (char === '"') {
+    if (char === '"' || char === "'") {
       i++
-      while (i < source.length && source[i] !== '"') i += source[i] === '\\' ? 2 : 1
+      while (i < source.length && source[i] !== char) i += source[i] === '\\' ? 2 : 1
       i++
       lineStart = false
+      continue
+    }
+    if (char === '#' || source.startsWith('//', i)) {
+      const lineEnd = source.indexOf('\n', i)
+      i = lineEnd === -1 ? source.length : lineEnd
       continue
     }
     if (char === '(' || char === '[' || char === '{') {
