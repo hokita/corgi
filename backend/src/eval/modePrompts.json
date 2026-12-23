@@ -1,0 +1,62 @@
+[
+  {
+    "id": "P01",
+    "category": "table",
+    "text": "Compare the average monthly rent of a one-bedroom apartment in Tokyo, Osaka and Fukuoka.",
+    "uiSuited": true
+  },
+  {
+    "id": "P02",
+    "category": "chart",
+    "text": "Show Japan's annual inbound tourist numbers from 2015 to 2024.",
+    "uiSuited": true
+  },
+  {
+    "id": "P03",
+    "category": "web search, list with links",
+    "text": "Search the web and list men's gloves sold on Rakuten Ichiba, with prices and links.",
+    "uiSuited": true
+  },
+  {
+    "id": "P04",
+    "category": "form / inputs",
+    "text": "I want to plan a 3-day trip to Kyoto. Ask me what you need to know first (budget, interests, pace).",
+    "uiSuited": true
+  },
+  {
+    "id": "P05",
+    "category": "comparison",
+    "text": "Compare the iPhone 17 and the Pixel 10 for someone who mostly takes photos and wants long battery life.",
+    "uiSuited": true
+  },
+  {
+    "id": "P06",
+    "category": "multi-section",
+    "text": "Explain how the OAuth 2.0 authorization code flow with PKCE works, step by step, and when to use it.",
+    "uiSuited": true
+  },
+  {
+    "id": "P07",
+    "category": "web-search answer",
+    "text": "Search the web: what are the most important AI announcements this week?",
+    "uiSuited": true
+  },
+  {
+    "id": "P08",
+    "category": "steps",
+    "text": "How do I set up a Python virtual environment on a Mac and install requests? Keep it practical.",
+    "uiSuited": true
+  },
+  {
+    "id": "P09",
+    "category": "dashboard / KPIs",
+    "text": "My monthly budget: rent 98000, food 52000, transport 12000, utilities 15000, savings 40000, fun 20000 (JPY). Summarize it and point out what stands out.",
+    "uiSuited": true
+  },
+  {
+    "id": "P10",
+    "category": "study / interactive",
+    "text": "Quiz me on 5 common English phrasal verbs with 'get'.",
+    "uiSuited": false
+  }
+]

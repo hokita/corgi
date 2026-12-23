@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest'
+import { summarize } from './summarize'
+import type { EvalRecord, GenuiTurnLine } from './summarize'
+import type { StreamItem, UiItem } from '../providers/AIProvider'
+import type { OutputMode } from '../ui/outputMode'
+
+function line(overrides: Partial<GenuiTurnLine> = {}): GenuiTurnLine {
+  return {
+    event: 'genui.turn',
+    mode: 'openui',
+    requestedMode: 'openui',
+    effectiveMode: 'openui',
+    steps: 1,
+    inputTokens: 0,
+    outputTokens: 0,
+    reasoningTokens: 0,
+    firstTextMs: null,
+    firstUiMs: null,
+    totalMs: 0,
+    toolRenderCalls: 0,
+    toolInvalidCalls: 0,
+    blocks: 0,
+    rendered: 0,
+    fallbacks: 0,
+    failureCodes: [],
+    overflow: 0,
+    nearMissFences: 0,
+    ...overrides,
+  }
+}
+
+const table: UiItem = {
+  type: 'ui',
+  component: 'table',
+  version: 1,
+  props: {
+    title: 'Rent',
+    columns: [{ label: 'City', align: null, format: null }],
+    rows: [{ cells: ['Tokyo'] }],
+    caption: null,
+  },
+  fallbackText: 'Rent',
+}
+
+const linkedTable: UiItem = {
+  ...table,
+  props: { ...table.props, rows: [{ cells: ['https://example.com/gloves'] }] },
+} as UiItem
+
+const flashcards = {
+  type: 'ui',
+  component: 'flashcards',
+  version: 1,
+  props: { title: 'get', cards: [] },
+  fallbackText: 'get',
+} as unknown as UiItem
+
+function record(
+  id: string,
+  items: StreamItem[],
+  metrics: GenuiTurnLine | null,
+  mode: OutputMode = 'openui',
+  run = 'r1'
+): EvalRecord {
+  return { id, mode, run, metrics, items, message: { content: '', parts: [] } }
+}
+
+const fixture: EvalRecord[] = [
+  record(
+    'P01',
+    ['Here.', table],
+    line({
+      blocks: 1,
+      rendered: 1,
+      inputTokens: 100,
+      outputTokens: 10,
+      firstUiMs: 500,
+      totalMs: 1000,
+    })
+  ),
+  record(
+    'P03',
+    [{ type: 'notice', kind: 'ui_fallback', text: "Couldn't show this as UI" }, 'src'],
+    line({
+      blocks: 1,
+      fallbacks: 1,
+      failureCodes: ['syntax'],
+      inputTokens: 200,
+      outputTokens: 20,
+      totalMs: 2000,
+    })
+  ),
+  record('P04', ['Hi'], line({ steps: 2, inputTokens: 300, outputTokens: 30, totalMs: 3000 })),
+]
+
+describe('summarize', () => {
+  it('summarizes one table turn, one fallback and one text turn', () => {
+    expect(summarize(fixture)).toEqual([
+      expect.objectContaining({
+        mode: 'openui',
+        turns: 3,
+        uiTurns: 1,
+        componentsPerTurn: 1 / 3,
+        distinctKinds: ['table'],
+        tableShare: 1,
+        fallbacks: 1,
+        blocks: 2,
+        fallbackRate: 0.5,
+        failureCodes: { syntax: 1 },
+        invalidCalls: 0,
+        medianSteps: 1,
+        medianInputTokens: 200,
+        medianOutputTokens: 20,
+        medianFirstUiMs: 500,
+        medianTotalMs: 2000,
+        interactiveTurns: 0,
+        linkTurns: 0,
+        missingMetrics: 0,
+      }),
+    ])
+  })
+
+  it('takes the mean of the two middle values for an even count', () => {
+    const [summary] = summarize(fixture.slice(0, 2))
+    expect(summary.medianInputTokens).toBe(150)
+  })
+
+  it('reports null medians and zero shares when nothing was measured', () => {
+    const [summary] = summarize([record('P04', ['Hi'], null)])
+    expect(summary).toMatchObject({
+      turns: 1,
+      tableShare: 0,
+      fallbackRate: 0,
+      medianSteps: null,
+      medianFirstUiMs: null,
+      missingMetrics: 1,
+    })
+  })
+
+  it('counts turns whose ui holds an https link, and turns with flashcards as interactive', () => {
+    const [summary] = summarize([
+      record('P03', [linkedTable], line()),
+      record('P10', [flashcards], line()),
+    ])
+    expect(summary).toMatchObject({ linkTurns: 1, interactiveTurns: 1, uiTurns: 2 })
+  })
+
+  it('does not count an http link', () => {
+    const insecure = {
+      ...table,
+      props: { ...table.props, rows: [{ cells: ['http://example.com'] }] },
+    } as UiItem
+    expect(summarize([record('P03', [insecure], line())])[0].linkTurns).toBe(0)
+  })
+
+  it('breaks the results down by prompt', () => {
+    const [summary] = summarize([
+      record('P03', [linkedTable], line(), 'openui', 'r1'),
+      record('P03', ['text only'], line(), 'openui', 'r2'),
+    ])
+    expect(summary.byPrompt).toEqual({
+      P03: { turns: 2, uiTurns: 1, linkTurns: 1, interactiveTurns: 0, kinds: ['table'] },
+    })
+  })
+
+  it('lists modes in the tools, openui, a2ui order', () => {
+    const modes = summarize([
+      record('P01', [], line(), 'a2ui'),
+      record('P01', [], line(), 'tools'),
+      record('P01', [], line(), 'openui'),
+    ]).map((s) => s.mode)
+    expect(modes).toEqual(['tools', 'openui', 'a2ui'])
+  })
+})

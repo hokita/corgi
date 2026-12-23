@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest'
+import { AgentLoop } from '../core/AgentLoop'
+import { ScriptedAdapter, stepEnd, text, toolCall } from '../core/testing/ScriptedAdapter'
+import { TurnLineCapture, evalExecutor, evalTurn } from './evalTurn'
+import type { ModePrompt } from './evalTurn'
+import type { AIProvider } from '../providers/AIProvider'
+
+const prompt: ModePrompt = { id: 'P01', category: 'table', text: 'show rents', uiSuited: true }
+
+const table = {
+  title: 'Rent',
+  columns: [
+    { label: 'City', align: null, format: null },
+    { label: 'Yen', align: null, format: 'currency' },
+  ],
+  rows: [{ cells: ['Tokyo', 152000] }],
+  caption: null,
+}
+
+function loopFor(script: ConstructorParameters<typeof ScriptedAdapter>[0]): AgentLoop {
+  return new AgentLoop(new ScriptedAdapter(script), {
+    webSearch: false,
+    maxSteps: 3,
+    uiComponents: ['table'],
+  })
+}
+
+function withCapture<T>(capture: TurnLineCapture, work: () => Promise<T>): Promise<T> {
+  const original = console.info
+  console.info = (...args: unknown[]) => capture.hook(String(args[0]))
+  return work().finally(() => {
+    console.info = original
+  })
+}
+
+describe('evalTurn', () => {
+  it('records the items, the genui.turn line and the stored message of one turn', async () => {
+    const capture = new TurnLineCapture()
+    const loop = loopFor([[{ type: 'reasoning.delta', text: 'thinking' }, text('Hi'), stepEnd()]])
+    const record = await withCapture(capture, () => evalTurn(loop, prompt, 'tools', 'r1', capture))
+    expect(record).toMatchObject({
+      id: 'P01',
+      mode: 'tools',
+      run: 'r1',
+      items: [{ type: 'reasoning', text: 'thinking' }, 'Hi'],
+    })
+    expect(record.metrics).toMatchObject({ event: 'genui.turn', steps: 1, requestedMode: 'tools' })
+    expect(record.message.content).toBe('Hi')
+    expect(record.message.parts).toMatchObject([
+      { type: 'reasoning', summary: 'thinking' },
+      { type: 'text', text: 'Hi' },
+    ])
+    expect(record.error).toBeUndefined()
+  })
+
+  it('stores a rendered table as a ui part', async () => {
+    const capture = new TurnLineCapture()
+    const loop = loopFor([
+      [text('Rents 2026:'), toolCall('render_table', table, 't1'), stepEnd('tool_calls')],
+      [text('Done.'), stepEnd()],
+    ])
+    const record = await withCapture(capture, () => evalTurn(loop, prompt, 'tools', 'r1', capture))
+    expect(record.message.parts.map((p) => p.type)).toContain('ui')
+  })
+
+  it('keeps the metrics of concurrent turns apart by requested mode', async () => {
+    const capture = new TurnLineCapture()
+    const slow: AIProvider = {
+      effectiveMode: (mode) => mode,
+      async *chatStream(_h, _m, _e, _s, turn) {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        console.info(
+          JSON.stringify({ event: 'genui.turn', requestedMode: turn?.outputMode, steps: 7 })
+        )
+        yield 'slow'
+      },
+    }
+    const fast: AIProvider = {
+      effectiveMode: (mode) => mode,
+      async *chatStream(_h, _m, _e, _s, turn) {
+        console.info(
+          JSON.stringify({ event: 'genui.turn', requestedMode: turn?.outputMode, steps: 1 })
+        )
+        yield 'fast'
+      },
+    }
+    const [a, b] = await withCapture(capture, () =>
+      Promise.all([
+        evalTurn(slow, prompt, 'openui', 'r1', capture),
+        evalTurn(fast, prompt, 'a2ui', 'r1', capture),
+      ])
+    )
+    expect(a.metrics?.steps).toBe(7)
+    expect(b.metrics?.steps).toBe(1)
+  })
+
+  it('records the error class and the items so far when the turn throws', async () => {
+    const capture = new TurnLineCapture()
+    const failing: AIProvider = {
+      effectiveMode: (mode) => mode,
+      async *chatStream() {
+        yield 'partial'
+        throw new TypeError('boom')
+      },
+    }
+    const record = await withCapture(capture, () =>
+      evalTurn(failing, prompt, 'tools', 'r1', capture)
+    )
+    expect(record).toMatchObject({ items: ['partial'], error: 'TypeError', metrics: null })
+  })
+
+  it('ignores log lines that are not genui.turn', () => {
+    const capture = new TurnLineCapture()
+    capture.hook('plain text')
+    capture.hook(JSON.stringify({ event: 'genui.block_failure', mode: 'tools', code: 'syntax' }))
+    expect(capture.take('tools')).toBeNull()
+  })
+})
+
+describe('evalExecutor', () => {
+  it('returns no saved mistakes, refuses other data tools and accepts saves', async () => {
+    expect(await evalExecutor('get_english_mistakes')).toEqual({ mistakes: [] })
+    expect(await evalExecutor('get_hacker_news_briefing')).toEqual({
+      error: 'Not available in the mode eval.',
+    })
+    expect(await evalExecutor('save_english_mistake')).toEqual({ ok: true })
+  })
+})

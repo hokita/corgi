@@ -1,0 +1,155 @@
+import type { StreamItem, UiItem } from '../providers/AIProvider'
+import type { Part } from '../core/parts'
+import { OUTPUT_MODES } from '../ui/outputMode'
+import type { OutputMode } from '../ui/outputMode'
+
+export interface GenuiTurnLine {
+  event: 'genui.turn'
+  mode: OutputMode
+  requestedMode: OutputMode
+  effectiveMode: OutputMode
+  steps: number
+  inputTokens: number
+  outputTokens: number
+  reasoningTokens: number
+  firstTextMs: number | null
+  firstUiMs: number | null
+  totalMs: number
+  toolRenderCalls: number
+  toolInvalidCalls: number
+  blocks: number
+  rendered: number
+  fallbacks: number
+  failureCodes: string[]
+  overflow: number
+  nearMissFences: number
+}
+
+export interface EvalRecord {
+  id: string
+  mode: OutputMode
+  run: string
+  metrics: GenuiTurnLine | null
+  items: StreamItem[]
+  message: { content: string; parts: Part[] }
+  error?: string
+}
+
+export interface PromptSummary {
+  turns: number
+  uiTurns: number
+  linkTurns: number
+  interactiveTurns: number
+  kinds: string[]
+}
+
+export interface ModeSummary extends Omit<PromptSummary, 'kinds'> {
+  mode: OutputMode
+  componentsPerTurn: number
+  distinctKinds: string[]
+  tableShare: number
+  fallbacks: number
+  blocks: number
+  fallbackRate: number
+  failureCodes: Record<string, number>
+  invalidCalls: number
+  overflow: number
+  nearMissFences: number
+  medianSteps: number | null
+  medianInputTokens: number | null
+  medianOutputTokens: number | null
+  medianFirstUiMs: number | null
+  medianTotalMs: number | null
+  missingMetrics: number
+  byPrompt: Record<string, PromptSummary>
+}
+
+const INTERACTIVE_COMPONENTS: readonly string[] = ['flashcards']
+const HTTPS_URL = /"https:\/\/[^"\s]+"/
+
+function uiItems(record: EvalRecord): UiItem[] {
+  return record.items.filter(
+    (item): item is UiItem => typeof item !== 'string' && item.type === 'ui'
+  )
+}
+
+function hasLink(record: EvalRecord): boolean {
+  return uiItems(record).some((item) => HTTPS_URL.test(JSON.stringify(item.props)))
+}
+
+function isInteractive(record: EvalRecord): boolean {
+  return uiItems(record).some((item) => INTERACTIVE_COMPONENTS.includes(item.component))
+}
+
+function median(values: number[]): number | null {
+  if (values.length === 0) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+}
+
+function sum(values: number[]): number {
+  return values.reduce((total, value) => total + value, 0)
+}
+
+function kindsOf(records: EvalRecord[]): string[] {
+  return [...new Set(records.flatMap((r) => uiItems(r).map((item) => item.component)))].sort()
+}
+
+function promptSummary(records: EvalRecord[]): PromptSummary {
+  return {
+    turns: records.length,
+    uiTurns: records.filter((r) => uiItems(r).length > 0).length,
+    linkTurns: records.filter(hasLink).length,
+    interactiveTurns: records.filter(isInteractive).length,
+    kinds: kindsOf(records),
+  }
+}
+
+function countCodes(codes: string[]): Record<string, number> {
+  const counts: Record<string, number> = {}
+  for (const code of codes) counts[code] = (counts[code] ?? 0) + 1
+  return counts
+}
+
+function modeSummary(mode: OutputMode, records: EvalRecord[]): ModeSummary {
+  const lines = records.flatMap((r) => (r.metrics ? [r.metrics] : []))
+  const components = records.flatMap(uiItems)
+  const blocks = sum(lines.map((l) => l.blocks))
+  const fallbacks = sum(lines.map((l) => l.fallbacks))
+  const ids = [...new Set(records.map((r) => r.id))].sort()
+  const { kinds, ...overall } = promptSummary(records)
+  return {
+    mode,
+    ...overall,
+    componentsPerTurn: records.length > 0 ? components.length / records.length : 0,
+    distinctKinds: kinds,
+    tableShare:
+      components.length > 0
+        ? components.filter((c) => c.component === 'table').length / components.length
+        : 0,
+    fallbacks,
+    blocks,
+    fallbackRate: blocks > 0 ? fallbacks / blocks : 0,
+    failureCodes: countCodes(lines.flatMap((l) => l.failureCodes)),
+    invalidCalls: sum(lines.map((l) => l.toolInvalidCalls)),
+    overflow: sum(lines.map((l) => l.overflow)),
+    nearMissFences: sum(lines.map((l) => l.nearMissFences)),
+    medianSteps: median(lines.map((l) => l.steps)),
+    medianInputTokens: median(lines.map((l) => l.inputTokens)),
+    medianOutputTokens: median(lines.map((l) => l.outputTokens)),
+    medianFirstUiMs: median(lines.flatMap((l) => (l.firstUiMs === null ? [] : [l.firstUiMs]))),
+    medianTotalMs: median(lines.map((l) => l.totalMs)),
+    missingMetrics: records.length - lines.length,
+    byPrompt: Object.fromEntries(
+      ids.map((id) => [id, promptSummary(records.filter((r) => r.id === id))])
+    ),
+  }
+}
+
+export function summarize(records: EvalRecord[]): ModeSummary[] {
+  return OUTPUT_MODES.flatMap((mode) => {
+    const ofMode = records.filter((r) => r.mode === mode)
+    return ofMode.length > 0 ? [modeSummary(mode, ofMode)] : []
+  })
+}
