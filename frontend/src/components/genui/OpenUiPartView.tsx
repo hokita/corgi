@@ -38,6 +38,7 @@ export default function OpenUiPartView({
           source={source}
           version={part.version}
           interactive={actions.interactive(messageId)}
+          answered={actions.answered(messageId)}
           onAction={actions.sendAction}
           fallback={fallback}
         />

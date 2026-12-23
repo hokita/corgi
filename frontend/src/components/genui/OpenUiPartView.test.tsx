@@ -24,12 +24,14 @@ const PROGRAM = [
   'links = Buttons([Button("Open site", @OpenUrl("https://shop.example.com/a"))])',
 ].join('\n')
 
-function show(interactive: boolean, enabled = true) {
+function show(interactive: boolean, enabled = true, answered = false, source = PROGRAM) {
   const sendAction = vi.fn()
   const isInteractive = vi.fn(() => interactive)
   render(
-    <GenuiActionsContext.Provider value={{ interactive: isInteractive, sendAction }}>
-      <OpenUiPartView part={part(PROGRAM)} messageId="m1" enabled={enabled} />
+    <GenuiActionsContext.Provider
+      value={{ interactive: isInteractive, sendAction, answered: () => answered }}
+    >
+      <OpenUiPartView part={part(source)} messageId="m1" enabled={enabled} />
     </GenuiActionsContext.Provider>
   )
   return { sendAction, isInteractive }
@@ -75,7 +77,9 @@ describe('OpenUiPartView', () => {
       'f = Form("trip", Buttons([Button("Plan my trip")]), [FormControl("Budget", RadioGroup("budget", [RadioItem("Low", "l", "low"), RadioItem("Moderate", "m", "moderate")], "moderate"))])',
     ].join('\n')
     render(
-      <GenuiActionsContext.Provider value={{ interactive: () => true, sendAction }}>
+      <GenuiActionsContext.Provider
+        value={{ interactive: () => true, sendAction, answered: () => false }}
+      >
         <OpenUiPartView part={part(source)} messageId="m1" enabled />
       </GenuiActionsContext.Provider>
     )
@@ -102,6 +106,24 @@ describe('OpenUiPartView', () => {
     await act(async () => fireEvent.click(screen.getByText('Open site')))
     expect(sendAction).not.toHaveBeenCalled()
     expect(open).not.toHaveBeenCalled()
+  })
+
+  it('older interactive cards show Answered', async () => {
+    show(false, true, true)
+    expect(await screen.findByText('Trip planner')).toBeInTheDocument()
+    expect(screen.getByTestId('genui-answered')).toHaveTextContent('Answered')
+  })
+
+  it('does not show Answered on the latest card', async () => {
+    show(true)
+    expect(await screen.findByText('Trip planner')).toBeInTheDocument()
+    expect(screen.queryByTestId('genui-answered')).toBeNull()
+  })
+
+  it('does not show Answered on an older card with no controls', async () => {
+    show(false, true, true, 'root = Card([CardHeader("Just facts"), TextContent("Plain text")])')
+    expect(await screen.findByText('Just facts')).toBeInTheDocument()
+    expect(screen.queryByTestId('genui-answered')).toBeNull()
   })
 
   it('shows the fallback text when the OpenUI library is off', () => {

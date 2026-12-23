@@ -3,11 +3,13 @@ import type { UiAction } from '../../ui/actions'
 
 export interface GenuiActions {
   interactive(messageId: string): boolean
+  answered(messageId: string): boolean
   sendAction(action: UiAction): void
 }
 
 const READ_ONLY: GenuiActions = {
   interactive: () => false,
+  answered: () => false,
   sendAction: () => {},
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import GenuiActionsProvider from './GenuiActionsProvider'
 import { useGenuiActions } from './actionsContext'
-import { isInteractive } from './interactive'
+import { isAnswered, isInteractive } from './interactive'
 import type { Message } from '../../types'
 
 function msg(id: string, role: Message['role']): Message {
@@ -32,6 +32,42 @@ describe('isInteractive', () => {
   it('is false for a user message and an unknown id', () => {
     expect(isInteractive('u2', messages)).toBe(false)
     expect(isInteractive('missing', messages)).toBe(false)
+  })
+})
+
+describe('isAnswered', () => {
+  const messages = [msg('u1', 'user'), msg('a1', 'assistant'), msg('u2', 'user')]
+
+  it('is true for a message with a later message after it', () => {
+    expect(isAnswered('a1', messages)).toBe(true)
+  })
+
+  it('is false for the last message and an unknown id', () => {
+    expect(isAnswered('a1', messages.slice(0, 2))).toBe(false)
+    expect(isAnswered('missing', messages)).toBe(false)
+  })
+})
+
+function AnsweredProbe({ id }: { id: string }) {
+  return <span>{useGenuiActions().answered(id) ? `answered ${id}` : `open ${id}`}</span>
+}
+
+describe('GenuiActionsProvider answered', () => {
+  it('marks older messages answered, and not the latest while a reply streams', () => {
+    const messages = [
+      msg('u1', 'user'),
+      msg('a1', 'assistant'),
+      msg('u2', 'user'),
+      msg('a2', 'assistant'),
+    ]
+    render(
+      <GenuiActionsProvider messages={messages} busy sendAction={vi.fn()}>
+        <AnsweredProbe id="a1" />
+        <AnsweredProbe id="a2" />
+      </GenuiActionsProvider>
+    )
+    expect(screen.getByText('answered a1')).toBeInTheDocument()
+    expect(screen.getByText('open a2')).toBeInTheDocument()
   })
 })
 

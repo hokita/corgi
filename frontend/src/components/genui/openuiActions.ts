@@ -37,6 +37,15 @@ function elements(value: unknown, out: ElementNode[] = []): ElementNode[] {
   return out
 }
 
+const CONTROLS = new Set(['Form', 'Button', 'FollowUpItem'])
+
+export function hasControls(program: ElementNode | null | undefined): boolean {
+  return elements(program).some(
+    (node) =>
+      CONTROLS.has(node.typeName) || (node.typeName === 'ListItem' && node.props.action != null)
+  )
+}
+
 function defaultOf(field: ElementNode): unknown {
   const { props } = field
   if (field.typeName === 'RadioGroup' || field.typeName === 'Slider') return props.defaultValue

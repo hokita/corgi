@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { Message } from '../../types'
 import type { UiAction } from '../../ui/actions'
 import { GenuiActionsContext } from './actionsContext'
-import { isInteractive } from './interactive'
+import { isAnswered, isInteractive } from './interactive'
 
 interface Props {
   messages: Message[]
@@ -16,6 +16,7 @@ export default function GenuiActionsProvider({ messages, busy, sendAction, child
   const value = useMemo(
     () => ({
       interactive: (messageId: string) => !busy && isInteractive(messageId, messages),
+      answered: (messageId: string) => isAnswered(messageId, messages),
       sendAction,
     }),
     [messages, busy, sendAction]

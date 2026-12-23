@@ -5,20 +5,29 @@ import type { ActionEvent, ElementNode, OpenUIError, ParseResult } from '@openui
 import '@openuidev/react-ui/components.css'
 import type { UiAction } from '../../../ui/actions'
 import { UI_COMPONENT_VERSION } from '../../../ui/catalog'
-import { intentOf } from '../openuiActions'
+import { hasControls, intentOf } from '../openuiActions'
 import { openUiLibrary } from './library'
 
 interface Props {
   source: string
   version: number
   interactive: boolean
+  answered: boolean
   onAction(action: UiAction): void
   fallback: ReactNode
 }
 
-export default function OpenUiProgram({ source, version, interactive, onAction, fallback }: Props) {
+export default function OpenUiProgram({
+  source,
+  version,
+  interactive,
+  answered,
+  onAction,
+  fallback,
+}: Props) {
   const [invalid, setInvalid] = useState(false)
   const program = useRef<ElementNode | null>(null)
+  const [controls, setControls] = useState(false)
   if (invalid || version !== UI_COMPONENT_VERSION) return fallback
   const handle = (event: ActionEvent) => {
     if (!interactive) return
@@ -30,20 +39,28 @@ export default function OpenUiProgram({ source, version, interactive, onAction, 
     if (errors.some((error) => error.severity !== 'warning')) setInvalid(true)
   }
   return (
-    <div
-      data-testid="openui-program"
-      className="corgi-openui w-full min-w-0 max-w-full rounded-2xl border border-gray-200 bg-white px-3 py-2"
-    >
-      <Renderer
-        library={openUiLibrary}
-        response={source}
-        isStreaming={!interactive}
-        onAction={handle}
-        onError={report}
-        onParseResult={(result: ParseResult | null) => {
-          program.current = result?.root ?? null
-        }}
-      />
-    </div>
+    <>
+      <div
+        data-testid="openui-program"
+        className="corgi-openui w-full min-w-0 max-w-full rounded-2xl border border-gray-200 bg-white px-3 py-2"
+      >
+        <Renderer
+          library={openUiLibrary}
+          response={source}
+          isStreaming={!interactive}
+          onAction={handle}
+          onError={report}
+          onParseResult={(result: ParseResult | null) => {
+            program.current = result?.root ?? null
+            setControls(hasControls(program.current))
+          }}
+        />
+      </div>
+      {answered && controls && (
+        <p data-testid="genui-answered" className="px-1 pt-1 text-xs text-gray-500">
+          Answered
+        </p>
+      )}
+    </>
   )
 }
