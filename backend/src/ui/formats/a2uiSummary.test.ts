@@ -305,3 +305,32 @@ describe('a2uiSummary on shared references', () => {
     expect(summary.length).toBeLessThanOrEqual(MAX_OPENUI_SUMMARY_CHARS)
   })
 })
+
+describe('a2uiSummary openUrl targets', () => {
+  const button = (url: unknown): Component => ({
+    id: 'b',
+    component: 'Button',
+    child: 'l',
+    action: { functionCall: { '@call': 'openUrl', args: { url } } },
+  })
+
+  it('links a URL bound in the data model', () => {
+    const messages = surface(buttonOnly(button({ '@path': '/site' }), text('l', 'Site')), {
+      site: 'https://example.com/a',
+    })
+    expect(a2uiSummary(messages)).toBe('[Site](https://example.com/a)')
+  })
+
+  it('links a URL built by formatString', () => {
+    const url = { '@call': 'formatString', args: { value: 'https://example.com/s/${/id}' } }
+    const messages = surface(buttonOnly(button(url), text('l', 'Shop')), { id: 42 })
+    expect(a2uiSummary(messages)).toBe('[Shop](https://example.com/s/42)')
+  })
+
+  it('keeps only the label when the bound value is not an https URL', () => {
+    const messages = surface(buttonOnly(button({ '@path': '/site' }), text('l', 'Site')), {
+      site: 'http://example.com/a',
+    })
+    expect(a2uiSummary(messages)).toBe('Site')
+  })
+})

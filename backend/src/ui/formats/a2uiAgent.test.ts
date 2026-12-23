@@ -145,3 +145,14 @@ describe('a2uiAgentFormat', () => {
     expect(() => a2uiAgentFormat.decode(source)).not.toThrow()
   })
 })
+
+describe('the summary of the templated shop-list example', () => {
+  it('keeps each shop link resolved from the template item', () => {
+    const decoded = a2uiAgentFormat.decode(A2UI_AGENT_EXAMPLES[1])
+    if (!decoded.ok) throw new Error(decoded.errors.join('; '))
+    const item = decoded.items[0] as { args: { messages: unknown[] } }
+    const summary = a2uiSummary(item.args.messages)
+    expect(summary).toContain('[Map](https://maps.example.com/menbaka)')
+    expect(summary).toContain('[Map](https://maps.example.com/asahi)')
+  })
+})

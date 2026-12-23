@@ -218,7 +218,7 @@ class Summary {
     const label = inner.lines.map((line) => line.text).join(' ')
     const action = isObject(component.action) ? component.action.functionCall : undefined
     const args = isObject(action) && action['@call'] === 'openUrl' ? action.args : undefined
-    const url = isObject(args) ? safeHttpsUrl(args.url) : undefined
+    const url = isObject(args) ? safeHttpsUrl(scalar(resolve(args.url, scope))) : undefined
     if (url && label) this.push(`[${label.replace(/[[\]\\]/g, '\\$&')}](${url})`, true)
     else this.push(label)
   }
