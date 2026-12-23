@@ -26,6 +26,61 @@ describe('openUISummary', () => {
     expect(summary).toContain('Gloves for men')
   })
 
+  it('keeps https link destinations as markdown links', () => {
+    const summary = openUISummary(fixture('card-sources.txt'))
+    expect(summary).toContain('[Open Rakuten](https://search.rakuten.co.jp/search/mall/gloves/)')
+    expect(summary).toContain('[Gloves for men](https://item.rakuten.co.jp/example/gloves/)')
+    expect(summary).toContain('Show leather gloves')
+  })
+
+  it('links a ListItem action by its action label, inside Action([...]) too', () => {
+    const source = [
+      'root = Card([list])',
+      'list = ListBlock([ListItem("Menbaka", "Fire ramen", "Open map", Action([@ToAssistant("Opened"), @OpenUrl("https://maps.example.com/m")]))])',
+    ].join('\n')
+    expect(openUISummary(source).split('\n')).toEqual([
+      'Menbaka',
+      'Fire ramen',
+      '[Open map](https://maps.example.com/m)',
+    ])
+  })
+
+  it('drops link destinations that are not https and keeps their text', () => {
+    const source = [
+      'root = Card([b], [{title: "Old page", sourceName: "x", url: "http://example.com"}])',
+      'b = Buttons([Button("Go", @OpenUrl("javascript:alert(1)"))])',
+    ].join('\n')
+    const summary = openUISummary(source)
+    expect(summary).toContain('Go')
+    expect(summary).toContain('Old page')
+    expect(summary).not.toContain('](')
+    expect(summary).not.toContain('javascript')
+    expect(summary).not.toContain('http://')
+  })
+
+  it('escapes brackets in link text and parentheses in the URL', () => {
+    const source =
+      'root = Card([b])\nb = Buttons([Button("[a] b", @OpenUrl("https://e.example/x_(y)"))])'
+    expect(openUISummary(source)).toBe('[\\[a\\] b](https://e.example/x_%28y%29)')
+  })
+
+  it('cuts at a whole line so no link is left half-written', () => {
+    const names = Array.from({ length: 40 }, (_, i) => `b${i}`)
+    const source = [
+      `root = Card([${names.join(', ')}])`,
+      ...names.map(
+        (name) =>
+          `${name} = Buttons([Button("Shop ${name}", @OpenUrl("https://shop.example.com/${name}/${'p'.repeat(40)}"))])`
+      ),
+    ].join('\n')
+    const summary = openUISummary(source)
+    expect(summary.length).toBeLessThanOrEqual(2000)
+    const lines = summary.split('\n')
+    expect(lines[lines.length - 1]).toBe('…')
+    for (const line of lines.slice(0, -1))
+      expect(line).toMatch(/^\[Shop b\d+\]\(https:\/\/[^)]+\)$/)
+  })
+
   it('is at most 2,000 characters', () => {
     const names = Array.from({ length: 60 }, (_, i) => `t${i}`)
     const source = [

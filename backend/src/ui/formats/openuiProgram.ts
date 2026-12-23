@@ -1,6 +1,7 @@
 import { createParser } from '@openuidev/lang-core'
 import type { ElementNode, LibraryJSONSchema, ParseResult } from '@openuidev/lang-core'
 import librarySchema from './openui-library.schema.json'
+import { safeHttpsUrl } from '../links'
 
 export const OPENUI_LIBRARY_ROOT = 'Card'
 export const MAX_OPENUI_SUMMARY_CHARS = 2000
@@ -77,10 +78,51 @@ export function isAst(value: unknown): value is AstNode {
   return typeof value === 'object' && value !== null && typeof (value as AstNode).k === 'string'
 }
 
-function texts(value: unknown, key: string | undefined, out: string[]): void {
+const LINK_TEXT_KEYS = ['actionLabel', 'label', 'title']
+
+interface SummaryLine {
+  text: string
+  link: boolean
+}
+
+function openUrlIn(value: unknown): string | undefined {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const url = openUrlIn(item)
+      if (url) return url
+    }
+    return undefined
+  }
+  if (!isAst(value)) return undefined
+  if (value.k === 'Comp' && value.name === 'OpenUrl') {
+    const target = value.args?.[0]
+    return isAst(target) && target.k === 'Str' ? safeHttpsUrl(target.v) : undefined
+  }
+  return openUrlIn(value.args) ?? openUrlIn((value as { els?: unknown }).els)
+}
+
+function markdownLink(text: string, url: string): string {
+  const label = text.replace(/[\\[\]]/g, '\\$&')
+  return `[${label}](${url.replace(/\(/g, '%28').replace(/\)/g, '%29')})`
+}
+
+function withLink(
+  fields: Record<string, unknown>,
+  url: string | undefined,
+  out: SummaryLine[]
+): void {
+  const textKey = url ? LINK_TEXT_KEYS.find((key) => typeof fields[key] === 'string') : undefined
+  for (const [key, child] of Object.entries(fields)) {
+    if (key !== textKey) texts(child, key, out)
+  }
+  if (url)
+    out.push({ text: markdownLink(textKey ? String(fields[textKey]) : url, url), link: true })
+}
+
+function texts(value: unknown, key: string | undefined, out: SummaryLine[]): void {
   if (key !== undefined && SUMMARY_SKIPPED_KEYS.has(key)) return
   if (typeof value === 'string' || typeof value === 'number') {
-    out.push(String(value))
+    out.push({ text: String(value), link: false })
     return
   }
   if (Array.isArray(value)) {
@@ -89,21 +131,38 @@ function texts(value: unknown, key: string | undefined, out: string[]): void {
   }
   if (typeof value !== 'object' || value === null || isAst(value)) return
   if (isElement(value)) {
-    if (value.typeName !== 'Icon') texts(value.props, undefined, out)
+    if (value.typeName !== 'Icon') {
+      withLink(value.props, openUrlIn(Object.values(value.props)), out)
+    }
     return
   }
-  for (const [childKey, child] of Object.entries(value)) texts(child, childKey, out)
+  const fields = value as Record<string, unknown>
+  withLink(fields, typeof fields.url === 'string' ? safeHttpsUrl(fields.url) : undefined, out)
+}
+
+function capped(lines: SummaryLine[]): string {
+  const kept: string[] = []
+  let used = 0
+  for (const line of lines) {
+    const room = MAX_OPENUI_SUMMARY_CHARS - used - 1
+    if (line.text.length + 1 <= room) {
+      kept.push(line.text)
+      used += line.text.length + 1
+      continue
+    }
+    if (!line.link && room > 1) kept.push(line.text.slice(0, room - 1) + '…')
+    else kept.push('…')
+    return kept.join('\n')
+  }
+  return kept.join('\n')
 }
 
 export function openUISummary(source: string): string {
   const result = parseOpenUI(source)
   if (!result?.root) return ''
-  const out: string[] = []
+  const out: SummaryLine[] = []
   texts(result.root, undefined, out)
-  const text = out.filter((line, i) => line.trim() && line !== out[i - 1]).join('\n')
-  return text.length > MAX_OPENUI_SUMMARY_CHARS
-    ? text.slice(0, MAX_OPENUI_SUMMARY_CHARS - 1) + '…'
-    : text
+  return capped(out.filter((line, i) => line.text.trim() && line.text !== out[i - 1]?.text))
 }
 
 function names(value: unknown, out: string[]): void {
