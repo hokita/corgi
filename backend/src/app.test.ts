@@ -29,6 +29,7 @@ vi.mock('./middleware/auth', () => ({
 import { createApp } from './app'
 import { openUIFormat } from './ui/formats/openui'
 import { a2uiFormat } from './ui/formats/a2ui'
+import { a2uiAgentFormat } from './ui/formats/a2uiAgent'
 import { openUILibraryFormat } from './ui/formats/openuiLibrary'
 
 describe('createApp', () => {
@@ -240,6 +241,24 @@ describe('createApp', () => {
     delete process.env.GENUI_OPENUI_LIBRARY
     createApp()
     expect(mockAgentLoop.mock.calls[2][1].formats).toEqual({ openui: openUIFormat })
+    delete process.env.AGENT_MAX_STEPS
+    delete process.env.GENUI_UI_COMPONENTS
+    delete process.env.GENUI_OUTPUT_MODES
+  })
+
+  it('uses the A2UI agent SDK format only when GENUI_A2UI_CATALOG=basic', () => {
+    process.env.AGENT_MAX_STEPS = '5'
+    process.env.GENUI_UI_COMPONENTS = 'table'
+    process.env.GENUI_OUTPUT_MODES = 'a2ui'
+    process.env.GENUI_A2UI_CATALOG = 'basic'
+    createApp()
+    expect(mockAgentLoop.mock.calls[0][1].formats).toEqual({ a2ui: a2uiAgentFormat })
+    process.env.GENUI_A2UI_CATALOG = 'corgi'
+    createApp()
+    expect(mockAgentLoop.mock.calls[1][1].formats).toEqual({ a2ui: a2uiFormat })
+    delete process.env.GENUI_A2UI_CATALOG
+    createApp()
+    expect(mockAgentLoop.mock.calls[2][1].formats).toEqual({ a2ui: a2uiFormat })
     delete process.env.AGENT_MAX_STEPS
     delete process.env.GENUI_UI_COMPONENTS
     delete process.env.GENUI_OUTPUT_MODES
