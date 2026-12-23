@@ -1,0 +1,94 @@
+import { describe, expect, it, vi, afterEach } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import type { UiPart } from '../../types'
+import { GenuiActionsContext } from './actionsContext'
+import OpenUiPartView from './OpenUiPartView'
+
+function part(source: string): UiPart {
+  return {
+    id: 'p1',
+    index: 0,
+    type: 'ui',
+    component: 'openui',
+    version: 1,
+    props: { source },
+    fallbackText: 'Fallback summary',
+  }
+}
+
+const PROGRAM = [
+  'root = Card([h, f, more, links])',
+  'h = CardHeader("Trip planner")',
+  'f = Form("trip", Buttons([Button("Plan my trip")]), [FormControl("Notes", TextArea("notes", "Anything else?"))])',
+  'more = FollowUpBlock([FollowUpItem("Tell me more")])',
+  'links = Buttons([Button("Open site", @OpenUrl("https://shop.example.com/a"))])',
+].join('\n')
+
+function show(interactive: boolean, enabled = true) {
+  const sendAction = vi.fn()
+  const isInteractive = vi.fn(() => interactive)
+  render(
+    <GenuiActionsContext.Provider value={{ interactive: isInteractive, sendAction }}>
+      <OpenUiPartView part={part(PROGRAM)} messageId="m1" enabled={enabled} />
+    </GenuiActionsContext.Provider>
+  )
+  return { sendAction, isInteractive }
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('OpenUiPartView', () => {
+  it('renders a Card program from a part', async () => {
+    const { isInteractive } = show(true)
+    expect(await screen.findByText('Trip planner')).toBeInTheDocument()
+    expect(isInteractive).toHaveBeenCalledWith('m1')
+  })
+
+  it('FollowUpItem click calls sendAction with its text', async () => {
+    const { sendAction } = show(true)
+    await act(async () => fireEvent.click(await screen.findByText('Tell me more')))
+    expect(sendAction).toHaveBeenCalledWith({ source: 'openui', name: 'Tell me more', values: {} })
+  })
+
+  it('Form submit sends field values', async () => {
+    const { sendAction } = show(true)
+    const notes = await screen.findByPlaceholderText('Anything else?')
+    fireEvent.change(notes, { target: { value: 'quiet places' } })
+    await act(async () => fireEvent.click(screen.getByText('Plan my trip')))
+    expect(sendAction).toHaveBeenCalledWith({
+      source: 'openui',
+      name: 'Plan my trip',
+      values: { notes: 'quiet places' },
+    })
+  })
+
+  it('opens an https link in a new tab with no opener or referrer', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    show(true)
+    await act(async () => fireEvent.click(await screen.findByText('Open site')))
+    expect(open).toHaveBeenCalledWith('https://shop.example.com/a', '_blank', 'noopener,noreferrer')
+  })
+
+  it('not interactive when isInteractive is false', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const { sendAction } = show(false)
+    await act(async () => fireEvent.click(await screen.findByText('Tell me more')))
+    await act(async () => fireEvent.click(screen.getByText('Plan my trip')))
+    await act(async () => fireEvent.click(screen.getByText('Open site')))
+    expect(sendAction).not.toHaveBeenCalled()
+    expect(open).not.toHaveBeenCalled()
+  })
+
+  it('shows the fallback text when the OpenUI library is off', () => {
+    show(true, false)
+    expect(screen.getByTestId('ui-fallback')).toHaveTextContent('Fallback summary')
+    expect(screen.queryByText('Trip planner')).toBeNull()
+  })
+
+  it('shows the fallback text when the part has no source', () => {
+    render(<OpenUiPartView part={{ ...part(''), props: {} }} messageId="m1" enabled />)
+    expect(screen.getByTestId('ui-fallback')).toHaveTextContent('Fallback summary')
+  })
+})

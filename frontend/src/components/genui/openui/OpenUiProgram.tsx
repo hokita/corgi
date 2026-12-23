@@ -1,0 +1,40 @@
+import { useState } from 'react'
+import type { ReactNode } from 'react'
+import { Renderer } from '@openuidev/react-lang'
+import type { ActionEvent, OpenUIError } from '@openuidev/react-lang'
+import '@openuidev/react-ui/components.css'
+import type { UiAction } from '../../../ui/actions'
+import { intentOf } from '../openuiActions'
+import { openUiLibrary } from './library'
+
+interface Props {
+  source: string
+  interactive: boolean
+  onAction(action: UiAction): void
+  fallback: ReactNode
+}
+
+export default function OpenUiProgram({ source, interactive, onAction, fallback }: Props) {
+  const [invalid, setInvalid] = useState(false)
+  if (invalid) return fallback
+  const handle = (event: ActionEvent) => {
+    if (!interactive) return
+    const intent = intentOf(event)
+    if (intent?.kind === 'message') onAction(intent.action)
+    if (intent?.kind === 'link') window.open(intent.url, '_blank', 'noopener,noreferrer')
+  }
+  const report = (errors: OpenUIError[]) => {
+    if (errors.some((error) => error.severity !== 'warning')) setInvalid(true)
+  }
+  return (
+    <div data-testid="openui-program" className="corgi-openui w-full min-w-0">
+      <Renderer
+        library={openUiLibrary}
+        response={source}
+        isStreaming={!interactive}
+        onAction={handle}
+        onError={report}
+      />
+    </div>
+  )
+}

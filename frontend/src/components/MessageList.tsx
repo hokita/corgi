@@ -95,6 +95,7 @@ export default function MessageList({
               {shownParts && (shownParts.length > 0 || waiting) && (
                 <AssistantParts
                   parts={shownParts}
+                  messageId={m.id}
                   footer={showsModeBadge(m.outputMode) && <ModeBadge mode={m.outputMode} />}
                   thinking={
                     waiting && <ThinkingProgress step={currentStep} reasoning={reasoning} />
