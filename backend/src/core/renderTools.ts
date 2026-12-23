@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { UiComponent, UiItem } from '../providers/AIProvider'
+import type { RenderComponent, UiComponent, UiItem } from '../providers/AIProvider'
 import {
   UI_COMPONENT_VERSION,
   chartFallbackText,
@@ -24,6 +24,7 @@ import { MAX_UI_PARTS, MAX_UI_STORAGE_BYTES } from './limits'
 import type { ToolCall, ToolSpec } from './model'
 import { firestoreSize } from './storageSize'
 import { uiFallbackText } from './parts'
+import { openUIComponentNames, openUISummary } from '../ui/formats/openuiProgram'
 
 const MAX_INVALID_CALLS = 2
 const NO_DATA =
@@ -222,6 +223,21 @@ const RENDER_TOOLS: readonly RenderTool[] = [
   RENDER_FLASHCARDS,
 ]
 
+const PROGRAM_COMPONENTS: Record<string, UiComponent> = {
+  Diagram: 'diagram',
+  Sequence: 'sequence',
+  Flashcards: 'flashcards',
+}
+
+function programRefusal(source: string, context: RenderContext): Refusal | undefined {
+  for (const name of new Set(openUIComponentNames(source))) {
+    const tool = RENDER_TOOLS.find((t) => t.component === PROGRAM_COMPONENTS[name])
+    const missing = tool?.missingData(context)
+    if (missing) return missing
+  }
+  return undefined
+}
+
 function enabledTools(components: UiComponent[]): RenderTool[] {
   return RENDER_TOOLS.filter((tool) => components.includes(tool.component))
 }
@@ -299,7 +315,8 @@ export class RenderSession {
     return this.accept(tool.component, call.args, context)
   }
 
-  accept(component: UiComponent, args: unknown, context: RenderContext): RenderOutcome {
+  accept(component: RenderComponent, args: unknown, context: RenderContext): RenderOutcome {
+    if (component === 'openui') return this.acceptOpenUI(args, context)
     const tool = enabledTools(this.components).find((t) => t.component === component)
     if (!tool) {
       return {
@@ -318,19 +335,38 @@ export class RenderSession {
         invalid >= MAX_INVALID_CALLS ? tool.giveUp : `Fix these errors and call ${name} once more.`
       return { result: { ok: false, errors: built.errors, next }, failure: 'invalid' }
     }
-    const item = built.props
+    return this.keep(built.props, tool.component, `Do not call ${name} for this data again.`)
+  }
+
+  private acceptOpenUI(args: unknown, context: RenderContext): RenderOutcome {
+    const source = (args as { source?: unknown } | null)?.source
+    if (typeof source !== 'string') {
+      return { result: { ok: false, errors: ['The program has no source.'] }, failure: 'invalid' }
+    }
+    const missing = programRefusal(source, context)
+    if (missing) return { result: { ok: false, ...missing }, failure: 'refused' }
+    const item: UiItem = {
+      type: 'ui',
+      component: 'openui',
+      version: UI_COMPONENT_VERSION,
+      props: { source },
+      fallbackText: openUISummary(source),
+    }
+    return this.keep(item, 'card', 'Do not show this as a card again.')
+  }
+
+  private keep(item: UiItem, what: string, stop: string): RenderOutcome {
     const asPart = this.shown < this.maxParts
     const cost = storedCost(item, asPart)
     if (this.storedBytes + cost > MAX_UI_STORAGE_BYTES) {
       const left = Math.max(0, MAX_UI_STORAGE_BYTES - this.storedBytes)
-      const what = tool.component
       return {
         result: {
           ok: false,
           errors: [
             `The ${what} is too large to show (${Math.ceil(cost / 1024)} KB; ${Math.floor(left / 1024)} KB left in this message).`,
           ],
-          next: `Do not call ${name} for this data again. Summarise it in a few sentences or a short markdown table instead.`,
+          next: `${stop} Summarise it in a few sentences or a short markdown table instead.`,
         },
         failure: 'over_budget',
       }

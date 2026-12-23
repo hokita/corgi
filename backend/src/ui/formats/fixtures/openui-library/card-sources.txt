@@ -1,0 +1,10 @@
+root = Card([header, products, buttons, followUp], sources)
+header = CardHeader("Men's gloves on Rakuten Ichiba", "Prices checked today")
+products = Table([colName, colPrice])
+colName = Col("Product", ["Cable-knit gloves", "Leather gloves"])
+colPrice = Col("Price (JPY)", [1000, 1980])
+buttons = Buttons([shop, more])
+shop = Button("Open Rakuten", @OpenUrl("https://search.rakuten.co.jp/search/mall/gloves/"))
+more = Button("Show leather gloves", @ToAssistant("Show only leather gloves"))
+followUp = FollowUpBlock([FollowUpItem("Which gloves work with a phone?")])
+sources = [{title: "Gloves for men", sourceName: "Rakuten Ichiba", url: "https://item.rakuten.co.jp/example/gloves/"}]

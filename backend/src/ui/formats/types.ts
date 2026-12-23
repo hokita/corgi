@@ -7,15 +7,15 @@ export type DecodeErrorCode =
   | 'too_many'
   | 'unresolved'
   | 'unknown_component'
+  | 'invalid'
   | 'binding_unsupported'
   | 'unsupported_message'
   | 'empty'
   | 'unclosed'
 
-export interface DecodedItem {
-  component: UiComponent
-  args: unknown
-}
+export type DecodedItem =
+  | { component: UiComponent; args: unknown }
+  | { component: 'openui'; args: { source: string } }
 
 export type Decoded =
   | { ok: true; items: DecodedItem[] }

@@ -1,0 +1,77 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { generateOpenUILibrary, serializeOpenUILibrary } from './openuiLibraryGenerator'
+import { OPENUI_LIBRARY_COMPONENTS } from '../ui/formats/openuiLibraryDefinition'
+
+const formats = resolve(__dirname, '../ui/formats')
+
+const EXCLUDED = [
+  'Image',
+  'ImageBlock',
+  'ImageGallery',
+  'Modal',
+  'Carousel',
+  'EditableTable',
+  'CodeBlock',
+  'Query(',
+  'Mutation(',
+]
+
+describe('generateOpenUILibrary', () => {
+  it('checked-in schema equals generator output', async () => {
+    const files = serializeOpenUILibrary(await generateOpenUILibrary())
+    expect(readFileSync(resolve(formats, 'openui-library.schema.json'), 'utf8')).toBe(files.schema)
+    expect(readFileSync(resolve(formats, 'openui-library.prompt.json'), 'utf8')).toBe(files.prompt)
+  })
+
+  it('defines the 39 curated components plus Diagram, Sequence and Flashcards', async () => {
+    const { components } = await generateOpenUILibrary()
+    expect(OPENUI_LIBRARY_COMPONENTS).toHaveLength(42)
+    expect([...components].sort()).toEqual([...OPENUI_LIBRARY_COMPONENTS].sort())
+  })
+
+  it('never offers an excluded component, an image or a binding', async () => {
+    const { prompt, schema } = await generateOpenUILibrary()
+    for (const name of EXCLUDED) expect(prompt).not.toContain(name)
+    expect(prompt).not.toContain('image?')
+    expect(prompt).not.toContain('$variables')
+    expect(JSON.stringify(schema)).not.toContain('"src"')
+  })
+
+  it('lets Card, TabItem and AccordionItem hold Diagram, Sequence and Flashcards', async () => {
+    const { prompt } = await generateOpenUILibrary()
+    for (const parent of ['Card(children:', 'TabItem(value:', 'AccordionItem(value:']) {
+      const line = prompt.split('\n').find((l) => l.startsWith(parent))
+      expect(line).toMatch(/Diagram \| Sequence \| Flashcards/)
+    }
+  })
+
+  it('describes corgi components with their render guidance', async () => {
+    const { prompt } = await generateOpenUILibrary()
+    const diagram = prompt.split('\n').find((l) => l.startsWith('Diagram('))
+    expect(diagram).toContain('Show a process as a flowchart')
+  })
+
+  it('never asks for only the changed statements: every corgi block is a whole program', async () => {
+    const { prompt } = await generateOpenUILibrary()
+    expect(prompt).not.toContain('ONLY the changed')
+    expect(prompt).not.toContain('dashboard')
+  })
+
+  it('states the length and size limits of corgi components, which the parser does not check', async () => {
+    const { prompt } = await generateOpenUILibrary()
+    const line = (name: string) => prompt.split('\n').find((l) => l.startsWith(`${name}(`))!
+    expect(line('Sequence')).toContain('participants[].label ≤30 chars')
+    expect(line('Sequence')).toContain('messages[].label ≤60 chars')
+    expect(line('Sequence')).toMatch(/participants 2–\d+ items/)
+    expect(line('Diagram')).toMatch(/nodes[^;]*items/)
+    expect(line('Flashcards')).toContain('cards[].front ≤')
+  })
+
+  it('opens with corgi inline guidance instead of an all-code response', async () => {
+    const { prompt } = await generateOpenUILibrary()
+    expect(prompt).not.toContain('ENTIRE response')
+    expect(prompt.split('\n')[0]).toContain('openui-lang')
+  })
+})

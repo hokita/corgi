@@ -94,3 +94,85 @@ describe('componentGuides', () => {
     expect(guides[1].schema).toEqual(z.toJSONSchema(chartProps))
   })
 })
+
+describe('RenderSession.accept for an OpenUI program', () => {
+  const source = [
+    'root = Card([header, list])',
+    'header = CardHeader("Kyoto ramen")',
+    'list = ListBlock([ListItem("Menbaka Ichidai", "Fire ramen")])',
+  ].join('\n')
+
+  it('keeps the program as one ui part with its text summary as fallback', () => {
+    const outcome = new RenderSession([]).accept('openui', { source }, { hasData: false })
+    expect(outcome.item).toEqual({
+      type: 'ui',
+      component: 'openui',
+      version: 1,
+      props: { source },
+      fallbackText: 'Kyoto ramen\nMenbaka Ichidai\nFire ramen',
+    })
+    expect(outcome.result).toEqual({ ok: true })
+  })
+
+  it('counts against the part cap like any component', () => {
+    const session = new RenderSession(['table'])
+    for (let i = 0; i < MAX_UI_PARTS; i++) session.accept('table', table, { hasData: false })
+    const outcome = session.accept('openui', { source }, { hasData: false })
+    expect(outcome.item).toBeUndefined()
+    expect(outcome.fallbackText).toContain('Menbaka Ichidai')
+    expect(outcome.overflow).toBe(true)
+  })
+
+  it('refuses a program over the storage budget with "over_budget"', () => {
+    const big = `root = Card([TextContent("${'x'.repeat(95 * 1024)}")])`
+    const session = new RenderSession([], 10)
+    let outcome = session.accept('openui', { source: big }, { hasData: false })
+    for (let i = 0; i < 10 && outcome.failure === undefined; i++) {
+      outcome = session.accept('openui', { source: big }, { hasData: false })
+    }
+    expect(outcome.failure).toBe('over_budget')
+  })
+
+  it('rejects args without a source as "invalid"', () => {
+    const outcome = new RenderSession([]).accept('openui', { source: 42 } as never, {
+      hasData: false,
+    })
+    expect(outcome.failure).toBe('invalid')
+  })
+})
+
+describe('RenderSession.accept for an OpenUI program with Flashcards', () => {
+  const source = [
+    'root = Card([deck])',
+    'deck = Flashcards("Phrasal verbs", [{front: "get up", back: "rise from bed"}])',
+  ].join('\n')
+
+  it('refuses Flashcards without study material, like render_flashcards', () => {
+    const program = new RenderSession(['flashcards']).accept(
+      'openui',
+      { source },
+      { hasData: true }
+    )
+    const tool = new RenderSession(['flashcards']).accept(
+      'flashcards',
+      {
+        title: 'Phrasal verbs',
+        cards: [{ front: 'get up', back: 'rise from bed', note: null, tag: null }],
+      },
+      { hasData: true }
+    )
+    expect(tool.failure).toBe('refused')
+    expect(program.failure).toBe('refused')
+    expect(program.item).toBeUndefined()
+    expect(program.result).toEqual(tool.result)
+  })
+
+  it('accepts Flashcards once the conversation has study material', () => {
+    const outcome = new RenderSession([]).accept(
+      'openui',
+      { source },
+      { hasData: false, studyMaterial: true }
+    )
+    expect(outcome.item).toMatchObject({ component: 'openui' })
+  })
+})

@@ -366,6 +366,23 @@ describe('historyText', () => {
   })
 })
 
+describe('historyText for OpenUI programs', () => {
+  it('historyText uses summary', () => {
+    const parts: Part[] = [
+      {
+        id: 'p0',
+        index: 0,
+        type: 'ui',
+        component: 'openui',
+        version: 1,
+        props: { source: 'root = Card([CardHeader("Kyoto ramen")])' },
+        fallbackText: 'Kyoto ramen',
+      },
+    ]
+    expect(historyText(parts)).toBe('\n\n[OpenUI card]\nKyoto ramen\n\n')
+  })
+})
+
 describe('degradedForStorage', () => {
   it('keeps the output mode of the message', () => {
     const degraded = degradedForStorage({

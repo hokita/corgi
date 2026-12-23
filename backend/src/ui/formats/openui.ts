@@ -183,7 +183,7 @@ interface Scan {
   definitions: Map<string, Set<string>>
 }
 
-function scan(source: string): Scan | Decoded {
+function scan(source: string, maxStatements: number): Scan | Decoded {
   const definitions = new Map<string, Set<string>>()
   let statements = 0
   let current = new Set<string>()
@@ -221,8 +221,8 @@ function scan(source: string): Scan | Decoded {
       const rest = source.slice(i + name.length)
       if (lineStart && depth === 0 && /^[ \t]*=(?!=)/.test(rest)) {
         statements++
-        if (statements > MAX_OPENUI_STATEMENTS) {
-          return failure('too_many', [`More than ${MAX_OPENUI_STATEMENTS} statements.`])
+        if (statements > maxStatements) {
+          return failure('too_many', [`More than ${maxStatements} statements.`])
         }
         current = new Set<string>()
         definitions.set(name, current)
@@ -259,12 +259,15 @@ function cyclic(definitions: Map<string, Set<string>>): string | undefined {
   return undefined
 }
 
-export function preScanOpenUI(source: string): Decoded | undefined {
+export function preScanOpenUI(
+  source: string,
+  maxStatements = MAX_OPENUI_STATEMENTS
+): Decoded | undefined {
   if (Buffer.byteLength(source) > MAX_BLOCK_BYTES) {
     return failure('too_large', [`The block is larger than ${MAX_BLOCK_BYTES} bytes.`])
   }
   if (!source.trim()) return failure('empty', ['The block is empty.'])
-  const scanned = scan(source)
+  const scanned = scan(source, maxStatements)
   if ('ok' in scanned) return scanned
   const { definitions } = scanned
   const missing = [...new Set([...definitions.values()].flatMap((refs) => [...refs]))].filter(

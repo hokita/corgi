@@ -29,6 +29,7 @@ vi.mock('./middleware/auth', () => ({
 import { createApp } from './app'
 import { openUIFormat } from './ui/formats/openui'
 import { a2uiFormat } from './ui/formats/a2ui'
+import { openUILibraryFormat } from './ui/formats/openuiLibrary'
 
 describe('createApp', () => {
   beforeEach(() => {
@@ -221,6 +222,24 @@ describe('createApp', () => {
     process.env.GENUI_OUTPUT_MODES = ''
     createApp()
     expect(mockAgentLoop.mock.calls[2][1]).not.toHaveProperty('formats')
+    delete process.env.AGENT_MAX_STEPS
+    delete process.env.GENUI_UI_COMPONENTS
+    delete process.env.GENUI_OUTPUT_MODES
+  })
+
+  it('uses the OpenUI library format only when GENUI_OPENUI_LIBRARY=chat', () => {
+    process.env.AGENT_MAX_STEPS = '5'
+    process.env.GENUI_UI_COMPONENTS = 'table'
+    process.env.GENUI_OUTPUT_MODES = 'openui'
+    process.env.GENUI_OPENUI_LIBRARY = 'chat'
+    createApp()
+    expect(mockAgentLoop.mock.calls[0][1].formats).toEqual({ openui: openUILibraryFormat })
+    process.env.GENUI_OPENUI_LIBRARY = 'full'
+    createApp()
+    expect(mockAgentLoop.mock.calls[1][1].formats).toEqual({ openui: openUIFormat })
+    delete process.env.GENUI_OPENUI_LIBRARY
+    createApp()
+    expect(mockAgentLoop.mock.calls[2][1].formats).toEqual({ openui: openUIFormat })
     delete process.env.AGENT_MAX_STEPS
     delete process.env.GENUI_UI_COMPONENTS
     delete process.env.GENUI_OUTPUT_MODES
