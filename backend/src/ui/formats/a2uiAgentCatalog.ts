@@ -27,8 +27,6 @@ export const CORGI_A2UI_COMPONENTS = [
   'Flashcards',
 ] as const
 
-export const A2UI_CHECK_FUNCTIONS = ['required', 'regex', 'length', 'numeric', 'email'] as const
-
 export const A2UI_COMMON_TYPES = [
   'ComponentId',
   'AccessibilityAttributes',

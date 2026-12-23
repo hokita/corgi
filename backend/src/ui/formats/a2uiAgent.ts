@@ -19,15 +19,11 @@ import { MAX_REPORTED_ERRORS } from '../catalog'
 import catalogDocument from './a2ui-agent-catalog.json'
 import { CORGI_A2UI_AGENT_CATALOG_ID } from './a2uiAgentCatalog'
 import { validateA2uiSurface } from './a2uiSurface'
+import { promptWithoutChecks } from './a2ui/withoutChecks'
 import type { Decoded, DecodeErrorCode, OutputFormat } from './types'
 
 const VERSION = '1.0'
 const SURFACE_ID = 'answer'
-
-const CHECKS_RULE_START = '7. Logic and validation:'
-const CHECKS_HEADING =
-  'Use these exact positional signatures to instantiate check rules or logic functions:'
-const FUNCTIONS_HEADING = 'Use these exact positional signatures to call logic functions:'
 
 export const A2UI_AGENT_OVERLAY_RULES: readonly string[] = [
   'Answer in chat text. Add ONE <a2ui> block only when structure helps (a form to collect answers, choices, tabs, a list with links, a table or a chart); otherwise answer in text with no block.',
@@ -74,31 +70,10 @@ export function rawExpressSnippet(): string {
     .promptSnippet
 }
 
-function replaceOnce(text: string, target: string, replacement: string): string {
-  const at = text.indexOf(target)
-  if (at === -1 || text.indexOf(target, at + 1) !== -1) {
-    throw new Error(`The A2UI SDK prompt no longer has exactly one "${target}"`)
-  }
-  return text.slice(0, at) + replacement + text.slice(at + target.length)
-}
-
-function withoutChecksRule(snippet: string): string {
-  const start = snippet.indexOf(CHECKS_RULE_START)
-  const end = snippet.indexOf('\n\n8. ', start)
-  if (start === -1 || end === -1) {
-    throw new Error('The A2UI SDK prompt no longer has grammar rule 7 before rule 8')
-  }
-  return snippet.slice(0, start) + snippet.slice(end + 2)
-}
-
 let sdkPrompt: string | undefined
 
 export function a2uiAgentSdkPrompt(): string {
-  sdkPrompt ??= replaceOnce(
-    withoutChecksRule(rawExpressSnippet()),
-    CHECKS_HEADING,
-    FUNCTIONS_HEADING
-  )
+  sdkPrompt ??= promptWithoutChecks(rawExpressSnippet())
   return sdkPrompt
 }
 

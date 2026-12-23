@@ -1,8 +1,8 @@
+import { A2UI_CHECK_FUNCTIONS } from '../ui/formats/a2ui/withoutChecks'
 import { describe, expect, it } from 'vitest'
 import checkedIn from '../ui/formats/a2ui-agent-catalog.json'
 import {
   A2UI_BASIC_COMPONENTS,
-  A2UI_CHECK_FUNCTIONS,
   A2UI_COMMON_TYPES,
   CORGI_A2UI_AGENT_CATALOG_ID,
   CORGI_A2UI_COMPONENTS,
