@@ -7,6 +7,7 @@ import {
   SimpleSpanProcessor,
   InMemorySpanExporter,
 } from '@opentelemetry/sdk-trace-node'
+import type { OutputMode } from '../ui/outputMode'
 import type { AIProvider, TitleGenerator, StreamItem } from '../providers/AIProvider'
 
 const exporter = new InMemorySpanExporter()
@@ -54,6 +55,7 @@ async function* defaultStream() {
 }
 
 const mockAI: AIProvider = {
+  effectiveMode: vi.fn((mode: OutputMode) => mode),
   chatStream: vi.fn().mockImplementation(() => defaultStream()),
 }
 
@@ -102,6 +104,7 @@ describe('conversations route tracing', () => {
       .buffer(true)
     const root = finishedSpan('chat')
     expect(root!.attributes['langfuse.trace.metadata.outputMode']).toBe('tools')
+    expect(root!.attributes['langfuse.trace.metadata.requestedMode']).toBe('openui')
   })
 
   it('flushes Langfuse after a chat request', async () => {

@@ -2,6 +2,8 @@ import type { OutputMode } from '../ui/outputMode'
 import type { Usage } from './model'
 import type { BlockFailure, BlockResult } from './blockRenderer'
 
+export type BlockTally = Pick<BlockResult, 'rendered' | 'failures' | 'overflow'>
+
 export class TurnMetrics {
   private readonly startedAt: number
   private steps = 0
@@ -14,10 +16,14 @@ export class TurnMetrics {
   private toolInvalidCalls = 0
   private blocks = 0
   private rendered = 0
+  private fallbacks = 0
+  private overflowed = 0
+  private nearMissFences = 0
   private readonly failureCodes: BlockFailure[] = []
 
   constructor(
-    private readonly mode: OutputMode,
+    private readonly requestedMode: OutputMode,
+    private readonly effectiveMode: OutputMode,
     private readonly now: () => number = Date.now
   ) {
     this.startedAt = now()
@@ -43,16 +49,34 @@ export class TurnMetrics {
     if (!valid) this.toolInvalidCalls++
   }
 
-  block(result: BlockResult): void {
+  block(result: BlockTally): void {
     this.blocks++
     this.rendered += result.rendered
-    if (result.failure) this.failureCodes.push(result.failure)
+    this.overflowed += result.overflow
+    if (result.failures.length > 0) this.fallbacks++
+    this.failureCodes.push(...result.failures)
+  }
+
+  overflow(): void {
+    this.overflowed++
+  }
+
+  nearMiss(count: number): void {
+    this.nearMissFences += count
+  }
+
+  failureLines(): string[] {
+    return this.failureCodes.map((code) =>
+      JSON.stringify({ event: 'genui.block_failure', mode: this.effectiveMode, code })
+    )
   }
 
   line(): string {
     return JSON.stringify({
       event: 'genui.turn',
-      mode: this.mode,
+      mode: this.effectiveMode,
+      requestedMode: this.requestedMode,
+      effectiveMode: this.effectiveMode,
       steps: this.steps,
       inputTokens: this.inputTokens,
       outputTokens: this.outputTokens,
@@ -64,8 +88,10 @@ export class TurnMetrics {
       toolInvalidCalls: this.toolInvalidCalls,
       blocks: this.blocks,
       rendered: this.rendered,
-      fallbacks: this.failureCodes.length,
+      fallbacks: this.fallbacks,
       failureCodes: this.failureCodes,
+      overflow: this.overflowed,
+      nearMissFences: this.nearMissFences,
     })
   }
 

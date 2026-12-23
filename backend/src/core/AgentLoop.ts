@@ -20,7 +20,7 @@ import { ActivityTracker } from './activities'
 import { TurnMetrics } from './turnMetrics'
 import { RenderSession } from './renderTools'
 import type { RenderContext } from './renderTools'
-import { BlockExtractor } from './blockExtractor'
+import { BlockExtractor, NearMissDetector } from './blockExtractor'
 import type { BlockEvent } from './blockExtractor'
 import { failedBlock, renderBlock, renderHeld } from './blockRenderer'
 import type { BlockResult, HeldBlock } from './blockRenderer'
@@ -79,6 +79,7 @@ interface StepStream {
   guard: RepetitionGuard
   activities: ActivityTracker
   openBlock?: string
+  nearMiss?: NearMissDetector
   held: { block: HeldBlock; activity?: string; first: BlockResult }[]
 }
 
@@ -127,14 +128,16 @@ export class AgentLoop implements AIProvider {
     const cancel = () => abort.abort()
     signal?.addEventListener('abort', cancel, { once: true })
     const mode = turn?.outputMode ?? 'tools'
-    const metrics = new TurnMetrics(mode)
+    const format = this.textFormat(mode)
+    const metrics = new TurnMetrics(turn?.requestedMode ?? mode, format ? mode : 'tools')
     try {
-      yield* this.runTurn(history, newMessage, executeFn, abort, metrics, this.textFormat(mode))
+      yield* this.runTurn(history, newMessage, executeFn, abort, metrics, format)
     } catch (err) {
       if (!signal?.aborted) throw err
     } finally {
       signal?.removeEventListener('abort', cancel)
       console.info(metrics.line())
+      for (const line of metrics.failureLines()) console.info(line)
     }
   }
 
@@ -190,6 +193,10 @@ export class AgentLoop implements AIProvider {
       abort.signal
     )
     if (suggestions.length > 0) yield { type: 'suggestions', items: suggestions }
+  }
+
+  effectiveMode(mode: OutputMode): OutputMode {
+    return this.textFormat(mode) ? mode : 'tools'
   }
 
   private textFormat(mode: OutputMode): OutputFormat | undefined {
@@ -310,6 +317,7 @@ export class AgentLoop implements AIProvider {
       const outcome = render.handle(call, renderContext(state))
       results.set(call.callId, { callId: call.callId, name: call.name, result: outcome.result })
       state.metrics.toolRender(outcome.result.ok === true)
+      if (outcome.overflow) state.metrics.overflow()
       if (outcome.item) {
         state.metrics.firstUi()
         state.reply += uiFallbackText(outcome.item.fallbackText)
@@ -387,6 +395,7 @@ export class AgentLoop implements AIProvider {
       abort,
       guard: new RepetitionGuard(),
       activities: new ActivityTracker(),
+      ...(state.textMode && { nearMiss: new NearMissDetector(state.textMode.format.fence) }),
       held: [],
     }
     try {
@@ -469,6 +478,7 @@ export class AgentLoop implements AIProvider {
     if (!extractor) return false
     const stopped = yield* this.emitBlockEvents(extractor.end(), stream)
     yield* this.settleHeld(stream)
+    stream.state.metrics.nearMiss(stream.nearMiss?.end() ?? 0)
     return stopped
   }
 
@@ -479,9 +489,14 @@ export class AgentLoop implements AIProvider {
       const { format, render } = state.textMode
       const settled = renderHeld(block, format, render, renderContext(state))
       yield* this.emitResultItems(settled.items, state)
-      const failure = first.failure ?? settled.failure
-      state.metrics.block({ items: [], rendered: first.rendered + settled.rendered, failure })
-      const ended = activity && stream.activities.end(activity, failure ? 'error' : 'done')
+      const failures = [...first.failures, ...settled.failures]
+      state.metrics.block({
+        rendered: first.rendered + settled.rendered,
+        failures,
+        overflow: first.overflow + settled.overflow,
+      })
+      const ended =
+        activity && stream.activities.end(activity, failures.length > 0 ? 'error' : 'done')
       if (ended) yield ended
     }
   }
@@ -514,6 +529,7 @@ export class AgentLoop implements AIProvider {
         }
         state.reply += event.text
         state.metrics.firstText()
+        state.metrics.nearMiss(stream.nearMiss?.push(event.text) ?? 0)
         yield event.text
       } else if (event.type === 'block.open') {
         stream.openBlock = `ui-block-${++state.blockCount}`
@@ -534,7 +550,7 @@ export class AgentLoop implements AIProvider {
         state.metrics.block(result)
         const ended =
           stream.openBlock &&
-          stream.activities.end(stream.openBlock, result.failure ? 'error' : 'done')
+          stream.activities.end(stream.openBlock, result.failures.length > 0 ? 'error' : 'done')
         stream.openBlock = undefined
         if (ended) yield ended
       }

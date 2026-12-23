@@ -340,7 +340,7 @@ describe('a2uiFormat.decode nesting bound', () => {
     const result = renderBlock(withDeepCaption(4000), a2uiFormat, new RenderSession(['table']), {
       hasData: false,
     })
-    expect(result.failure).toBe('too_deep')
+    expect(result.failures).toEqual(['too_deep'])
     expect(result.items[0]).toMatchObject({ type: 'notice', kind: 'ui_fallback' })
   })
 })
@@ -428,7 +428,7 @@ describe('a2uiFormat.decode root children bound', () => {
       new RenderSession(['table']),
       { hasData: false }
     )
-    expect(result.failure).toBe('too_many')
+    expect(result.failures).toEqual(['too_many'])
     expect(result.rendered).toBe(0)
     expect(result.items[0]).toMatchObject({ type: 'notice', kind: 'ui_fallback' })
   })

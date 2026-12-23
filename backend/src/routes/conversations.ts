@@ -25,8 +25,8 @@ import type { AssistantMessageData } from '../core/parts'
 import type { EndReason, PartEvent } from '../core/parts'
 import type { NoticeKind } from '../core/notices'
 import { inlineNotice } from '../core/notices'
-import type { StreamItem } from '../providers/AIProvider'
-import { resolveOutputMode } from '../ui/outputMode'
+import type { StreamItem, TurnOptions } from '../providers/AIProvider'
+import { OUTPUT_MODES, resolveOutputMode } from '../ui/outputMode'
 import type { OutputMode } from '../ui/outputMode'
 
 export interface PendingReplyWait {
@@ -198,14 +198,23 @@ interface Turn {
   message: string
   executeFn: FunctionExecutor
   outputMode: OutputMode
+  requestedMode: OutputMode
+}
+
+function turnOptions(turn: Turn): TurnOptions {
+  return { outputMode: turn.outputMode, requestedMode: turn.requestedMode }
 }
 
 async function streamV1(sse: SSEStream, ai: AIProvider, turn: Turn): Promise<TurnResult> {
   let fullText = ''
   let suggestions: string[] | undefined
-  for await (const item of ai.chatStream(turn.history, turn.message, turn.executeFn, undefined, {
-    outputMode: turn.outputMode,
-  })) {
+  for await (const item of ai.chatStream(
+    turn.history,
+    turn.message,
+    turn.executeFn,
+    undefined,
+    turnOptions(turn)
+  )) {
     if (typeof item !== 'string' && item.type === 'suggestions') {
       suggestions = item.items
       sse.send({ type: 'suggestions', items: item.items })
@@ -251,9 +260,13 @@ async function streamV2(
   let suggestions: string[] | undefined
   let endReason: EndReason | undefined
   try {
-    for await (const item of ai.chatStream(turn.history, turn.message, turn.executeFn, signal, {
-      outputMode: turn.outputMode,
-    })) {
+    for await (const item of ai.chatStream(
+      turn.history,
+      turn.message,
+      turn.executeFn,
+      signal,
+      turnOptions(turn)
+    )) {
       if (typeof item !== 'string' && item.type === 'notice') {
         endReason = NOTICE_END_REASON[item.kind] ?? endReason
       }
@@ -307,12 +320,20 @@ async function streamAndPersist(opts: {
   message: string
   replyId: string | undefined
   outputMode: OutputMode
+  requestedMode: OutputMode
 }): Promise<void> {
-  const { disconnected, sse, ai, uid, conversationId, history, message, replyId, outputMode } = opts
+  const { disconnected, sse, ai, uid, conversationId, history, message, replyId } = opts
   if (!sse.activity) sse.send({ type: 'progress', message: 'Analyzing your message...' })
 
   const executeFn = makeExecutor(uid, conversationId, sse)
-  const turn: Turn = { conversationId, history, message, executeFn, outputMode }
+  const turn: Turn = {
+    conversationId,
+    history,
+    message,
+    executeFn,
+    outputMode: ai.effectiveMode(opts.outputMode),
+    requestedMode: opts.requestedMode,
+  }
   const cancelled = new AbortController()
   const stopWatching = replyId
     ? db.watchTurnCancel(conversationId, replyId, () => cancelled.abort())
@@ -336,7 +357,11 @@ async function traceTurn(opts: {
   const { sse, ai, signal, replyId, turn } = opts
   const { conversationId, message } = turn
   await startActiveObservation('chat', async (span) => {
-    const metadata = { conversationId, outputMode: turn.outputMode }
+    const metadata = {
+      conversationId,
+      outputMode: turn.outputMode,
+      requestedMode: turn.requestedMode,
+    }
     await propagateAttributes({ metadata }, async () => {
       span.setTraceIO({ input: toTraceValue(message) })
       span.update({ input: toTraceValue(message) })
@@ -405,6 +430,7 @@ export function createConversationsRouter(
   const outputModes = options.outputModes ?? ['tools']
   const outputModeOf = (value: unknown) => resolveOutputMode(value, outputModes)
   const turnModeOf = (sse: SSEStream, value: unknown) => (sse.v2 ? outputModeOf(value) : 'tools')
+  const requestedModeOf = (value: unknown) => resolveOutputMode(value, OUTPUT_MODES)
   const features: PartFeatures = {
     activity: options.activity ?? false,
     reasoning: options.reasoning ?? false,
@@ -440,6 +466,7 @@ export function createConversationsRouter(
         message,
         replyId,
         outputMode,
+        requestedMode: requestedModeOf(req.body.outputMode),
       })
     })
   })
@@ -485,6 +512,7 @@ export function createConversationsRouter(
         message,
         replyId,
         outputMode,
+        requestedMode: requestedModeOf(req.body.outputMode),
       })
     })
   })

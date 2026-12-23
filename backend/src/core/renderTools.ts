@@ -241,6 +241,7 @@ export interface RenderOutcome {
   item?: UiItem
   fallbackText?: string
   failure?: RenderFailure
+  overflow?: true
 }
 
 export interface ComponentGuide {
@@ -335,6 +336,7 @@ export class RenderSession {
           next: `This message already shows ${this.maxParts} tables, charts or diagrams, so this one was shown as text.`,
         },
         fallbackText: item.fallbackText,
+        overflow: true,
       }
     }
     this.shown++

@@ -8,10 +8,12 @@ function clock(...times: number[]): () => number {
 
 describe('TurnMetrics', () => {
   it('reports a turn with no steps', () => {
-    const metrics = new TurnMetrics('tools', clock(1000, 1250))
+    const metrics = new TurnMetrics('tools', 'tools', clock(1000, 1250))
     expect(JSON.parse(metrics.line())).toEqual({
       event: 'genui.turn',
       mode: 'tools',
+      requestedMode: 'tools',
+      effectiveMode: 'tools',
       steps: 0,
       inputTokens: 0,
       outputTokens: 0,
@@ -25,11 +27,13 @@ describe('TurnMetrics', () => {
       rendered: 0,
       fallbacks: 0,
       failureCodes: [],
+      overflow: 0,
+      nearMissFences: 0,
     })
   })
 
   it('sums usage over steps and treats missing counts as zero', () => {
-    const metrics = new TurnMetrics('openui', clock(0))
+    const metrics = new TurnMetrics('openui', 'openui', clock(0))
     metrics.step({ input: 100, output: 20, reasoning: 5 })
     metrics.step({ input: 150 })
     metrics.step()
@@ -44,7 +48,7 @@ describe('TurnMetrics', () => {
   })
 
   it('keeps only the first text and first ui times', () => {
-    const metrics = new TurnMetrics('tools', clock(1000, 1100, 1200, 1500))
+    const metrics = new TurnMetrics('tools', 'tools', clock(1000, 1100, 1200, 1500))
     metrics.firstText()
     metrics.firstUi()
     metrics.firstText()
@@ -57,7 +61,7 @@ describe('TurnMetrics', () => {
   })
 
   it('counts render tool calls and the invalid ones', () => {
-    const metrics = new TurnMetrics('tools', clock(0))
+    const metrics = new TurnMetrics('tools', 'tools', clock(0))
     metrics.toolRender(true)
     metrics.toolRender(false)
     metrics.toolRender(false)
@@ -65,15 +69,64 @@ describe('TurnMetrics', () => {
   })
 
   it('counts blocks, rendered components, fallbacks and their failure codes', () => {
-    const metrics = new TurnMetrics('openui', clock(0))
-    metrics.block({ items: [], rendered: 2 })
-    metrics.block({ items: [], rendered: 0, failure: 'syntax' })
-    metrics.block({ items: [], rendered: 1, failure: 'refused' })
+    const metrics = new TurnMetrics('openui', 'openui', clock(0))
+    metrics.block({ rendered: 2, failures: [], overflow: 0 })
+    metrics.block({ rendered: 0, failures: ['syntax'], overflow: 0 })
+    metrics.block({ rendered: 1, failures: ['refused'], overflow: 0 })
     expect(JSON.parse(metrics.line())).toMatchObject({
       blocks: 3,
       rendered: 3,
       fallbacks: 2,
       failureCodes: ['syntax', 'refused'],
     })
+  })
+
+  it('line has requestedMode and effectiveMode, and mode is the effective one', () => {
+    const metrics = new TurnMetrics('openui', 'tools', clock(0))
+    expect(JSON.parse(metrics.line())).toMatchObject({
+      mode: 'tools',
+      requestedMode: 'openui',
+      effectiveMode: 'tools',
+    })
+  })
+
+  it('records every failure code of a block but counts the block as one fallback', () => {
+    const metrics = new TurnMetrics('a2ui', 'a2ui', clock(0))
+    metrics.block({ rendered: 1, failures: ['invalid', 'invalid'], overflow: 0 })
+    expect(JSON.parse(metrics.line())).toMatchObject({
+      blocks: 1,
+      fallbacks: 1,
+      failureCodes: ['invalid', 'invalid'],
+    })
+  })
+
+  it('counts components shown as text because the message was full', () => {
+    const metrics = new TurnMetrics('openui', 'openui', clock(0))
+    metrics.block({ rendered: 4, failures: [], overflow: 2 })
+    metrics.overflow()
+    expect(JSON.parse(metrics.line())).toMatchObject({ rendered: 4, overflow: 3, fallbacks: 0 })
+  })
+
+  it('counts near-miss fences', () => {
+    const metrics = new TurnMetrics('openui', 'openui', clock(0))
+    metrics.nearMiss(2)
+    metrics.nearMiss(0)
+    metrics.nearMiss(1)
+    expect(JSON.parse(metrics.line())).toMatchObject({ nearMissFences: 3 })
+  })
+
+  it('emits one genui.block_failure line per failure with the effective mode', () => {
+    const metrics = new TurnMetrics('openui', 'openui', clock(0))
+    metrics.block({ rendered: 0, failures: ['syntax'], overflow: 0 })
+    metrics.block({ rendered: 0, failures: ['invalid', 'refused'], overflow: 0 })
+    expect(metrics.failureLines().map((line) => JSON.parse(line))).toEqual([
+      { event: 'genui.block_failure', mode: 'openui', code: 'syntax' },
+      { event: 'genui.block_failure', mode: 'openui', code: 'invalid' },
+      { event: 'genui.block_failure', mode: 'openui', code: 'refused' },
+    ])
+  })
+
+  it('emits no failure lines for a clean turn', () => {
+    expect(new TurnMetrics('tools', 'tools', clock(0)).failureLines()).toEqual([])
   })
 })

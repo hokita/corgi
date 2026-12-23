@@ -132,6 +132,7 @@ const toolDefinitions: ToolDefinition[] = [
 export interface ToolActivityLabels {
   running: string
   done: string
+  failed?: string
 }
 
 const ACTIVITY_LABELS: Record<string, ToolActivityLabels | null> = {
@@ -141,7 +142,7 @@ const ACTIVITY_LABELS: Record<string, ToolActivityLabels | null> = {
   render_diagram: null,
   render_sequence: null,
   render_flashcards: null,
-  ui_block: { running: 'Building UI', done: 'Built UI' },
+  ui_block: { running: 'Building UI', done: 'Built UI', failed: "Couldn't build UI" },
   get_english_mistakes: { running: 'Fetching your mistakes', done: 'Fetched your mistakes' },
   get_hacker_news_briefing: {
     running: 'Fetching Hacker News front page',

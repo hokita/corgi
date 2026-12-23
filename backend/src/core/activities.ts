@@ -26,7 +26,7 @@ export class ActivityTracker {
       phase: 'end',
       id,
       tool: running.tool,
-      label: labels.done,
+      label: status === 'error' ? (labels.failed ?? labels.done) : labels.done,
       status,
       durationMs: Date.now() - running.startedAt,
     }

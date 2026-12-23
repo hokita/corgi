@@ -87,6 +87,7 @@ describe('RenderSession', () => {
         next: `This message already shows ${MAX_UI_PARTS} tables, charts or diagrams, so this one was shown as text.`,
       },
       fallbackText: tableFallbackText(table),
+      overflow: true,
     })
   })
 

@@ -15,7 +15,8 @@ export interface HeldBlock {
 export interface BlockResult {
   items: StreamItem[]
   rendered: number
-  failure?: BlockFailure
+  failures: BlockFailure[]
+  overflow: number
   held?: HeldBlock
 }
 
@@ -75,7 +76,16 @@ export function failedBlock(
   format: OutputFormat,
   failure: 'too_large' | 'unclosed'
 ): BlockResult {
-  return { items: fallbackItems(source, format, failure), rendered: 0, failure }
+  return failedResult(source, format, failure)
+}
+
+function failedResult(source: string, format: OutputFormat, failure: BlockFailure): BlockResult {
+  return {
+    items: fallbackItems(source, format, failure),
+    rendered: 0,
+    failures: [failure],
+    overflow: 0,
+  }
 }
 
 function acceptItems(
@@ -88,8 +98,10 @@ function acceptItems(
 ): BlockResult {
   const items: StreamItem[] = []
   const held: DecodedItem[] = []
+  const failures: BlockFailure[] = []
   let rendered = 0
-  let failed: { failure: BlockFailure; component: UiComponent } | undefined
+  let overflow = 0
+  let firstFailed: UiComponent | undefined
   for (const item of decoded) {
     const outcome = render.accept(item.component, item.args, context)
     if (outcome.item) {
@@ -97,18 +109,22 @@ function acceptItems(
       rendered++
     } else if (outcome.fallbackText) {
       items.push(uiFallbackText(outcome.fallbackText))
+      if (outcome.overflow) overflow++
     } else if (outcome.failure === 'refused' && holdRefusals) {
       held.push(item)
-    } else if (outcome.failure && !failed) {
-      failed = { failure: outcome.failure, component: item.component }
+    } else if (outcome.failure) {
+      if (failures.length === 0) firstFailed = item.component
+      failures.push(outcome.failure)
     }
   }
   return {
-    items: failed
-      ? [...items, ...fallbackItems(source, format, failed.failure, failed.component)]
-      : items,
+    items:
+      failures.length > 0
+        ? [...items, ...fallbackItems(source, format, failures[0], firstFailed)]
+        : items,
     rendered,
-    ...(failed && { failure: failed.failure }),
+    failures,
+    overflow,
     ...(held.length > 0 && { held: { source, items: held } }),
   }
 }
@@ -129,7 +145,7 @@ function guarded(source: string, format: OutputFormat, work: () => BlockResult):
         error: exceptionClass(err),
       })
     )
-    return { items: fallbackItems(source, format, 'syntax'), rendered: 0, failure: 'syntax' }
+    return failedResult(source, format, 'syntax')
   }
 }
 
@@ -142,16 +158,8 @@ export function renderBlock(
 ): BlockResult {
   return guarded(source, format, () => {
     const decoded = format.decode(source)
-    if (!decoded.ok) {
-      return {
-        items: fallbackItems(source, format, decoded.code),
-        rendered: 0,
-        failure: decoded.code,
-      }
-    }
-    if (decoded.items.length === 0) {
-      return { items: fallbackItems(source, format, 'empty'), rendered: 0, failure: 'empty' }
-    }
+    if (!decoded.ok) return failedResult(source, format, decoded.code)
+    if (decoded.items.length === 0) return failedResult(source, format, 'empty')
     return acceptItems(source, decoded.items, format, render, context, holdRefusals)
   })
 }

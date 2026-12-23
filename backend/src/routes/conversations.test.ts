@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import request from 'supertest'
 import express from 'express'
 import type { Request, Response, NextFunction } from 'express'
+import type { OutputMode } from '../ui/outputMode'
 import type { AIProvider, TitleGenerator, FunctionExecutor } from '../providers/AIProvider'
 import type { StreamItem } from '../providers/AIProvider'
 
@@ -61,6 +62,7 @@ async function* defaultStream() {
 let capturedExecuteFn: FunctionExecutor | undefined
 
 const mockAI: AIProvider = {
+  effectiveMode: vi.fn((mode: OutputMode) => mode),
   chatStream: vi.fn().mockImplementation((_history, _msg, executeFn: FunctionExecutor) => {
     capturedExecuteFn = executeFn
     return defaultStream()
@@ -1772,7 +1774,10 @@ describe('output modes (GENUI_OUTPUT_MODES)', () => {
       .send({ message: 'Hi', protocol: 2, outputMode: 'openui' })
       .buffer(true)
     expect(firestoreService.createConversation).toHaveBeenCalledWith('u1', 'Mock Title', 'openui')
-    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({ outputMode: 'openui' })
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({
+      outputMode: 'openui',
+      requestedMode: 'openui',
+    })
   })
 
   it('stamps the stored assistant message with the mode', async () => {
@@ -1793,7 +1798,10 @@ describe('output modes (GENUI_OUTPUT_MODES)', () => {
       .send({ message: 'Hi', protocol: 2, outputMode: 'openui' })
       .buffer(true)
     expect(firestoreService.createConversation).toHaveBeenCalledWith('u1', 'Mock Title', 'tools')
-    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({ outputMode: 'tools' })
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({
+      outputMode: 'tools',
+      requestedMode: 'openui',
+    })
   })
 
   it('passes tools for a disabled mode and leaves a tools conversation unchanged', async () => {
@@ -1802,7 +1810,10 @@ describe('output modes (GENUI_OUTPUT_MODES)', () => {
       .post('/api/conversations/conv123/messages')
       .send({ message: 'Hi', protocol: 2, outputMode: 'a2ui' })
       .buffer(true)
-    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({ outputMode: 'tools' })
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({
+      outputMode: 'tools',
+      requestedMode: 'a2ui',
+    })
     expect(firestoreService.setConversationOutputMode).not.toHaveBeenCalled()
   })
 
@@ -1813,7 +1824,10 @@ describe('output modes (GENUI_OUTPUT_MODES)', () => {
       .send({ message: 'Hi', protocol: 2, outputMode: 'openui' })
       .buffer(true)
     expect(firestoreService.setConversationOutputMode).toHaveBeenCalledWith('conv123', 'openui')
-    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({ outputMode: 'openui' })
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({
+      outputMode: 'openui',
+      requestedMode: 'openui',
+    })
   })
 
   it('does not rewrite an unchanged mode', async () => {
@@ -1831,7 +1845,10 @@ describe('output modes (GENUI_OUTPUT_MODES)', () => {
       .send({ message: 'Hi', outputMode: 'openui' })
       .buffer(true)
     expect(firestoreService.createConversation).toHaveBeenCalledWith('u1', 'Mock Title', 'tools')
-    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({ outputMode: 'tools' })
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({
+      outputMode: 'tools',
+      requestedMode: 'openui',
+    })
   })
 
   it('runs a legacy-protocol follow-up as tools and leaves the chat mode alone', async () => {
@@ -1840,7 +1857,10 @@ describe('output modes (GENUI_OUTPUT_MODES)', () => {
       .post('/api/conversations/conv123/messages')
       .send({ message: 'Hi', outputMode: 'openui' })
       .buffer(true)
-    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({ outputMode: 'tools' })
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({
+      outputMode: 'tools',
+      requestedMode: 'openui',
+    })
     expect(firestoreService.setConversationOutputMode).not.toHaveBeenCalled()
   })
 
@@ -1860,8 +1880,44 @@ describe('output modes (GENUI_OUTPUT_MODES)', () => {
       .post('/api/conversations/conv123/messages')
       .send({ message: 'Hi', protocol: 2, outputMode: 'openui' })
       .buffer(true)
-    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({ outputMode: 'tools' })
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({
+      outputMode: 'tools',
+      requestedMode: 'openui',
+    })
     expect(firestoreService.setConversationOutputMode).not.toHaveBeenCalled()
+  })
+
+  it('stores and runs the effective mode when the model cannot run the requested one', async () => {
+    vi.mocked(mockAI.effectiveMode).mockReturnValueOnce('tools')
+    await request(appModes)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2, outputMode: 'openui' })
+      .buffer(true)
+    expect(firestoreService.createConversation).toHaveBeenCalledWith('u1', 'Mock Title', 'openui')
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.objectContaining({ outputMode: 'tools' })
+    )
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({
+      outputMode: 'tools',
+      requestedMode: 'openui',
+    })
+  })
+
+  it('does not change a stored chat mode to the effective mode of a follow-up', async () => {
+    storedConversation('openui')
+    vi.mocked(mockAI.effectiveMode).mockReturnValueOnce('tools')
+    await request(appModes)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi', protocol: 2, outputMode: 'openui' })
+      .buffer(true)
+    expect(firestoreService.setConversationOutputMode).not.toHaveBeenCalled()
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      expect.any(String),
+      expect.objectContaining({ outputMode: 'tools' })
+    )
   })
 
   it('lists conversations with their mode, resolving missing and disabled modes to tools', async () => {

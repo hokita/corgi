@@ -68,7 +68,9 @@ describe('AgentLoop turn metrics', () => {
     const lines = turnLines()
     expect(lines).toHaveLength(1)
     expect(lines[0]).toMatchObject({
-      mode: 'openui',
+      mode: 'tools',
+      requestedMode: 'openui',
+      effectiveMode: 'tools',
       steps: 2,
       inputTokens: 240,
       outputTokens: 40,
@@ -78,7 +80,16 @@ describe('AgentLoop turn metrics', () => {
 
   it('defaults the mode to tools', async () => {
     await run(new ScriptedAdapter(script()))
-    expect(turnLines()[0]).toMatchObject({ mode: 'tools' })
+    expect(turnLines()[0]).toMatchObject({ mode: 'tools', requestedMode: 'tools' })
+  })
+
+  it('logs the requested mode the route passed when it downgraded the turn', async () => {
+    await run(new ScriptedAdapter(script()), { outputMode: 'tools', requestedMode: 'a2ui' })
+    expect(turnLines()[0]).toMatchObject({
+      mode: 'tools',
+      requestedMode: 'a2ui',
+      effectiveMode: 'tools',
+    })
   })
 
   it('counts render calls and invalid ones, and times the first text and ui', async () => {
@@ -102,6 +113,7 @@ describe('AgentLoop turn metrics', () => {
     expect(turnLines()[0]).toMatchObject({
       toolRenderCalls: MAX_UI_PARTS + 1,
       toolInvalidCalls: 0,
+      overflow: 1,
     })
   })
 
