@@ -81,6 +81,34 @@ describe('openUISummary', () => {
       expect(line).toMatch(/^\[Shop b\d+\]\(https:\/\/[^)]+\)$/)
   })
 
+  it('names each series of a multi-series chart', () => {
+    const source = [
+      'root = Card([chart])',
+      'chart = BarChart(["Tokyo", "Osaka"], [rent, change], "grouped", "City", "JPY", 300)',
+      'rent = Series("Rent", [152000, 98000])',
+      'change = Series("Change", [4.5, null])',
+    ].join('\n')
+    expect(openUISummary(source).split('\n')).toEqual([
+      'Tokyo',
+      'Osaka',
+      'Rent: 152000, 98000',
+      'Change: 4.5, –',
+      'City',
+      'JPY',
+    ])
+  })
+
+  it('names each slice of a pie chart', () => {
+    const source = 'root = Card([PieChart(["Rent", "Food"], [98000, 52000], "donut")])'
+    expect(openUISummary(source).split('\n')).toEqual(['Rent: 98000', 'Food: 52000'])
+  })
+
+  it('names the one series of a single-series chart', () => {
+    expect(openUISummary('root = Card([BarChart(["Q1"], [Series("Sales", [1])])])')).toBe(
+      'Q1\nSales: 1'
+    )
+  })
+
   it('is at most 2,000 characters', () => {
     const names = Array.from({ length: 60 }, (_, i) => `t${i}`)
     const source = [

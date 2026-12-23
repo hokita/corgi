@@ -30,7 +30,8 @@ const SUMMARY_SKIPPED_KEYS = new Set([
   'from',
   'to',
   'url',
-  'category',
+  'height',
+  'stackGroups',
   'rules',
 ])
 
@@ -106,6 +107,24 @@ function markdownLink(text: string, url: string): string {
   return `[${label}](${url.replace(/\(/g, '%28').replace(/\)/g, '%29')})`
 }
 
+function valueText(value: unknown): string {
+  return typeof value === 'number' || typeof value === 'string' ? String(value) : '–'
+}
+
+function namedValues(props: Record<string, unknown>): string[] | undefined {
+  const { category, values, value, labels } = props
+  if (typeof category === 'string' && Array.isArray(values)) {
+    return [`${category}: ${values.map(valueText).join(', ')}`]
+  }
+  if (typeof category === 'string' && value !== undefined) {
+    return [`${category}: ${valueText(value)}`]
+  }
+  if (Array.isArray(labels) && Array.isArray(values) && labels.length === values.length) {
+    return labels.map((label, i) => `${valueText(label)}: ${valueText(values[i])}`)
+  }
+  return undefined
+}
+
 function withLink(
   fields: Record<string, unknown>,
   url: string | undefined,
@@ -131,9 +150,17 @@ function texts(value: unknown, key: string | undefined, out: SummaryLine[]): voi
   }
   if (typeof value !== 'object' || value === null || isAst(value)) return
   if (isElement(value)) {
-    if (value.typeName !== 'Icon') {
-      withLink(value.props, openUrlIn(Object.values(value.props)), out)
+    if (value.typeName === 'Icon') return
+    const named = namedValues(value.props)
+    if (named) {
+      named.forEach((text) => out.push({ text, link: false }))
+      const rest = Object.entries(value.props).filter(
+        ([key]) => !['category', 'values', 'value', 'labels'].includes(key)
+      )
+      rest.forEach(([key, child]) => texts(child, key, out))
+      return
     }
+    withLink(value.props, openUrlIn(Object.values(value.props)), out)
     return
   }
   const fields = value as Record<string, unknown>
