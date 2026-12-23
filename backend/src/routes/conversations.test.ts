@@ -510,6 +510,74 @@ describe('POST /api/conversations/:id/messages', () => {
   })
 })
 
+describe('actions from interactive UI', () => {
+  const action = {
+    source: 'a2ui',
+    name: 'Plan my trip',
+    values: { budget: 'moderate', pace: 'relaxed' },
+  }
+
+  it('action becomes a visible user message "Plan my trip: budget=moderate, pace=relaxed"', async () => {
+    const res = await request(app)
+      .post('/api/conversations/conv123/messages')
+      .send({ action })
+      .buffer(true)
+    expect(res.status).toBe(200)
+    expect(firestoreService.addMessage).toHaveBeenCalledWith(
+      'conv123',
+      'user',
+      'Plan my trip: budget=moderate, pace=relaxed'
+    )
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][1]).toBe(
+      'Plan my trip: budget=moderate, pace=relaxed'
+    )
+  })
+
+  it('stores the action text as the user message of a protocol v2 turn', async () => {
+    await request(appV2)
+      .post('/api/conversations/conv123/messages')
+      .send({ action, protocol: 2 })
+      .buffer(true)
+    expect(firestoreService.addUserMessage).toHaveBeenCalledWith(
+      'conv123',
+      'Plan my trip: budget=moderate, pace=relaxed',
+      expect.any(String)
+    )
+  })
+
+  it('action over 4 KiB → 400', async () => {
+    const res = await request(app)
+      .post('/api/conversations/conv123/messages')
+      .send({ action: { ...action, values: { note: 'x'.repeat(5000) } } })
+    expect(res.status).toBe(400)
+    expect(res.body.error).toBe('action is too large')
+    expect(mockAI.chatStream).not.toHaveBeenCalled()
+  })
+
+  it('rejects an invalid action with 400', async () => {
+    const res = await request(app)
+      .post('/api/conversations/conv123/messages')
+      .send({ action: { ...action, source: 'tools' } })
+    expect(res.status).toBe(400)
+    expect(res.body.error).toBe('invalid action')
+  })
+
+  it('rejects a request with both a message and an action', async () => {
+    const res = await request(app)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'hi', action })
+    expect(res.status).toBe(400)
+    expect(res.body.error).toBe('send either message or action')
+  })
+
+  it('rejects an action that starts a new conversation', async () => {
+    const res = await request(app).post('/api/conversations').send({ action })
+    expect(res.status).toBe(400)
+    expect(res.body.error).toBe('message is required')
+    expect(firestoreService.createConversation).not.toHaveBeenCalled()
+  })
+})
+
 describe('GET /api/conversations', () => {
   it('returns conversation list', async () => {
     const res = await request(app).get('/api/conversations')
