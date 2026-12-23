@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest'
+import { gridEntries, parseEvalArgs, promptTexts, unrunnableModes } from './evalCli'
+import type { ModePrompt } from './evalTurn'
+import type { EvalRecord } from './summarize'
+import type { OutputFormat } from '../ui/formats/types'
+
+const now = new Date('2026-12-23T15:04:05Z')
+
+const prompts: ModePrompt[] = [
+  { id: 'P01', category: 'table', text: 'rents', uiSuited: true },
+  { id: 'P10', category: 'study', text: 'quiz', uiSuited: false },
+]
+
+describe('parseEvalArgs', () => {
+  it('defaults to every enabled mode, 3 runs, all prompts and stamped output paths', () => {
+    expect(parseEvalArgs([], ['tools', 'openui', 'a2ui'], now)).toEqual({
+      kind: 'run',
+      modes: ['tools', 'openui', 'a2ui'],
+      runs: 3,
+      promptIds: [],
+      outDir: 'eval-out/20261223-150405',
+      gridFile: '../frontend/eval-data/20261223-150405.json',
+    })
+  })
+
+  it('reads modes, runs, prompts and paths', () => {
+    expect(
+      parseEvalArgs(
+        [
+          '--modes',
+          'openui',
+          '--runs',
+          '1',
+          '--prompts',
+          'P03,P04',
+          '--out',
+          'x',
+          '--grid',
+          'g.json',
+        ],
+        ['tools', 'openui'],
+        now
+      )
+    ).toMatchObject({
+      modes: ['openui'],
+      runs: 1,
+      promptIds: ['P03', 'P04'],
+      outDir: 'x',
+      gridFile: 'g.json',
+    })
+  })
+
+  it('rejects a mode the server has not enabled', () => {
+    expect(() => parseEvalArgs(['--modes', 'a2ui'], ['tools'], now)).toThrow(/a2ui/)
+  })
+
+  it('rejects a run count that is not a positive integer', () => {
+    expect(() => parseEvalArgs(['--runs', '0'], ['tools'], now)).toThrow(/--runs/)
+  })
+
+  it('rejects an unknown flag', () => {
+    expect(() => parseEvalArgs(['--bogus'], ['tools'], now)).toThrow(/--bogus/)
+  })
+
+  it('switches to prompt sizes', () => {
+    expect(parseEvalArgs(['--prompt-sizes'], ['tools', 'openui'], now)).toEqual({
+      kind: 'prompt-sizes',
+      modes: ['tools', 'openui'],
+    })
+  })
+
+  it('switches to summarizing an existing output directory', () => {
+    expect(parseEvalArgs(['--summarize', 'eval-out/a'], ['tools'], now)).toEqual({
+      kind: 'summarize',
+      outDir: 'eval-out/a',
+    })
+  })
+})
+
+describe('promptTexts', () => {
+  const fake: OutputFormat = {
+    mode: 'openui',
+    fence: 'openui-lang',
+    label: 'OpenUI Lang',
+    prompt: (components) => `OPENUI for ${components.join(',')}`,
+    decode: () => ({ ok: true, items: [] }),
+  }
+
+  it('uses the render tool specs for tools and the format prompt for a text mode', () => {
+    const texts = promptTexts(['tools', 'openui'], ['table'], { openui: fake })
+    expect(texts[0].mode).toBe('tools')
+    expect(JSON.parse(texts[0].text)[0]).toMatchObject({ name: 'render_table' })
+    expect(texts[1]).toEqual({ mode: 'openui', text: 'OPENUI for table' })
+  })
+
+  it('skips a text mode without a format', () => {
+    expect(promptTexts(['a2ui'], ['table'], {})).toEqual([])
+  })
+})
+
+describe('gridEntries', () => {
+  it('pairs each record with its prompt text and stored message, without the raw items', () => {
+    const record: EvalRecord = {
+      id: 'P01',
+      mode: 'openui',
+      run: 'r1',
+      metrics: null,
+      items: ['Hi'],
+      message: { content: 'Hi', parts: [] },
+    }
+    expect(gridEntries([record], prompts)).toEqual([
+      {
+        id: 'P01',
+        mode: 'openui',
+        run: 'r1',
+        prompt: 'rents',
+        message: { content: 'Hi', parts: [] },
+      },
+    ])
+  })
+})
+
+describe('unrunnableModes', () => {
+  it('names the modes the loop would run as tools instead', () => {
+    const loop = { effectiveMode: (mode: string) => (mode === 'a2ui' ? 'a2ui' : 'tools') } as const
+    expect(unrunnableModes(['tools', 'openui', 'a2ui'], loop as never)).toEqual(['openui'])
+  })
+
+  it('is empty when every mode runs as asked', () => {
+    expect(unrunnableModes(['tools', 'openui'], { effectiveMode: (mode) => mode })).toEqual([])
+  })
+})

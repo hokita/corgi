@@ -14,18 +14,13 @@ import { createFunctionExecutor } from '../tools/registry'
 import { requireUid } from '../middleware/auth'
 import { startActiveObservation, propagateAttributes } from '@langfuse/tracing'
 import { flushLangfuse, errorMessage, toTraceValue } from '../config/langfuse'
-import {
-  PartAssembler,
-  degradedForStorage,
-  historyText,
-  uiFallbackText,
-  withUiFallbacks,
-} from '../core/parts'
+import { PartAssembler, degradedForStorage, historyText, withUiFallbacks } from '../core/parts'
 import type { AssistantMessageData } from '../core/parts'
-import type { EndReason, PartEvent } from '../core/parts'
+import type { EndReason } from '../core/parts'
 import type { NoticeKind } from '../core/notices'
-import { inlineNotice } from '../core/notices'
-import type { StreamItem, TurnOptions } from '../providers/AIProvider'
+import type { TurnOptions } from '../providers/AIProvider'
+import { inlineText, partEvents } from '../core/streamParts'
+import type { PartFeatures } from '../core/streamParts'
 import { OUTPUT_MODES, resolveOutputMode } from '../ui/outputMode'
 import type { OutputMode } from '../ui/outputMode'
 
@@ -80,13 +75,6 @@ async function addUserTurn(
   const replyId = db.newMessageId(conversationId)
   await db.addUserMessage(conversationId, message, replyId)
   return replyId
-}
-
-interface PartFeatures {
-  activity: boolean
-  reasoning: boolean
-  sources: boolean
-  ui: boolean
 }
 
 interface SSEStream {
@@ -154,38 +142,10 @@ function clientDisconnectSignal(res: Response): AbortSignal {
   return abort.signal
 }
 
-function inlineText(item: StreamItem): string | undefined {
-  if (typeof item === 'string') return item
-  if (item.type === 'notice') return inlineNotice(item.text)
-  if (item.type === 'ui') return uiFallbackText(item.fallbackText)
-  return undefined
-}
-
 const NOTICE_END_REASON: Partial<Record<NoticeKind, EndReason>> = {
   truncated: 'max_tokens',
   step_limit: 'step_limit',
   deadline: 'deadline',
-}
-
-function partEvents(
-  parts: PartAssembler,
-  item: StreamItem,
-  features: PartFeatures,
-  components: string[]
-): PartEvent[] {
-  if (typeof item !== 'string') {
-    if (item.type === 'reasoning') return features.reasoning ? parts.reasoning(item.text) : []
-    if (item.type === 'sources') return features.sources ? parts.sources(item) : []
-    if (item.type === 'ui' && features.ui && components.includes(item.component)) {
-      return parts.ui(item)
-    }
-  }
-  if (features.activity && typeof item !== 'string') {
-    if (item.type === 'activity') return parts.activity(item)
-    if (item.type === 'notice') return parts.notice(item.kind, item.text)
-  }
-  const text = inlineText(item)
-  return text ? parts.text(text) : []
 }
 
 interface TurnResult {
