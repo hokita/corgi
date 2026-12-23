@@ -26,7 +26,7 @@ import { firestoreSize } from './storageSize'
 import { uiFallbackText } from './parts'
 import { openUIComponentNames, openUISummary } from '../ui/formats/openuiProgram'
 import { a2uiSummary } from '../ui/formats/a2uiSummary'
-import { a2uiComponentNames } from '../ui/formats/a2uiSurface'
+import { a2uiComponentNames } from '../ui/formats/a2ui/surfaceMessages'
 
 const MAX_INVALID_CALLS = 2
 const NO_DATA =

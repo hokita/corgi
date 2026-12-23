@@ -3,7 +3,7 @@ import type { Part } from '../core/parts'
 import { OUTPUT_MODES } from '../ui/outputMode'
 import type { OutputMode } from '../ui/outputMode'
 import { openUIBlockNames } from '../ui/formats/openuiProgram'
-import { a2uiComponentNames } from '../ui/formats/a2uiSurface'
+import { a2uiComponentNames } from '../ui/formats/a2ui/surfaceMessages'
 
 export interface GenuiTurnLine {
   event: 'genui.turn'

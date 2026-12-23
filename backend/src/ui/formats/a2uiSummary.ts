@@ -13,7 +13,7 @@ import {
 import type { Validation } from '../catalog'
 import { safeHttpsUrl } from '../links'
 import type { A2uiBasicComponent, CorgiA2uiComponent } from './a2uiAgentCatalog'
-import { corgiA2uiProps } from './a2uiSurface'
+import { corgiA2uiProps } from './a2ui/corgiComponents'
 import { cappedSummary } from './openuiProgram'
 import type { SummaryLine } from './openuiProgram'
 
