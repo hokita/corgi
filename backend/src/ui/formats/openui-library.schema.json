@@ -1,0 +1,1886 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "Card": {
+      "$ref": "#/$defs/Card"
+    },
+    "CardHeader": {
+      "$ref": "#/$defs/CardHeader"
+    },
+    "TextContent": {
+      "$ref": "#/$defs/TextContent"
+    },
+    "MarkDownRenderer": {
+      "$ref": "#/$defs/MarkDownRenderer"
+    },
+    "Callout": {
+      "$ref": "#/$defs/Callout"
+    },
+    "Separator": {
+      "$ref": "#/$defs/Separator"
+    },
+    "Table": {
+      "$ref": "#/$defs/Table"
+    },
+    "Col": {
+      "$ref": "#/$defs/Col"
+    },
+    "BarChart": {
+      "$ref": "#/$defs/BarChart"
+    },
+    "LineChart": {
+      "$ref": "#/$defs/LineChart"
+    },
+    "Series": {
+      "$ref": "#/$defs/Series"
+    },
+    "PieChart": {
+      "$ref": "#/$defs/PieChart"
+    },
+    "Slice": {
+      "$ref": "#/$defs/Slice"
+    },
+    "Form": {
+      "$ref": "#/$defs/Form"
+    },
+    "FormControl": {
+      "$ref": "#/$defs/FormControl"
+    },
+    "Input": {
+      "$ref": "#/$defs/Input"
+    },
+    "TextArea": {
+      "$ref": "#/$defs/TextArea"
+    },
+    "Select": {
+      "$ref": "#/$defs/Select"
+    },
+    "SelectItem": {
+      "$ref": "#/$defs/SelectItem"
+    },
+    "Slider": {
+      "$ref": "#/$defs/Slider"
+    },
+    "CheckBoxGroup": {
+      "$ref": "#/$defs/CheckBoxGroup"
+    },
+    "CheckBoxItem": {
+      "$ref": "#/$defs/CheckBoxItem"
+    },
+    "RadioGroup": {
+      "$ref": "#/$defs/RadioGroup"
+    },
+    "RadioItem": {
+      "$ref": "#/$defs/RadioItem"
+    },
+    "Button": {
+      "$ref": "#/$defs/Button"
+    },
+    "Buttons": {
+      "$ref": "#/$defs/Buttons"
+    },
+    "ListBlock": {
+      "$ref": "#/$defs/ListBlock"
+    },
+    "ListItem": {
+      "$ref": "#/$defs/ListItem"
+    },
+    "FollowUpBlock": {
+      "$ref": "#/$defs/FollowUpBlock"
+    },
+    "FollowUpItem": {
+      "$ref": "#/$defs/FollowUpItem"
+    },
+    "Tabs": {
+      "$ref": "#/$defs/Tabs"
+    },
+    "TabItem": {
+      "$ref": "#/$defs/TabItem"
+    },
+    "Accordion": {
+      "$ref": "#/$defs/Accordion"
+    },
+    "AccordionItem": {
+      "$ref": "#/$defs/AccordionItem"
+    },
+    "Steps": {
+      "$ref": "#/$defs/Steps"
+    },
+    "StepsItem": {
+      "$ref": "#/$defs/StepsItem"
+    },
+    "TagBlock": {
+      "$ref": "#/$defs/TagBlock"
+    },
+    "Tag": {
+      "$ref": "#/$defs/Tag"
+    },
+    "Icon": {
+      "$ref": "#/$defs/Icon"
+    },
+    "Diagram": {
+      "$ref": "#/$defs/Diagram"
+    },
+    "Sequence": {
+      "$ref": "#/$defs/Sequence"
+    },
+    "Flashcards": {
+      "$ref": "#/$defs/Flashcards"
+    }
+  },
+  "required": [
+    "Card",
+    "CardHeader",
+    "TextContent",
+    "MarkDownRenderer",
+    "Callout",
+    "Separator",
+    "Table",
+    "Col",
+    "BarChart",
+    "LineChart",
+    "Series",
+    "PieChart",
+    "Slice",
+    "Form",
+    "FormControl",
+    "Input",
+    "TextArea",
+    "Select",
+    "SelectItem",
+    "Slider",
+    "CheckBoxGroup",
+    "CheckBoxItem",
+    "RadioGroup",
+    "RadioItem",
+    "Button",
+    "Buttons",
+    "ListBlock",
+    "ListItem",
+    "FollowUpBlock",
+    "FollowUpItem",
+    "Tabs",
+    "TabItem",
+    "Accordion",
+    "AccordionItem",
+    "Steps",
+    "StepsItem",
+    "TagBlock",
+    "Tag",
+    "Icon",
+    "Diagram",
+    "Sequence",
+    "Flashcards"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Card": {
+      "type": "object",
+      "properties": {
+        "children": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TextContent"
+              },
+              {
+                "$ref": "#/$defs/MarkDownRenderer"
+              },
+              {
+                "$ref": "#/$defs/CardHeader"
+              },
+              {
+                "$ref": "#/$defs/Callout"
+              },
+              {
+                "$ref": "#/$defs/Separator"
+              },
+              {
+                "$ref": "#/$defs/PieChart"
+              },
+              {
+                "$ref": "#/$defs/BarChart"
+              },
+              {
+                "$ref": "#/$defs/LineChart"
+              },
+              {
+                "$ref": "#/$defs/Table"
+              },
+              {
+                "$ref": "#/$defs/TagBlock"
+              },
+              {
+                "$ref": "#/$defs/Form"
+              },
+              {
+                "$ref": "#/$defs/Buttons"
+              },
+              {
+                "$ref": "#/$defs/Steps"
+              },
+              {
+                "$ref": "#/$defs/ListBlock"
+              },
+              {
+                "$ref": "#/$defs/FollowUpBlock"
+              },
+              {
+                "$ref": "#/$defs/Tabs"
+              },
+              {
+                "$ref": "#/$defs/Diagram"
+              },
+              {
+                "$ref": "#/$defs/Sequence"
+              },
+              {
+                "$ref": "#/$defs/Flashcards"
+              }
+            ]
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "sourceName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "sourceName"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "children"
+      ],
+      "additionalProperties": false,
+      "description": "Vertical container for all content in a chat response. Children stack top to bottom automatically. Optional sources ([{ title, sourceName, url }]) render as a Sources strip at the bottom and back inline [n] citations in TextContent."
+    },
+    "TextContent": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string",
+          "enum": [
+            "small",
+            "default",
+            "large",
+            "small-heavy",
+            "large-heavy"
+          ]
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false,
+      "description": "Text block. Supports markdown. Optional size: \"small\" | \"default\" | \"large\" | \"small-heavy\" | \"large-heavy\"."
+    },
+    "MarkDownRenderer": {
+      "type": "object",
+      "properties": {
+        "textMarkdown": {
+          "type": "string"
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "clear",
+            "card",
+            "sunk"
+          ]
+        }
+      },
+      "required": [
+        "textMarkdown"
+      ],
+      "additionalProperties": false,
+      "description": "Renders markdown text with optional container variant"
+    },
+    "CardHeader": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "subtitle": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Header with optional title and subtitle"
+    },
+    "Callout": {
+      "type": "object",
+      "properties": {
+        "variant": {
+          "type": "string",
+          "enum": [
+            "info",
+            "warning",
+            "error",
+            "success",
+            "neutral"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "variant",
+        "title",
+        "description"
+      ],
+      "additionalProperties": false,
+      "description": "Callout banner. Optional visible is a reactive $boolean — auto-dismisses after 3s by setting $visible to false."
+    },
+    "Separator": {
+      "type": "object",
+      "properties": {
+        "orientation": {
+          "type": "string",
+          "enum": [
+            "horizontal",
+            "vertical"
+          ]
+        },
+        "decorative": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Visual divider between content sections"
+    },
+    "PieChart": {
+      "type": "object",
+      "properties": {
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "pie",
+            "donut"
+          ]
+        },
+        "appearance": {
+          "type": "string",
+          "enum": [
+            "circular",
+            "semiCircular"
+          ]
+        }
+      },
+      "required": [
+        "labels",
+        "values"
+      ],
+      "additionalProperties": false,
+      "description": "Circular slices; use plucked arrays: PieChart(data.categories, data.values)"
+    },
+    "BarChart": {
+      "type": "object",
+      "properties": {
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Series"
+          }
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "grouped",
+            "stacked"
+          ]
+        },
+        "xLabel": {
+          "type": "string"
+        },
+        "yLabel": {
+          "type": "string"
+        },
+        "height": {
+          "type": "number"
+        },
+        "stackGroups": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "labels",
+        "series"
+      ],
+      "additionalProperties": false,
+      "description": "Vertical bars; use for comparing values across categories with one or more series"
+    },
+    "Series": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      },
+      "required": [
+        "category",
+        "values"
+      ],
+      "additionalProperties": false,
+      "description": "One data series; use null for a missing value"
+    },
+    "LineChart": {
+      "type": "object",
+      "properties": {
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Series"
+          }
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "linear",
+            "natural",
+            "step"
+          ]
+        },
+        "xLabel": {
+          "type": "string"
+        },
+        "yLabel": {
+          "type": "string"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "labels",
+        "series"
+      ],
+      "additionalProperties": false,
+      "description": "Lines over categories; use for trends and continuous data over time"
+    },
+    "Table": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Col"
+          }
+        }
+      },
+      "required": [
+        "columns"
+      ],
+      "additionalProperties": false,
+      "description": "Data table — column-oriented. Each Col holds its own data array."
+    },
+    "Col": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "data": {},
+        "type": {
+          "type": "string",
+          "enum": [
+            "string",
+            "number",
+            "action"
+          ]
+        }
+      },
+      "required": [
+        "label",
+        "data"
+      ],
+      "additionalProperties": false,
+      "description": "Column definition — holds label + data array"
+    },
+    "TagBlock": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "size": {
+          "type": "string",
+          "enum": [
+            "sm",
+            "md",
+            "lg"
+          ]
+        }
+      },
+      "required": [
+        "tags"
+      ],
+      "additionalProperties": false,
+      "description": "tags is an array of strings; optional size sm | md | lg"
+    },
+    "Form": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "buttons": {
+          "$ref": "#/$defs/Buttons"
+        },
+        "fields": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FormControl"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "buttons",
+        "fields"
+      ],
+      "additionalProperties": false,
+      "description": "Form container with fields and explicit action buttons"
+    },
+    "Buttons": {
+      "type": "object",
+      "properties": {
+        "buttons": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Button"
+          }
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "row",
+            "column"
+          ]
+        }
+      },
+      "required": [
+        "buttons"
+      ],
+      "additionalProperties": false,
+      "description": "Group of Button components. direction: \"row\" (default) | \"column\"."
+    },
+    "Button": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "action": {
+          "$ref": "#/$defs/ActionExpression"
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "primary",
+            "secondary",
+            "tertiary"
+          ]
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "normal",
+            "destructive"
+          ]
+        },
+        "size": {
+          "type": "string",
+          "enum": [
+            "extra-small",
+            "small",
+            "medium",
+            "large"
+          ]
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "additionalProperties": false,
+      "description": "Clickable button"
+    },
+    "ActionExpression": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "open_url"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "url"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "continue_conversation"
+            },
+            "context": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string"
+            },
+            "params": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "FormControl": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "input": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Input"
+            },
+            {
+              "$ref": "#/$defs/TextArea"
+            },
+            {
+              "$ref": "#/$defs/Select"
+            },
+            {
+              "$ref": "#/$defs/Slider"
+            },
+            {
+              "$ref": "#/$defs/CheckBoxGroup"
+            },
+            {
+              "$ref": "#/$defs/RadioGroup"
+            }
+          ]
+        },
+        "hint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "input"
+      ],
+      "additionalProperties": false,
+      "description": "Field with label, input component, and optional hint text"
+    },
+    "Input": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "email",
+            "password",
+            "number",
+            "url"
+          ]
+        },
+        "rules": {
+          "type": "object",
+          "properties": {
+            "required": {
+              "type": "boolean"
+            },
+            "email": {
+              "type": "boolean"
+            },
+            "url": {
+              "type": "boolean"
+            },
+            "numeric": {
+              "type": "boolean"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "minLength": {
+              "type": "number"
+            },
+            "maxLength": {
+              "type": "number"
+            },
+            "pattern": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "TextArea": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "rows": {
+          "type": "number"
+        },
+        "rules": {
+          "type": "object",
+          "properties": {
+            "required": {
+              "type": "boolean"
+            },
+            "email": {
+              "type": "boolean"
+            },
+            "url": {
+              "type": "boolean"
+            },
+            "numeric": {
+              "type": "boolean"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "minLength": {
+              "type": "number"
+            },
+            "maxLength": {
+              "type": "number"
+            },
+            "pattern": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "Select": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SelectItem"
+          }
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "rules": {
+          "type": "object",
+          "properties": {
+            "required": {
+              "type": "boolean"
+            },
+            "email": {
+              "type": "boolean"
+            },
+            "url": {
+              "type": "boolean"
+            },
+            "numeric": {
+              "type": "boolean"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "minLength": {
+              "type": "number"
+            },
+            "maxLength": {
+              "type": "number"
+            },
+            "pattern": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "value": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string",
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "SelectItem": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ],
+      "additionalProperties": false,
+      "description": "Option for Select"
+    },
+    "Slider": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "continuous",
+            "discrete"
+          ]
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "step": {
+          "type": "number"
+        },
+        "defaultValue": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "label": {
+          "type": "string"
+        },
+        "rules": {
+          "type": "object",
+          "properties": {
+            "required": {
+              "type": "boolean"
+            },
+            "email": {
+              "type": "boolean"
+            },
+            "url": {
+              "type": "boolean"
+            },
+            "numeric": {
+              "type": "boolean"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "minLength": {
+              "type": "number"
+            },
+            "maxLength": {
+              "type": "number"
+            },
+            "pattern": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "value": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "variant",
+        "min",
+        "max"
+      ],
+      "additionalProperties": false,
+      "description": "Numeric slider input; supports continuous and discrete (stepped) variants"
+    },
+    "CheckBoxGroup": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CheckBoxItem"
+          }
+        },
+        "rules": {
+          "type": "object",
+          "properties": {
+            "required": {
+              "type": "boolean"
+            },
+            "email": {
+              "type": "boolean"
+            },
+            "url": {
+              "type": "boolean"
+            },
+            "numeric": {
+              "type": "boolean"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "minLength": {
+              "type": "number"
+            },
+            "maxLength": {
+              "type": "number"
+            },
+            "pattern": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "value": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "boolean"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "CheckBoxItem": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "defaultChecked": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "label",
+        "description",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "RadioGroup": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RadioItem"
+          }
+        },
+        "defaultValue": {
+          "type": "string"
+        },
+        "rules": {
+          "type": "object",
+          "properties": {
+            "required": {
+              "type": "boolean"
+            },
+            "email": {
+              "type": "boolean"
+            },
+            "url": {
+              "type": "boolean"
+            },
+            "numeric": {
+              "type": "boolean"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "minLength": {
+              "type": "number"
+            },
+            "maxLength": {
+              "type": "number"
+            },
+            "pattern": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "RadioItem": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "description",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "Steps": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StepsItem"
+          }
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false,
+      "description": "Step-by-step guide"
+    },
+    "StepsItem": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "details": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "details"
+      ],
+      "additionalProperties": false,
+      "description": "title and details text for one step"
+    },
+    "ListBlock": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ListItem"
+          }
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "number",
+            "image"
+          ]
+        },
+        "size": {
+          "type": "string",
+          "enum": [
+            "default",
+            "small"
+          ]
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false,
+      "description": "A list of items with number or image indicators. Each item can optionally have an action. size small renders a compact list."
+    },
+    "ListItem": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "actionLabel": {
+          "type": "string"
+        },
+        "action": {
+          "$ref": "#/$defs/ActionExpression"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false,
+      "description": "Item in a ListBlock — displays a title with an optional subtitle. When action is provided, the item becomes clickable."
+    },
+    "FollowUpBlock": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FollowUpItem"
+          }
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false,
+      "description": "List of clickable follow-up suggestions placed at the end of a response"
+    },
+    "FollowUpItem": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false,
+      "description": "Clickable follow-up suggestion — when clicked, sends text as user message"
+    },
+    "Tabs": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TabItem"
+          }
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false,
+      "description": "Tabbed container"
+    },
+    "TabItem": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "trigger": {
+          "type": "string"
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TextContent"
+              },
+              {
+                "$ref": "#/$defs/MarkDownRenderer"
+              },
+              {
+                "$ref": "#/$defs/CardHeader"
+              },
+              {
+                "$ref": "#/$defs/Callout"
+              },
+              {
+                "$ref": "#/$defs/Separator"
+              },
+              {
+                "$ref": "#/$defs/PieChart"
+              },
+              {
+                "$ref": "#/$defs/BarChart"
+              },
+              {
+                "$ref": "#/$defs/LineChart"
+              },
+              {
+                "$ref": "#/$defs/Table"
+              },
+              {
+                "$ref": "#/$defs/TagBlock"
+              },
+              {
+                "$ref": "#/$defs/Form"
+              },
+              {
+                "$ref": "#/$defs/Buttons"
+              },
+              {
+                "$ref": "#/$defs/Steps"
+              },
+              {
+                "$ref": "#/$defs/ListBlock"
+              },
+              {
+                "$ref": "#/$defs/FollowUpBlock"
+              },
+              {
+                "$ref": "#/$defs/Accordion"
+              },
+              {
+                "$ref": "#/$defs/Diagram"
+              },
+              {
+                "$ref": "#/$defs/Sequence"
+              },
+              {
+                "$ref": "#/$defs/Flashcards"
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "value",
+        "trigger",
+        "content"
+      ],
+      "additionalProperties": false,
+      "description": "value is unique id, trigger is tab label, content is array of components"
+    },
+    "Accordion": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AccordionItem"
+          }
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false,
+      "description": "Collapsible sections"
+    },
+    "AccordionItem": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "trigger": {
+          "type": "string"
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TextContent"
+              },
+              {
+                "$ref": "#/$defs/MarkDownRenderer"
+              },
+              {
+                "$ref": "#/$defs/CardHeader"
+              },
+              {
+                "$ref": "#/$defs/Callout"
+              },
+              {
+                "$ref": "#/$defs/Separator"
+              },
+              {
+                "$ref": "#/$defs/PieChart"
+              },
+              {
+                "$ref": "#/$defs/BarChart"
+              },
+              {
+                "$ref": "#/$defs/LineChart"
+              },
+              {
+                "$ref": "#/$defs/Table"
+              },
+              {
+                "$ref": "#/$defs/TagBlock"
+              },
+              {
+                "$ref": "#/$defs/Form"
+              },
+              {
+                "$ref": "#/$defs/Buttons"
+              },
+              {
+                "$ref": "#/$defs/Steps"
+              },
+              {
+                "$ref": "#/$defs/ListBlock"
+              },
+              {
+                "$ref": "#/$defs/FollowUpBlock"
+              },
+              {
+                "$ref": "#/$defs/Diagram"
+              },
+              {
+                "$ref": "#/$defs/Sequence"
+              },
+              {
+                "$ref": "#/$defs/Flashcards"
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "value",
+        "trigger",
+        "content"
+      ],
+      "additionalProperties": false,
+      "description": "value is unique id, trigger is section title"
+    },
+    "Diagram": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "flowchart",
+            "state"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "down",
+                "right"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "nodes": {
+          "minItems": 2,
+          "maxItems": 24,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "shape": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "step",
+                      "decision",
+                      "start",
+                      "end",
+                      "state"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "tone": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "neutral",
+                      "good",
+                      "warn",
+                      "bad"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "edges": {
+          "minItems": 1,
+          "maxItems": 40,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "label": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 300
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "title",
+        "nodes",
+        "edges"
+      ],
+      "additionalProperties": false,
+      "description": "Show a process as a flowchart (steps and decisions) or a state diagram (states and the events that move between them) when branches, loops or transitions matter. Explain; don't invent facts: if the user needs facts you don't know, search first. Use short labels and at most 24 nodes; after the block, add at most one or two sentences."
+    },
+    "Sequence": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "participants": {
+          "minItems": 2,
+          "maxItems": 6,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 30
+              }
+            },
+            "required": [
+              "id",
+              "label"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "messages": {
+          "minItems": 1,
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "style": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "call",
+                      "reply",
+                      "note"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "label"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 300
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "title",
+        "participants",
+        "messages"
+      ],
+      "additionalProperties": false,
+      "description": "Show who sends what to whom, in order, as a sequence diagram: a request flow, a protocol or an API handshake. Explain; don't invent facts: if the user needs facts you don't know, search first. Use 2-6 participants and short message labels; after the block, add at most one or two sentences."
+    },
+    "Flashcards": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "cards": {
+          "minItems": 1,
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "front": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "back": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "note": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "tag": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "front",
+              "back"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "title",
+        "cards"
+      ],
+      "additionalProperties": false,
+      "description": "Show study flashcards the user can flip and mark as known. Only use material from get_english_mistakes called earlier in this turn, or material the user pasted; never cards from memory. For saved mistakes, use the saved sentence verbatim as the front with the mistake blanked as ___, the correction as the back, and what the user wrote and when as the note. After the block, add at most one sentence."
+    },
+    "Slice": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "category",
+        "value"
+      ],
+      "additionalProperties": false,
+      "description": "One slice with label and numeric value"
+    },
+    "Tag": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "icon": {
+          "$ref": "#/$defs/Icon"
+        },
+        "size": {
+          "type": "string",
+          "enum": [
+            "sm",
+            "md",
+            "lg"
+          ]
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "neutral",
+            "info",
+            "success",
+            "warning",
+            "danger"
+          ]
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false,
+      "description": "Styled tag/badge with optional Icon and variant"
+    },
+    "Icon": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "description": "A lucide icon by kebab-case name (e.g. 'circle-check'). Optional category picks a topical fallback when the name doesn't resolve."
+    }
+  }
+}

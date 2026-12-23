@@ -1,0 +1,166 @@
+import type { z } from 'zod'
+import type {
+  DefinedComponent,
+  Library,
+  LibraryDefinition,
+  PromptOptions,
+} from '@openuidev/lang-core'
+import type { UiComponent } from '../../providers/AIProvider'
+import { componentGuides } from '../../core/renderTools'
+import { blockGuidance } from './guidance'
+import { optionalNullables } from './jsonSchema'
+import type { JsonSchema } from './jsonSchema'
+
+export const OPENUI_LIBRARY_ROOT = 'Card'
+
+export const OPENUI_CURATED_COMPONENTS: readonly string[] = [
+  'Card',
+  'CardHeader',
+  'TextContent',
+  'MarkDownRenderer',
+  'Callout',
+  'Separator',
+  'Tabs',
+  'TabItem',
+  'Accordion',
+  'AccordionItem',
+  'Steps',
+  'StepsItem',
+  'Table',
+  'Col',
+  'BarChart',
+  'LineChart',
+  'PieChart',
+  'Series',
+  'Slice',
+  'TagBlock',
+  'Tag',
+  'Icon',
+  'ListBlock',
+  'ListItem',
+  'FollowUpBlock',
+  'FollowUpItem',
+  'Form',
+  'FormControl',
+  'Input',
+  'TextArea',
+  'Select',
+  'SelectItem',
+  'RadioGroup',
+  'RadioItem',
+  'CheckBoxGroup',
+  'CheckBoxItem',
+  'Slider',
+  'Button',
+  'Buttons',
+]
+
+export type CorgiOpenUIComponent = 'Diagram' | 'Sequence' | 'Flashcards'
+
+const CORGI_COMPONENTS: Record<CorgiOpenUIComponent, UiComponent> = {
+  Diagram: 'diagram',
+  Sequence: 'sequence',
+  Flashcards: 'flashcards',
+}
+
+export const OPENUI_CORGI_COMPONENTS = Object.keys(CORGI_COMPONENTS) as CorgiOpenUIComponent[]
+
+export const OPENUI_LIBRARY_COMPONENTS: readonly string[] = [
+  ...OPENUI_CURATED_COMPONENTS,
+  ...OPENUI_CORGI_COMPONENTS,
+]
+
+const KEPT_NOTES: readonly string[] = [
+  '- Pass sources on Card',
+  '- Define EACH FormControl',
+  '- NEVER nest Form inside Form.',
+  '- Form requires explicit buttons.',
+  '- rules is an optional object',
+  '- The renderer shows error messages automatically',
+  '- Use ListBlock with ListItem references',
+  '- Use FollowUpBlock with FollowUpItem references',
+  '- Clicking a FollowUpItem',
+  '- Use Tabs to present alternative views',
+]
+
+const CORGI_SLOTS = ['Card.children', 'TabItem.content', 'AccordionItem.content']
+
+export const OPENUI_LIBRARY_PROMPT_OPTIONS: PromptOptions = {
+  preamble:
+    'You can add UI to your chat reply with openui-lang, a declarative UI language, written in a fenced block.',
+  inlineMode: true,
+  toolCalls: false,
+  bindings: false,
+  editMode: false,
+}
+
+export interface OpenUILibraryKit {
+  createLibrary<C>(definition: LibraryDefinition<C>): Required<Library<C>>
+  defineComponent<T extends z.ZodObject, C>(config: {
+    name: string
+    props: T
+    description: string
+    component: C
+  }): DefinedComponent<T, C>
+  fromJSONSchema(schema: JsonSchema): z.ZodType
+}
+
+export function corgiComponentOf(name: string): UiComponent | undefined {
+  return CORGI_COMPONENTS[name as CorgiOpenUIComponent]
+}
+
+export function corgiComponentSchema(name: CorgiOpenUIComponent): JsonSchema {
+  return componentGuides([CORGI_COMPONENTS[name]])[0].schema
+}
+
+function corgiComponent<C>(
+  kit: OpenUILibraryKit,
+  name: CorgiOpenUIComponent,
+  component: C
+): DefinedComponent<z.ZodObject, C> {
+  const guide = componentGuides([CORGI_COMPONENTS[name]])[0]
+  return kit.defineComponent({
+    name,
+    props: kit.fromJSONSchema(optionalNullables(guide.schema)) as z.ZodObject,
+    description: blockGuidance(guide.guidance),
+    component,
+  })
+}
+
+function withoutImage<C>(
+  kit: OpenUILibraryKit,
+  listItem: DefinedComponent<z.ZodObject, C>
+): DefinedComponent<z.ZodObject, C> {
+  return kit.defineComponent({
+    name: listItem.name,
+    props: listItem.props.omit({ image: true }),
+    description: listItem.description.replace(/ and image/, ''),
+    component: listItem.component,
+  })
+}
+
+export function curateOpenUILibrary<C>(
+  base: Required<Library<C>>,
+  corgi: Record<CorgiOpenUIComponent, C>,
+  kit: OpenUILibraryKit
+): Required<Library<C>> {
+  const keep = new Set(OPENUI_CURATED_COMPONENTS)
+  const extended = base.extend({
+    components: {
+      remove: Object.keys(base.components).filter((name) => !keep.has(name)),
+      override: [withoutImage(kit, base.components.ListItem as DefinedComponent<z.ZodObject, C>)],
+      add: OPENUI_CORGI_COMPONENTS.map((name) => ({
+        component: corgiComponent(kit, name, corgi[name]),
+        slots: CORGI_SLOTS,
+      })),
+    },
+  })
+  return kit.createLibrary<C>({
+    components: Object.values(extended.components),
+    componentGroups: (extended.componentGroups ?? []).map((group) => ({
+      ...group,
+      notes: (group.notes ?? []).filter((note) => KEPT_NOTES.some((kept) => note.startsWith(kept))),
+    })),
+    root: OPENUI_LIBRARY_ROOT,
+  })
+}
