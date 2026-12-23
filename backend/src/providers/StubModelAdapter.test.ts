@@ -10,6 +10,7 @@ import {
 } from '../ui/catalog'
 import { openUIFormat } from '../ui/formats/openui'
 import { a2uiFormat } from '../ui/formats/a2ui'
+import { openUILibraryFormat } from '../ui/formats/openuiLibrary'
 
 const STUB_TABLE_FOR_TEST = {
   title: 'Average monthly rent, one-bedroom',
@@ -711,5 +712,59 @@ describe('StubModelAdapter /table in A2UI mode', () => {
     }
     const text = events.flatMap((e) => (e.type === 'text.delta' ? [e.text] : [])).join('')
     expect(text).toContain('```openui-lang\n')
+  })
+})
+
+describe('StubModelAdapter OpenUI library commands', () => {
+  const system = openUILibraryFormat.prompt([])
+
+  async function reply(userMessage: string, prompt = system): Promise<string> {
+    let text = ''
+    for await (const e of new StubModelAdapter().streamStep({
+      ...request,
+      system: prompt,
+      userMessage,
+    })) {
+      if (e.type === 'text.delta') text += e.text
+    }
+    return text
+  }
+
+  function block(text: string): string | undefined {
+    return /\n```openui-lang\n([\s\S]*?)\n```\n/.exec(text)?.[1]
+  }
+
+  it('/openui-card writes a card with steps, an accordion and follow-ups that decodes', async () => {
+    const text = await reply('/openui-card')
+    const source = block(text)!
+    expect(openUILibraryFormat.decode(source)).toMatchObject({
+      ok: true,
+      items: [{ component: 'openui' }],
+    })
+    expect(source).toContain('Steps(')
+    expect(source).toContain('Accordion(')
+    expect(source).toContain('FollowUpBlock(')
+  })
+
+  it('/openui-form writes a form with a submit action that decodes', async () => {
+    const source = block(await reply('/openui-form'))!
+    expect(openUILibraryFormat.decode(source)).toMatchObject({ ok: true })
+    expect(source).toContain('Form(')
+    expect(source).toContain('RadioGroup(')
+    expect(source).toContain('@ToAssistant(')
+  })
+
+  it('/openui-image writes an Image the library rejects', async () => {
+    const source = block(await reply('/openui-image'))!
+    expect(openUILibraryFormat.decode(source)).toMatchObject({
+      ok: false,
+      code: 'unknown_component',
+    })
+  })
+
+  it('answers in text without the library prompt', async () => {
+    const text = await reply('/openui-card', 'Rules')
+    expect(text).not.toContain('```')
+    expect(text).toContain('OpenUI library')
   })
 })

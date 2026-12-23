@@ -33,6 +33,30 @@ const STATE_PREFIX = '/state'
 const SEQUENCE_PREFIX = '/sequence'
 const QUIZ_PREFIX = '/quiz'
 const FLASHCARDS_PREFIX = '/flashcards'
+const OPENUI_LIBRARY_PREFIX = '/openui-'
+const OPENUI_LIBRARY_MARK = 'root = Card('
+const OPENUI_LIBRARY_BLOCKS: Record<string, string> = {
+  '/openui-card': [
+    'root = Card([header, steps, details, followUp])',
+    'header = CardHeader("Set up a Python virtual environment", "On a Mac, in three steps")',
+    'steps = Steps([s1, s2, s3])',
+    's1 = StepsItem("Create it", "Run python3 -m venv .venv in your project folder.")',
+    's2 = StepsItem("Activate it", "Run source .venv/bin/activate.")',
+    's3 = StepsItem("Install requests", "Run pip install requests.")',
+    'details = Accordion([AccordionItem("why", "Why a virtual environment?", [why])])',
+    'why = TextContent("It keeps each project\'s packages apart from the system Python.")',
+    'followUp = FollowUpBlock([FollowUpItem("How do I leave the environment?")])',
+  ].join('\n'),
+  '/openui-form': [
+    'root = Card([header, form])',
+    'header = CardHeader("A few questions first")',
+    'form = Form("trip", buttons, [budget, pace])',
+    'budget = FormControl("Budget", RadioGroup("budget", [RadioItem("Low", "Hostels and street food", "low"), RadioItem("Moderate", "Hotels and local dining", "moderate")]))',
+    'pace = FormControl("Pace", RadioGroup("pace", [RadioItem("Relaxed", "2-3 sights a day", "relaxed"), RadioItem("Packed", "As much as possible", "packed")]))',
+    'buttons = Buttons([Button("Plan my trip", @ToAssistant("Plan my trip"), "primary")])',
+  ].join('\n'),
+  '/openui-image': 'root = Card([Image("Kyoto", "https://example.com/kyoto.png")])',
+}
 const PONDER_DELAY_MS = 1500
 const MUSE_DELAY_MS = 1000
 const STUB_CHART: ChartProps = {
@@ -235,6 +259,10 @@ export class StubModelAdapter implements ModelAdapter {
   readonly name = 'stub'
 
   async *streamStep(req: StepRequest): AsyncIterable<StepEvent> {
+    if (req.userMessage.startsWith(OPENUI_LIBRARY_PREFIX)) {
+      yield* this.openUILibraryReply(req)
+      return
+    }
     if (req.userMessage.startsWith(SLOW_PREFIX)) {
       yield* this.slowReply(req.signal)
       return
@@ -522,6 +550,19 @@ export class StubModelAdapter implements ModelAdapter {
       return
     }
     yield { type: 'text.delta', text: 'Tokyo is the most expensive.' }
+    yield this.end()
+  }
+
+  private async *openUILibraryReply(req: StepRequest): AsyncIterable<StepEvent> {
+    const source = OPENUI_LIBRARY_BLOCKS[req.userMessage.split(/\s/)[0]]
+    if (!source || !req.system.includes(OPENUI_LIBRARY_MARK)) {
+      yield { type: 'text.delta', text: 'The OpenUI library is not enabled for this reply.' }
+      yield this.end()
+      return
+    }
+    const half = Math.floor(source.length / 2)
+    yield { type: 'text.delta', text: `Here you go.\n\`\`\`openui-lang\n${source.slice(0, half)}` }
+    yield { type: 'text.delta', text: `${source.slice(half)}\n\`\`\`\nAsk if you need more.` }
     yield this.end()
   }
 
