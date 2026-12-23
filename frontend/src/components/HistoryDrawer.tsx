@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Conversation } from '../types'
 import ConfirmDialog from './ConfirmDialog'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -32,10 +32,17 @@ export default function HistoryDrawer({
 }: Props) {
   const [pendingDelete, setPendingDelete] = useState<Conversation | null>(null)
   const deleteTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const focusAfterCloseRef = useRef<HTMLButtonElement | null>(null)
+
+  useEffect(() => {
+    if (pendingDelete) return
+    focusAfterCloseRef.current?.focus()
+    focusAfterCloseRef.current = null
+  }, [pendingDelete])
 
   function cancelDelete() {
+    focusAfterCloseRef.current = deleteTriggerRef.current
     setPendingDelete(null)
-    deleteTriggerRef.current?.focus()
   }
 
   function confirmDelete(id: string) {

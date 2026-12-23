@@ -124,6 +124,41 @@ describe('ChatPage error toasts', () => {
     expect(mockApi.deleteConversation).toHaveBeenCalledWith('c1')
   })
 
+  it('keeps focus in the delete confirmation when a streaming reply finishes behind it', async () => {
+    let capturedCallbacks: StreamCallbacks | undefined
+    mockApi.createConversation.mockImplementation(
+      (_msg: string, _mode: string, callbacks: StreamCallbacks) => {
+        capturedCallbacks = callbacks
+        return new Promise(() => {})
+      }
+    )
+    mockApi.listConversations.mockResolvedValue([
+      { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
+    ])
+    render(<ChatPage user={fakeUser} />)
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'question' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await waitFor(() => expect(capturedCallbacks).toBeDefined())
+    expect(screen.getByRole('textbox')).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    await waitFor(() => screen.getByText('Chat 1'))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Delete this chat?' })
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+
+    await act(async () => {
+      capturedCallbacks!.onDone()
+    })
+    await waitFor(() => expect(screen.getByRole('textbox')).not.toBeDisabled())
+
+    expect(dialog).toContainElement(document.activeElement as HTMLElement)
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(mockApi.deleteConversation).not.toHaveBeenCalled()
+  })
+
   it('shows backend error message when stream emits an error event', async () => {
     mockApi.createConversation.mockImplementation(
       (_msg: string, _mode: string, callbacks: StreamCallbacks) => {

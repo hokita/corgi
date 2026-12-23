@@ -20,9 +20,15 @@ export default function ConfirmDialog({
   const messageId = useId()
   const cancelRef = useRef<HTMLButtonElement>(null)
   const confirmRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     cancelRef.current?.focus()
+    function keepFocusInside(e: FocusEvent) {
+      if (!dialogRef.current?.contains(e.target as Node)) cancelRef.current?.focus()
+    }
+    document.addEventListener('focusin', keepFocusInside)
+    return () => document.removeEventListener('focusin', keepFocusInside)
   }, [])
 
   function handleKeyDown(e: KeyboardEvent<HTMLDivElement>) {
@@ -45,6 +51,7 @@ export default function ConfirmDialog({
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
     >
       <div
+        ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
