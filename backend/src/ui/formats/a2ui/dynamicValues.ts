@@ -1,0 +1,227 @@
+type Json = Record<string, unknown>
+
+export interface A2uiScope {
+  model: Json
+  base: string
+  index?: number
+}
+
+type Evaluator = (args: Json, scope: A2uiScope) => unknown
+
+export const A2UI_LOCALE = 'en-US'
+const MAX_CALL_DEPTH = 32
+const DECIMAL = /^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/
+const DATE_TOKENS = /yyyy|yy|MMMM|MMM|MM|M|EEEE|E|dd|d|HH|H|hh|h|mm|ss|a/g
+const ISO_OFFSET = /(?:Z|[+-]\d{2}:?\d{2})$/
+const WRITTEN_FIELDS = /^([+-]?\d{4,6})-(\d{2})-(\d{2})(?:[T ](\d{2})(?::(\d{2})(?::(\d{2}))?)?)?/
+
+function isObject(value: unknown): value is Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function pointer(path: string): string[] {
+  return path
+    .split('/')
+    .filter(Boolean)
+    .map((part) => part.replace(/~1/g, '/').replace(/~0/g, '~'))
+}
+
+export function lookup(model: unknown, parts: string[]): unknown {
+  let current = model
+  for (const part of parts) {
+    if (Array.isArray(current)) current = current[Number(part)]
+    else if (isObject(current)) current = current[part]
+    else return undefined
+  }
+  return current
+}
+
+export function absolutePath(scope: A2uiScope, path: string): string {
+  return path.startsWith('/') ? path : `${scope.base}/${path}`
+}
+
+function numeric(value: unknown): number {
+  if (typeof value === 'number') return value
+  if (typeof value === 'boolean') return value ? 1 : 0
+  if (typeof value === 'string' && DECIMAL.test(value.trim())) return Number(value.trim())
+  return Number.NaN
+}
+
+function truthy(value: unknown): boolean {
+  if (typeof value === 'boolean') return value
+  if (typeof value === 'string') return value.toLowerCase() === 'true'
+  if (typeof value === 'number') return value !== 0 && !Number.isNaN(value)
+  return false
+}
+
+function optionalNumber(value: unknown): number | undefined {
+  const n = numeric(value)
+  return Number.isFinite(n) ? n : undefined
+}
+
+function optionalBoolean(value: unknown): boolean | undefined {
+  return value === undefined ? undefined : truthy(value)
+}
+
+function digits(decimals: number | undefined) {
+  return { minimumFractionDigits: decimals, maximumFractionDigits: decimals }
+}
+
+function formatNumber(args: Json): string {
+  const n = numeric(args.value)
+  if (!Number.isFinite(n)) return ''
+  return new Intl.NumberFormat(A2UI_LOCALE, {
+    ...digits(optionalNumber(args.decimals)),
+    useGrouping: optionalBoolean(args.grouping),
+  }).format(n)
+}
+
+function formatCurrency(args: Json): string {
+  const n = numeric(args.value)
+  if (!Number.isFinite(n) || typeof args.currency !== 'string') return ''
+  try {
+    return new Intl.NumberFormat(A2UI_LOCALE, {
+      style: 'currency',
+      currency: args.currency.toUpperCase(),
+      ...digits(optionalNumber(args.decimals) ?? 2),
+      useGrouping: optionalBoolean(args.grouping),
+    }).format(n)
+  } catch {
+    return ''
+  }
+}
+
+function parseTimestamp(value: string): Date | undefined {
+  const instant = new Date(ISO_OFFSET.test(value) ? value : `${value}Z`)
+  if (Number.isNaN(instant.getTime())) return undefined
+  const offset = /([+-])(\d{2}):?(\d{2})$/.exec(value)
+  const minutes = offset
+    ? (offset[1] === '-' ? -1 : 1) * (Number(offset[2]) * 60 + Number(offset[3]))
+    : 0
+  const shifted = new Date(instant.getTime() + minutes * 60_000)
+  const written = WRITTEN_FIELDS.exec(value)
+  if (!written) return undefined
+  const field = (group: number) =>
+    written[group] === undefined ? undefined : Number(written[group])
+  const same =
+    field(1) === shifted.getUTCFullYear() &&
+    field(2) === shifted.getUTCMonth() + 1 &&
+    field(3) === shifted.getUTCDate() &&
+    (field(4) ?? shifted.getUTCHours()) === shifted.getUTCHours() &&
+    (field(5) ?? shifted.getUTCMinutes()) === shifted.getUTCMinutes() &&
+    (field(6) ?? shifted.getUTCSeconds()) === shifted.getUTCSeconds()
+  return same ? shifted : undefined
+}
+
+function names(options: Intl.DateTimeFormatOptions, dates: Date[]): string[] {
+  const format = new Intl.DateTimeFormat(A2UI_LOCALE, { ...options, timeZone: 'UTC' })
+  return dates.map((date) => format.format(date))
+}
+
+const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2021, i, 15)))
+const WEEKDAYS = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2021, 2, 1 + i)))
+
+function formatDate(args: Json): string {
+  if (typeof args.value !== 'string' && typeof args.value !== 'number') return ''
+  const date = parseTimestamp(String(args.value))
+  if (!date) return ''
+  const pattern = typeof args.format === 'string' && args.format ? args.format : 'yyyy-MM-dd'
+  if (pattern === 'ISO') return date.toISOString()
+  const weekday = (date.getUTCDay() + 6) % 7
+  const hours = date.getUTCHours()
+  const two = (n: number) => String(n).padStart(2, '0')
+  const tokens: Record<string, () => string> = {
+    yyyy: () => String(date.getUTCFullYear()),
+    yy: () => String(date.getUTCFullYear()).slice(-2),
+    MMMM: () => names({ month: 'long' }, MONTHS)[date.getUTCMonth()],
+    MMM: () => names({ month: 'short' }, MONTHS)[date.getUTCMonth()],
+    MM: () => two(date.getUTCMonth() + 1),
+    M: () => String(date.getUTCMonth() + 1),
+    EEEE: () => names({ weekday: 'long' }, WEEKDAYS)[weekday],
+    E: () => names({ weekday: 'short' }, WEEKDAYS)[weekday],
+    dd: () => two(date.getUTCDate()),
+    d: () => String(date.getUTCDate()),
+    HH: () => two(hours),
+    H: () => String(hours),
+    hh: () => two(hours % 12 || 12),
+    h: () => String(hours % 12 || 12),
+    mm: () => two(date.getUTCMinutes()),
+    ss: () => two(date.getUTCSeconds()),
+    a: () => (hours < 12 ? 'AM' : 'PM'),
+  }
+  return pattern.replace(DATE_TOKENS, (token) => tokens[token]())
+}
+
+function pluralize(args: Json): string {
+  const n = numeric(args.value)
+  const category =
+    n === 0 && args.zero !== undefined
+      ? 'zero'
+      : n === 1 && args.one !== undefined
+        ? 'one'
+        : n === 2 && args.two !== undefined
+          ? 'two'
+          : Number.isFinite(n)
+            ? new Intl.PluralRules(A2UI_LOCALE).select(n)
+            : 'other'
+  return text(args[category] ?? args.other)
+}
+
+function logical(args: Json, every: boolean): boolean | undefined {
+  const values = args.values
+  if (!Array.isArray(values) || values.length < 2) return undefined
+  return every ? values.every(truthy) : values.some(truthy)
+}
+
+function formatString(args: Json, scope: A2uiScope): string {
+  if (typeof args.value !== 'string') return ''
+  return args.value.replace(/\$\{([^}]*)\}/g, (_, path: string) =>
+    text(lookup(scope.model, pointer(absolutePath(scope, path.trim()))))
+  )
+}
+
+export const A2UI_FUNCTIONS: Record<string, Evaluator> = {
+  formatString: (args, scope) => formatString(args, scope),
+  formatNumber,
+  formatCurrency,
+  formatDate,
+  pluralize,
+  openUrl: () => undefined,
+  and: (args) => logical(args, true),
+  or: (args) => logical(args, false),
+  not: (args) => !truthy(args.value),
+  '@index': (args, scope) =>
+    scope.index === undefined ? undefined : scope.index + (optionalNumber(args.offset) ?? 0),
+}
+
+function evaluate(value: unknown, scope: A2uiScope, depth: number): unknown {
+  if (Array.isArray(value)) return value.map((item) => evaluate(item, scope, depth))
+  if (!isObject(value)) return value
+  if (typeof value['@path'] === 'string') {
+    return lookup(scope.model, pointer(absolutePath(scope, value['@path'])))
+  }
+  if (!('@call' in value)) return value
+  const name = value['@call']
+  const evaluator = typeof name === 'string' ? A2UI_FUNCTIONS[name] : undefined
+  if (!evaluator || depth >= MAX_CALL_DEPTH) return undefined
+  const raw = isObject(value.args) ? value.args : {}
+  const args = Object.fromEntries(
+    Object.entries(raw).map(([key, arg]) => [key, evaluate(arg, scope, depth + 1)])
+  )
+  return evaluator(args, scope)
+}
+
+export function evaluateA2uiValue(value: unknown, scope: A2uiScope): unknown {
+  return evaluate(value, scope, 0)
+}
+
+function text(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : ''
+  if (typeof value === 'boolean') return String(value)
+  return ''
+}
+
+export function a2uiText(value: unknown, scope: A2uiScope): string {
+  return text(evaluateA2uiValue(value, scope))
+}

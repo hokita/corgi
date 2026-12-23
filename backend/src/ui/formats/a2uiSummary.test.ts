@@ -334,3 +334,14 @@ describe('a2uiSummary openUrl targets', () => {
     expect(a2uiSummary(messages)).toBe('Site')
   })
 })
+
+describe('a2uiSummary dynamic text', () => {
+  it('picks the pluralize branch from the resolved count', () => {
+    const seats = {
+      '@call': 'pluralize',
+      args: { value: { '@path': '/seats' }, zero: 'No seats available', other: 'Seats available' },
+    }
+    expect(a2uiSummary(surface(column(text('t', seats)), { seats: 0 }))).toBe('No seats available')
+    expect(a2uiSummary(surface(column(text('t', seats)), { seats: 4 }))).toBe('Seats available')
+  })
+})
