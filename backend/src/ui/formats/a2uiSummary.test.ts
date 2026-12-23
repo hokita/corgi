@@ -285,3 +285,23 @@ describe('a2uiSummary', () => {
     expect(a2uiSummary([])).toBe('')
   })
 })
+
+describe('a2uiSummary on shared references', () => {
+  it('stops expanding within its visit budget', () => {
+    const levels = 8
+    const components: Component[] = [
+      { id: 'root', component: 'Column', children: ['c0'] },
+      ...Array.from({ length: levels - 1 }, (_, i) => ({
+        id: `c${i}`,
+        component: 'Column',
+        children: Array.from({ length: 10 }, () => `c${i + 1}`),
+      })),
+      text(`c${levels - 1}`, 'leaf'),
+    ]
+    const started = performance.now()
+    const summary = a2uiSummary(surface(components))
+    expect(performance.now() - started).toBeLessThan(200)
+    expect(summary.startsWith('leaf')).toBe(true)
+    expect(summary.length).toBeLessThanOrEqual(MAX_OPENUI_SUMMARY_CHARS)
+  })
+})

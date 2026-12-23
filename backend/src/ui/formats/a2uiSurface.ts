@@ -3,7 +3,11 @@ import { corgiValidateA2uiSurface } from './a2ui/corgiValidator'
 import { a2uiLinkErrors } from './a2ui/linkPolicy'
 import type { A2uiSurfaceResult } from './a2ui/surfaceMessages'
 
-export { MAX_A2UI_SURFACE_COMPONENTS, MAX_A2UI_SURFACE_DEPTH } from './a2ui/corgiValidator'
+export {
+  MAX_A2UI_SURFACE_COMPONENTS,
+  MAX_A2UI_SURFACE_DEPTH,
+  MAX_A2UI_SURFACE_EXPANDED,
+} from './a2ui/corgiValidator'
 
 export function validateA2uiSurface(messages: unknown[]): A2uiSurfaceResult {
   if (Buffer.byteLength(JSON.stringify(messages)) > MAX_UI_PROPS_BYTES) {

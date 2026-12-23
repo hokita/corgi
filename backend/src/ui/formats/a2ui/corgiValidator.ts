@@ -13,6 +13,7 @@ import type { A2uiSurfaceResult } from './surfaceMessages'
 
 export const MAX_A2UI_SURFACE_COMPONENTS = 120
 export const MAX_A2UI_SURFACE_DEPTH = 24
+export const MAX_A2UI_SURFACE_EXPANDED = 500
 
 export const A2UI_SCHEMA_KEYWORDS = [
   'type',
@@ -479,21 +480,37 @@ function checkTree(nodes: Map<string, Node>): void {
   )
   if (!nodes.has('root')) missing.unshift('No component has the id "root".')
   if (missing.length > 0) throw new Rejection('unresolved', [...new Set(missing)])
-  const reached = new Set<string>()
-  const visit = (id: string, depth: number, path: Set<string>): void => {
+  const done = new Map<string, { height: number; expanded: number }>()
+  const path = new Set<string>()
+  const visit = (id: string): { height: number; expanded: number } => {
+    const known = done.get(id)
+    if (known) return known
     if (path.has(id)) throw new Rejection('invalid', [`"${id}" is part of a cycle.`])
-    if (depth > MAX_A2UI_SURFACE_DEPTH) {
-      throw new Rejection('too_deep', [
-        `Components nest deeper than ${MAX_A2UI_SURFACE_DEPTH} levels.`,
-      ])
-    }
-    reached.add(id)
     path.add(id)
-    for (const child of nodes.get(id)?.children ?? []) visit(child, depth + 1, path)
+    let height = 0
+    let expanded = 1
+    for (const child of nodes.get(id)?.children ?? []) {
+      const below = visit(child)
+      height = Math.max(height, below.height)
+      expanded = Math.min(expanded + below.expanded, MAX_A2UI_SURFACE_EXPANDED + 1)
+    }
     path.delete(id)
+    const result = { height: height + 1, expanded }
+    done.set(id, result)
+    return result
   }
-  visit('root', 1, new Set())
-  const orphans = [...nodes.keys()].filter((id) => !reached.has(id))
+  const root = visit('root')
+  if (root.height > MAX_A2UI_SURFACE_DEPTH) {
+    throw new Rejection('too_deep', [
+      `Components nest deeper than ${MAX_A2UI_SURFACE_DEPTH} levels.`,
+    ])
+  }
+  if (root.expanded > MAX_A2UI_SURFACE_EXPANDED) {
+    throw new Rejection('too_many', [
+      `Shared components expand to more than ${MAX_A2UI_SURFACE_EXPANDED} components.`,
+    ])
+  }
+  const orphans = [...nodes.keys()].filter((id) => !done.has(id))
   if (orphans.length > 0) {
     throw new Rejection(
       'invalid',

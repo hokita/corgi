@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { CORGI_A2UI_AGENT_CATALOG_ID } from './a2uiAgentCatalog'
-import { MAX_A2UI_SURFACE_COMPONENTS, validateA2uiSurface } from './a2uiSurface'
+import {
+  MAX_A2UI_SURFACE_COMPONENTS,
+  MAX_A2UI_SURFACE_EXPANDED,
+  validateA2uiSurface,
+} from './a2uiSurface'
 import type { DecodeErrorCode } from './types'
 
 type Component = Record<string, unknown>
@@ -422,6 +426,42 @@ describe('validateA2uiSurface', () => {
     if (result.ok) return
     expect(result.code).toBe(code)
     expect(result.errors.join('\n')).toMatch(error)
+  })
+
+  it('rejects shared references that expand past the budget, without walking them', () => {
+    const levels = 8
+    const components: Component[] = [
+      { id: 'root', component: 'Column', children: ['c0'] },
+      ...Array.from({ length: levels - 1 }, (_, i) => ({
+        id: `c${i}`,
+        component: 'Column',
+        children: Array.from({ length: 10 }, () => `c${i + 1}`),
+      })),
+      text(`c${levels - 1}`, 'leaf'),
+    ]
+    const started = performance.now()
+    const result = validateA2uiSurface([create(components)])
+    expect(performance.now() - started).toBeLessThan(200)
+    expect(result).toMatchObject({ ok: false, code: 'too_many' })
+    expect(JSON.stringify(result)).toContain(String(MAX_A2UI_SURFACE_EXPANDED))
+  })
+
+  it('accepts a component shown in a few places while the expanded tree stays in budget', () => {
+    const shared = text('note', 'Prices include tax.')
+    const card = (id: string) => ({ id, component: 'Card', child: `${id}_col` })
+    const col = (id: string) => ({ id: `${id}_col`, component: 'Column', children: ['note'] })
+    expect(
+      validateA2uiSurface([
+        create([
+          { id: 'root', component: 'Row', children: ['a', 'b'] },
+          card('a'),
+          col('a'),
+          card('b'),
+          col('b'),
+          shared,
+        ]),
+      ])
+    ).toMatchObject({ ok: true })
   })
 
   it('reports at most 5 errors', () => {

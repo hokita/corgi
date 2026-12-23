@@ -74,6 +74,7 @@ function corgiText<T>(
 }
 
 const MAX_DEPTH = 24
+export const MAX_A2UI_SUMMARY_VISITS = 2000
 
 function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -158,7 +159,8 @@ class Summary {
 
   constructor(
     private readonly components: Map<string, Json>,
-    private readonly model: Json
+    private readonly model: Json,
+    private readonly budget = { visits: MAX_A2UI_SUMMARY_VISITS }
   ) {}
 
   push(text: string | undefined, link = false): void {
@@ -167,7 +169,8 @@ class Summary {
 
   visit(id: string, scope: Scope, depth: number): void {
     const component = this.components.get(id)
-    if (!component || depth > MAX_DEPTH) return
+    if (!component || depth > MAX_DEPTH || this.budget.visits <= 0) return
+    this.budget.visits -= 1
     const name = component.component as keyof typeof A2UI_SUMMARY_FIELDS
     const rule = A2UI_SUMMARY_FIELDS[name]
     if (rule === 'text') this.push(shown(component.text, scope))
@@ -210,7 +213,7 @@ class Summary {
   }
 
   private button(component: Json, scope: Scope, depth: number): void {
-    const inner = new Summary(this.components, this.model)
+    const inner = new Summary(this.components, this.model, this.budget)
     inner.visitId(component.child, scope, depth)
     const label = inner.lines.map((line) => line.text).join(' ')
     const action = isObject(component.action) ? component.action.functionCall : undefined
