@@ -14,3 +14,11 @@ describe('frontend copies for the OpenUI renderer', () => {
     }
   )
 })
+
+describe('frontend copies for the A2UI renderer', () => {
+  it('a2ui-agent-catalog.json is byte-identical to the backend file', () => {
+    const backend = readFileSync(resolve(__dirname, 'a2ui-agent-catalog.json'))
+    const frontend = readFileSync(resolve(FRONTEND_UI, 'a2ui-agent-catalog.json'))
+    expect(frontend.equals(backend)).toBe(true)
+  })
+})
