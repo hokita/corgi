@@ -89,7 +89,26 @@ describe('evalTurn', () => {
       [text('Done.'), stepEnd()],
     ])
     const record = await withCapture(capture, () => evalTurn(loop, prompt, 'tools', 'r1', capture))
-    expect(storedMessage(record.items as StreamItem[])).toEqual(record.message)
+    expect(storedMessage(record.items as StreamItem[], record.error, record.timing)).toEqual(
+      record.message
+    )
+  })
+
+  it('times reasoning by when the items arrived during the stream, also when rebuilt', async () => {
+    const capture = new TurnLineCapture()
+    const thinking: AIProvider = {
+      effectiveMode: (mode) => mode,
+      async *chatStream() {
+        yield { type: 'reasoning', text: 'thinking' }
+        await new Promise((resolve) => setTimeout(resolve, 40))
+        yield 'Hi'
+      },
+    }
+    const record = await evalTurn(thinking, prompt, 'tools', 'r1', capture)
+    const reasoning = record.message.parts.find((p) => p.type === 'reasoning')
+    expect(reasoning?.durationMs).toBeGreaterThanOrEqual(35)
+    expect(record.timing?.arrivedAtMs).toHaveLength(2)
+    expect(storedMessage(record.items, record.error, record.timing)).toEqual(record.message)
   })
 
   it('keeps the metrics of concurrent turns apart by requested mode', async () => {

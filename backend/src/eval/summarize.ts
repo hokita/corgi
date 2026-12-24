@@ -34,7 +34,13 @@ export interface EvalRecord {
   metrics: GenuiTurnLine | null
   items: StreamItem[]
   message: { content: string; parts: Part[] }
+  timing?: TurnTiming
   error?: string
+}
+
+export interface TurnTiming {
+  arrivedAtMs: number[]
+  endedAtMs: number
 }
 
 export interface PromptSummary {

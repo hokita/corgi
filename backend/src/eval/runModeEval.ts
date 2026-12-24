@@ -53,7 +53,7 @@ async function main(): Promise<void> {
   if (command.kind === 'summarize') {
     const records = readRecords(command.outDir)
     if (command.gridFile) {
-      const rebuilt = records.map((r) => ({ ...r, message: storedMessage(r.items, r.error) }))
+      const rebuilt = records.map((r) => ({ ...r, message: storedMessage(r.items, r.error, r.timing) }))
       writeJson(command.gridFile, gridEntries(rebuilt, modePrompts as ModePrompt[]))
     }
     report(records, command.outDir)

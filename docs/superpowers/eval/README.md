@@ -18,7 +18,7 @@ npm run mode-eval -- --runs 3
 - `--prompt-sizes` prints `{mode, chars, tokens}` for each mode's UI prompt (Tools: the render tool specs).
 
 A run writes:
-- `backend/eval-out/<stamp>/<id>.<mode>.<run>.json`, one record per turn: items, the `genui.turn` line and the stored message.
+- `backend/eval-out/<stamp>/<id>.<mode>.<run>.json`, one record per turn: items, when each item arrived (`timing`, ms from the turn start, so reasoning durations survive a rebuild), the `genui.turn` line and the stored message.
 - `backend/eval-out/<stamp>/summary.json`, per mode.
 - `frontend/eval-data/<stamp>.json`, for the grid.
 

@@ -3,7 +3,7 @@ import { PartAssembler } from '../core/parts'
 import { partEvents } from '../core/streamParts'
 import type { PartFeatures } from '../core/streamParts'
 import type { OutputMode } from '../ui/outputMode'
-import type { EvalRecord, GenuiTurnLine } from './summarize'
+import type { EvalRecord, GenuiTurnLine, TurnTiming } from './summarize'
 
 export interface ModePrompt {
   id: string
@@ -52,12 +52,19 @@ function errorClass(err: unknown): string {
   return err instanceof Error ? err.constructor.name : typeof err
 }
 
-export function storedMessage(items: StreamItem[], error?: string): EvalRecord['message'] {
-  const parts = new PartAssembler()
-  for (const item of items) {
-    if (typeof item !== 'string' && item.type === 'suggestions') continue
+export function storedMessage(
+  items: StreamItem[],
+  error?: string,
+  timing?: TurnTiming
+): EvalRecord['message'] {
+  let clock = 0
+  const parts = new PartAssembler(() => clock)
+  items.forEach((item, i) => {
+    clock = timing?.arrivedAtMs[i] ?? 0
+    if (typeof item !== 'string' && item.type === 'suggestions') return
     partEvents(parts, item, ALL_FEATURES, UI_PART_COMPONENTS)
-  }
+  })
+  clock = timing?.endedAtMs ?? 0
   parts.close(error ? 'error' : 'done')
   return { content: parts.content, parts: parts.storedParts }
 }
@@ -70,6 +77,8 @@ export async function evalTurn(
   capture: TurnLineCapture
 ): Promise<EvalRecord> {
   const items: StreamItem[] = []
+  const arrivedAtMs: number[] = []
+  const startedAt = Date.now()
   let error: string | undefined
   try {
     for await (const item of loop.chatStream([], prompt.text, evalExecutor, undefined, {
@@ -77,17 +86,20 @@ export async function evalTurn(
       requestedMode: mode,
     })) {
       items.push(item)
+      arrivedAtMs.push(Date.now() - startedAt)
     }
   } catch (err) {
     error = errorClass(err)
   }
+  const timing = { arrivedAtMs, endedAtMs: Date.now() - startedAt }
   return {
     id: prompt.id,
     mode,
     run,
     metrics: capture.take(mode),
     items,
-    message: storedMessage(items, error),
+    message: storedMessage(items, error, timing),
+    timing,
     ...(error && { error }),
   }
 }

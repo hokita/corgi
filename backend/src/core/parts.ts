@@ -210,6 +210,8 @@ export class PartAssembler {
   private openReasoning: OpenReasoning | undefined
   private readonly runningActivities = new Map<string, ActivityPart>()
 
+  constructor(private readonly now: () => number = Date.now) {}
+
   reasoning(delta: string): PartEvent[] {
     if (!delta) return []
     const events: PartEvent[] = []
@@ -217,7 +219,7 @@ export class PartAssembler {
       events.push(...this.closeText())
       const part: ReasoningPart = { ...this.slot(), type: 'reasoning', summary: '' }
       this.assembled.push(part)
-      this.openReasoning = { part, startedAt: Date.now(), truncated: false }
+      this.openReasoning = { part, startedAt: this.now(), truncated: false }
       events.push({ type: 'part.start', index: part.index, part: { ...part } })
     }
     const open = this.openReasoning
@@ -357,7 +359,7 @@ export class PartAssembler {
     if (!open) return []
     this.openReasoning = undefined
     if (open.truncated) open.part.summary += '…'
-    open.part.durationMs = Date.now() - open.startedAt
+    open.part.durationMs = this.now() - open.startedAt
     return [{ type: 'part.end', index: open.part.index, part: { ...open.part } }]
   }
 
