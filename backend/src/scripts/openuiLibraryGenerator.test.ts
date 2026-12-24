@@ -69,6 +69,22 @@ describe('generateOpenUILibrary', () => {
     expect(line('Flashcards')).toContain('cards[].front ≤')
   })
 
+  it('makes option descriptions optional and the last argument, so a short option needs only a label and a value', async () => {
+    const { prompt } = await generateOpenUILibrary()
+    const line = (name: string) => prompt.split('\n').find((l) => l.startsWith(`${name}(`))
+    expect(line('RadioItem')).toBe('RadioItem(label: string, value: string, description?: string)')
+    expect(line('CheckBoxItem')).toBe(
+      'CheckBoxItem(label: string, name: string, defaultChecked?: boolean, description?: string)'
+    )
+  })
+
+  it('asks for commands and code in Steps details as backticked code, and titles without numbers', async () => {
+    const { prompt } = await generateOpenUILibrary()
+    const steps = prompt.split('\n').find((l) => l.startsWith('StepsItem('))
+    expect(steps).toContain('`backticks`')
+    expect(steps).toContain('no number')
+  })
+
   it('opens with corgi inline guidance instead of an all-code response', async () => {
     const { prompt } = await generateOpenUILibrary()
     expect(prompt).not.toContain('ENTIRE response')

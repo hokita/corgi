@@ -119,24 +119,24 @@ const SAMPLES: Record<string, Sample> = {
     hides: ['budget_id', 'continuous'],
   },
   CheckBoxGroup: {
-    source: form('CheckBoxGroup("g_id", [CheckBoxItem("Temples", "Old ones", "temples_id")])'),
+    source: form('CheckBoxGroup("g_id", [CheckBoxItem("Temples", "temples_id", false, "Old ones")])'),
     shows: ['Temples', 'Old ones'],
     hides: ['g_id', 'temples_id'],
   },
   CheckBoxItem: {
-    source: form('CheckBoxGroup("g_id", [CheckBoxItem("Food", "Markets", "food_id", true)])'),
+    source: form('CheckBoxGroup("g_id", [CheckBoxItem("Food", "food_id", true, "Markets")])'),
     shows: ['Food', 'Markets'],
     hides: ['food_id', 'true'],
   },
   RadioGroup: {
     source: form(
-      'RadioGroup("pace_id", [RadioItem("Relaxed", "Slow days", "relaxed_v")], "relaxed_v")'
+      'RadioGroup("pace_id", [RadioItem("Relaxed", "relaxed_v", "Slow days")], "relaxed_v")'
     ),
     shows: ['Relaxed', 'Slow days'],
     hides: ['pace_id', 'relaxed_v'],
   },
   RadioItem: {
-    source: form('RadioGroup("p_id", [RadioItem("Packed", "Busy days", "packed_v")])'),
+    source: form('RadioGroup("p_id", [RadioItem("Packed", "packed_v", "Busy days")])'),
     shows: ['Packed', 'Busy days'],
     hides: ['packed_v'],
   },

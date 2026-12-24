@@ -61,6 +61,11 @@ export function CalloutView({ props }: ViewProps) {
   )
 }
 
+function withoutNumber(title: string, n: number): string {
+  const match = new RegExp(`^${n}[.)]\\s+`).exec(title)
+  return match ? title.slice(match[0].length) : title
+}
+
 export function StepsView({ props }: ViewProps) {
   const items = Array.isArray(props.items) ? props.items : []
   return (
@@ -73,7 +78,7 @@ export function StepsView({ props }: ViewProps) {
               {i + 1}
             </span>
             <div className="min-w-0">
-              <p className="font-semibold">{String(step.title ?? '')}</p>
+              <p className="font-semibold">{withoutNumber(String(step.title ?? ''), i + 1)}</p>
               <Markdown text={step.details} />
             </div>
           </li>

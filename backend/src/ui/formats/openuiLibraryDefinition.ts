@@ -159,16 +159,60 @@ function withoutImage<C>(
   })
 }
 
+function descriptionLast<C>(
+  kit: OpenUILibraryKit,
+  item: DefinedComponent<z.ZodObject, C>
+): DefinedComponent<z.ZodObject, C> {
+  const shape = item.props.shape as Record<string, z.ZodType>
+  const ordered = [...Object.keys(shape).filter((name) => name !== 'description'), 'description']
+  return kit.defineComponent({
+    name: item.name,
+    props: item.props
+      .pick({})
+      .extend(
+        Object.fromEntries(
+          ordered.map((name) => [
+            name,
+            name === 'description' ? shape.description.optional() : shape[name],
+          ])
+        )
+      ),
+    description: item.description,
+    component: item.component,
+  })
+}
+
+const STEPS_ITEM_DESCRIPTION =
+  'title (no number: the list numbers the steps) and details; put commands, paths and code in `backticks`'
+
+function stepsItem<C>(
+  kit: OpenUILibraryKit,
+  item: DefinedComponent<z.ZodObject, C>
+): DefinedComponent<z.ZodObject, C> {
+  return kit.defineComponent({
+    name: item.name,
+    props: item.props,
+    description: STEPS_ITEM_DESCRIPTION,
+    component: item.component,
+  })
+}
+
 export function curateOpenUILibrary<C>(
   base: Required<Library<C>>,
   corgi: Record<CorgiOpenUIComponent, C>,
   kit: OpenUILibraryKit
 ): Required<Library<C>> {
   const keep = new Set(OPENUI_CURATED_COMPONENTS)
+  const component = (name: string) => base.components[name] as DefinedComponent<z.ZodObject, C>
   const extended = base.extend({
     components: {
       remove: Object.keys(base.components).filter((name) => !keep.has(name)),
-      override: [withoutImage(kit, base.components.ListItem as DefinedComponent<z.ZodObject, C>)],
+      override: [
+        withoutImage(kit, component('ListItem')),
+        descriptionLast(kit, component('RadioItem')),
+        descriptionLast(kit, component('CheckBoxItem')),
+        stepsItem(kit, component('StepsItem')),
+      ],
       add: OPENUI_CORGI_COMPONENTS.map((name) => ({
         component: corgiComponent(kit, name, corgi[name]),
         slots: CORGI_SLOTS,

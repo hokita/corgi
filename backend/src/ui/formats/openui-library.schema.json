@@ -1115,19 +1115,18 @@
         "label": {
           "type": "string"
         },
-        "description": {
-          "type": "string"
-        },
         "name": {
           "type": "string"
         },
         "defaultChecked": {
           "type": "boolean"
+        },
+        "description": {
+          "type": "string"
         }
       },
       "required": [
         "label",
-        "description",
         "name"
       ],
       "additionalProperties": false
@@ -1196,16 +1195,15 @@
         "label": {
           "type": "string"
         },
-        "description": {
+        "value": {
           "type": "string"
         },
-        "value": {
+        "description": {
           "type": "string"
         }
       },
       "required": [
         "label",
-        "description",
         "value"
       ],
       "additionalProperties": false
@@ -1241,7 +1239,7 @@
         "details"
       ],
       "additionalProperties": false,
-      "description": "title and details text for one step"
+      "description": "title (no number: the list numbers the steps) and details; put commands, paths and code in `backticks`"
     },
     "ListBlock": {
       "type": "object",

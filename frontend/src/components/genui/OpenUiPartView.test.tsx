@@ -74,7 +74,7 @@ describe('OpenUiPartView', () => {
     const sendAction = vi.fn()
     const source = [
       'root = Card([f])',
-      'f = Form("trip", Buttons([Button("Plan my trip")]), [FormControl("Budget", RadioGroup("budget", [RadioItem("Low", "l", "low"), RadioItem("Moderate", "m", "moderate")], "moderate"))])',
+      'f = Form("trip", Buttons([Button("Plan my trip")]), [FormControl("Budget", RadioGroup("budget", [RadioItem("Low", "low"), RadioItem("Moderate", "moderate")], "moderate"))])',
     ].join('\n')
     render(
       <GenuiActionsContext.Provider
