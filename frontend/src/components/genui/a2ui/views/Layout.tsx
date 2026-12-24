@@ -57,11 +57,15 @@ export function ListView({ props, data, ancestors }: A2uiViewProps) {
       style={weightStyle(props)}
       className={`flex min-w-0 gap-2 ${horizontal ? 'flex-row overflow-x-auto' : 'flex-col'} ${choice(ALIGN, props.align, 'items-stretch')}`}
     >
-      {childrenOf(props.children, data).map((child) => (
-        <div key={child.key} role="listitem" className="min-w-0">
-          <A2uiChildren items={[child]} ancestors={ancestors} />
-        </div>
-      ))}
+      <A2uiChildren
+        items={childrenOf(props.children, data)}
+        ancestors={ancestors}
+        wrap={(node, key) => (
+          <div key={key} role="listitem" className="min-w-0">
+            {node}
+          </div>
+        )}
+      />
     </div>
   )
 }

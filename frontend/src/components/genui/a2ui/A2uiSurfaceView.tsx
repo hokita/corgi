@@ -6,7 +6,7 @@ import { UI_COMPONENT_VERSION } from '../../../ui/catalog'
 import { createA2uiSurface } from './surface'
 import type { A2uiSurface } from './surface'
 import { A2uiViewContext } from './views/context'
-import { A2uiNode } from './views/Node'
+import { A2uiChildren } from './views/Node'
 import { A2UI_CONTROLS } from './views/registry'
 
 interface Props {
@@ -65,7 +65,10 @@ export default function A2uiSurfaceView({
         className="corgi-a2ui w-full min-w-0 max-w-full rounded-2xl border border-gray-200 bg-white px-3 py-2"
       >
         <A2uiViewContext.Provider value={environment}>
-          <A2uiNode id="root" data={new DataContext(surface, '/')} ancestors={[]} />
+          <A2uiChildren
+            items={[{ key: 'root', id: 'root', data: new DataContext(surface, '/') }]}
+            ancestors={[]}
+          />
         </A2uiViewContext.Provider>
       </div>
       {answered && hasControls(surface) && (

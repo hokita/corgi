@@ -1,0 +1,1 @@
+export const MAX_A2UI_EXPANDED_NODES = 500
