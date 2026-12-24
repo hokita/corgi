@@ -307,7 +307,7 @@ Phone (390 px) images in the repo; desktop images are in plan.html and `/tmp/cor
 |---|---|---|
 | Fallback rate (blocks) | 0 % / 0–14 % / 0–8 % | ≤ 5 % over the fixed set and over 30 prod days |
 | UI turns on the UI-suited prompts (all except P10) | 67 % / 83 % / 67 % | ≥ 90 % |
-| Distinct component kinds per UI answer (median) | 1 / 1 / 1 | ≥ 3 |
+| Distinct content kinds per UI answer (median; no layout, text, icons or FollowUpBlock; decision 11) | 1 / 1 / 1 | ≥ 3 |
 | Table share of components | 83 / 65 / 71 % | ≤ 40 % |
 | P04 shows inputs | 0 / 0 / 0 of 2 | ≥ 2 of 3 runs |
 | P03 shows links inside UI | 0 / 0 / 0 | ≥ 2 of 3 runs |
@@ -318,6 +318,8 @@ Phone (390 px) images in the repo; desktop images are in plan.html and `/tmp/cor
 Tools is the control: its numbers should stay within noise.
 
 **Decision 9 (user, 2026-12-24):** the token targets mean the format prompt only, counted with Gemini `countTokens`. The whole-step input (system prompt, format prompt, history, search results) is still reported, as information, not as a target.
+
+**Decision 11 (user, 2026-12-24):** a FollowUpBlock is navigation, like Tools' follow-up chips, so it is not a content kind and not a content component. `medianContentKinds` and `contentTableShare` leave it out; `medianContentKindsWithFollowUps` and `contentTableShareWithFollowUps` keep it, for information. On the R1 records OpenUI's median falls from 3 to 2 and its table share rises from 13 % to 19 %; no other mode changes.
 
 **Decision 10 (user, 2026-12-24):** the rubric is scored by the implementer with the method R1 used (per prompt, per mode, on the 390 px grid), in R1 and in the rerun. The user does not score blind.
 

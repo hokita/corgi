@@ -356,6 +356,23 @@ describe('summarize', () => {
     expect(summary.byPrompt.P01.inputTurns).toBe(0)
   })
 
+  it('does not count a FollowUpBlock as a content kind, and reports the count with it too', () => {
+    const tableWithFollowUps = program(
+      [
+        'root = Card([table, followUp])',
+        'table = Table([Col("Day", ["1"])])',
+        'followUp = FollowUpBlock([FollowUpItem("What next?")])',
+      ].join('\n')
+    )
+    const [summary] = summarize([record('P01', [tableWithFollowUps], line())])
+    expect(summary).toMatchObject({
+      medianContentKinds: 1,
+      medianContentKindsWithFollowUps: 2,
+      contentTableShare: 1,
+      contentTableShareWithFollowUps: 1 / 2,
+    })
+  })
+
   it('reports the median input tokens per step', () => {
     const [summary] = summarize([
       record('P01', ['a'], line({ steps: 2, inputTokens: 300 })),

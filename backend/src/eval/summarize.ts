@@ -59,7 +59,9 @@ export interface ModeSummary extends Omit<PromptSummary, 'kinds'> {
   distinctKinds: string[]
   tableShare: number
   medianContentKinds: number | null
+  medianContentKindsWithFollowUps: number | null
   contentTableShare: number
+  contentTableShareWithFollowUps: number
   fallbacks: number
   blocks: number
   fallbackRate: number
@@ -116,6 +118,7 @@ const LAYOUT_COMPONENTS: readonly string[] = [
   'MarkDownRenderer',
   'Separator',
 ]
+const NAVIGATION_COMPONENTS: readonly string[] = ['FollowUpBlock']
 const TABLE_COMPONENTS: readonly string[] = ['table', 'Table']
 const HTTPS_URL = /["(<]https:\/\/[^"\s)>]+/
 
@@ -133,8 +136,24 @@ function componentsOf(record: EvalRecord): string[] {
   })
 }
 
-function contentOf(record: EvalRecord): string[] {
+function contentWithFollowUpsOf(record: EvalRecord): string[] {
   return componentsOf(record).filter((component) => !LAYOUT_COMPONENTS.includes(component))
+}
+
+function contentOf(record: EvalRecord): string[] {
+  return contentWithFollowUpsOf(record).filter(
+    (component) => !NAVIGATION_COMPONENTS.includes(component)
+  )
+}
+
+function tableShare(components: string[]): number {
+  return components.length > 0
+    ? components.filter((c) => TABLE_COMPONENTS.includes(c)).length / components.length
+    : 0
+}
+
+function medianKinds(records: EvalRecord[], of: (record: EvalRecord) => string[]): number | null {
+  return median(records.filter((r) => uiItems(r).length > 0).map((r) => new Set(of(r)).size))
 }
 
 function allNamesOf(record: EvalRecord): string[] {
@@ -211,13 +230,10 @@ function modeSummary(mode: OutputMode, records: EvalRecord[]): ModeSummary {
       components.length > 0
         ? components.filter((c) => TABLE_COMPONENTS.includes(c)).length / components.length
         : 0,
-    medianContentKinds: median(
-      ok.filter((r) => uiItems(r).length > 0).map((r) => new Set(contentOf(r)).size)
-    ),
-    contentTableShare:
-      content.length > 0
-        ? content.filter((c) => TABLE_COMPONENTS.includes(c)).length / content.length
-        : 0,
+    medianContentKinds: medianKinds(ok, contentOf),
+    medianContentKindsWithFollowUps: medianKinds(ok, contentWithFollowUpsOf),
+    contentTableShare: tableShare(content),
+    contentTableShareWithFollowUps: tableShare(ok.flatMap(contentWithFollowUpsOf)),
     fallbacks,
     blocks,
     fallbackRate: blocks > 0 ? fallbacks / blocks : 0,
