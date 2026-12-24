@@ -1,68 +1,38 @@
-import { a2uiDataModel } from './dataModel'
 import { MAX_DYNAMIC_CHILD_LIST_SIZE } from '@a2ui/web_core/resolution'
+import type { DecodeErrorCode } from '../types'
+import { a2uiSurfaceGraph } from './corgiValidator'
+import type { A2uiSurfaceGraph } from './corgiValidator'
 import { absolutePath, lookup, pointer } from './dynamicValues'
 
 type Json = Record<string, unknown>
 
 export type QuotedBindingsResult =
   | { ok: true; messages: unknown[] }
-  | { ok: false; errors: string[] }
+  | { ok: false; code: DecodeErrorCode; errors: string[] }
 
 const QUOTED_NAME = /^\$([A-Za-z_][A-Za-z0-9_]*)$/
-const CHILD_KEYS = new Set(['child', 'children', 'content', 'trigger'])
-
-interface Template {
-  path: string
-  componentId: string
-}
 
 function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function templateOf(value: unknown): Template | undefined {
-  if (!isObject(value)) return undefined
-  const { path, componentId } = value
-  return typeof path === 'string' && typeof componentId === 'string'
-    ? { path, componentId }
-    : undefined
-}
-
-function componentsIn(messages: unknown[]): Json[] {
-  return messages.flatMap((message) => {
-    if (!isObject(message)) return []
+function componentsIn(messages: unknown[]): Map<string, Json> {
+  const components = new Map<string, Json>()
+  for (const message of messages) {
+    if (!isObject(message)) continue
     const holder = isObject(message.createSurface)
       ? message.createSurface
       : isObject(message.updateComponents)
         ? message.updateComponents
         : undefined
-    return holder && Array.isArray(holder.components) ? holder.components.filter(isObject) : []
-  })
-}
-
-function childReferences(
-  value: unknown,
-  underChildKey: boolean,
-  out: string[],
-  templates: Template[]
-) {
-  if (typeof value === 'string') {
-    if (underChildKey) out.push(value)
-    return
+    if (!holder || !Array.isArray(holder.components)) continue
+    for (const component of holder.components) {
+      if (isObject(component) && typeof component.id === 'string') {
+        components.set(component.id, component)
+      }
+    }
   }
-  if (Array.isArray(value)) {
-    for (const item of value) childReferences(item, underChildKey, out, templates)
-    return
-  }
-  if (!isObject(value)) return
-  const template = underChildKey ? templateOf(value) : undefined
-  if (template) {
-    templates.push(template)
-    return
-  }
-  for (const [key, inner] of Object.entries(value)) {
-    childReferences(inner, CHILD_KEYS.has(key), out, templates)
-  }
+  return components
 }
 
 function fieldsAt(model: Json, items: string): Set<string> {
@@ -72,57 +42,50 @@ function fieldsAt(model: Json, items: string): Set<string> {
   )
 }
 
-export function bindQuotedNames(messages: unknown[]): QuotedBindingsResult {
-  const copy = structuredClone(messages)
-  const components = new Map(
-    componentsIn(copy)
-      .filter((component) => typeof component.id === 'string')
-      .map((component) => [component.id as string, component])
-  )
-  const model = a2uiDataModel(copy)
+function quotedTextScopes(
+  graph: A2uiSurfaceGraph,
+  components: Map<string, Json>
+): Map<string, Set<string | undefined>> {
   const uses = new Map<string, Set<string | undefined>>()
-  const ancestors = new Set<string>()
   const seen = new Set<string>()
-
   const visit = (id: string, base: string, items: string | undefined) => {
-    const component = components.get(id)
     const key = `${base}\u0000${id}`
-    if (!component || ancestors.has(id) || seen.has(key)) return
+    const node = graph.nodes.get(id)
+    if (!node || seen.has(key)) return
     seen.add(key)
-    if (component.component === 'Text' && typeof component.text === 'string') {
+    const component = components.get(id)
+    if (component?.component === 'Text' && typeof component.text === 'string') {
       if (QUOTED_NAME.test(component.text)) uses.set(id, (uses.get(id) ?? new Set()).add(items))
     }
-    const children: string[] = []
-    const templates: Template[] = []
-    for (const [name, value] of Object.entries(component)) {
-      if (name !== 'id' && name !== 'component') {
-        childReferences(value, CHILD_KEYS.has(name), children, templates)
-      }
-    }
-    ancestors.add(id)
-    for (const child of children) visit(child, base, items)
-    for (const template of templates) {
-      const path = absolutePath({ model, base }, template.path)
-      const rows = lookup(model, pointer(path))
+    for (const child of node.children) visit(child, base, items)
+    for (const template of node.templates) {
+      const path = absolutePath({ model: graph.model, base }, template.path)
+      const rows = lookup(graph.model, pointer(path))
       const length = Array.isArray(rows) ? Math.min(rows.length, MAX_DYNAMIC_CHILD_LIST_SIZE) : 0
       for (let i = 0; i < length; i++) visit(template.componentId, `${path}/${i}`, path)
     }
-    ancestors.delete(id)
   }
-
   visit('root', '', undefined)
+  return uses
+}
+
+export function bindQuotedNames(messages: unknown[]): QuotedBindingsResult {
+  const checked = a2uiSurfaceGraph(messages)
+  if (!checked.ok) return checked
+  const copy = structuredClone(messages)
+  const components = componentsIn(copy)
   const errors: string[] = []
-  for (const [id, scopes] of uses) {
-    const component = components.get(id)!
+  for (const [id, scopes] of quotedTextScopes(checked.graph, components)) {
+    const component = components.get(id) as Json
     const text = component.text as string
-    const name = QUOTED_NAME.exec(text)![1]
+    const name = text.slice(1)
     const inside = [...scopes].filter((items): items is string => items !== undefined)
     if (inside.length === 0) continue
     if (inside.length < scopes.size) {
       errors.push(
         `Text "${id}" shows the literal "${text}": it is also used outside a template, where it cannot be bound.`
       )
-    } else if (inside.every((items) => fieldsAt(model, items).has(name))) {
+    } else if (inside.every((items) => fieldsAt(checked.graph.model, items).has(name))) {
       component.text = { '@path': name }
     } else {
       errors.push(
@@ -130,5 +93,5 @@ export function bindQuotedNames(messages: unknown[]): QuotedBindingsResult {
       )
     }
   }
-  return errors.length > 0 ? { ok: false, errors } : { ok: true, messages: copy }
+  return errors.length > 0 ? { ok: false, code: 'invalid', errors } : { ok: true, messages: copy }
 }

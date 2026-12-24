@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CORGI_A2UI_AGENT_CATALOG_ID } from '../a2uiAgentCatalog'
 import { bindQuotedNames } from './quotedBindings'
 
 type Component = Record<string, unknown>
@@ -6,8 +7,13 @@ type Component = Record<string, unknown>
 function surface(components: Component[], dataModel: Record<string, unknown>) {
   return [
     {
-      version: 'v1.0',
-      createSurface: { surfaceId: 'answer', catalogId: 'c', components, dataModel },
+      version: '1.0',
+      createSurface: {
+        surfaceId: 'answer',
+        catalogId: CORGI_A2UI_AGENT_CATALOG_ID,
+        components,
+        dataModel,
+      },
     },
   ]
 }
@@ -66,6 +72,7 @@ describe('bindQuotedNames', () => {
     )
     expect(result).toEqual({
       ok: false,
+      code: 'invalid',
       errors: [
         'Text "row" shows the literal "$author": the template items have no "author" field.',
       ],
@@ -98,6 +105,7 @@ describe('bindQuotedNames', () => {
     const before = JSON.stringify(messages)
     expect(bindQuotedNames(messages)).toEqual({
       ok: false,
+      code: 'invalid',
       errors: [
         'Text "label" shows the literal "$summary": it is also used outside a template, where it cannot be bound.',
       ],
@@ -119,6 +127,7 @@ describe('bindQuotedNames', () => {
     )
     expect(result).toEqual({
       ok: false,
+      code: 'invalid',
       errors: [
         'Text "label" shows the literal "$summary": the template items have no "summary" field.',
       ],
@@ -142,7 +151,7 @@ describe('bindQuotedNames', () => {
     expect(componentsOf(result.messages)[3].text).toEqual({ '@path': 'summary' })
   })
 
-  it('stops at a cycle that runs through a template', () => {
+  it('rejects a cycle that runs through a template', () => {
     const messages = surface(
       [
         { id: 'root', component: 'List', children: { path: '/rows', componentId: 'row' } },
@@ -150,10 +159,10 @@ describe('bindQuotedNames', () => {
       ],
       ROWS
     )
-    expect(bindQuotedNames(messages)).toEqual({ ok: true, messages })
+    expect(bindQuotedNames(messages)).toMatchObject({ ok: false, code: 'invalid' })
   })
 
-  it('visits each component once per data path, so a wide template graph stays cheap', () => {
+  it('rejects a wide template graph through the shared walk before binding anything, quickly', () => {
     const components: Component[] = [{ id: 'root', component: 'Column', children: ['c0'] }]
     for (let level = 0; level < 7; level++) {
       const lists = Array.from({ length: 10 }, (_, i) => `l${level}_${i}`)
@@ -170,7 +179,32 @@ describe('bindQuotedNames', () => {
     const started = performance.now()
     const result = bindQuotedNames(surface(components, ROWS))
     expect(performance.now() - started).toBeLessThan(500)
+    expect(result).toMatchObject({ ok: false, code: 'too_many' })
+  })
+
+  it('finds children only in the catalog child properties, not in an event payload that names a component', () => {
+    const result = bindQuotedNames(
+      surface(
+        [
+          { id: 'root', component: 'Column', children: ['choose', 'items'] },
+          {
+            id: 'choose',
+            component: 'Button',
+            child: 'choose_label',
+            action: { event: { name: 'choose', context: { child: 'row' } } },
+          },
+          { id: 'choose_label', component: 'Text', text: 'Choose' },
+          { id: 'items', component: 'List', children: { path: '/rows', componentId: 'row' } },
+          { id: 'row', component: 'Text', text: '$summary' },
+        ],
+        ROWS
+      )
+    )
     expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(componentsOf(result.messages).find((c) => c.id === 'row')?.text).toEqual({
+      '@path': 'summary',
+    })
   })
 
   it('does not change the messages it was given', () => {
