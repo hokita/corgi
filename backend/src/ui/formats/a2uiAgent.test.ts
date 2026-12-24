@@ -215,3 +215,24 @@ describe('a2uiAgentFormat.decode: a quoted $name in a template', () => {
     })
   })
 })
+
+describe('a2uiAgentFormat.decode: limits before normalization', () => {
+  const LEVELS = 7
+  const WIDE = 10
+  const deepSource = () => {
+    const lines = ['root = Card(c0)', '$/rows = [{summary: "A"}, {summary: "B"}, {summary: "C"}]']
+    for (let level = 0; level < LEVELS; level++) {
+      const lists = Array.from({ length: WIDE }, (_, i) => `l${level}_${i}`)
+      lines.push(`c${level} = Column([${lists.join(', ')}])`)
+      for (const list of lists) lines.push(`${list} = List(_template($/rows, c${level + 1}))`)
+    }
+    lines.push(`c${LEVELS} = Text("$summary")`)
+    return lines.join('\n')
+  }
+
+  it('rejects a 7-level, 10-wide template graph as too many, quickly', () => {
+    const started = performance.now()
+    expect(a2uiAgentFormat.decode(deepSource())).toMatchObject({ ok: false, code: 'too_many' })
+    expect(performance.now() - started).toBeLessThan(1000)
+  })
+})

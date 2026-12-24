@@ -153,6 +153,26 @@ describe('bindQuotedNames', () => {
     expect(bindQuotedNames(messages)).toEqual({ ok: true, messages })
   })
 
+  it('visits each component once per data path, so a wide template graph stays cheap', () => {
+    const components: Component[] = [{ id: 'root', component: 'Column', children: ['c0'] }]
+    for (let level = 0; level < 7; level++) {
+      const lists = Array.from({ length: 10 }, (_, i) => `l${level}_${i}`)
+      components.push({ id: `c${level}`, component: 'Column', children: lists })
+      for (const list of lists) {
+        components.push({
+          id: list,
+          component: 'List',
+          children: { path: '/rows', componentId: `c${level + 1}` },
+        })
+      }
+    }
+    components.push({ id: 'c7', component: 'Text', text: '$summary' })
+    const started = performance.now()
+    const result = bindQuotedNames(surface(components, ROWS))
+    expect(performance.now() - started).toBeLessThan(500)
+    expect(result.ok).toBe(true)
+  })
+
   it('does not change the messages it was given', () => {
     const messages = surface(list({ id: 'row', component: 'Text', text: '$summary' }), ROWS)
     const before = JSON.stringify(messages)

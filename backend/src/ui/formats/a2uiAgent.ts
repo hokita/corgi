@@ -139,11 +139,11 @@ function decode(source: string): Decoded {
   if (!source.trim()) return failure('empty', ['The block is empty.'])
   const compiled = compile(source)
   if (!('messages' in compiled)) return compiled
-  const bound = bindQuotedNames(compiled.messages)
-  if (!bound.ok) return failure('invalid', bound.errors)
-  const checked = validateA2uiSurface(bound.messages)
+  const checked = validateA2uiSurface(compiled.messages)
   if (!checked.ok) return failure(checked.code, checked.errors)
-  return { ok: true, items: [{ component: 'a2ui', args: { messages: checked.messages } }] }
+  const bound = bindQuotedNames(checked.messages)
+  if (!bound.ok) return failure('invalid', bound.errors)
+  return { ok: true, items: [{ component: 'a2ui', args: { messages: bound.messages } }] }
 }
 
 export const a2uiAgentFormat: OutputFormat = {
