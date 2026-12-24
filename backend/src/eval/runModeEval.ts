@@ -7,7 +7,7 @@ import { GEMINI_CHAT_MODEL } from '../providers/gemini/config'
 import { agentLoopOptions } from '../app'
 import { enabledOutputModes } from '../ui/outputMode'
 import { gridEntries, parseEvalArgs, promptTexts, unrunnableModes } from './evalCli'
-import { TurnLineCapture, evalTurn } from './evalTurn'
+import { TurnLineCapture, evalTurn, storedMessage } from './evalTurn'
 import type { ModePrompt } from './evalTurn'
 import { summarize } from './summarize'
 import type { EvalRecord } from './summarize'
@@ -51,7 +51,12 @@ async function main(): Promise<void> {
   const options = agentLoopOptions(true)
 
   if (command.kind === 'summarize') {
-    report(readRecords(command.outDir), command.outDir)
+    const records = readRecords(command.outDir)
+    if (command.gridFile) {
+      const rebuilt = records.map((r) => ({ ...r, message: storedMessage(r.items, r.error) }))
+      writeJson(command.gridFile, gridEntries(rebuilt, modePrompts as ModePrompt[]))
+    }
+    report(records, command.outDir)
     return
   }
 

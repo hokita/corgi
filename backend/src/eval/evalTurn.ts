@@ -22,6 +22,8 @@ const UI_PART_COMPONENTS = [
   'state_diagram',
   'sequence_diagram',
   'flashcards',
+  'openui',
+  'a2ui',
 ]
 
 export class TurnLineCapture {
@@ -50,6 +52,16 @@ function errorClass(err: unknown): string {
   return err instanceof Error ? err.constructor.name : typeof err
 }
 
+export function storedMessage(items: StreamItem[], error?: string): EvalRecord['message'] {
+  const parts = new PartAssembler()
+  for (const item of items) {
+    if (typeof item !== 'string' && item.type === 'suggestions') continue
+    partEvents(parts, item, ALL_FEATURES, UI_PART_COMPONENTS)
+  }
+  parts.close(error ? 'error' : 'done')
+  return { content: parts.content, parts: parts.storedParts }
+}
+
 export async function evalTurn(
   loop: AIProvider,
   prompt: ModePrompt,
@@ -58,7 +70,6 @@ export async function evalTurn(
   capture: TurnLineCapture
 ): Promise<EvalRecord> {
   const items: StreamItem[] = []
-  const parts = new PartAssembler()
   let error: string | undefined
   try {
     for await (const item of loop.chatStream([], prompt.text, evalExecutor, undefined, {
@@ -66,20 +77,17 @@ export async function evalTurn(
       requestedMode: mode,
     })) {
       items.push(item)
-      if (typeof item !== 'string' && item.type === 'suggestions') continue
-      partEvents(parts, item, ALL_FEATURES, UI_PART_COMPONENTS)
     }
   } catch (err) {
     error = errorClass(err)
   }
-  parts.close(error ? 'error' : 'done')
   return {
     id: prompt.id,
     mode,
     run,
     metrics: capture.take(mode),
     items,
-    message: { content: parts.content, parts: parts.storedParts },
+    message: storedMessage(items, error),
     ...(error && { error }),
   }
 }

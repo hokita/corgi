@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { AgentLoop } from '../core/AgentLoop'
 import { ScriptedAdapter, stepEnd, text, toolCall } from '../core/testing/ScriptedAdapter'
-import { TurnLineCapture, evalExecutor, evalTurn } from './evalTurn'
+import { TurnLineCapture, evalExecutor, evalTurn, storedMessage } from './evalTurn'
 import type { ModePrompt } from './evalTurn'
-import type { AIProvider } from '../providers/AIProvider'
+import type { AIProvider, StreamItem, UiItem } from '../providers/AIProvider'
 
 const prompt: ModePrompt = { id: 'P01', category: 'table', text: 'show rents', uiSuited: true }
 
@@ -61,6 +61,35 @@ describe('evalTurn', () => {
     ])
     const record = await withCapture(capture, () => evalTurn(loop, prompt, 'tools', 'r1', capture))
     expect(record.message.parts.map((p) => p.type)).toContain('ui')
+  })
+
+  it('stores openui and a2ui parts as ui parts, as the client does with the library flags on', () => {
+    const openui = {
+      type: 'ui',
+      component: 'openui',
+      version: 1,
+      props: { source: 'root = Card([TextContent("Hi")])' },
+      fallbackText: 'Hi as text',
+    } as UiItem
+    const a2ui = {
+      type: 'ui',
+      component: 'a2ui',
+      version: 1,
+      props: { messages: [] },
+      fallbackText: 'Surface as text',
+    } as unknown as UiItem
+    const message = storedMessage(['Here:', openui, a2ui])
+    expect(message.parts.map((p) => p.type)).toEqual(['text', 'ui', 'ui'])
+  })
+
+  it('rebuilds the same stored message from the recorded items', async () => {
+    const capture = new TurnLineCapture()
+    const loop = loopFor([
+      [text('Rents 2026:'), toolCall('render_table', table, 't1'), stepEnd('tool_calls')],
+      [text('Done.'), stepEnd()],
+    ])
+    const record = await withCapture(capture, () => evalTurn(loop, prompt, 'tools', 'r1', capture))
+    expect(storedMessage(record.items as StreamItem[])).toEqual(record.message)
   })
 
   it('keeps the metrics of concurrent turns apart by requested mode', async () => {

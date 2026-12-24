@@ -18,7 +18,7 @@ export type EvalCommand =
       gridFile: string
     }
   | { kind: 'prompt-sizes'; modes: OutputMode[] }
-  | { kind: 'summarize'; outDir: string }
+  | { kind: 'summarize'; outDir: string; gridFile?: string }
 
 export interface PromptText {
   mode: OutputMode
@@ -55,7 +55,10 @@ export function parseEvalArgs(argv: string[], enabled: OutputMode[], now: Date):
     } else throw new Error(`Unknown argument ${arg}`)
   }
   const summarizeDir = values.get('--summarize')
-  if (summarizeDir !== undefined) return { kind: 'summarize', outDir: summarizeDir }
+  if (summarizeDir !== undefined) {
+    const gridFile = values.get('--grid')
+    return { kind: 'summarize', outDir: summarizeDir, ...(gridFile !== undefined && { gridFile }) }
+  }
   const requested = values.has('--modes') ? list(values.get('--modes')) : enabled
   const unknown = requested.filter((mode) => !enabled.includes(mode as OutputMode))
   if (unknown.length > 0) {
