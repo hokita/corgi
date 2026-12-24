@@ -1,0 +1,17 @@
+.corgi-table-cell,
+.corgi-openui .openui-table-cell {
+  padding-left: 6px;
+  padding-right: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 4rem;
+  max-width: 16rem;
+  vertical-align: top;
+}
+
+.corgi-table-head,
+.corgi-openui .openui-table-head {
+  padding-left: 6px;
+  padding-right: 6px;
+  white-space: normal;
+}
