@@ -12,7 +12,7 @@ function dotenv(path) {
   return Object.fromEntries(
     read(path)
       .split("\n")
-      .map((line) => /^([A-Z_]+)=(.*)$/.exec(line))
+      .map((line) => /^([A-Z0-9_]+)=(.*)$/.exec(line))
       .filter(Boolean)
       .map((match) => [match[1], match[2]])
   );
@@ -29,7 +29,7 @@ function frontendBuildEnv() {
   const build = workflow.slice(workflow.indexOf("- name: Build"));
   const env = build.slice(build.indexOf("env:"), build.indexOf("run: npm run build"));
   return Object.fromEntries(
-    [...env.matchAll(/^ {10}([A-Z_]+): (.+)$/gm)].map((match) => [match[1], match[2]])
+    [...env.matchAll(/^ {10}([A-Z0-9_]+): (.+)$/gm)].map((match) => [match[1], match[2]])
   );
 }
 
@@ -49,14 +49,14 @@ test("the e2e environment runs the same modes as production", () => {
   );
 });
 
-test("production keeps the OpenUI library off until it is compared and enabled", () => {
-  assert.equal(cloudRunEnv().GENUI_OPENUI_LIBRARY, undefined);
-  assert.equal(frontendBuildEnv().VITE_GENUI_OPENUI_LIBRARY, undefined);
+test("production runs OpenUI in library mode on both the backend and the frontend (decision 14)", () => {
+  assert.equal(cloudRunEnv().GENUI_OPENUI_LIBRARY, "chat");
+  assert.equal(frontendBuildEnv().VITE_GENUI_OPENUI_LIBRARY, "chat");
 });
 
-test("production keeps the A2UI agent SDK catalog off until it is compared and enabled", () => {
-  assert.equal(cloudRunEnv().GENUI_A2UI_CATALOG, undefined);
-  assert.equal(frontendBuildEnv().VITE_GENUI_A2UI_CATALOG, undefined);
+test("production runs A2UI with the basic catalog on both the backend and the frontend (decision 14)", () => {
+  assert.equal(cloudRunEnv().GENUI_A2UI_CATALOG, "basic");
+  assert.equal(frontendBuildEnv().VITE_GENUI_A2UI_CATALOG, "basic");
 });
 
 test("production keeps the settings the output modes depend on", () => {
@@ -64,6 +64,7 @@ test("production keeps the settings the output modes depend on", () => {
   assert.equal(env.GENUI_PROTOCOL_V2, "true");
   assert.equal(env.AGENT_MAX_STEPS, "5");
   assert.equal(env.GENUI_UI_COMPONENTS, "table,chart,diagram,sequence,flashcards");
+  assert.equal(env.GENUI_REASONING, "true");
 });
 
 function pushPaths(workflow) {
