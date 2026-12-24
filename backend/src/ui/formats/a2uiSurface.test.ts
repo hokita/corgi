@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CORGI_A2UI_AGENT_CATALOG_ID } from './a2uiAgentCatalog'
 import {
@@ -444,6 +446,80 @@ describe('validateA2uiSurface', () => {
     expect(performance.now() - started).toBeLessThan(200)
     expect(result).toMatchObject({ ok: false, code: 'too_many' })
     expect(JSON.stringify(result)).toContain(String(MAX_A2UI_SURFACE_EXPANDED))
+  })
+
+  it('uses the same expansion limit as the frontend renderer', () => {
+    const limits = readFileSync(
+      resolve(__dirname, '../../../../frontend/src/components/genui/a2ui/limits.ts'),
+      'utf8'
+    )
+    expect(limits).toContain(`MAX_A2UI_EXPANDED_NODES = ${MAX_A2UI_SURFACE_EXPANDED}\n`)
+  })
+
+  it('rejects nested template lists that expand past the budget over the data model, quickly', () => {
+    const levels = 7
+    const components: Component[] = [
+      { id: 'root', component: 'List', children: { path: '/items', componentId: 'l0' } },
+      ...Array.from({ length: levels - 1 }, (_, i) => ({
+        id: `l${i}`,
+        component: 'List',
+        children: { path: '/items', componentId: `l${i + 1}` },
+      })),
+      text(`l${levels - 1}`, 'leaf'),
+    ]
+    const dataModel = { items: Array.from({ length: 10 }, (_, i) => i) }
+    const started = performance.now()
+    const result = validateA2uiSurface([create(components, { dataModel })])
+    expect(performance.now() - started).toBeLessThan(200)
+    expect(result).toMatchObject({ ok: false, code: 'too_many' })
+    expect(JSON.stringify(result)).toContain(String(MAX_A2UI_SURFACE_EXPANDED))
+  })
+
+  it('counts template items from updateDataModel and relative template paths', () => {
+    const components: Component[] = [
+      { id: 'root', component: 'List', children: { path: '/groups', componentId: 'group' } },
+      { id: 'group', component: 'List', children: { path: 'items', componentId: 'leaf' } },
+      text('leaf', 'leaf'),
+    ]
+    const group = { items: Array.from({ length: 30 }, (_, i) => i) }
+    const result = validateA2uiSurface([
+      create(components),
+      {
+        version: '1.0',
+        updateDataModel: { surfaceId: 'main', path: '/groups', value: Array(20).fill(group) },
+      },
+    ])
+    expect(result).toMatchObject({ ok: false, code: 'too_many' })
+  })
+
+  it('accepts a templated museum list that stays in budget', () => {
+    const museums = Array.from({ length: 12 }, (_, i) => ({
+      name: `Museum ${i}`,
+      area: 'Ueno',
+      url: 'https://www.tnm.jp/',
+    }))
+    const messages = [
+      create(
+        [
+          { id: 'root', component: 'Column', children: ['title', 'list'] },
+          text('title', 'Museums'),
+          { id: 'list', component: 'List', children: { path: '/museums', componentId: 'card' } },
+          { id: 'card', component: 'Card', child: 'body' },
+          { id: 'body', component: 'Column', children: ['name', 'area', 'open'] },
+          text('name', { '@path': 'name' }),
+          text('area', { '@path': 'area' }),
+          {
+            id: 'open',
+            component: 'Button',
+            child: 'open_label',
+            action: { functionCall: { '@call': 'openUrl', args: { url: { '@path': 'url' } } } },
+          },
+          text('open_label', 'Official website'),
+        ],
+        { dataModel: { museums } }
+      ),
+    ]
+    expect(validateA2uiSurface(messages)).toEqual({ ok: true, messages })
   })
 
   it('accepts a component shown in a few places while the expanded tree stays in budget', () => {

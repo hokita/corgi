@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, within } from '@testing-library/react'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import AssistantParts from './AssistantParts'
 import type { Part } from '../types'
 
@@ -256,6 +256,38 @@ describe('AssistantParts forward compatibility', () => {
     )
     render(<AssistantParts parts={parts} />)
     expect(screen.getByTestId('part-fallback')).toHaveTextContent('Fallback for a map')
+  })
+})
+
+describe('AssistantParts A2UI parts', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('renders an a2ui part as an A2UI surface when the A2UI catalog is on', async () => {
+    vi.stubEnv('VITE_GENUI_A2UI_CATALOG', 'basic')
+    const part: Part = {
+      id: 'p1',
+      index: 0,
+      type: 'ui',
+      component: 'a2ui',
+      version: 1,
+      props: {
+        messages: [
+          {
+            version: '1.0',
+            createSurface: {
+              surfaceId: 'answer',
+              catalogId: 'https://corgi-8732c.web.app/a2ui/catalog/v2.json',
+              components: [{ id: 'root', component: 'Text', text: 'From the surface' }],
+            },
+          },
+        ],
+      },
+      fallbackText: 'From the fallback',
+    }
+    render(<AssistantParts parts={[part]} />)
+    expect(await screen.findByTestId('a2ui-surface')).toHaveTextContent('From the surface')
   })
 })
 

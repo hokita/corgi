@@ -71,6 +71,39 @@ test("the offline precache leaves out the OpenUI chunks", options, () => {
   );
 });
 
+test("the app entry chunk has no A2UI code", options, () => {
+  const entry = read(`assets/${entryChunk()}`);
+  assert.ok(
+    !/does not match message protocol version/.test(entry),
+    "the entry chunk has web_core code",
+  );
+});
+
+test("A2UI chunks are built under assets/a2ui", options, () => {
+  const a2ui = readdirSync(dist + "/assets/a2ui");
+  assert.ok(
+    a2ui.some((name) => /^A2uiSurfaceView-.+\.js$/.test(name)),
+    "the renderer chunk",
+  );
+  assert.deepEqual(
+    scripts.filter((name) => name.startsWith("A2uiSurfaceView")),
+    [],
+    "no A2UI chunk outside assets/a2ui",
+  );
+  assert.deepEqual(
+    scripts.filter((name) => /does not match message protocol version/.test(read(`assets/${name}`))),
+    [],
+    "no web_core code outside assets/a2ui",
+  );
+});
+
+test("the offline precache leaves out the A2UI chunks", options, () => {
+  assert.deepEqual(
+    precached().filter((url) => url.startsWith("assets/a2ui/")),
+    [],
+  );
+});
+
 test("a required bundle check fails when there is no build", () => {
   assert.equal(process.env.BUNDLE_CHECK_REQUIRED === "1" && !built, false, `no build in ${dist}`);
 });

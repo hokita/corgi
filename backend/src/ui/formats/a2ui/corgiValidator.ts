@@ -1,3 +1,4 @@
+import { MAX_DYNAMIC_CHILD_LIST_SIZE } from '@a2ui/web_core/resolution'
 import { MAX_REPORTED_ERRORS } from '../../catalog'
 import catalogDocument from '../a2ui-agent-catalog.json'
 import { A2UI_COMMON_TYPES_URL, CORGI_A2UI_AGENT_CATALOG_ID } from '../a2uiAgentCatalog'
@@ -9,6 +10,8 @@ import {
   checkCorgiA2uiComponent,
   isCorgiA2uiComponent,
 } from './corgiComponents'
+import { a2uiDataModel } from './dataModel'
+import { absolutePath, lookup, pointer } from './dynamicValues'
 import type { A2uiSurfaceResult } from './surfaceMessages'
 
 export const MAX_A2UI_SURFACE_COMPONENTS = 120
@@ -44,9 +47,15 @@ export const A2UI_ANNOTATION_KEYWORDS = [
 
 type Json = Record<string, unknown>
 
+interface Template {
+  componentId: string
+  path: string
+}
+
 interface Walk {
   errors: string[]
   children: string[]
+  templates: Template[]
 }
 
 const catalog = catalogDocument as unknown as {
@@ -72,12 +81,13 @@ function isObject(value: unknown): value is Json {
 }
 
 function fresh(): Walk {
-  return { errors: [], children: [] }
+  return { errors: [], children: [], templates: [] }
 }
 
 function merge(into: Walk, from: Walk): void {
   into.errors.push(...from.errors)
   into.children.push(...from.children)
+  into.templates.push(...from.templates)
 }
 
 function label(path: string): string {
@@ -270,8 +280,12 @@ function checkChildList(value: unknown, path: string, walk: Walk): void {
     path,
     walk
   )
-  if (isObject(value) && typeof value.componentId === 'string') {
-    checkComponentId(value.componentId, `${path}.componentId`, walk)
+  if (isObject(value) && typeof value.componentId === 'string' && typeof value.path === 'string') {
+    const id = fresh()
+    checkComponentId(value.componentId, `${path}.componentId`, id)
+    walk.errors.push(...id.errors)
+    if (id.children.length > 0)
+      walk.templates.push({ componentId: value.componentId, path: value.path })
   }
 }
 
@@ -441,11 +455,17 @@ function checkComponent(component: Json, prefix: string, walk: Walk): void {
   check(schema, { ...props, component: name }, '', own)
   walk.errors.push(...own.errors.map((error) => `${prefix}: ${error}`))
   walk.children.push(...own.children)
+  walk.templates.push(...own.templates)
 }
 
 interface Node {
   id: string
   children: string[]
+  templates: Template[]
+}
+
+function references(node: Node): string[] {
+  return [...node.children, ...node.templates.map((template) => template.componentId)]
 }
 
 function checkComponents(components: Json[]): Map<string, Node> {
@@ -467,49 +487,71 @@ function checkComponents(components: Json[]): Map<string, Node> {
     const walk = fresh()
     checkComponent(component, `${id} (${name})`, walk)
     errors.push(...walk.errors)
-    nodes.set(id, { id, children: walk.children })
+    nodes.set(id, { id, children: walk.children, templates: walk.templates })
   }
   if (unknown.length > 0) throw new Rejection('unknown_component', unknown)
   if (errors.length > 0) throw new Rejection('invalid', errors)
   return nodes
 }
 
-function checkTree(nodes: Map<string, Node>): void {
+function checkExpansion(nodes: Map<string, Node>, model: Json): void {
+  const counted = new Map<string, number>()
+  const count = (id: string, base: string): number => {
+    const key = `${base}\u0000${id}`
+    const known = counted.get(key)
+    if (known !== undefined) return known
+    const node = nodes.get(id) as Node
+    let total = 1
+    const add = (below: number) => {
+      total += below
+      if (total > MAX_A2UI_SURFACE_EXPANDED) {
+        throw new Rejection('too_many', [
+          `Components expand to more than ${MAX_A2UI_SURFACE_EXPANDED} components.`,
+        ])
+      }
+    }
+    for (const child of node.children) add(count(child, base))
+    for (const template of node.templates) {
+      const items = absolutePath({ model, base }, template.path)
+      const list = lookup(model, pointer(items))
+      const length = Array.isArray(list) ? Math.min(list.length, MAX_DYNAMIC_CHILD_LIST_SIZE) : 0
+      for (let i = 0; i < length; i++) add(count(template.componentId, `${items}/${i}`))
+    }
+    counted.set(key, total)
+    return total
+  }
+  count('root', '')
+}
+
+function checkTree(nodes: Map<string, Node>, model: Json): void {
   const missing = [...nodes.values()].flatMap((node) =>
-    node.children.filter((id) => !nodes.has(id)).map((id) => `No component has the id "${id}".`)
+    references(node)
+      .filter((id) => !nodes.has(id))
+      .map((id) => `No component has the id "${id}".`)
   )
   if (!nodes.has('root')) missing.unshift('No component has the id "root".')
   if (missing.length > 0) throw new Rejection('unresolved', [...new Set(missing)])
-  const done = new Map<string, { height: number; expanded: number }>()
+  const done = new Map<string, number>()
   const path = new Set<string>()
-  const visit = (id: string): { height: number; expanded: number } => {
+  const visit = (id: string): number => {
     const known = done.get(id)
-    if (known) return known
+    if (known !== undefined) return known
     if (path.has(id)) throw new Rejection('invalid', [`"${id}" is part of a cycle.`])
     path.add(id)
     let height = 0
-    let expanded = 1
-    for (const child of nodes.get(id)?.children ?? []) {
-      const below = visit(child)
-      height = Math.max(height, below.height)
-      expanded = Math.min(expanded + below.expanded, MAX_A2UI_SURFACE_EXPANDED + 1)
+    for (const child of references(nodes.get(id) as Node)) {
+      height = Math.max(height, visit(child))
     }
     path.delete(id)
-    const result = { height: height + 1, expanded }
-    done.set(id, result)
-    return result
+    done.set(id, height + 1)
+    return height + 1
   }
-  const root = visit('root')
-  if (root.height > MAX_A2UI_SURFACE_DEPTH) {
+  if (visit('root') > MAX_A2UI_SURFACE_DEPTH) {
     throw new Rejection('too_deep', [
       `Components nest deeper than ${MAX_A2UI_SURFACE_DEPTH} levels.`,
     ])
   }
-  if (root.expanded > MAX_A2UI_SURFACE_EXPANDED) {
-    throw new Rejection('too_many', [
-      `Shared components expand to more than ${MAX_A2UI_SURFACE_EXPANDED} components.`,
-    ])
-  }
+  checkExpansion(nodes, model)
   const orphans = [...nodes.keys()].filter((id) => !done.has(id))
   if (orphans.length > 0) {
     throw new Rejection(
@@ -522,7 +564,7 @@ function checkTree(nodes: Map<string, Node>): void {
 export function corgiValidateA2uiSurface(messages: unknown[]): A2uiSurfaceResult {
   try {
     const { create, others } = surfaceMessages(messages)
-    checkTree(checkComponents(componentsOf(create, others)))
+    checkTree(checkComponents(componentsOf(create, others)), a2uiDataModel(messages))
     return { ok: true, messages }
   } catch (err) {
     if (!(err instanceof Rejection)) throw err

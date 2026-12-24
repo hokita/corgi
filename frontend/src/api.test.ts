@@ -86,6 +86,34 @@ describe('declaring OpenUI parts', () => {
   })
 })
 
+describe('declaring A2UI parts', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('declares a2ui only when the A2UI catalog is on', async () => {
+    mockResponse([])
+    await api.getMessages('c1')
+    expect(mockFetch.mock.calls[0][0]).not.toMatch(/a2ui/)
+
+    vi.stubEnv('VITE_GENUI_A2UI_CATALOG', 'basic')
+    mockFetch.mockClear()
+    mockResponse([])
+    await api.getMessages('c1')
+    expect(mockFetch.mock.calls[0][0]).toMatch(/components=table,.*,flashcards,a2ui$/)
+
+    mockStreamResponse([{ type: 'done' }])
+    mockFetch.mockClear()
+    await api.sendMessage('c1', 'hi', 'a2ui', {
+      onChunk: vi.fn(),
+      onDone: vi.fn(),
+      onError: vi.fn(),
+    })
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string)
+    expect(body.components).toContain('a2ui')
+  })
+})
+
 describe('api.createConversation', () => {
   it('calls onMeta, onChunk for each chunk, and onDone', async () => {
     mockStreamResponse([

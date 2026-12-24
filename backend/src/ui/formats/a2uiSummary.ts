@@ -14,6 +14,7 @@ import type { Validation } from '../catalog'
 import { safeHttpsUrl } from '../links'
 import type { A2uiBasicComponent, CorgiA2uiComponent } from './a2uiAgentCatalog'
 import { corgiA2uiProps } from './a2ui/corgiComponents'
+import { a2uiDataModel } from './a2ui/dataModel'
 import {
   a2uiText,
   absolutePath,
@@ -86,18 +87,6 @@ function corgiText<T>(
 
 function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function assign(model: Json, path: string | undefined, value: unknown): Json {
-  const parts = pointer(path ?? '/')
-  if (parts.length === 0) return isObject(value) ? { ...value } : model
-  let current: Json = model
-  for (const part of parts.slice(0, -1)) {
-    if (!isObject(current[part])) current[part] = {}
-    current = current[part] as Json
-  }
-  current[parts[parts.length - 1]] = value
-  return model
 }
 
 function shown(value: unknown, scope: A2uiScope, ctx: A2uiEvaluation): string | undefined {
@@ -207,13 +196,9 @@ class Summary {
 
 function surfaceOf(messages: unknown[]): { components: Map<string, Json>; model: Json } {
   const components = new Map<string, Json>()
-  let model: Json = {}
   for (const message of messages) {
     if (!isObject(message)) continue
-    const create = message.createSurface
-    const update = message.updateComponents
-    const data = message.updateDataModel
-    for (const body of [create, update]) {
+    for (const body of [message.createSurface, message.updateComponents]) {
       if (!isObject(body) || !Array.isArray(body.components)) continue
       for (const component of body.components) {
         if (isObject(component) && typeof component.id === 'string') {
@@ -221,12 +206,8 @@ function surfaceOf(messages: unknown[]): { components: Map<string, Json>; model:
         }
       }
     }
-    if (isObject(create) && isObject(create.dataModel)) model = structuredClone(create.dataModel)
-    if (isObject(data)) {
-      model = assign(model, typeof data.path === 'string' ? data.path : undefined, data.value)
-    }
   }
-  return { components, model }
+  return { components, model: a2uiDataModel(messages) }
 }
 
 export function a2uiSummary(messages: unknown[]): string {
