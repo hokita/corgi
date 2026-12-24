@@ -85,6 +85,18 @@ describe('OpenUI theme mapped to corgi', () => {
     expect(getComputedStyle(scroller).getPropertyValue('scrollbar-width')).toBe('thin')
   })
 
+  it('lets a three-column table fit a phone card: narrow minimum columns, wrapping headers and long words', async () => {
+    show()
+    const cell = (await screen.findByText(/48 MP Fusion/)).closest('td')!
+    const head = screen.getByText('Feature').closest('th')!
+    expect(getComputedStyle(cell).minWidth).toBe('4rem')
+    expect(getComputedStyle(cell).overflowWrap).toBe('anywhere')
+    expect(getComputedStyle(head).whiteSpace).toBe('normal')
+    for (const el of [cell, head]) {
+      expect(getComputedStyle(el).padding).toBe('var(--openui-space-m) 6px')
+    }
+  })
+
   it('puts a list item action under its title instead of squeezing the title', async () => {
     show()
     const title = await screen.findByText('Yoshida Japanese Cashmere Knit Gloves')
