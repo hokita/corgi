@@ -2,7 +2,7 @@ import type { StreamItem, UiItem } from '../providers/AIProvider'
 import type { Part } from '../core/parts'
 import { OUTPUT_MODES } from '../ui/outputMode'
 import type { OutputMode } from '../ui/outputMode'
-import { openUIBlockNames } from '../ui/formats/openuiProgram'
+import { openUIBlockNames, openUIComponentNames } from '../ui/formats/openuiProgram'
 import { a2uiComponentNames } from '../ui/formats/a2ui/surfaceMessages'
 
 export interface GenuiTurnLine {
@@ -43,6 +43,7 @@ export interface PromptSummary {
   uiTurns: number
   linkTurns: number
   interactiveTurns: number
+  inputTurns: number
   kinds: string[]
 }
 
@@ -51,6 +52,8 @@ export interface ModeSummary extends Omit<PromptSummary, 'kinds'> {
   componentsPerTurn: number
   distinctKinds: string[]
   tableShare: number
+  medianContentKinds: number | null
+  contentTableShare: number
   fallbacks: number
   blocks: number
   fallbackRate: number
@@ -61,6 +64,7 @@ export interface ModeSummary extends Omit<PromptSummary, 'kinds'> {
   nearMissFences: number
   medianSteps: number | null
   medianInputTokens: number | null
+  medianInputTokensPerStep: number | null
   medianOutputTokens: number | null
   medianFirstUiMs: number | null
   medianTotalMs: number | null
@@ -81,6 +85,31 @@ const INTERACTIVE_COMPONENTS: readonly string[] = [
   'Slider',
   'DateTimeInput',
 ]
+const INPUT_COMPONENTS: readonly string[] = [
+  'TextField',
+  'CheckBox',
+  'ChoicePicker',
+  'Slider',
+  'DateTimeInput',
+  'Input',
+  'TextArea',
+  'Select',
+  'RadioGroup',
+  'CheckBoxGroup',
+]
+const LAYOUT_COMPONENTS: readonly string[] = [
+  'Row',
+  'Column',
+  'List',
+  'Card',
+  'Divider',
+  'Text',
+  'Icon',
+  'CardHeader',
+  'TextContent',
+  'MarkDownRenderer',
+  'Separator',
+]
 const TABLE_COMPONENTS: readonly string[] = ['table', 'Table']
 const HTTPS_URL = /["(<]https:\/\/[^"\s)>]+/
 
@@ -96,6 +125,20 @@ function componentsOf(record: EvalRecord): string[] {
     if (item.component === 'a2ui') return a2uiComponentNames(item.props.messages)
     return [item.component]
   })
+}
+
+function contentOf(record: EvalRecord): string[] {
+  return componentsOf(record).filter((component) => !LAYOUT_COMPONENTS.includes(component))
+}
+
+function allNamesOf(record: EvalRecord): string[] {
+  return uiItems(record).flatMap((item) =>
+    item.component === 'openui' ? openUIComponentNames(item.props.source) : componentsOf(record)
+  )
+}
+
+function hasInput(record: EvalRecord): boolean {
+  return allNamesOf(record).some((component) => INPUT_COMPONENTS.includes(component))
 }
 
 function hasLink(record: EvalRecord): boolean {
@@ -133,6 +176,7 @@ function promptSummary(records: EvalRecord[]): PromptSummary {
     uiTurns: ok.filter((r) => uiItems(r).length > 0).length,
     linkTurns: ok.filter(hasLink).length,
     interactiveTurns: ok.filter(isInteractive).length,
+    inputTurns: ok.filter(hasInput).length,
     kinds: kindsOf(ok),
   }
 }
@@ -147,6 +191,7 @@ function modeSummary(mode: OutputMode, records: EvalRecord[]): ModeSummary {
   const ok = succeeded(records)
   const lines = ok.flatMap((r) => (r.metrics ? [r.metrics] : []))
   const components = ok.flatMap(componentsOf)
+  const content = ok.flatMap(contentOf)
   const blocks = sum(lines.map((l) => l.blocks))
   const fallbacks = sum(lines.map((l) => l.fallbacks))
   const ids = [...new Set(records.map((r) => r.id))].sort()
@@ -160,6 +205,13 @@ function modeSummary(mode: OutputMode, records: EvalRecord[]): ModeSummary {
       components.length > 0
         ? components.filter((c) => TABLE_COMPONENTS.includes(c)).length / components.length
         : 0,
+    medianContentKinds: median(
+      ok.filter((r) => uiItems(r).length > 0).map((r) => new Set(contentOf(r)).size)
+    ),
+    contentTableShare:
+      content.length > 0
+        ? content.filter((c) => TABLE_COMPONENTS.includes(c)).length / content.length
+        : 0,
     fallbacks,
     blocks,
     fallbackRate: blocks > 0 ? fallbacks / blocks : 0,
@@ -170,6 +222,9 @@ function modeSummary(mode: OutputMode, records: EvalRecord[]): ModeSummary {
     nearMissFences: sum(lines.map((l) => l.nearMissFences)),
     medianSteps: median(lines.map((l) => l.steps)),
     medianInputTokens: median(lines.map((l) => l.inputTokens)),
+    medianInputTokensPerStep: median(
+      lines.filter((l) => l.steps > 0).map((l) => l.inputTokens / l.steps)
+    ),
     medianOutputTokens: median(lines.map((l) => l.outputTokens)),
     medianFirstUiMs: median(lines.flatMap((l) => (l.firstUiMs === null ? [] : [l.firstUiMs]))),
     medianTotalMs: median(lines.map((l) => l.totalMs)),
