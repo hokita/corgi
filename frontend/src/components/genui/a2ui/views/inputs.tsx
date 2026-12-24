@@ -149,15 +149,22 @@ export function ChoicePickerView({ props, data }: A2uiViewProps) {
   )
 }
 
+function sliderStep(steps: unknown, min: number, max: number): number | 'any' {
+  return typeof steps === 'number' && Number.isInteger(steps) && steps >= 1 && max > min
+    ? (max - min) / steps
+    : 'any'
+}
+
 export function SliderView({ props, data }: A2uiViewProps) {
   const { interactive } = useA2uiEnvironment()
   const id = useId()
   const min = typeof props.min === 'number' ? props.min : 0
   const max = typeof props.max === 'number' ? props.max : 100
-  const steps = typeof props.steps === 'number' && props.steps >= 1 ? props.steps : undefined
-  const step = steps ? (max - min) / steps : 1
+  const step = sliderStep(props.steps, min, max)
   const [raw, setValue] = useBinding(props.value, data, asNumber)
   const value = Number.isNaN(raw) ? min : raw
+  const snap = (next: number) =>
+    step === 'any' ? next : Number((min + Math.round((next - min) / step) * step).toFixed(10))
   return (
     <div data-a2ui="Slider" style={weightStyle(props)} className="flex min-w-0 flex-col gap-1">
       <label htmlFor={id} className={`${LABEL} flex justify-between`}>
@@ -174,7 +181,7 @@ export function SliderView({ props, data }: A2uiViewProps) {
         step={step}
         value={value}
         disabled={!interactive}
-        onChange={(event) => setValue(Number(event.target.value))}
+        onChange={(event) => setValue(snap(Number(event.target.value)))}
         className="w-full accent-blue-600"
       />
     </div>
@@ -183,11 +190,12 @@ export function SliderView({ props, data }: A2uiViewProps) {
 
 type DateKind = 'date' | 'time' | 'datetime-local'
 
-function dateKind(props: Record<string, unknown>): DateKind {
-  const date = props.enableDate !== false
+function dateKind(props: Record<string, unknown>): DateKind | undefined {
   const time = props.enableTime === true
+  const date = typeof props.enableDate === 'boolean' ? props.enableDate : !time
   if (date && time) return 'datetime-local'
-  return date ? 'date' : 'time'
+  if (date) return 'date'
+  return time ? 'time' : undefined
 }
 
 function forInput(value: string, kind: DateKind): string {
@@ -202,9 +210,10 @@ export function DateTimeInputView({ props, data }: A2uiViewProps) {
   const id = useId()
   const kind = dateKind(props)
   const [value, setValue] = useBinding(props.value, data, asText)
-  const limit = (bound: unknown) => {
+  const label = resolvedText(props.label, data)
+  const limit = (bound: unknown, inputKind: DateKind) => {
     const text = resolved(bound, data)
-    return typeof text === 'string' && text ? forInput(text, kind) : undefined
+    return typeof text === 'string' && text ? forInput(text, inputKind) : undefined
   }
   return (
     <div
@@ -212,19 +221,25 @@ export function DateTimeInputView({ props, data }: A2uiViewProps) {
       style={weightStyle(props)}
       className="flex min-w-0 flex-col gap-1"
     >
-      <label htmlFor={id} className={LABEL}>
-        {resolvedText(props.label, data)}
-      </label>
-      <input
-        id={id}
-        type={kind}
-        value={forInput(value, kind)}
-        min={limit(props.min)}
-        max={limit(props.max)}
-        disabled={!interactive}
-        onChange={(event) => setValue(event.target.value)}
-        className={FIELD}
-      />
+      {kind ? (
+        <>
+          <label htmlFor={id} className={LABEL}>
+            {label}
+          </label>
+          <input
+            id={id}
+            type={kind}
+            value={forInput(value, kind)}
+            min={limit(props.min, kind)}
+            max={limit(props.max, kind)}
+            disabled={!interactive}
+            onChange={(event) => setValue(event.target.value)}
+            className={FIELD}
+          />
+        </>
+      ) : (
+        <span className={LABEL}>{label}</span>
+      )}
     </div>
   )
 }

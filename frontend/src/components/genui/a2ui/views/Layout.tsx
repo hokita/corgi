@@ -29,7 +29,7 @@ export function RowView({ props, data, ancestors }: A2uiViewProps) {
     <div
       data-a2ui="Row"
       style={weightStyle(props)}
-      className={`flex min-w-0 flex-row flex-wrap gap-2 ${choice(JUSTIFY, props.justify, 'justify-start')} ${choice(ALIGN, props.align, 'items-center')}`}
+      className={`flex min-w-0 flex-row flex-wrap gap-2 ${choice(JUSTIFY, props.justify, 'justify-start')} ${choice(ALIGN, props.align, 'items-stretch')}`}
     >
       <A2uiChildren items={childrenOf(props.children, data)} ancestors={ancestors} />
     </div>
