@@ -26,7 +26,7 @@ const VERSION = '1.0'
 const SURFACE_ID = 'answer'
 
 export const A2UI_AGENT_OVERLAY_RULES: readonly string[] = [
-  'Answer in chat text. Add ONE <a2ui> block only when structure helps (a form to collect answers, choices, tabs, a list with links, a table or a chart); otherwise answer in text with no block.',
+  'Answer in chat text. Add ONE <a2ui> block only when structure helps (a form to collect answers, choices, tabs, a list with links, a table with a chart to compare, numbered steps for a how-to); otherwise answer in text with no block.',
   'Write a short sentence before the block and at most one short sentence after it. Never put prose inside the block.',
   "Link only to URLs that came from this turn's web search or tool results, and only https URLs. Never invent a URL.",
   'To ask the user for input, bind each input to $/form/..., then add one Button whose Event context carries those values and whose userMessage says what the user is sending.',
@@ -50,6 +50,20 @@ export const A2UI_AGENT_EXAMPLES: readonly string[] = [
     'title = Text("**Ramen near Kyoto Station**")',
     'shops = List(_template($/shops, shop))',
     'shop = Row([Text(formatString("**${name}**: ${note}")), Button(Text("Map"), "borderless", openUrl($url))])',
+  ].join('\n'),
+  [
+    `surface("${SURFACE_ID}")`,
+    'root = Column([specs, rent])',
+    'specs = Table("Rent by city", [{label: "City", align: "left", format: "text"}, {label: "1LDK (JPY)", align: "right", format: "currency"}], [{cells: ["Tokyo", 152000]}, {cells: ["Osaka", 98000]}])',
+    'rent = Chart("bar", "1LDK rent (JPY)", {label: "City", type: "category", values: ["Tokyo", "Osaka"]}, [{label: "Rent", values: [152000, 98000]}], unit="JPY")',
+  ].join('\n'),
+  [
+    `surface("${SURFACE_ID}")`,
+    '$/steps = [{n: 1, title: "Create it", detail: "`python3 -m venv .venv`"}, {n: 2, title: "Activate it", detail: "`source .venv/bin/activate`"}, {n: 3, title: "Install", detail: "`pip install requests`"}]',
+    'root = Column([title, steps])',
+    'title = Text("**Set up a virtual environment**")',
+    'steps = List(_template($/steps, step))',
+    'step = Card(Text(formatString("**${n}. ${title}**\\n${detail}")))',
   ].join('\n'),
 ]
 

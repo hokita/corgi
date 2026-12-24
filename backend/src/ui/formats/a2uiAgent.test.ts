@@ -11,9 +11,17 @@ import {
 import catalogDocument from './a2ui-agent-catalog.json'
 import { CORGI_A2UI_COMPONENTS } from './a2uiAgentCatalog'
 import { a2uiSummary } from './a2uiSummary'
+import { a2uiComponentNames } from './a2ui/surfaceMessages'
 
 const fixture = (name: string) =>
   readFileSync(join(__dirname, 'fixtures', 'a2ui-agent', `${name}.txt`), 'utf8')
+
+function componentsOf(source: string): string[] {
+  const decoded = a2uiAgentFormat.decode(source)
+  if (!decoded.ok) throw new Error(decoded.errors.join('; '))
+  const item = decoded.items[0] as { args: { messages: unknown[] } }
+  return a2uiComponentNames(item.args.messages)
+}
 
 function decodeFailure(source: string) {
   const decoded = a2uiAgentFormat.decode(source)
@@ -74,8 +82,8 @@ describe('a2uiAgentFormat', () => {
     }
   })
 
-  it('has 2 examples, each a valid surface', () => {
-    expect(A2UI_AGENT_EXAMPLES).toHaveLength(2)
+  it('has 4 examples, each a valid surface', () => {
+    expect(A2UI_AGENT_EXAMPLES).toHaveLength(4)
     const prompt = a2uiAgentFormat.prompt([])
     for (const example of A2UI_AGENT_EXAMPLES) {
       expect(prompt).toContain(`<a2ui>\n${example}\n</a2ui>`)
@@ -90,6 +98,25 @@ describe('a2uiAgentFormat', () => {
 
   it('the list example links with https', () => {
     expect(A2UI_AGENT_EXAMPLES[1]).toMatch(/https:\/\//)
+  })
+
+  it('the comparison example pairs a Table with a Chart', () => {
+    expect(componentsOf(A2UI_AGENT_EXAMPLES[2])).toEqual(expect.arrayContaining(['Table', 'Chart']))
+  })
+
+  it('the how-to example shows numbered steps as a List of Cards', () => {
+    expect(componentsOf(A2UI_AGENT_EXAMPLES[3])).toEqual(expect.arrayContaining(['List', 'Card']))
+    expect(A2UI_AGENT_EXAMPLES[3]).toMatch(/n: 1,.*n: 2,.*n: 3,/)
+    expect(A2UI_AGENT_EXAMPLES[3]).toContain('${n}.')
+  })
+
+  it('rule 1 names comparisons and numbered how-to steps as structure that helps', () => {
+    expect(A2UI_AGENT_OVERLAY_RULES[0]).toContain('a table with a chart to compare')
+    expect(A2UI_AGENT_OVERLAY_RULES[0]).toContain('numbered steps for a how-to')
+  })
+
+  it('keeps the format prompt under 26,000 characters, about 6.9k Gemini tokens at the measured 3.78 characters per token', () => {
+    expect(a2uiAgentFormat.prompt([]).length).toBeLessThan(26_000)
   })
 
   it('express fixture form-binding.txt → ok with a data model and a Button event action', () => {
