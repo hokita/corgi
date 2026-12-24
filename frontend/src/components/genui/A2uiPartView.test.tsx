@@ -211,19 +211,24 @@ describe('A2uiPartView', () => {
     })
   })
 
-  it('read-only when not interactive', async () => {
+  it('read-only when not interactive: inputs and answer buttons are disabled, but an https openUrl link still opens', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
     const { sendAction } = show(FORM, { interactive: false })
     expect(await screen.findByRole('textbox', { name: 'Your name' })).toBeDisabled()
     expect(screen.getByRole('checkbox', { name: 'Prefer free sights' })).toBeDisabled()
     expect(screen.getByRole('slider', { name: 'Sights a day' })).toBeDisabled()
     expect(screen.getByRole('radio', { name: 'High' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Plan my trip' })).toBeDisabled()
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Plan my trip' })))
     expect(sendAction).not.toHaveBeenCalled()
     cleanup()
     show(LINKS, { interactive: false })
-    await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Open site' })))
-    expect(open).not.toHaveBeenCalled()
+    const link = await screen.findByRole('button', { name: /Open site/ })
+    expect(link).toBeEnabled()
+    await act(async () => fireEvent.click(link))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Plain http' })))
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(open).toHaveBeenCalledWith('https://shop.example.com/a', '_blank', 'noopener,noreferrer')
   })
 
   it('Text markdown goes through MarkdownMessage (sanitised)', async () => {

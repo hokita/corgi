@@ -19,17 +19,16 @@ export default function ButtonView({ props, data, ancestors }: A2uiViewProps) {
     typeof props.variant === 'string' && props.variant in VARIANT ? props.variant : 'default'
   const link = a2uiIntent(props.action, data)?.kind === 'link'
   const click = () => {
-    if (!interactive) return
     const intent = a2uiIntent(props.action, data)
-    if (intent?.kind === 'message') onAction(intent.action)
     if (intent?.kind === 'link') window.open(intent.url, '_blank', 'noopener,noreferrer')
+    if (intent?.kind === 'message' && interactive) onAction(intent.action)
   }
   return (
     <button
       type="button"
       data-a2ui="Button"
       style={weightStyle(props)}
-      disabled={!interactive}
+      disabled={!interactive && !link}
       onClick={click}
       className={`inline-flex min-h-9 items-center justify-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium disabled:cursor-default disabled:opacity-60 [&_p]:mb-0 ${link ? LINK : VARIANT[variant]}`}
     >
