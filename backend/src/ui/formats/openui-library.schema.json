@@ -1129,7 +1129,8 @@
         "label",
         "name"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "description only when the label alone is unclear, ≤40 chars"
     },
     "RadioGroup": {
       "type": "object",
@@ -1206,7 +1207,8 @@
         "label",
         "value"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "description only when the label alone is unclear, ≤40 chars"
     },
     "Steps": {
       "type": "object",

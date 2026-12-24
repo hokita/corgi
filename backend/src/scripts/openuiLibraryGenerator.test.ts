@@ -72,9 +72,10 @@ describe('generateOpenUILibrary', () => {
   it('makes option descriptions optional and the last argument, so a short option needs only a label and a value', async () => {
     const { prompt } = await generateOpenUILibrary()
     const line = (name: string) => prompt.split('\n').find((l) => l.startsWith(`${name}(`))
-    expect(line('RadioItem')).toBe('RadioItem(label: string, value: string, description?: string)')
+    const note = ' — description only when the label alone is unclear, ≤40 chars'
+    expect(line('RadioItem')).toBe(`RadioItem(label: string, value: string, description?: string)${note}`)
     expect(line('CheckBoxItem')).toBe(
-      'CheckBoxItem(label: string, name: string, defaultChecked?: boolean, description?: string)'
+      `CheckBoxItem(label: string, name: string, defaultChecked?: boolean, description?: string)${note}`
     )
   })
 

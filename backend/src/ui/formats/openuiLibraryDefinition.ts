@@ -159,6 +159,8 @@ function withoutImage<C>(
   })
 }
 
+const OPTION_DESCRIPTION = 'description only when the label alone is unclear, ≤40 chars'
+
 function descriptionLast<C>(
   kit: OpenUILibraryKit,
   item: DefinedComponent<z.ZodObject, C>
@@ -177,7 +179,7 @@ function descriptionLast<C>(
           ])
         )
       ),
-    description: item.description,
+    description: OPTION_DESCRIPTION,
     component: item.component,
   })
 }
