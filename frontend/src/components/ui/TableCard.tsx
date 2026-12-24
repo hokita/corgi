@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { columnAlign, formatCell } from '../../ui/catalog'
 import type { TableProps } from '../../ui/catalog'
+import './tableCells.css'
 
 const PREVIEW_ROWS = 20
 
@@ -31,7 +32,7 @@ export default function TableCard({ props }: { props: TableProps }) {
                 <th
                   key={i}
                   scope="col"
-                  className={`${align[i]} ${i === 0 ? 'sticky left-0 z-10' : ''} bg-gray-50 px-3 py-1.5 font-medium text-gray-600 whitespace-nowrap border-y border-gray-200`}
+                  className={`${align[i]} ${i === 0 ? 'sticky left-0 z-10' : ''} corgi-table-head bg-gray-50 py-1.5 font-medium text-gray-600 border-y border-gray-200`}
                 >
                   {column.label}
                 </th>
@@ -44,7 +45,7 @@ export default function TableCard({ props }: { props: TableProps }) {
                 {row.cells.map((value, i) => (
                   <td
                     key={i}
-                    className={`${align[i]} ${i === 0 ? 'sticky left-0 bg-white' : ''} px-3 py-1.5 border-b border-gray-100 align-top`}
+                    className={`${align[i]} ${i === 0 ? 'sticky left-0 bg-white' : ''} corgi-table-cell py-1.5 border-b border-gray-100`}
                   >
                     {formatCell(value, props.columns[i].format)}
                   </td>

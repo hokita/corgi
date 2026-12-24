@@ -6,6 +6,7 @@ import OpenUiProgram from './OpenUiProgram'
 const SHEETS = [
   'node_modules/@openuidev/react-ui/dist/components/index.css',
   'src/components/genui/openui/theme.css',
+  'src/components/ui/tableCells.css',
 ]
 
 const CORGI_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
@@ -95,6 +96,14 @@ describe('OpenUI theme mapped to corgi', () => {
     for (const el of [cell, head]) {
       expect(getComputedStyle(el).padding).toBe('var(--openui-space-m) 6px')
     }
+  })
+
+  it('takes its table cell rules from the sheet shared with corgi tables, not its own copy', () => {
+    const theme = readFileSync('src/components/genui/openui/theme.css', 'utf8')
+    const shared = readFileSync('src/components/ui/tableCells.css', 'utf8')
+    expect(theme).not.toMatch(/openui-table-(cell|head)\b/)
+    expect(shared).toMatch(/\.corgi-table-cell,\s*\.corgi-openui \.openui-table-cell\s*\{/)
+    expect(shared).toMatch(/\.corgi-table-head,\s*\.corgi-openui \.openui-table-head\s*\{/)
   })
 
   it('puts a list item action under its title instead of squeezing the title', async () => {
