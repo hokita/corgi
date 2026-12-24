@@ -163,7 +163,9 @@
    "medianContentKinds": 1,
    "contentTableShare": 0.75,
    "inputTurns": 0,
-   "medianInputTokensPerStep": 4523.25
+   "medianInputTokensPerStep": 4523.25,
+   "medianContentKindsWithFollowUps": 1,
+   "contentTableShareWithFollowUps": 0.75
   },
   {
    "mode": "openui",
@@ -308,7 +310,9 @@
    "medianContentKinds": 1,
    "contentTableShare": 0.6956521739130435,
    "inputTurns": 0,
-   "medianInputTokensPerStep": 2961.5
+   "medianInputTokensPerStep": 2961.5,
+   "medianContentKindsWithFollowUps": 1,
+   "contentTableShareWithFollowUps": 0.6956521739130435
   },
   {
    "mode": "a2ui",
@@ -448,8 +452,10 @@
    "medianContentKinds": 1,
    "contentTableShare": 0.7619047619047619,
    "inputTurns": 0,
-   "medianInputTokensPerStep": 4504.5
+   "medianInputTokensPerStep": 4504.5,
+   "medianContentKindsWithFollowUps": 1,
+   "contentTableShareWithFollowUps": 0.7619047619047619
   }
  ],
- "summarizedWith": "feat/genui-r1 summarizer (adds medianContentKinds, contentTableShare, inputTurns, medianInputTokensPerStep)"
+ "summarizedWith": "feat/genui-r1 summarizer (adds medianContentKinds, contentTableShare, inputTurns, medianInputTokensPerStep); decision 11: medianContentKinds and contentTableShare leave out FollowUpBlock; the *WithFollowUps fields keep it"
 }

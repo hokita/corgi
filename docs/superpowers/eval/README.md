@@ -42,7 +42,9 @@ Turns are grouped by the mode that ran (`effectiveMode` in the `genui.turn` line
 Per mode: `turns` (successful), `errors`, `uiTurns`, `componentsPerTurn`, `distinctKinds`, `tableShare`, `blocks`, `fallbacks`, `fallbackRate`, `failureCodes`, `invalidCalls`, `overflow`, `nearMissFences`, the medians of steps, input and output tokens, first-UI and total ms, `interactiveTurns` (flashcards today), `linkTurns` (a UI part holds an https URL; today that is a table cell, shown as plain text, not a clickable link), `missingMetrics`, and `byPrompt`.
 
 For the §5 targets, where A2UI and OpenUI library answers are built from layout pieces:
-- `medianContentKinds`: the median, over UI answers, of distinct component kinds in the answer, leaving out layout, plain text and icons (Row, Column, List, Card, Divider, Text, Icon, CardHeader, TextContent, MarkDownRenderer, Separator).
+- `medianContentKinds`: the median, over UI answers, of distinct component kinds in the answer, leaving out layout, plain text and icons (Row, Column, List, Card, Divider, Text, Icon, CardHeader, TextContent, MarkDownRenderer, Separator) and navigation (FollowUpBlock, decision 11).
+- `medianContentKindsWithFollowUps`: the same median with FollowUpBlock counted, for information.
 - `contentTableShare`: the table share of those content components.
+- `contentTableShareWithFollowUps`: the same share with FollowUpBlock counted, for information.
 - `inputTurns` (also per prompt): answers with an input (TextField, CheckBox, ChoicePicker, Slider, DateTimeInput, Input, TextArea, Select, RadioGroup, CheckBoxGroup), found inside OpenUI forms too. Buttons alone don't count.
 - `medianInputTokensPerStep`: the median of each turn's input tokens divided by its steps.
