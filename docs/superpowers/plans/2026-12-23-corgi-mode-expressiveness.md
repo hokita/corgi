@@ -319,6 +319,8 @@ Tools is the control: its numbers should stay within noise.
 
 **Decision 9 (user, 2026-12-24):** the token targets mean the format prompt only, counted with Gemini `countTokens`. The whole-step input (system prompt, format prompt, history, search results) is still reported, as information, not as a target.
 
+**Decision 13 (user, 2026-12-24):** one more small polish round (P-O for OpenUI, P-A for A2UI), then rerun as R1c with the R1b method (3 runs × 10 prompts × 3 modes, decisions 9–12), and switch on only a mode that reaches the +1.0 rubric gain. P-O: commands in Steps shown as code, a table in a Card fits 390 px where possible, short radio options. P-A: link buttons that look tappable, and a check for a Text whose whole value is a quoted `$name` inside a template (rewritten to the binding when the name is in the item scope, otherwise an invalid block; monitoring only, no retry). The A2UI format prompt stays ≤ 7k tokens.
+
 **Decision 12 (user, 2026-12-24):** the content-kind target is a median of ≥ 2 content kinds per UI answer (was ≥ 3), with FollowUpBlock still not counted. The prompts do not ask for a third kind. On R1b both OpenUI and A2UI have a median of 2, so both pass this target and miss only the rubric (OpenUI +0.94, A2UI +0.70).
 
 **Decision 11 (user, 2026-12-24):** a FollowUpBlock is navigation, like Tools' follow-up chips, so it is not a content kind and not a content component. `medianContentKinds` and `contentTableShare` leave it out; `medianContentKindsWithFollowUps` and `contentTableShareWithFollowUps` keep it, for information. On the R1 records OpenUI's median falls from 3 to 2 and its table share rises from 13 % to 19 %; no other mode changes.
