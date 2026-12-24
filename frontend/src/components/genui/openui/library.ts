@@ -58,6 +58,17 @@ function redefined(
   return defineComponent({ name, props, description: descriptionOf(name), component })
 }
 
+function inSchemaOrder(name: string, props: z.ZodObject): z.ZodObject {
+  const shape = props.shape as Record<string, z.ZodType>
+  const required = new Set((defs[name].required ?? []) as string[])
+  const names = Object.keys((defs[name].properties ?? {}) as JsonSchema)
+  return z.object(
+    Object.fromEntries(
+      names.map((key) => [key, required.has(key) ? shape[key] : shape[key].optional()])
+    )
+  )
+}
+
 function solidPie(pie: View): View {
   return (renderProps) =>
     createElement(pie, { ...renderProps, props: { ...renderProps.props, variant: 'pie' } })
@@ -74,6 +85,18 @@ function build(): Library {
       override: [
         redefined('ListItem', listItem.props.omit({ image: true }), listItem.component as View),
         redefined('PieChart', pieChart.props, solidPie(pieChart.component as View)),
+        ...['RadioItem', 'CheckBoxItem'].map((name) =>
+          redefined(
+            name,
+            inSchemaOrder(name, original(name).props),
+            original(name).component as View
+          )
+        ),
+        redefined(
+          'StepsItem',
+          original('StepsItem').props,
+          original('StepsItem').component as View
+        ),
         ...Object.entries(CORGI_TEXT_VIEWS).map(([name, view]) =>
           redefined(name, original(name).props, view)
         ),

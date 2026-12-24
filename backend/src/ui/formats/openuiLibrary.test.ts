@@ -34,6 +34,21 @@ describe('openUILibraryFormat.prompt', () => {
     }
   })
 
+  it('the form example keeps radio options short: a label and a value, no description', () => {
+    const radios = LIBRARY_EXAMPLES[1].match(/RadioItem\([^)]*\)/g) ?? []
+    expect(radios.length).toBeGreaterThan(0)
+    for (const radio of radios) expect(radio.split('", "')).toHaveLength(2)
+  })
+
+  it('decodes an option with a description given last, when the model adds one on purpose', () => {
+    const source = [
+      'root = Card([form])',
+      'form = Form("trip", Buttons([Button("Go")]), [pace])',
+      'pace = FormControl("Pace", RadioGroup("pace", [RadioItem("Relaxed", "relaxed", "2-3 sights a day")]))',
+    ].join('\n')
+    expect(decode(source)).toMatchObject({ ok: true })
+  })
+
   it('does not depend on the classic component list', () => {
     expect(openUILibraryFormat.prompt(['table'])).toBe(openUILibraryFormat.prompt([]))
   })

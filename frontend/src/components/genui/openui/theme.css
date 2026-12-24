@@ -99,15 +99,22 @@
   --openui-text-code-default: 400 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+.corgi-openui .openui-table-cell,
+.corgi-openui .openui-table-head {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
 .corgi-openui .openui-table-cell {
   white-space: normal;
-  min-width: 6rem;
+  overflow-wrap: anywhere;
+  min-width: 4rem;
   max-width: 16rem;
   vertical-align: top;
 }
 
 .corgi-openui .openui-table-head {
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .corgi-openui .openui-scrollable-table-scroll-container {

@@ -34,6 +34,31 @@ describe('openUiLibrary', () => {
     expect(Object.keys(defs(generated)).sort()).toEqual(Object.keys(defs(checkedIn)).sort())
   })
 
+  it('shows a short option as its label alone, and a description only when the model gives one', () => {
+    const { container } = show(
+      [
+        'root = Card([form])',
+        'form = Form("trip", Buttons([Button("Go")]), [pace])',
+        'pace = FormControl("Pace", RadioGroup("pace", [RadioItem("Relaxed", "relaxed"), RadioItem("Packed", "packed", "As much as possible")]))',
+      ].join('\n')
+    )
+    expect(screen.getByText('Relaxed')).toBeInTheDocument()
+    expect(screen.getByText('As much as possible')).toBeInTheDocument()
+    expect(container.textContent).not.toContain('relaxed')
+  })
+
+  it('numbers steps once, dropping a number the model repeated in the title', () => {
+    const { container } = show(
+      [
+        'root = Card([steps])',
+        'steps = Steps([StepsItem("1. Create it", "Run `python3 -m venv .venv`"), StepsItem("2) Activate it", "Run `source .venv/bin/activate`")])',
+      ].join('\n')
+    )
+    expect(screen.getByText('Create it')).toBeInTheDocument()
+    expect(screen.getByText('Activate it')).toBeInTheDocument()
+    expect(container.querySelector('code')?.textContent).toBe('python3 -m venv .venv')
+  })
+
   it.each(CORGI)(
     'reads %s arguments in the backend order and with the same required ones',
     (name) => {

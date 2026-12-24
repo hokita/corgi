@@ -307,7 +307,7 @@ Phone (390 px) images in the repo; desktop images are in plan.html and `/tmp/cor
 |---|---|---|
 | Fallback rate (blocks) | 0 % / 0–14 % / 0–8 % | ≤ 5 % over the fixed set and over 30 prod days |
 | UI turns on the UI-suited prompts (all except P10) | 67 % / 83 % / 67 % | ≥ 90 % |
-| Distinct content kinds per UI answer (median; no layout, text, icons or FollowUpBlock; decision 11) | 1 / 1 / 1 | ≥ 3 |
+| Distinct content kinds per UI answer (median; no layout, text, icons or FollowUpBlock; decisions 11, 12) | 1 / 1 / 1 | ≥ 2 (was ≥ 3) |
 | Table share of components | 83 / 65 / 71 % | ≤ 40 % |
 | P04 shows inputs | 0 / 0 / 0 of 2 | ≥ 2 of 3 runs |
 | P03 shows links inside UI | 0 / 0 / 0 | ≥ 2 of 3 runs |
@@ -318,6 +318,10 @@ Phone (390 px) images in the repo; desktop images are in plan.html and `/tmp/cor
 Tools is the control: its numbers should stay within noise.
 
 **Decision 9 (user, 2026-12-24):** the token targets mean the format prompt only, counted with Gemini `countTokens`. The whole-step input (system prompt, format prompt, history, search results) is still reported, as information, not as a target.
+
+**Decision 13 (user, 2026-12-24):** one more small polish round (P-O for OpenUI, P-A for A2UI), then rerun as R1c with the R1b method (3 runs × 10 prompts × 3 modes, decisions 9–12), and switch on only a mode that reaches the +1.0 rubric gain. P-O: commands in Steps shown as code, a table in a Card fits 390 px where possible, short radio options. P-A: link buttons that look tappable, and a check for a Text whose whole value is a quoted `$name` inside a template (rewritten to the binding when the name is in the item scope, otherwise an invalid block; monitoring only, no retry). The A2UI format prompt stays ≤ 7k tokens.
+
+**Decision 12 (user, 2026-12-24):** the content-kind target is a median of ≥ 2 content kinds per UI answer (was ≥ 3), with FollowUpBlock still not counted. The prompts do not ask for a third kind. On R1b both OpenUI and A2UI have a median of 2, so both pass this target and miss only the rubric (OpenUI +0.94, A2UI +0.70).
 
 **Decision 11 (user, 2026-12-24):** a FollowUpBlock is navigation, like Tools' follow-up chips, so it is not a content kind and not a content component. `medianContentKinds` and `contentTableShare` leave it out; `medianContentKindsWithFollowUps` and `contentTableShareWithFollowUps` keep it, for information. On the R1 records OpenUI's median falls from 3 to 2 and its table share rises from 13 % to 19 %; no other mode changes.
 
@@ -471,6 +475,7 @@ Tools is the control: its numbers should stay within noise.
 - **T-A:** A2UI prompt examples: one pairs a table with a chart or a short list for comparisons; one shows steps for P08-style how-to answers (a numbered List or Column of Cards). The format prompt stays ≤ 7k tokens, and the PR reports the count.
 - **T-O as built:** `frontend/src/components/genui/openui/theme.css` (scoped to `.corgi-openui`, imported by the lazy `OpenUiProgram`): corgi's font, type scale and colours on react-ui's variables, light colour scheme, font-variation reset so bold stays bold; table cells wrap with a visible thin scrollbar; list actions under the title; `PieChart` overridden in `library.ts` to draw solid slices (`variant: "pie"`). Screenshots in `images/2026-12-24-genui-t-o/`.
 - **T-A as built:** `A2UI_AGENT_EXAMPLES` gains a comparison (Table + bar Chart in a Column) and a how-to (numbered steps: a templated List of Cards, the number in the data); rule 1 names "a table with a chart to compare" and "numbered steps for a how-to". Format prompt 6,513 Gemini tokens (was 6,195); a test keeps it under 26,000 characters. Check run (1 run each, P01/P05/P08): all three UI, no fallback. Screenshots in `images/2026-12-24-genui-t-a/`.
+- **P-O as built (decision 13):** `RadioItem` and `CheckBoxItem` take their description as an optional last argument (`RadioItem(label, value, description?)`, `CheckBoxItem(label, name, defaultChecked?, description?)`) with the note "description only when the label alone is unclear, ≤40 chars", and the form example has none. This changes the upstream argument order, and both corgi libraries define it the same way. `StepsItem` asks for titles without numbers and for commands in backticks, and the Steps view drops a repeated leading number. Table cells and headers wrap (long words too) with a 4rem minimum and 6px side padding: the three R1b tables that needed sideways scroll at 390px (356, 498 and 515px wide in a 298px box) now fit. Format prompt 3,966 Gemini tokens (was 3,948). Check run (1 run, P01/P04/P08): table fits; checkboxes bare and radio descriptions 25–45 chars; commands as code. Screenshots in `images/2026-12-24-genui-p-o/`.
 - **R1b:** rerun R1 the same way (3 runs each, same prompt set) and report pass/fail per target against the baseline in `/tmp/corgi-mode-plan/R1b-RESULTS.md`. No production flag changes.
 
 ---

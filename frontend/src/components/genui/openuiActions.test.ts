@@ -82,11 +82,11 @@ describe('intentOf with the program', () => {
       'root = Card([f, other])',
       'f = Form("trip", Buttons([Button("Plan my trip")]), [c1, c2, c3, c4, c5])',
       'c1 = FormControl("Notes", TextArea("notes", "Anything else?"))',
-      'c2 = FormControl("Budget", RadioGroup("budget", [RadioItem("Low", "l", "low"), RadioItem("Moderate", "m", "moderate")], "moderate"))',
+      'c2 = FormControl("Budget", RadioGroup("budget", [RadioItem("Low", "low"), RadioItem("Moderate", "moderate")], "moderate"))',
       'c3 = FormControl("Days", Slider("days", "discrete", 1, 14, 1, [5], "Days"))',
-      'c4 = FormControl("Likes", CheckBoxGroup("likes", [CheckBoxItem("Food", "f", "food", true), CheckBoxItem("Temples", "t", "temples")]))',
-      'c5 = FormControl("Pace", RadioGroup("pace", [RadioItem("Relaxed", "r", "relaxed")]))',
-      'other = Form("other", Buttons([Button("Go")]), [FormControl("Mood", RadioGroup("mood", [RadioItem("Calm", "c", "calm")], "calm"))])',
+      'c4 = FormControl("Likes", CheckBoxGroup("likes", [CheckBoxItem("Food", "food", true), CheckBoxItem("Temples", "temples")]))',
+      'c5 = FormControl("Pace", RadioGroup("pace", [RadioItem("Relaxed", "relaxed")]))',
+      'other = Form("other", Buttons([Button("Go")]), [FormControl("Mood", RadioGroup("mood", [RadioItem("Calm", "calm")], "calm"))])',
     ].join('\n')
   ).root
 

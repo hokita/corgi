@@ -40,8 +40,8 @@ export const LIBRARY_EXAMPLES: readonly string[] = [
     'root = Card([header, form])',
     'header = CardHeader("A few questions first")',
     'form = Form("trip", buttons, [budget, pace])',
-    'budget = FormControl("Budget", RadioGroup("budget", [RadioItem("Low", "Hostels and street food", "low"), RadioItem("Moderate", "Hotels and local dining", "moderate")]))',
-    'pace = FormControl("Pace", RadioGroup("pace", [RadioItem("Relaxed", "2-3 sights a day", "relaxed"), RadioItem("Packed", "As much as possible", "packed")]))',
+    'budget = FormControl("Budget", RadioGroup("budget", [RadioItem("Low", "low"), RadioItem("Moderate", "moderate")]))',
+    'pace = FormControl("Pace", RadioGroup("pace", [RadioItem("Relaxed", "relaxed"), RadioItem("Packed", "packed")]))',
     'buttons = Buttons([Button("Plan my trip", @ToAssistant("Plan my trip"), "primary")])',
   ].join('\n'),
 ]
