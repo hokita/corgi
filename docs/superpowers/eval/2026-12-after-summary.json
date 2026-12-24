@@ -1,0 +1,553 @@
+{
+ "date": "2026-12-24",
+ "base": "origin/main 3771a85",
+ "model": "gemini-3.6-flash",
+ "runs": 3,
+ "flags": {
+  "AGENT_MAX_STEPS": "5",
+  "GENUI_REASONING": "true",
+  "GENUI_UI_COMPONENTS": "table,chart,diagram,sequence,flashcards",
+  "GENUI_OUTPUT_MODES": "openui,a2ui",
+  "GENUI_OPENUI_LIBRARY": "chat",
+  "GENUI_A2UI_CATALOG": "basic"
+ },
+ "promptSizes": [
+  {
+   "mode": "tools",
+   "chars": 9299,
+   "tokens": 2212
+  },
+  {
+   "mode": "openui",
+   "chars": 15445,
+   "tokens": 3948
+  },
+  {
+   "mode": "a2ui",
+   "chars": 23429,
+   "tokens": 6195
+  }
+ ],
+ "modes": [
+  {
+   "mode": "tools",
+   "turns": 30,
+   "errors": 0,
+   "uiTurns": 17,
+   "linkTurns": 0,
+   "interactiveTurns": 0,
+   "inputTurns": 0,
+   "componentsPerTurn": 0.6333333333333333,
+   "distinctKinds": [
+    "line_chart",
+    "sequence_diagram",
+    "table"
+   ],
+   "tableShare": 0.7368421052631579,
+   "medianContentKinds": 1,
+   "contentTableShare": 0.7368421052631579,
+   "fallbacks": 0,
+   "blocks": 0,
+   "fallbackRate": 0,
+   "failureCodes": {},
+   "invalidCalls": 2,
+   "mismatchedTurns": 0,
+   "overflow": 0,
+   "nearMissFences": 0,
+   "medianSteps": 2,
+   "medianInputTokens": 9274,
+   "medianInputTokensPerStep": 4637,
+   "medianOutputTokens": 566.5,
+   "medianFirstUiMs": 21851,
+   "medianTotalMs": 26304.5,
+   "missingMetrics": 0,
+   "byPrompt": {
+    "P01": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "table"
+     ]
+    },
+    "P02": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "line_chart",
+      "table"
+     ]
+    },
+    "P03": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 2,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "table"
+     ]
+    },
+    "P04": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 0,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": []
+    },
+    "P05": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "table"
+     ]
+    },
+    "P06": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "sequence_diagram"
+     ]
+    },
+    "P07": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 0,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": []
+    },
+    "P08": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 0,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": []
+    },
+    "P09": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "table"
+     ]
+    },
+    "P10": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 0,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": []
+    }
+   }
+  },
+  {
+   "mode": "openui",
+   "turns": 30,
+   "errors": 0,
+   "uiTurns": 30,
+   "linkTurns": 14,
+   "interactiveTurns": 30,
+   "inputTurns": 6,
+   "componentsPerTurn": 4.766666666666667,
+   "distinctKinds": [
+    "Accordion",
+    "BarChart",
+    "Buttons",
+    "Callout",
+    "CardHeader",
+    "FollowUpBlock",
+    "Form",
+    "LineChart",
+    "ListBlock",
+    "MarkDownRenderer",
+    "PieChart",
+    "Sequence",
+    "Steps",
+    "Table",
+    "Tabs",
+    "TextContent"
+   ],
+   "tableShare": 0.08391608391608392,
+   "medianContentKinds": 3,
+   "contentTableShare": 0.13333333333333333,
+   "fallbacks": 0,
+   "blocks": 30,
+   "fallbackRate": 0,
+   "failureCodes": {},
+   "invalidCalls": 0,
+   "mismatchedTurns": 0,
+   "overflow": 0,
+   "nearMissFences": 0,
+   "medianSteps": 1,
+   "medianInputTokens": 4968.5,
+   "medianInputTokensPerStep": 4968.5,
+   "medianOutputTokens": 784,
+   "medianFirstUiMs": 17683,
+   "medianTotalMs": 18685,
+   "missingMetrics": 0,
+   "byPrompt": {
+    "P01": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 3,
+     "interactiveTurns": 3,
+     "inputTurns": 0,
+     "kinds": [
+      "BarChart",
+      "CardHeader",
+      "FollowUpBlock",
+      "Table",
+      "TextContent"
+     ]
+    },
+    "P02": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 3,
+     "interactiveTurns": 3,
+     "inputTurns": 0,
+     "kinds": [
+      "BarChart",
+      "CardHeader",
+      "FollowUpBlock",
+      "LineChart",
+      "Table"
+     ]
+    },
+    "P03": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 3,
+     "interactiveTurns": 3,
+     "inputTurns": 0,
+     "kinds": [
+      "CardHeader",
+      "FollowUpBlock",
+      "ListBlock"
+     ]
+    },
+    "P04": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 0,
+     "interactiveTurns": 3,
+     "inputTurns": 3,
+     "kinds": [
+      "Buttons",
+      "CardHeader",
+      "Form"
+     ]
+    },
+    "P05": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 2,
+     "interactiveTurns": 3,
+     "inputTurns": 0,
+     "kinds": [
+      "CardHeader",
+      "FollowUpBlock",
+      "ListBlock",
+      "MarkDownRenderer",
+      "Table",
+      "Tabs",
+      "TextContent"
+     ]
+    },
+    "P06": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 0,
+     "interactiveTurns": 3,
+     "inputTurns": 0,
+     "kinds": [
+      "Accordion",
+      "Callout",
+      "CardHeader",
+      "FollowUpBlock",
+      "Sequence",
+      "Steps",
+      "Tabs",
+      "TextContent"
+     ]
+    },
+    "P07": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 3,
+     "interactiveTurns": 3,
+     "inputTurns": 0,
+     "kinds": [
+      "CardHeader",
+      "FollowUpBlock",
+      "ListBlock",
+      "Tabs",
+      "TextContent"
+     ]
+    },
+    "P08": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 0,
+     "interactiveTurns": 3,
+     "inputTurns": 0,
+     "kinds": [
+      "CardHeader",
+      "FollowUpBlock",
+      "Steps"
+     ]
+    },
+    "P09": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 0,
+     "interactiveTurns": 3,
+     "inputTurns": 0,
+     "kinds": [
+      "Callout",
+      "CardHeader",
+      "FollowUpBlock",
+      "PieChart",
+      "Table",
+      "TextContent"
+     ]
+    },
+    "P10": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 0,
+     "interactiveTurns": 3,
+     "inputTurns": 3,
+     "kinds": [
+      "Buttons",
+      "CardHeader",
+      "FollowUpBlock",
+      "Form"
+     ]
+    }
+   }
+  },
+  {
+   "mode": "a2ui",
+   "turns": 30,
+   "errors": 0,
+   "uiTurns": 27,
+   "linkTurns": 27,
+   "interactiveTurns": 10,
+   "inputTurns": 6,
+   "componentsPerTurn": 4.5,
+   "distinctKinds": [
+    "Button",
+    "Card",
+    "Chart",
+    "ChoicePicker",
+    "Column",
+    "List",
+    "Row",
+    "Sequence",
+    "Slider",
+    "Table",
+    "Tabs",
+    "Text",
+    "TextField"
+   ],
+   "tableShare": 0.08148148148148149,
+   "medianContentKinds": 1,
+   "contentTableShare": 0.2037037037037037,
+   "fallbacks": 0,
+   "blocks": 27,
+   "fallbackRate": 0,
+   "failureCodes": {},
+   "invalidCalls": 0,
+   "mismatchedTurns": 0,
+   "overflow": 0,
+   "nearMissFences": 0,
+   "medianSteps": 1,
+   "medianInputTokens": 7230,
+   "medianInputTokensPerStep": 7230,
+   "medianOutputTokens": 403.5,
+   "medianFirstUiMs": 15568,
+   "medianTotalMs": 15300,
+   "missingMetrics": 0,
+   "byPrompt": {
+    "P01": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 3,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "Card",
+      "Table"
+     ]
+    },
+    "P02": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 3,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "Card",
+      "Chart",
+      "Column",
+      "Table"
+     ]
+    },
+    "P03": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 3,
+     "interactiveTurns": 3,
+     "inputTurns": 0,
+     "kinds": [
+      "Button",
+      "Card",
+      "Column",
+      "List",
+      "Row",
+      "Text"
+     ]
+    },
+    "P04": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 3,
+     "interactiveTurns": 3,
+     "inputTurns": 3,
+     "kinds": [
+      "Button",
+      "Card",
+      "ChoicePicker",
+      "Column",
+      "Slider",
+      "Text"
+     ]
+    },
+    "P05": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 3,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "Table"
+     ]
+    },
+    "P06": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 3,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "Card",
+      "Column",
+      "Sequence",
+      "Tabs",
+      "Text"
+     ]
+    },
+    "P07": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 3,
+     "interactiveTurns": 1,
+     "inputTurns": 0,
+     "kinds": [
+      "Button",
+      "Card",
+      "Column",
+      "List",
+      "Row",
+      "Table",
+      "Text"
+     ]
+    },
+    "P08": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 0,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": []
+    },
+    "P09": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 3,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "Card",
+      "Chart",
+      "Column",
+      "Table"
+     ]
+    },
+    "P10": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 3,
+     "interactiveTurns": 3,
+     "inputTurns": 3,
+     "kinds": [
+      "Button",
+      "Card",
+      "ChoicePicker",
+      "Column",
+      "Text",
+      "TextField"
+     ]
+    }
+   }
+  }
+ ]
+}
