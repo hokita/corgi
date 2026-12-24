@@ -469,6 +469,7 @@ Tools is the control: its numbers should stay within noise.
 **Decision 8 (user, 2026-12-24):** one tuning round, then rerun R1, and switch on only the modes that pass. The round is small PRs, each TDD with as-is/to-be screenshots at 390 px and desktop:
 - **T-O:** map the OpenUI `react-ui` theme to corgi's type scale and colours (text size as in corgi's Markdown, ListBlock spacing), make a table inside Tabs scroll horizontally instead of clipping, and fix the washed-out PieChart fill. The renderer stays lazy and out of the precache.
 - **T-A:** A2UI prompt examples: one pairs a table with a chart or a short list for comparisons; one shows steps for P08-style how-to answers (a numbered List or Column of Cards). The format prompt stays ≤ 7k tokens, and the PR reports the count.
+- **T-O as built:** `frontend/src/components/genui/openui/theme.css` (scoped to `.corgi-openui`, imported by the lazy `OpenUiProgram`): corgi's font, type scale and colours on react-ui's variables, light colour scheme, font-variation reset so bold stays bold; table cells wrap with a visible thin scrollbar; list actions under the title; `PieChart` overridden in `library.ts` to draw solid slices (`variant: "pie"`). Screenshots in `images/2026-12-24-genui-t-o/`.
 - **R1b:** rerun R1 the same way (3 runs each, same prompt set) and report pass/fail per target against the baseline in `/tmp/corgi-mode-plan/R1b-RESULTS.md`. No production flag changes.
 
 ---
