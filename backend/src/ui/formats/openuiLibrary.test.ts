@@ -53,6 +53,17 @@ describe('openUILibraryFormat.prompt', () => {
     expect(openUILibraryFormat.prompt(['table'])).toBe(openUILibraryFormat.prompt([]))
   })
 
+  it('teaches the Diagram and Sequence id rule and the one start node of a state diagram', () => {
+    const prompt = openUILibraryFormat.prompt([])
+    const signature = (name: string) =>
+      prompt.split('\n').find((line) => line.startsWith(`${name}(`)) ?? ''
+    expect(signature('Diagram')).toContain('nodes[].id uses only lowercase letters, digits and _')
+    expect(signature('Diagram')).toContain('a state diagram has at most one start node')
+    expect(signature('Sequence')).toContain(
+      'participants[].id uses only lowercase letters, digits and _'
+    )
+  })
+
   it('uses the openui-lang fence', () => {
     expect(openUILibraryFormat).toMatchObject({ mode: 'openui', fence: 'openui-lang' })
   })
@@ -175,6 +186,10 @@ describe('openUILibraryFormat.decode', () => {
       ok: false,
       code: 'invalid',
     })
+  })
+
+  it('decodes the production BFF diagram: a flowchart with two client start nodes', () => {
+    expect(decode(fixture('bff-two-clients-diagram.oui'))).toMatchObject({ ok: true })
   })
 
   it('a program over MAX_UI_PROPS_BYTES (64 KiB) → too_large: one program is one part', () => {

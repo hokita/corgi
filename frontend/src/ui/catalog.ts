@@ -239,6 +239,11 @@ export const MAX_DIAGRAM_EDGES = 40
 const NODE_ID = /^[a-z0-9_]+$/
 const STATE_SHAPES = new Set(['state', 'start', 'end'])
 
+export const DIAGRAM_RULES: readonly string[] = [
+  'nodes[].id uses only lowercase letters, digits and _',
+  'a state diagram has at most one start node',
+]
+
 export const diagramProps = z
   .object({
     kind: z
@@ -313,7 +318,7 @@ export const diagramProps = z
           message: 'a state diagram uses state, start and end shapes only',
         })
       }
-      if (node.shape === 'start' && ++starts > 1) {
+      if (value.kind === 'state' && node.shape === 'start' && ++starts > 1) {
         ctx.addIssue({
           code: 'custom',
           path: ['nodes', index, 'shape'],
@@ -414,6 +419,10 @@ export function diagramMermaid(props: DiagramProps): string {
 
 export const MAX_SEQUENCE_PARTICIPANTS = 6
 export const MAX_SEQUENCE_MESSAGES = 30
+
+export const SEQUENCE_RULES: readonly string[] = [
+  'participants[].id uses only lowercase letters, digits and _',
+]
 
 export const sequenceProps = z
   .object({

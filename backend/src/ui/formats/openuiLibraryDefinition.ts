@@ -7,6 +7,7 @@ import type {
 } from '@openuidev/lang-core'
 import type { UiComponent } from '../../providers/AIProvider'
 import { componentGuides } from '../../core/renderTools'
+import { DIAGRAM_RULES, SEQUENCE_RULES } from '../catalog'
 import { blockGuidance } from './guidance'
 import { nonNull, optionalNullables } from './jsonSchema'
 import type { JsonSchema } from './jsonSchema'
@@ -60,6 +61,12 @@ const CORGI_COMPONENTS: Record<CorgiOpenUIComponent, UiComponent> = {
   Diagram: 'diagram',
   Sequence: 'sequence',
   Flashcards: 'flashcards',
+}
+
+const CORGI_RULES: Record<CorgiOpenUIComponent, readonly string[]> = {
+  Diagram: DIAGRAM_RULES,
+  Sequence: SEQUENCE_RULES,
+  Flashcards: [],
 }
 
 export const OPENUI_CORGI_COMPONENTS = Object.keys(CORGI_COMPONENTS) as CorgiOpenUIComponent[]
@@ -127,9 +134,10 @@ function limits(schema: JsonSchema, path: string, out: string[]): void {
   }
 }
 
-function limitsText(schema: JsonSchema): string {
+function limitsText(schema: JsonSchema, rules: readonly string[]): string {
   const out: string[] = []
   limits(schema, '', out)
+  out.push(...rules)
   return out.length > 0 ? ` Limits: ${out.join('; ')}.` : ''
 }
 
@@ -142,7 +150,7 @@ function corgiComponent<C>(
   return kit.defineComponent({
     name,
     props: kit.fromJSONSchema(optionalNullables(guide.schema)) as z.ZodObject,
-    description: blockGuidance(guide.guidance) + limitsText(guide.schema),
+    description: blockGuidance(guide.guidance) + limitsText(guide.schema, CORGI_RULES[name]),
     component,
   })
 }
