@@ -85,25 +85,16 @@ export function bindQuotedNames(messages: unknown[]): QuotedBindingsResult {
       .map((component) => [component.id as string, component])
   )
   const model = a2uiDataModel(copy)
-  const errors: string[] = []
-  const visited = new Set<string>()
+  const uses = new Map<string, (unknown[] | undefined)[]>()
+  const ancestors = new Set<string>()
+  const seen = new Map<string, Set<unknown[] | undefined>>()
 
-  const visit = (id: string, rows: unknown[] | undefined, depth: number) => {
-    const key = `${depth}:${id}`
+  const visit = (id: string, rows: unknown[] | undefined) => {
     const component = components.get(id)
-    if (!component || visited.has(key)) return
-    visited.add(key)
-    const quoted =
-      rows && component.component === 'Text' && typeof component.text === 'string'
-        ? QUOTED_NAME.exec(component.text)
-        : null
-    if (quoted && rows) {
-      if (fieldsOf(rows).has(quoted[1])) component.text = { '@path': quoted[1] }
-      else {
-        errors.push(
-          `Text "${id}" shows the literal "${component.text}": the template items have no "${quoted[1]}" field.`
-        )
-      }
+    if (!component || ancestors.has(id) || seen.get(id)?.has(rows)) return
+    seen.set(id, (seen.get(id) ?? new Set()).add(rows))
+    if (component.component === 'Text' && typeof component.text === 'string') {
+      if (QUOTED_NAME.test(component.text)) uses.set(id, [...(uses.get(id) ?? []), rows])
     }
     const children: string[] = []
     const templates: Template[] = []
@@ -112,12 +103,33 @@ export function bindQuotedNames(messages: unknown[]): QuotedBindingsResult {
         childReferences(value, CHILD_KEYS.has(name), children, templates)
       }
     }
-    for (const child of children) visit(child, rows, depth)
+    ancestors.add(id)
+    for (const child of children) visit(child, rows)
     for (const template of templates) {
-      visit(template.componentId, rowsAt(template.path, rows, model), depth + 1)
+      visit(template.componentId, rowsAt(template.path, rows, model))
     }
+    ancestors.delete(id)
   }
 
-  visit('root', undefined, 0)
+  visit('root', undefined)
+  const errors: string[] = []
+  for (const [id, scopes] of uses) {
+    const component = components.get(id)!
+    const text = component.text as string
+    const name = QUOTED_NAME.exec(text)![1]
+    const inside = scopes.filter((rows): rows is unknown[] => rows !== undefined)
+    if (inside.length === 0) continue
+    if (inside.length < scopes.length) {
+      errors.push(
+        `Text "${id}" shows the literal "${text}": it is also used outside a template, where it cannot be bound.`
+      )
+    } else if (inside.every((rows) => fieldsOf(rows).has(name))) {
+      component.text = { '@path': name }
+    } else {
+      errors.push(
+        `Text "${id}" shows the literal "${text}": the template items have no "${name}" field.`
+      )
+    }
+  }
   return errors.length > 0 ? { ok: false, errors } : { ok: true, messages: copy }
 }

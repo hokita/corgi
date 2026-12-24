@@ -86,6 +86,73 @@ describe('bindQuotedNames', () => {
     expect(bindQuotedNames(messages)).toEqual({ ok: true, messages })
   })
 
+  it('leaves a Text used both outside and inside a template alone, and rejects the block', () => {
+    const messages = surface(
+      [
+        { id: 'root', component: 'Column', children: ['label', 'items'] },
+        { id: 'items', component: 'List', children: { path: '/rows', componentId: 'label' } },
+        { id: 'label', component: 'Text', text: '$summary' },
+      ],
+      ROWS
+    )
+    const before = JSON.stringify(messages)
+    expect(bindQuotedNames(messages)).toEqual({
+      ok: false,
+      errors: [
+        'Text "label" shows the literal "$summary": it is also used outside a template, where it cannot be bound.',
+      ],
+    })
+    expect(JSON.stringify(messages)).toBe(before)
+  })
+
+  it('rejects a Text shared by two templates when one of them lacks the field', () => {
+    const result = bindQuotedNames(
+      surface(
+        [
+          { id: 'root', component: 'Column', children: ['a', 'b'] },
+          { id: 'a', component: 'List', children: { path: '/rows', componentId: 'label' } },
+          { id: 'b', component: 'List', children: { path: '/others', componentId: 'label' } },
+          { id: 'label', component: 'Text', text: '$summary' },
+        ],
+        { ...ROWS, others: [{ title: 'C' }] }
+      )
+    )
+    expect(result).toEqual({
+      ok: false,
+      errors: [
+        'Text "label" shows the literal "$summary": the template items have no "summary" field.',
+      ],
+    })
+  })
+
+  it('binds a Text shared by two templates when both have the field', () => {
+    const result = bindQuotedNames(
+      surface(
+        [
+          { id: 'root', component: 'Column', children: ['a', 'b'] },
+          { id: 'a', component: 'List', children: { path: '/rows', componentId: 'label' } },
+          { id: 'b', component: 'List', children: { path: '/others', componentId: 'label' } },
+          { id: 'label', component: 'Text', text: '$summary' },
+        ],
+        { ...ROWS, others: [{ summary: 'C' }] }
+      )
+    )
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(componentsOf(result.messages)[3].text).toEqual({ '@path': 'summary' })
+  })
+
+  it('stops at a cycle that runs through a template', () => {
+    const messages = surface(
+      [
+        { id: 'root', component: 'List', children: { path: '/rows', componentId: 'row' } },
+        { id: 'row', component: 'Card', child: 'root' },
+      ],
+      ROWS
+    )
+    expect(bindQuotedNames(messages)).toEqual({ ok: true, messages })
+  })
+
   it('does not change the messages it was given', () => {
     const messages = surface(list({ id: 'row', component: 'Text', text: '$summary' }), ROWS)
     const before = JSON.stringify(messages)
