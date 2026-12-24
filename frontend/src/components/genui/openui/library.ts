@@ -1,3 +1,4 @@
+import { createElement } from 'react'
 import { z } from 'zod'
 import { createLibrary, defineComponent } from '@openuidev/react-lang'
 import type { ComponentRenderer, DefinedComponent, Library } from '@openuidev/react-lang'
@@ -57,15 +58,22 @@ function redefined(
   return defineComponent({ name, props, description: descriptionOf(name), component })
 }
 
+function solidPie(pie: View): View {
+  return (renderProps) =>
+    createElement(pie, { ...renderProps, props: { ...renderProps.props, variant: 'pie' } })
+}
+
 function build(): Library {
   const base = openuiChatLibrary as unknown as Required<Library>
   const original = (name: string) => base.components[name] as DefinedComponent<z.ZodObject>
   const listItem = original('ListItem')
+  const pieChart = original('PieChart')
   const extended = base.extend({
     components: {
       remove: Object.keys(base.components).filter((name) => !(name in defs)),
       override: [
         redefined('ListItem', listItem.props.omit({ image: true }), listItem.component as View),
+        redefined('PieChart', pieChart.props, solidPie(pieChart.component as View)),
         ...Object.entries(CORGI_TEXT_VIEWS).map(([name, view]) =>
           redefined(name, original(name).props, view)
         ),

@@ -1,0 +1,132 @@
+.corgi-openui {
+  color-scheme: light;
+  --openui-font-variation-regular: normal;
+  --openui-font-variation-medium: normal;
+  --openui-background: #f9fafb;
+  --openui-foreground: #ffffff;
+  --openui-popover-background: #ffffff;
+  --openui-elevated: #ffffff;
+  --openui-sunk-light: #f9fafb;
+  --openui-sunk: #f3f4f6;
+  --openui-sunk-deep: #e5e7eb;
+  --openui-highlight-subtle: #f9fafb;
+  --openui-highlight: #f3f4f6;
+  --openui-highlight-strong: #e5e7eb;
+  --openui-text-neutral-primary: #111827;
+  --openui-text-neutral-secondary: #6b7280;
+  --openui-text-neutral-tertiary: #9ca3af;
+  --openui-text-neutral-link: #2563eb;
+  --openui-text-brand: #2563eb;
+  --openui-text-accent-primary: #ffffff;
+  --openui-interactive-accent-default: #0084ff;
+  --openui-interactive-accent-hover: #0073e0;
+  --openui-interactive-accent-pressed: #0066cc;
+  --openui-interactive-accent-disabled: #93c5fd;
+  --openui-border-default: #e5e7eb;
+  --openui-border-interactive: #d1d5db;
+  --openui-border-interactive-emphasis: #9ca3af;
+  --openui-border-interactive-selected: #111827;
+  --openui-border-accent: #0084ff;
+  --openui-text-body-xs:
+    400 12px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-body-xs-heavy:
+    600 12px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-body-sm:
+    400 12px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-body-sm-heavy:
+    600 12px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-body-default:
+    400 14px/1.625 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-body-default-heavy:
+    600 14px/1.625 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-body-lg:
+    400 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-body-lg-heavy:
+    600 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-label-xs:
+    400 12px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-label-xs-heavy:
+    600 12px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-label-sm:
+    400 12px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-label-sm-heavy:
+    600 12px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-label-default:
+    400 14px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-label-default-heavy:
+    600 14px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-label-lg:
+    400 15px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-label-lg-heavy:
+    600 15px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-numbers-xs:
+    400 12px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-numbers-xs-heavy:
+    600 12px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-numbers-sm:
+    400 12px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-numbers-sm-heavy:
+    600 12px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-numbers-default:
+    400 14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-numbers-default-heavy:
+    600 14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-numbers-lg:
+    400 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-numbers-lg-heavy:
+    600 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-heading-xs:
+    600 14px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-heading-sm:
+    600 15px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-numbers-heading-sm:
+    600 15px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-heading-md:
+    600 16px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-numbers-heading-md:
+    600 16px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-heading-lg:
+    600 17px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-numbers-heading-lg:
+    600 17px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-heading-xl:
+    600 18px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-numbers-heading-xl:
+    600 18px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-font-heading: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --openui-text-code-sm: 400 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  --openui-text-code-default: 400 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.corgi-openui .openui-table-cell {
+  white-space: normal;
+  min-width: 6rem;
+  max-width: 16rem;
+  vertical-align: top;
+}
+
+.corgi-openui .openui-table-head {
+  white-space: nowrap;
+}
+
+.corgi-openui .openui-scrollable-table-scroll-container {
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+}
+
+.corgi-openui .openui-list-item {
+  gap: 8px;
+}
+
+.corgi-openui .openui-list-item-indicator {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+}
+
+.corgi-openui .openui-list-item-content-wrapper {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
