@@ -69,6 +69,16 @@ describe('parseEvalArgs', () => {
     })
   })
 
+  it('rebuilds the grid file while summarizing when --grid is given', () => {
+    expect(
+      parseEvalArgs(
+        ['--summarize', 'eval-out/a', '--grid', '../frontend/eval-data/a.json'],
+        ['tools'],
+        now
+      )
+    ).toEqual({ kind: 'summarize', outDir: 'eval-out/a', gridFile: '../frontend/eval-data/a.json' })
+  })
+
   it('switches to summarizing an existing output directory', () => {
     expect(parseEvalArgs(['--summarize', 'eval-out/a'], ['tools'], now)).toEqual({
       kind: 'summarize',

@@ -312,10 +312,14 @@ Phone (390 px) images in the repo; desktop images are in plan.html and `/tmp/cor
 | P04 shows inputs | 0 / 0 / 0 of 2 | ≥ 2 of 3 runs |
 | P03 shows links inside UI | 0 / 0 / 0 | ≥ 2 of 3 runs |
 | Median total latency | 30 s / 15 s / 16 s | ≤ 20 s |
-| Input tokens per step | 2.4k-format / 1.9k / 3.5k | ≤ 4k (OpenUI), ≤ 7k (A2UI) |
+| Format prompt tokens (Gemini `countTokens`; decision 9) | 2.4k / 1.9k / 3.5k | ≤ 4k (OpenUI), ≤ 7k (A2UI) |
 | Rubric mean | to be scored on the as-is grid first | ≥ +1.0 over the same mode's baseline |
 
 Tools is the control: its numbers should stay within noise.
+
+**Decision 9 (user, 2026-12-24):** the token targets mean the format prompt only, counted with Gemini `countTokens`. The whole-step input (system prompt, format prompt, history, search results) is still reported, as information, not as a target.
+
+**Decision 10 (user, 2026-12-24):** the rubric is scored by the implementer with the method R1 used (per prompt, per mode, on the 390 px grid), in R1 and in the rerun. The user does not score blind.
 
 ---
 
@@ -458,6 +462,13 @@ Tools is the control: its numbers should stay within noise.
 - [ ] Write `docs/superpowers/eval/2026-12-after-summary.json` and a short comparison against the baseline and the §5 targets.
 - [ ] If the targets hold, set `GENUI_OPENUI_LIBRARY=chat`, `GENUI_A2UI_CATALOG=basic` and the frontend flags in `backend.yml`/`frontend.yml`. If they don't, ship nothing and report which target missed.
 
+**R1 result (2026-12-24, PR #105):** not all targets held; no flags changed. Results in `/tmp/corgi-mode-plan/R1-RESULTS.md`.
+
+**Decision 8 (user, 2026-12-24):** one tuning round, then rerun R1, and switch on only the modes that pass. The round is small PRs, each TDD with as-is/to-be screenshots at 390 px and desktop:
+- **T-O:** map the OpenUI `react-ui` theme to corgi's type scale and colours (text size as in corgi's Markdown, ListBlock spacing), make a table inside Tabs scroll horizontally instead of clipping, and fix the washed-out PieChart fill. The renderer stays lazy and out of the precache.
+- **T-A:** A2UI prompt examples: one pairs a table with a chart or a short list for comparisons; one shows steps for P08-style how-to answers (a numbered List or Column of Cards). The format prompt stays ≤ 7k tokens, and the PR reports the count.
+- **R1b:** rerun R1 the same way (3 runs each, same prompt set) and report pass/fail per target against the baseline in `/tmp/corgi-mode-plan/R1b-RESULTS.md`. No production flag changes.
+
 ---
 
 ## 8. Builder check (self-review; no subagent was allowed)
@@ -479,6 +490,8 @@ Tools is the control: its numbers should stay within noise.
 ## 9. Decisions
 
 See "Decisions for the user" right after the summary at the top.
+
+Later decisions: decision 7 (Task A1), decisions 8 (Task R1), 9 and 10 (§5).
 
 ## 10. Out of scope (proposed)
 

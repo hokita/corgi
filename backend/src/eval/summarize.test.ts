@@ -231,7 +231,15 @@ describe('summarize', () => {
       record('P03', ['text only'], line(), 'openui', 'r2'),
     ])
     expect(summary.byPrompt).toEqual({
-      P03: { turns: 2, errors: 0, uiTurns: 1, linkTurns: 1, interactiveTurns: 0, kinds: ['table'] },
+      P03: {
+        turns: 2,
+        errors: 0,
+        uiTurns: 1,
+        linkTurns: 1,
+        interactiveTurns: 0,
+        inputTurns: 0,
+        kinds: ['table'],
+      },
     })
   })
 
@@ -287,11 +295,73 @@ describe('summarize', () => {
       uiTurns: 0,
       linkTurns: 0,
       interactiveTurns: 0,
+      inputTurns: 0,
       kinds: [],
     })
   })
 
   it('reports zero errors for a clean run', () => {
     expect(summarize(fixture)[0].errors).toBe(0)
+  })
+
+  const kyotoSurface: UiItem = {
+    type: 'ui',
+    component: 'a2ui',
+    version: 1,
+    props: {
+      messages: [
+        {
+          version: '1.0',
+          createSurface: {
+            surfaceId: 'main',
+            catalogId: 'x',
+            components: [
+              { id: 'root', component: 'Column', children: ['title', 'card', 'rent'] },
+              { id: 'title', component: 'Text', text: 'Kyoto' },
+              { id: 'card', component: 'Card', child: 'name' },
+              { id: 'name', component: 'TextField', label: 'Name' },
+              { id: 'go', component: 'Button', child: 'go_label' },
+              { id: 'go_label', component: 'Text', text: 'Go' },
+              { id: 'icon', component: 'Icon', name: 'home' },
+              { id: 'rent', component: 'Table', title: 'Rent', columns: [], rows: [] },
+            ],
+          },
+        },
+      ],
+    },
+    fallbackText: 'Kyoto',
+  } as unknown as UiItem
+
+  it('counts content kinds per UI answer without layout, text and icons', () => {
+    const [summary] = summarize([
+      record('P04', [kyotoSurface], line({ mode: 'a2ui', effectiveMode: 'a2ui' }), 'a2ui'),
+    ])
+    expect(summary).toMatchObject({
+      medianContentKinds: 3,
+      contentTableShare: 1 / 3,
+      inputTurns: 1,
+    })
+    expect(summary.byPrompt.P04).toMatchObject({ inputTurns: 1, interactiveTurns: 1 })
+  })
+
+  it('finds OpenUI form inputs inside a Form, and takes the median over UI answers only', () => {
+    const [summary] = summarize([
+      record('P04', [kyotoForm], line()),
+      record('P01', [table], line()),
+      record('P01', [table], line()),
+      record('P08', ['text only'], line()),
+    ])
+    expect(summary).toMatchObject({ medianContentKinds: 1, inputTurns: 1 })
+    expect(summary.byPrompt.P04.inputTurns).toBe(1)
+    expect(summary.byPrompt.P01.inputTurns).toBe(0)
+  })
+
+  it('reports the median input tokens per step', () => {
+    const [summary] = summarize([
+      record('P01', ['a'], line({ steps: 2, inputTokens: 300 })),
+      record('P02', ['b'], line({ steps: 1, inputTokens: 100 })),
+      record('P03', ['c'], line({ steps: 3, inputTokens: 900 })),
+    ])
+    expect(summary.medianInputTokensPerStep).toBe(150)
   })
 })

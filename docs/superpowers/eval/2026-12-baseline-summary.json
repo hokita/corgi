@@ -64,7 +64,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "table"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P02": {
      "turns": 3,
@@ -75,7 +76,8 @@
      "kinds": [
       "line_chart",
       "table"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P03": {
      "turns": 3,
@@ -85,7 +87,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "table"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P04": {
      "turns": 3,
@@ -93,7 +96,8 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": []
+     "kinds": [],
+     "inputTurns": 0
     },
     "P05": {
      "turns": 3,
@@ -103,7 +107,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "table"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P06": {
      "turns": 3,
@@ -113,7 +118,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "sequence_diagram"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P07": {
      "turns": 3,
@@ -121,7 +127,8 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": []
+     "kinds": [],
+     "inputTurns": 0
     },
     "P08": {
      "turns": 3,
@@ -129,7 +136,8 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": []
+     "kinds": [],
+     "inputTurns": 0
     },
     "P09": {
      "turns": 3,
@@ -139,7 +147,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "table"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P10": {
      "turns": 3,
@@ -147,9 +156,14 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": []
+     "kinds": [],
+     "inputTurns": 0
     }
-   }
+   },
+   "medianContentKinds": 1,
+   "contentTableShare": 0.75,
+   "inputTurns": 0,
+   "medianInputTokensPerStep": 4523.25
   },
   {
    "mode": "openui",
@@ -190,7 +204,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "table"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P02": {
      "turns": 3,
@@ -202,7 +217,8 @@
       "bar_chart",
       "line_chart",
       "table"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P03": {
      "turns": 3,
@@ -212,7 +228,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "table"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P04": {
      "turns": 3,
@@ -220,7 +237,8 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": []
+     "kinds": [],
+     "inputTurns": 0
     },
     "P05": {
      "turns": 3,
@@ -230,7 +248,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "table"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P06": {
      "turns": 3,
@@ -240,7 +259,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "sequence_diagram"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P07": {
      "turns": 3,
@@ -250,7 +270,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "table"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P08": {
      "turns": 3,
@@ -260,7 +281,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "flowchart"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P09": {
      "turns": 3,
@@ -270,7 +292,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "table"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P10": {
      "turns": 3,
@@ -278,9 +301,14 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": []
+     "kinds": [],
+     "inputTurns": 0
     }
-   }
+   },
+   "medianContentKinds": 1,
+   "contentTableShare": 0.6956521739130435,
+   "inputTurns": 0,
+   "medianInputTokensPerStep": 2961.5
   },
   {
    "mode": "a2ui",
@@ -319,7 +347,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "table"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P02": {
      "turns": 3,
@@ -330,7 +359,8 @@
      "kinds": [
       "line_chart",
       "table"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P03": {
      "turns": 3,
@@ -340,7 +370,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "table"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P04": {
      "turns": 3,
@@ -348,7 +379,8 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": []
+     "kinds": [],
+     "inputTurns": 0
     },
     "P05": {
      "turns": 3,
@@ -358,7 +390,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "table"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P06": {
      "turns": 3,
@@ -368,7 +401,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "sequence_diagram"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P07": {
      "turns": 3,
@@ -378,7 +412,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "table"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P08": {
      "turns": 3,
@@ -386,7 +421,8 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": []
+     "kinds": [],
+     "inputTurns": 0
     },
     "P09": {
      "turns": 3,
@@ -396,7 +432,8 @@
      "interactiveTurns": 0,
      "kinds": [
       "table"
-     ]
+     ],
+     "inputTurns": 0
     },
     "P10": {
      "turns": 3,
@@ -404,9 +441,15 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": []
+     "kinds": [],
+     "inputTurns": 0
     }
-   }
+   },
+   "medianContentKinds": 1,
+   "contentTableShare": 0.7619047619047619,
+   "inputTurns": 0,
+   "medianInputTokensPerStep": 4504.5
   }
- ]
+ ],
+ "summarizedWith": "feat/genui-r1 summarizer (adds medianContentKinds, contentTableShare, inputTurns, medianInputTokensPerStep)"
 }

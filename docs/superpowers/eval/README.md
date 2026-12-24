@@ -18,7 +18,7 @@ npm run mode-eval -- --runs 3
 - `--prompt-sizes` prints `{mode, chars, tokens}` for each mode's UI prompt (Tools: the render tool specs).
 
 A run writes:
-- `backend/eval-out/<stamp>/<id>.<mode>.<run>.json`, one record per turn: items, the `genui.turn` line and the stored message.
+- `backend/eval-out/<stamp>/<id>.<mode>.<run>.json`, one record per turn: items, when each item arrived (`timing`, ms from the turn start, so reasoning durations survive a rebuild), the `genui.turn` line and the stored message.
 - `backend/eval-out/<stamp>/summary.json`, per mode.
 - `frontend/eval-data/<stamp>.json`, for the grid.
 
@@ -40,3 +40,9 @@ Score each column 1–5 on:
 Turns are grouped by the mode that ran (`effectiveMode` in the `genui.turn` line). The runner refuses a text mode the loop would run as Tools (no `AGENT_MAX_STEPS` or `GENUI_UI_COMPONENTS`), and `mismatchedTurns` counts any turn whose requested mode still differs from the one that ran. Turns that threw (`error` in the record, e.g. a rate limit) are counted in `errors` and left out of every other number.
 
 Per mode: `turns` (successful), `errors`, `uiTurns`, `componentsPerTurn`, `distinctKinds`, `tableShare`, `blocks`, `fallbacks`, `fallbackRate`, `failureCodes`, `invalidCalls`, `overflow`, `nearMissFences`, the medians of steps, input and output tokens, first-UI and total ms, `interactiveTurns` (flashcards today), `linkTurns` (a UI part holds an https URL; today that is a table cell, shown as plain text, not a clickable link), `missingMetrics`, and `byPrompt`.
+
+For the §5 targets, where A2UI and OpenUI library answers are built from layout pieces:
+- `medianContentKinds`: the median, over UI answers, of distinct component kinds in the answer, leaving out layout, plain text and icons (Row, Column, List, Card, Divider, Text, Icon, CardHeader, TextContent, MarkDownRenderer, Separator).
+- `contentTableShare`: the table share of those content components.
+- `inputTurns` (also per prompt): answers with an input (TextField, CheckBox, ChoicePicker, Slider, DateTimeInput, Input, TextArea, Select, RadioGroup, CheckBoxGroup), found inside OpenUI forms too. Buttons alone don't count.
+- `medianInputTokensPerStep`: the median of each turn's input tokens divided by its steps.
