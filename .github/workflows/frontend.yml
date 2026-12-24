@@ -52,6 +52,8 @@ jobs:
           VITE_FIREBASE_PROJECT_ID: corgi-8732c
           VITE_API_URL: https://corgi-backend-838648453884.asia-northeast1.run.app
           VITE_GENUI_OUTPUT_MODES: openui,a2ui
+          VITE_GENUI_OPENUI_LIBRARY: chat
+          VITE_GENUI_A2UI_CATALOG: basic
         run: npm run build
 
       - name: Check the bundle
