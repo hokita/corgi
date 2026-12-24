@@ -256,6 +256,40 @@ describe('A2uiPartView', () => {
     expect(open).toHaveBeenCalledWith('https://shop.example.com/a', '_blank', 'noopener,noreferrer')
   })
 
+  it('draws an openUrl button as a bordered link with an outward arrow, even when the model asks for borderless', async () => {
+    show(
+      surface([
+        { id: 'root', component: 'Row', children: ['view', 'more'] },
+        {
+          id: 'view',
+          component: 'Button',
+          variant: 'borderless',
+          child: 'view_label',
+          action: {
+            functionCall: { '@call': 'openUrl', args: { url: 'https://shop.example.com/a' } },
+          },
+        },
+        { id: 'view_label', component: 'Text', text: 'View item' },
+        {
+          id: 'more',
+          component: 'Button',
+          variant: 'borderless',
+          child: 'more_label',
+          action: { event: { name: 'more' } },
+        },
+        { id: 'more_label', component: 'Text', text: 'Show more' },
+      ])
+    )
+    const link = await screen.findByRole('button', { name: /View item/ })
+    expect(link.className).toContain('border-blue-200')
+    expect(link.className).toContain('text-blue-700')
+    expect(link).toHaveTextContent('↗')
+    expect(link.querySelector('[aria-hidden="true"]')).toHaveTextContent('↗')
+    const more = screen.getByRole('button', { name: 'Show more' })
+    expect(more.className).not.toContain('border')
+    expect(more).not.toHaveTextContent('↗')
+  })
+
   it('icons need no web font', async () => {
     show(
       surface([
