@@ -47,10 +47,12 @@ export const A2UI_ANNOTATION_KEYWORDS = [
 
 type Json = Record<string, unknown>
 
-interface Template {
+export interface A2uiTemplate {
   componentId: string
   path: string
 }
+
+type Template = A2uiTemplate
 
 interface Walk {
   errors: string[]
@@ -458,11 +460,22 @@ function checkComponent(component: Json, prefix: string, walk: Walk): void {
   walk.templates.push(...own.templates)
 }
 
-interface Node {
+export interface A2uiNode {
   id: string
   children: string[]
   templates: Template[]
 }
+
+type Node = A2uiNode
+
+export interface A2uiSurfaceGraph {
+  nodes: ReadonlyMap<string, A2uiNode>
+  model: Record<string, unknown>
+}
+
+export type A2uiSurfaceGraphResult =
+  | { ok: true; graph: A2uiSurfaceGraph }
+  | { ok: false; code: DecodeErrorCode; errors: string[] }
 
 function references(node: Node): string[] {
   return [...node.children, ...node.templates.map((template) => template.componentId)]
@@ -561,13 +574,20 @@ function checkTree(nodes: Map<string, Node>, model: Json): void {
   }
 }
 
-export function corgiValidateA2uiSurface(messages: unknown[]): A2uiSurfaceResult {
+export function a2uiSurfaceGraph(messages: unknown[]): A2uiSurfaceGraphResult {
   try {
     const { create, others } = surfaceMessages(messages)
-    checkTree(checkComponents(componentsOf(create, others)), a2uiDataModel(messages))
-    return { ok: true, messages }
+    const nodes = checkComponents(componentsOf(create, others))
+    const model = a2uiDataModel(messages)
+    checkTree(nodes, model)
+    return { ok: true, graph: { nodes, model } }
   } catch (err) {
     if (!(err instanceof Rejection)) throw err
     return { ok: false, code: err.code, errors: err.errors.slice(0, MAX_REPORTED_ERRORS) }
   }
+}
+
+export function corgiValidateA2uiSurface(messages: unknown[]): A2uiSurfaceResult {
+  const graph = a2uiSurfaceGraph(messages)
+  return graph.ok ? { ok: true, messages } : graph
 }

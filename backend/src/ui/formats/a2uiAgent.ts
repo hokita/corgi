@@ -19,6 +19,7 @@ import { MAX_REPORTED_ERRORS } from '../catalog'
 import catalogDocument from './a2ui-agent-catalog.json'
 import { CORGI_A2UI_AGENT_CATALOG_ID } from './a2uiAgentCatalog'
 import { validateA2uiSurface } from './a2uiSurface'
+import { bindQuotedNames } from './a2ui/quotedBindings'
 import { promptWithoutChecks } from './a2ui/withoutChecks'
 import type { Decoded, DecodeErrorCode, OutputFormat } from './types'
 
@@ -140,7 +141,9 @@ function decode(source: string): Decoded {
   if (!('messages' in compiled)) return compiled
   const checked = validateA2uiSurface(compiled.messages)
   if (!checked.ok) return failure(checked.code, checked.errors)
-  return { ok: true, items: [{ component: 'a2ui', args: { messages: checked.messages } }] }
+  const bound = bindQuotedNames(checked.messages)
+  if (!bound.ok) return failure('invalid', bound.errors)
+  return { ok: true, items: [{ component: 'a2ui', args: { messages: bound.messages } }] }
 }
 
 export const a2uiAgentFormat: OutputFormat = {
