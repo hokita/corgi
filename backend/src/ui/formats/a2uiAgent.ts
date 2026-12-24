@@ -19,6 +19,7 @@ import { MAX_REPORTED_ERRORS } from '../catalog'
 import catalogDocument from './a2ui-agent-catalog.json'
 import { CORGI_A2UI_AGENT_CATALOG_ID } from './a2uiAgentCatalog'
 import { validateA2uiSurface } from './a2uiSurface'
+import { bindQuotedNames } from './a2ui/quotedBindings'
 import { promptWithoutChecks } from './a2ui/withoutChecks'
 import type { Decoded, DecodeErrorCode, OutputFormat } from './types'
 
@@ -138,7 +139,9 @@ function decode(source: string): Decoded {
   if (!source.trim()) return failure('empty', ['The block is empty.'])
   const compiled = compile(source)
   if (!('messages' in compiled)) return compiled
-  const checked = validateA2uiSurface(compiled.messages)
+  const bound = bindQuotedNames(compiled.messages)
+  if (!bound.ok) return failure('invalid', bound.errors)
+  const checked = validateA2uiSurface(bound.messages)
   if (!checked.ok) return failure(checked.code, checked.errors)
   return { ok: true, items: [{ component: 'a2ui', args: { messages: checked.messages } }] }
 }

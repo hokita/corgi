@@ -183,3 +183,35 @@ describe('the summary of the templated shop-list example', () => {
     expect(summary).toContain('[Map](https://maps.example.com/asahi)')
   })
 })
+
+describe('a2uiAgentFormat.decode: a quoted $name in a template', () => {
+  const source = (body: string) =>
+    [
+      'root = Card(col)',
+      'col = Column([items])',
+      '$/rows = [{title: "A", summary: "Sum A"}]',
+      'items = List(_template($/rows, row))',
+      `row = ${body}`,
+    ].join('\n')
+  const rowOf = (decoded: ReturnType<typeof a2uiAgentFormat.decode>) => {
+    if (!decoded.ok) throw new Error(decoded.errors.join('; '))
+    const messages = decoded.items[0].args.messages as {
+      createSurface?: { components: { id: string; text?: unknown }[] }
+    }[]
+    return messages[0].createSurface!.components.find((c) => c.id === 'row')
+  }
+
+  it('binds Text("$summary") when the items have summary, the same as Text($summary)', () => {
+    expect(rowOf(a2uiAgentFormat.decode(source('Text("$summary")')))).toEqual(
+      rowOf(a2uiAgentFormat.decode(source('Text($summary)')))
+    )
+  })
+
+  it('rejects Text("$author") as invalid when the items have no author', () => {
+    expect(a2uiAgentFormat.decode(source('Text("$author")'))).toMatchObject({
+      ok: false,
+      code: 'invalid',
+      errors: [expect.stringContaining('"$author"')],
+    })
+  })
+})
