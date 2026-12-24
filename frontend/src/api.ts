@@ -4,6 +4,7 @@ import type { Conversation, Message, MessageEnd, PartEvent } from './types'
 import type { OutputMode } from './outputMode'
 import type { UiAction } from './ui/actions'
 import { openUiLibraryEnabled } from './components/genui/openuiFlag'
+import { a2uiCatalogEnabled } from './components/genui/a2uiFlag'
 
 const RENDERABLE_COMPONENTS = [
   'table',
@@ -16,7 +17,11 @@ const RENDERABLE_COMPONENTS = [
 ]
 
 function renderableComponents(): string[] {
-  return openUiLibraryEnabled() ? [...RENDERABLE_COMPONENTS, 'openui'] : RENDERABLE_COMPONENTS
+  return [
+    ...RENDERABLE_COMPONENTS,
+    ...(openUiLibraryEnabled() ? ['openui'] : []),
+    ...(a2uiCatalogEnabled() ? ['a2ui'] : []),
+  ]
 }
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? ''

@@ -16,6 +16,7 @@ import { toSegments, type BalloonItem } from '../blocks'
 import StaleChunkBoundary from '../update/StaleChunkBoundary'
 import { uiNoun } from '../update/uiNoun'
 import OpenUiPartView from './genui/OpenUiPartView'
+import A2uiPartView from './genui/A2uiPartView'
 
 const UiPartView = lazy(() => import('./ui/UiPartView'))
 
@@ -33,6 +34,9 @@ function BubbleContent({ part, messageId }: { part: Part; messageId: string }) {
   }
   if (part.type === 'ui' && part.component === 'openui') {
     return <OpenUiPartView part={part} messageId={messageId} />
+  }
+  if (part.type === 'ui' && part.component === 'a2ui') {
+    return <A2uiPartView part={part} messageId={messageId} />
   }
   if (part.type === 'ui') {
     return (

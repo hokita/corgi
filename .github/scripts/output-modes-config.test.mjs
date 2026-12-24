@@ -56,6 +56,7 @@ test("production keeps the OpenUI library off until it is compared and enabled",
 
 test("production keeps the A2UI agent SDK catalog off until it is compared and enabled", () => {
   assert.equal(cloudRunEnv().GENUI_A2UI_CATALOG, undefined);
+  assert.equal(frontendBuildEnv().VITE_GENUI_A2UI_CATALOG, undefined);
 });
 
 test("production keeps the settings the output modes depend on", () => {

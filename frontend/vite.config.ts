@@ -26,11 +26,33 @@ const OPENUI_ONLY_MODULES = [
   WITHOUT_MATH,
 ]
 
-function openUiChunk(chunk: { name: string; moduleIds: readonly string[] }): boolean {
-  return (
-    chunk.name === 'OpenUiProgram' ||
-    chunk.moduleIds.every((id) => OPENUI_ONLY_MODULES.some((path) => id.includes(path)))
-  )
+const A2UI_ONLY_MODULES = [
+  '/node_modules/@a2ui/',
+  '/node_modules/@preact/signals-core/',
+  '/src/components/genui/a2ui/',
+]
+
+interface Chunk {
+  name: string
+  moduleIds: readonly string[]
+}
+
+function onlyFrom(chunk: Chunk, modules: readonly string[]): boolean {
+  return chunk.moduleIds.every((id) => modules.some((path) => id.includes(path)))
+}
+
+function openUiChunk(chunk: Chunk): boolean {
+  return chunk.name === 'OpenUiProgram' || onlyFrom(chunk, OPENUI_ONLY_MODULES)
+}
+
+function a2uiChunk(chunk: Chunk): boolean {
+  return chunk.name === 'A2uiSurfaceView' || onlyFrom(chunk, A2UI_ONLY_MODULES)
+}
+
+function chunkFileName(chunk: Chunk): string {
+  if (openUiChunk(chunk)) return 'assets/openui/[name]-[hash].js'
+  if (a2uiChunk(chunk)) return 'assets/a2ui/[name]-[hash].js'
+  return 'assets/[name]-[hash].js'
 }
 
 export default defineConfig({
@@ -42,8 +64,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        chunkFileNames: (chunk) =>
-          openUiChunk(chunk) ? 'assets/openui/[name]-[hash].js' : 'assets/[name]-[hash].js',
+        chunkFileNames: chunkFileName,
         assetFileNames: (asset) =>
           asset.names.some((name) => name.startsWith('OpenUiProgram'))
             ? 'assets/openui/[name]-[hash][extname]'
@@ -78,7 +99,7 @@ export default defineConfig({
       },
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
-        globIgnores: ['assets/openui/**'],
+        globIgnores: ['assets/openui/**', 'assets/a2ui/**'],
         rollupFormat: 'iife',
       },
     }),
