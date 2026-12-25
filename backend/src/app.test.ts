@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterAll, beforeEach } from 'vitest'
 import { Router } from 'express'
 import request from 'supertest'
 
@@ -27,10 +27,15 @@ vi.mock('./middleware/auth', () => ({
 }))
 
 import { createApp } from './app'
+import { localServers } from './testing/serveLocally'
 import { openUIFormat } from './ui/formats/openui'
 import { a2uiFormat } from './ui/formats/a2ui'
 import { a2uiAgentFormat } from './ui/formats/a2uiAgent'
 import { openUILibraryFormat } from './ui/formats/openuiLibrary'
+
+const { serve, closeAll } = localServers()
+
+afterAll(closeAll)
 
 describe('createApp', () => {
   beforeEach(() => {
@@ -283,7 +288,7 @@ describe('createApp', () => {
 
   it('allows X-Corgi-Build in a CORS preflight', async () => {
     process.env.FRONTEND_URL = 'https://corgi.example'
-    const res = await request(createApp())
+    const res = await request(await serve(createApp()))
       .options('/api/conversations')
       .set('Origin', 'https://corgi.example')
       .set('Access-Control-Request-Method', 'POST')
@@ -294,7 +299,9 @@ describe('createApp', () => {
 
   it('logs the client build of API requests', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    await request(createApp()).get('/api/conversations').set('X-Corgi-Build', 'b1')
+    await request(await serve(createApp()))
+      .get('/api/conversations')
+      .set('X-Corgi-Build', 'b1')
     const lines = log.mock.calls.map((call) => JSON.parse(String(call[0])))
     expect(lines).toContainEqual(expect.objectContaining({ clientBuild: 'b1' }))
     log.mockRestore()
@@ -302,7 +309,7 @@ describe('createApp', () => {
 
   it('does not log health checks', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    await request(createApp()).get('/health')
+    await request(await serve(createApp())).get('/health')
     expect(log).not.toHaveBeenCalled()
     log.mockRestore()
   })

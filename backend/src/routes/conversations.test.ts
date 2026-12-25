@@ -1,10 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest'
 import request from 'supertest'
 import express from 'express'
 import type { Request, Response, NextFunction } from 'express'
 import type { OutputMode } from '../ui/outputMode'
 import type { AIProvider, TitleGenerator, FunctionExecutor } from '../providers/AIProvider'
 import type { StreamItem } from '../providers/AIProvider'
+import { localServers } from '../testing/serveLocally'
 
 vi.mock('../services/firestore', () => ({
   createConversation: vi.fn().mockResolvedValue('conv123'),
@@ -78,21 +79,21 @@ function mockAuth(req: Request, _: Response, next: NextFunction) {
   next()
 }
 
-const app = express()
-app.use(express.json())
-app.use('/api/conversations', mockAuth, createConversationsRouter(mockAI, mockTitleGen))
+const appHandler = express()
+appHandler.use(express.json())
+appHandler.use('/api/conversations', mockAuth, createConversationsRouter(mockAI, mockTitleGen))
 
-const appV2 = express()
-appV2.use(express.json())
-appV2.use(
+const appV2Handler = express()
+appV2Handler.use(express.json())
+appV2Handler.use(
   '/api/conversations',
   mockAuth,
   createConversationsRouter(mockAI, mockTitleGen, { protocolV2: true })
 )
 
-const appV2Fast = express()
-appV2Fast.use(express.json())
-appV2Fast.use(
+const appV2FastHandler = express()
+appV2FastHandler.use(express.json())
+appV2FastHandler.use(
   '/api/conversations',
   mockAuth,
   createConversationsRouter(mockAI, mockTitleGen, {
@@ -101,25 +102,25 @@ appV2Fast.use(
   })
 )
 
-const appActivity = express()
-appActivity.use(express.json())
-appActivity.use(
+const appActivityHandler = express()
+appActivityHandler.use(express.json())
+appActivityHandler.use(
   '/api/conversations',
   mockAuth,
   createConversationsRouter(mockAI, mockTitleGen, { protocolV2: true, activity: true })
 )
 
-const appUi = express()
-appUi.use(express.json())
-appUi.use(
+const appUiHandler = express()
+appUiHandler.use(express.json())
+appUiHandler.use(
   '/api/conversations',
   mockAuth,
   createConversationsRouter(mockAI, mockTitleGen, { protocolV2: true, ui: true })
 )
 
-const appReasoningSources = express()
-appReasoningSources.use(express.json())
-appReasoningSources.use(
+const appReasoningSourcesHandler = express()
+appReasoningSourcesHandler.use(express.json())
+appReasoningSourcesHandler.use(
   '/api/conversations',
   mockAuth,
   createConversationsRouter(mockAI, mockTitleGen, {
@@ -128,6 +129,26 @@ appReasoningSources.use(
     sources: true,
   })
 )
+
+const { serve, closeAll } = localServers()
+
+let app: string
+let appV2: string
+let appV2Fast: string
+let appActivity: string
+let appUi: string
+let appReasoningSources: string
+
+beforeAll(async () => {
+  app = await serve(appHandler)
+  appV2 = await serve(appV2Handler)
+  appV2Fast = await serve(appV2FastHandler)
+  appActivity = await serve(appActivityHandler)
+  appUi = await serve(appUiHandler)
+  appReasoningSources = await serve(appReasoningSourcesHandler)
+})
+
+afterAll(closeAll)
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -751,11 +772,8 @@ describe('protocol v2 (GENUI_PROTOCOL_V2)', () => {
         await new Promise<void>((resolve) => signal?.addEventListener('abort', () => resolve()))
       })()
     })
-    const server = appV2.listen(0)
-    const address = server.address()
-    const port = typeof address === 'object' && address ? address.port : 0
     const client = new AbortController()
-    const res = await fetch(`http://127.0.0.1:${port}/api/conversations`, {
+    const res = await fetch(`${appV2}/api/conversations`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: 'Hi', protocol: 2 }),
@@ -770,7 +788,6 @@ describe('protocol v2 (GENUI_PROTOCOL_V2)', () => {
     }
     client.abort()
     await vi.waitFor(() => expect(firestoreService.addAssistantMessage).toHaveBeenCalledTimes(1))
-    server.close()
     expect(aborted?.aborted).toBe(true)
     expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith('conv123', 'm1', {
       content: 'Partial',
@@ -897,11 +914,8 @@ describe('protocol v2 early disconnect', () => {
         if (!signal?.aborted) yield 'Full reply'
       })()
     })
-    const server = appV2.listen(0)
-    const address = server.address()
-    const port = typeof address === 'object' && address ? address.port : 0
     const client = new AbortController()
-    const pending = fetch(`http://127.0.0.1:${port}/api/conversations`, {
+    const pending = fetch(`${appV2}/api/conversations`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: 'Hi', protocol: 2 }),
@@ -913,7 +927,6 @@ describe('protocol v2 early disconnect', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     releaseTitle?.()
     await vi.waitFor(() => expect(firestoreService.addAssistantMessage).toHaveBeenCalledTimes(1))
-    server.close()
     expect(seen?.aborted).toBe(true)
     expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith('conv123', 'm1', {
       content: '',
@@ -948,11 +961,9 @@ describe('protocol v2 disconnect before the handler runs', () => {
         if (!signal?.aborted) yield 'Full reply'
       })()
     })
-    const server = slowAuthApp.listen(0)
-    const address = server.address()
-    const port = typeof address === 'object' && address ? address.port : 0
+    const slowAuth = await serve(slowAuthApp)
     const client = new AbortController()
-    const pending = fetch(`http://127.0.0.1:${port}/api/conversations`, {
+    const pending = fetch(`${slowAuth}/api/conversations`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: 'Hi', protocol: 2 }),
@@ -964,7 +975,6 @@ describe('protocol v2 disconnect before the handler runs', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     releaseAuth?.()
     await vi.waitFor(() => expect(firestoreService.addAssistantMessage).toHaveBeenCalledTimes(1))
-    server.close()
     expect(seen?.aborted).toBe(true)
   })
 })
@@ -1274,11 +1284,8 @@ describe('activities of an unfinished turn', () => {
         await new Promise<void>((resolve) => signal?.addEventListener('abort', () => resolve()))
       })()
     )
-    const server = appActivity.listen(0)
-    const address = server.address()
-    const port = typeof address === 'object' && address ? address.port : 0
     const client = new AbortController()
-    const res = await fetch(`http://127.0.0.1:${port}/api/conversations`, {
+    const res = await fetch(`${appActivity}/api/conversations`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: 'Hi', protocol: 2 }),
@@ -1293,7 +1300,6 @@ describe('activities of an unfinished turn', () => {
     }
     client.abort()
     await vi.waitFor(() => expect(firestoreService.addAssistantMessage).toHaveBeenCalledTimes(1))
-    server.close()
     expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
       'conv123',
       'm1',
@@ -1864,9 +1870,9 @@ describe('explicit turn cancel', () => {
 })
 
 describe('output modes (GENUI_OUTPUT_MODES)', () => {
-  const appModes = express()
-  appModes.use(express.json())
-  appModes.use(
+  const appModesHandler = express()
+  appModesHandler.use(express.json())
+  appModesHandler.use(
     '/api/conversations',
     mockAuth,
     createConversationsRouter(mockAI, mockTitleGen, {
@@ -1874,6 +1880,12 @@ describe('output modes (GENUI_OUTPUT_MODES)', () => {
       outputModes: ['tools', 'openui'],
     })
   )
+
+  let appModes: string
+
+  beforeAll(async () => {
+    appModes = await serve(appModesHandler)
+  })
 
   const storedConversation = (outputMode?: string) =>
     vi.mocked(firestoreService.getConversation).mockResolvedValueOnce({
@@ -1992,7 +2004,7 @@ describe('output modes (GENUI_OUTPUT_MODES)', () => {
       })
     )
     storedConversation()
-    await request(appModesV1)
+    await request(await serve(appModesV1))
       .post('/api/conversations/conv123/messages')
       .send({ message: 'Hi', protocol: 2, outputMode: 'openui' })
       .buffer(true)

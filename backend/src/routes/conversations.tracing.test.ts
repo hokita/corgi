@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest'
 import request from 'supertest'
 import express from 'express'
+import { localServers } from '../testing/serveLocally'
 import type { Request, Response, NextFunction } from 'express'
 import {
   NodeTracerProvider,
@@ -68,13 +69,22 @@ function mockAuth(req: Request, _: Response, next: NextFunction) {
   next()
 }
 
-const app = express()
-app.use(express.json())
-app.use('/api/conversations', mockAuth, createConversationsRouter(mockAI, mockTitleGen))
+const appHandler = express()
+appHandler.use(express.json())
+appHandler.use('/api/conversations', mockAuth, createConversationsRouter(mockAI, mockTitleGen))
 
 function finishedSpan(name: string) {
   return exporter.getFinishedSpans().find((s) => s.name === name)
 }
+
+const { serve, closeAll } = localServers()
+let app: string
+
+beforeAll(async () => {
+  app = await serve(appHandler)
+})
+
+afterAll(closeAll)
 
 beforeEach(() => {
   vi.clearAllMocks()

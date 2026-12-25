@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest'
 import request from 'supertest'
 import express from 'express'
+import { localServers } from '../testing/serveLocally'
 import type { Request, Response } from 'express'
 
 const mockVerifyIdToken = vi.fn()
@@ -10,9 +11,18 @@ vi.mock('firebase-admin/auth', () => ({
 
 import { authMiddleware } from './auth'
 
-const app = express()
-app.use(express.json())
-app.get('/test', authMiddleware, (req: Request, res: Response) => res.json({ uid: req.uid }))
+const appHandler = express()
+appHandler.use(express.json())
+appHandler.get('/test', authMiddleware, (req: Request, res: Response) => res.json({ uid: req.uid }))
+
+const { serve, closeAll } = localServers()
+let app: string
+
+beforeAll(async () => {
+  app = await serve(appHandler)
+})
+
+afterAll(closeAll)
 
 describe('authMiddleware', () => {
   beforeEach(() => {
