@@ -1,4 +1,5 @@
 import { ExpressionParser } from '@a2ui/web_core/expressions'
+import { isDecimalText } from './textScan'
 import { MAX_OPENUI_SUMMARY_CHARS } from '../openuiProgram'
 
 type Json = Record<string, unknown>
@@ -36,7 +37,6 @@ export const MAX_A2UI_VALUE_VISITS = 2_000
 export const MAX_A2UI_VALUE_CHARS = MAX_OPENUI_SUMMARY_CHARS / 2
 const MAX_DECIMALS = 100
 const CURRENCY_CODE = /^[A-Za-z]{3}$/
-const DECIMAL = /^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/
 const DATE_TOKENS = /yyyy|yy|MMMM|MMM|MM|M|EEEE|E|dd|d|HH|H|hh|h|mm|ss|a/g
 const ISO_OFFSET = /(?:Z|[+-]\d{2}:?\d{2})$/
 const WRITTEN_FIELDS = /^([+-]?\d{4,6})-(\d{2})-(\d{2})(?:[T ](\d{2})(?::(\d{2})(?::(\d{2}))?)?)?/
@@ -69,7 +69,7 @@ export function absolutePath(scope: A2uiScope, path: string): string {
 function numeric(value: unknown): number {
   if (typeof value === 'number') return value
   if (typeof value === 'boolean') return value ? 1 : 0
-  if (typeof value === 'string' && DECIMAL.test(value.trim())) return Number(value.trim())
+  if (typeof value === 'string' && isDecimalText(value.trim())) return Number(value.trim())
   return Number.NaN
 }
 

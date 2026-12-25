@@ -6,6 +6,7 @@ import {
   MAX_UI_PROPS_BYTES,
   columnAlign,
   formatCell,
+  oneLine,
   tableFallbackText,
   validateTable,
 } from './catalog'
@@ -197,5 +198,37 @@ describe('catalog copies', () => {
     const backend = readFileSync(resolve(__dirname, 'catalog.ts'))
     const frontend = readFileSync(resolve(__dirname, '../../../frontend/src/ui/catalog.ts'))
     expect(frontend.equals(backend)).toBe(true)
+  })
+})
+
+describe('oneLine', () => {
+  const OLD = /\s*\n\s*/g
+
+  it('joins lines as the old whitespace pattern did, on 20,000 random texts', () => {
+    let state = 42
+    const random = () => {
+      state = (state * 1103515245 + 12345) % 2147483648
+      return state / 2147483648
+    }
+    const alphabet = 'ab \t\n\r\u00a0\u2028\ufeff'
+    for (let i = 0; i < 20000; i++) {
+      const text = Array.from(
+        { length: Math.floor(random() * 16) },
+        () => alphabet[Math.floor(random() * alphabet.length)]
+      ).join('')
+      expect([text, oneLine(text)]).toEqual([text, text.replace(OLD, ' ')])
+    }
+  })
+
+  it('reads a 64 KiB run of spaces with no newline in under 50 ms', () => {
+    const started = performance.now()
+    const text = tableFallbackText({
+      title: null,
+      columns: [{ label: ' '.repeat(65535) + 'x', align: null, format: null }],
+      rows: [],
+      caption: null,
+    } as unknown as TableProps)
+    expect(text).toContain('x')
+    expect(performance.now() - started).toBeLessThan(50)
   })
 })

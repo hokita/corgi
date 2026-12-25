@@ -1,4 +1,6 @@
 import { safeHttpsUrl } from '../../links'
+import { withoutCode } from './markdownCode'
+import { autolinkTargets, bareUrls } from './textScan'
 
 type Json = Record<string, unknown>
 
@@ -15,14 +17,13 @@ function isCall(value: unknown): value is Json {
 }
 
 const MARKDOWN_TARGET = /\]\(\s*<?([^)\s>]+)/g
-const AUTOLINK = /<([a-z][a-z0-9+.-]*:[^>\s]*)>/gi
-const BARE_URL = /\b[a-z][a-z0-9+.-]*:\/\/[^\s<>()[\]"']*/gi
 
-function linksIn(text: string): string[] {
+function linksIn(raw: string): string[] {
+  const text = withoutCode(raw)
   return [
     ...[...text.matchAll(MARKDOWN_TARGET)].map((match) => match[1]),
-    ...[...text.matchAll(AUTOLINK)].map((match) => match[1]),
-    ...[...text.matchAll(BARE_URL)].map((match) => match[0]),
+    ...autolinkTargets(text),
+    ...bareUrls(text),
   ]
 }
 

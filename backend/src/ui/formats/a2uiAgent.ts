@@ -19,6 +19,7 @@ import { MAX_REPORTED_ERRORS } from '../catalog'
 import catalogDocument from './a2ui-agent-catalog.json'
 import { CORGI_A2UI_AGENT_CATALOG_ID } from './a2uiAgentCatalog'
 import { validateA2uiSurface } from './a2uiSurface'
+import { withNullableOptionalEnums } from './a2ui/nullableEnums'
 import { bindQuotedNames } from './a2ui/quotedBindings'
 import { promptWithoutChecks } from './a2ui/withoutChecks'
 import type { Decoded, DecodeErrorCode, DecodeIssue, OutputFormat } from './types'
@@ -75,6 +76,12 @@ function catalogApi(): CatalogApi {
 let catalog: CatalogApi | undefined
 const loadedCatalog = () => (catalog ??= catalogApi())
 
+let compilerCatalog: CatalogApi | undefined
+const loadedCompilerCatalog = () =>
+  (compilerCatalog ??= new InMemoryCatalogProvider(
+    withNullableOptionalEnums(catalogDocument as Record<string, unknown>)
+  ).load())
+
 export function rawExpressSnippet(): string {
   const generator = new A2uiGenerator(
     [new CatalogConfig(loadedCatalog())],
@@ -129,7 +136,7 @@ function compileFailureCode(err: A2uiError): DecodeErrorCode {
 
 function compile(source: string): { messages: unknown[] } | Decoded {
   try {
-    const compiler = new ExpressCompiler([loadedCatalog()], VERSION)
+    const compiler = new ExpressCompiler([loadedCompilerCatalog()], VERSION)
     return { messages: compiler.compile(source, SURFACE_ID, true, VERSION) as unknown[] }
   } catch (err) {
     if (err instanceof A2uiError) {
