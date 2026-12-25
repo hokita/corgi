@@ -422,6 +422,23 @@ describe('a chart that only repeats a table counts as the table', () => {
     ])
   })
 
+  it('takes the precision of a value in scientific notation from its exponent too', () => {
+    const table = tool('table', {
+      title: 'T',
+      columns: [{ label: 'Item' }, { label: 'Value' }],
+      rows: [{ cells: ['A', 123] }, { cells: ['B', 98765] }],
+      caption: null,
+    })
+    expect(kinds(table, rentChart(['A', 'B'], [1e-7, 2e-7], 'Value'))).toEqual(['chart', 'table'])
+    const tiny = tool('table', {
+      title: 'T',
+      columns: [{ label: 'Item' }, { label: 'Value' }],
+      rows: [{ cells: ['A', '0.00000015'] }, { cells: ['B', '0.00000025'] }],
+      caption: null,
+    })
+    expect(kinds(tiny, rentChart(['A', 'B'], [1.5e-7, 2.5e-7], 'Value'))).toEqual(['table'])
+  })
+
   it('does not take a value 2% away as the same number', () => {
     expect(kinds(RENT_TABLE, rentChart(['Tokyo', 'Osaka'], [155040, 98000]))).toEqual([
       'chart',
@@ -500,6 +517,9 @@ describe('cellRange', () => {
     ['-2.5 to 4.5', [-2.5, 4.5]],
     ['0.5–1.5', [0.5, 1.5]],
     ['-4 — 2', [-4, 2]],
+    ['-.5 kg', [-0.5, -0.5]],
+    ['-.5 to .5', [-0.5, 0.5]],
+    ['1e-7', [1e-7, 1e-7]],
     ['152,000', [152000, 152000]],
     [98000, [98000, 98000]],
   ])('reads %j as %j', (value, expected) => {

@@ -2,6 +2,7 @@ import type { ElementNode } from '@openuidev/lang-core'
 import type { StreamItem, UiItem } from '../providers/AIProvider'
 import type { OutputMode } from '../ui/outputMode'
 import { isAst, isElement, parseOpenUI } from '../ui/formats/openuiProgram'
+import { numberTokens, precisionOf } from './numberTokens'
 
 export type ContentKind =
   | 'table'
@@ -336,65 +337,12 @@ export function itemContent(item: UiItem): ItemContent {
   return toolsContent(item)
 }
 
-function isDigit(char: string | undefined): boolean {
-  return char !== undefined && char >= '0' && char <= '9'
-}
-
-interface NumberToken {
-  start: number
-  end: number
-  value: number
-}
-
-const MINUS = new Set(['-', '−'])
 const DASHES = new Set(['-', '–', '—'])
 const RANGE_WORDS = new Set(['to', '~', '〜'])
 const CURRENCY = new Set(['¥', '$', '€', '£', '₩'])
 
-function isLetter(char: string | undefined): boolean {
-  return char !== undefined && char.toLowerCase() !== char.toUpperCase()
-}
-
 function isSpace(char: string | undefined): boolean {
   return char === ' ' || char === '\t'
-}
-
-function signedStart(text: string, digits: number): number | undefined {
-  let index = digits
-  while (index > 0 && CURRENCY.has(text[index - 1])) index--
-  if (index > 0 && MINUS.has(text[index - 1])) {
-    const before = text[index - 2]
-    if (isLetter(before)) return undefined
-    if (!isDigit(before)) index--
-  }
-  return isLetter(text[index - 1]) ? undefined : index
-}
-
-function numberTokens(text: string): NumberToken[] | undefined {
-  const tokens: NumberToken[] = []
-  let index = 0
-  while (index < text.length) {
-    if (!isDigit(text[index])) {
-      index++
-      continue
-    }
-    const digits = index
-    let dots = 0
-    while (
-      index < text.length &&
-      (isDigit(text[index]) || text[index] === ',' || text[index] === '.')
-    ) {
-      if (text[index] === '.') dots++
-      index++
-    }
-    let end = index
-    while (!isDigit(text[end - 1])) end--
-    const start = signedStart(text, digits)
-    if (dots > 1 || start === undefined) return undefined
-    const magnitude = Number(text.slice(digits, end).split(',').join(''))
-    tokens.push({ start, end, value: MINUS.has(text[start]) ? -magnitude : magnitude })
-  }
-  return tokens
 }
 
 function isRangeJoin(between: string, signedEnd: boolean): boolean {
@@ -451,19 +399,13 @@ export function sameLabel(a: unknown, b: unknown): boolean {
 const TOLERANCE = 0.01
 const SCALES = Array.from({ length: 19 }, (_, i) => 10 ** (i - 9))
 
-function decimals(value: number): number {
-  const text = String(value)
-  const dot = text.indexOf('.')
-  return dot === -1 || text.includes('e') ? 0 : text.length - dot - 1
-}
-
 function holds(cell: unknown, value: number, scale: number): boolean {
   const range = cellRange(cell)
   if (!range) return false
   const scaled = value * scale
   const slack = Math.max(
     TOLERANCE * Math.max(Math.abs(range[0]), Math.abs(range[1])),
-    0.5 * 10 ** -decimals(value) * scale
+    0.5 * precisionOf(value) * scale
   )
   return scaled >= range[0] - slack && scaled <= range[1] + slack
 }
