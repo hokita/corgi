@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import type { UiItem } from '../../providers/AIProvider'
+import { answerContent } from '../../eval/contentKinds'
 import {
   A2UI_AGENT_EXAMPLES,
   A2UI_AGENT_OVERLAY_RULES,
@@ -100,8 +102,22 @@ describe('a2uiAgentFormat', () => {
     expect(A2UI_AGENT_EXAMPLES[1]).toMatch(/https:\/\//)
   })
 
-  it('the comparison example pairs a Table with a Chart', () => {
+  it('the comparison example pairs a Table with a Chart that shows what the table does not', () => {
     expect(componentsOf(A2UI_AGENT_EXAMPLES[2])).toEqual(expect.arrayContaining(['Table', 'Chart']))
+    const decoded = a2uiAgentFormat.decode(A2UI_AGENT_EXAMPLES[2])
+    if (!decoded.ok) throw new Error(decoded.errors.join('; '))
+    const item = decoded.items[0] as { args: { messages: unknown[] } }
+    const surface: UiItem = {
+      type: 'ui',
+      component: 'a2ui',
+      version: 1,
+      props: { messages: item.args.messages },
+      fallbackText: '',
+    } as UiItem
+    expect(answerContent([surface])).toMatchObject({
+      kinds: ['chart', 'table'],
+      chartRepeatsTable: false,
+    })
   })
 
   it('the how-to example shows numbered steps as a List of Cards', () => {
@@ -110,8 +126,11 @@ describe('a2uiAgentFormat', () => {
     expect(A2UI_AGENT_EXAMPLES[3]).toContain('${n}.')
   })
 
-  it('rule 1 names comparisons and numbered how-to steps as structure that helps', () => {
-    expect(A2UI_AGENT_OVERLAY_RULES[0]).toContain('a table with a chart to compare')
+  it('rule 1 adds a chart to a table only when the chart shows something the table does not', () => {
+    expect(A2UI_AGENT_OVERLAY_RULES[0]).not.toContain('a table with a chart to compare')
+    expect(A2UI_AGENT_OVERLAY_RULES[0]).toContain(
+      'a table to compare, with a chart only when it shows something the table does not (a trend over time, shares of a whole)'
+    )
     expect(A2UI_AGENT_OVERLAY_RULES[0]).toContain('numbered steps for a how-to')
   })
 
