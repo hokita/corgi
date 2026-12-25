@@ -1,11 +1,12 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeAll, afterAll } from 'vitest'
 import request from 'supertest'
 import express from 'express'
+import { localServers } from '../testing/serveLocally'
 import { clientBuildLogger } from './clientBuild'
 
-const app = express()
-app.use(clientBuildLogger)
-app.get('/x', (_req, res) => res.json({ ok: true }))
+const appHandler = express()
+appHandler.use(clientBuildLogger)
+appHandler.get('/x', (_req, res) => res.json({ ok: true }))
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -14,6 +15,15 @@ afterEach(() => {
 function loggedLines(spy: ReturnType<typeof vi.spyOn>) {
   return spy.mock.calls.map((call) => JSON.parse(String(call[0])))
 }
+
+const { serve, closeAll } = localServers()
+let app: string
+
+beforeAll(async () => {
+  app = await serve(appHandler)
+})
+
+afterAll(closeAll)
 
 describe('clientBuildLogger', () => {
   it('logs method, path and X-Corgi-Build as one JSON line', async () => {
