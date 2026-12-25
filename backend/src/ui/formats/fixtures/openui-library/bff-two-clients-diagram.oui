@@ -1,0 +1,17 @@
+root = Card([header, diagram])
+header = CardHeader("Backend For Frontend (BFF) Pattern", "Architectural design pattern for modern multi-client applications")
+diagram = Diagram("flowchart", "BFF Architecture Overview", "right", [n1, n2, n3, n4, n5, n6], [e1, e2, e3, e4, e5, e6], "Dedicated backend layers optimize data structures and requests for each distinct frontend client.")
+
+n1 = {id: "web", label: "Web App (SPA)", shape: "start", tone: "neutral"}
+n2 = {id: "mobile", label: "Mobile App (iOS/Android)", shape: "start", tone: "neutral"}
+n3 = {id: "web_bff", label: "Web BFF Layer", shape: "step", tone: "neutral"}
+n4 = {id: "mobile_bff", label: "Mobile BFF Layer", shape: "step", tone: "neutral"}
+n5 = {id: "user_service", label: "User Service", shape: "end", tone: "good"}
+n6 = {id: "order_service", label: "Order Service", shape: "end", tone: "good"}
+
+e1 = {from: "web", to: "web_bff", label: "HTTPS / REST"}
+e2 = {from: "mobile", to: "mobile_bff", label: "HTTPS / GraphQL"}
+e3 = {from: "web_bff", to: "user_service", label: "gRPC"}
+e4 = {from: "web_bff", to: "order_service", label: "gRPC"}
+e5 = {from: "mobile_bff", to: "user_service", label: "gRPC"}
+e6 = {from: "mobile_bff", to: "order_service", label: "gRPC"}

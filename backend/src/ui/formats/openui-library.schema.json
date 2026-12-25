@@ -1655,7 +1655,7 @@
         "edges"
       ],
       "additionalProperties": false,
-      "description": "Show a process as a flowchart (steps and decisions) or a state diagram (states and the events that move between them) when branches, loops or transitions matter. Explain; don't invent facts: if the user needs facts you don't know, search first. Use short labels and at most 24 nodes; after the block, add at most one or two sentences. Limits: title ≤120 chars; nodes 2–24 items; nodes[].id ≤32 chars; nodes[].label ≤60 chars; edges 1–40 items; edges[].label ≤40 chars; caption ≤300 chars."
+      "description": "Show a process as a flowchart (steps and decisions) or a state diagram (states and the events that move between them) when branches, loops or transitions matter. Explain; don't invent facts: if the user needs facts you don't know, search first. Use short labels and at most 24 nodes; after the block, add at most one or two sentences. Limits: title ≤120 chars; nodes 2–24 items; nodes[].id ≤32 chars; nodes[].label ≤60 chars; edges 1–40 items; edges[].label ≤40 chars; caption ≤300 chars; nodes[].id uses only lowercase letters, digits and _; a state diagram has at most one start node."
     },
     "Sequence": {
       "type": "object",
@@ -1750,7 +1750,7 @@
         "messages"
       ],
       "additionalProperties": false,
-      "description": "Show who sends what to whom, in order, as a sequence diagram: a request flow, a protocol or an API handshake. Explain; don't invent facts: if the user needs facts you don't know, search first. Use 2-6 participants and short message labels; after the block, add at most one or two sentences. Limits: title ≤120 chars; participants 2–6 items; participants[].id ≤32 chars; participants[].label ≤30 chars; messages 1–30 items; messages[].label ≤60 chars; caption ≤300 chars."
+      "description": "Show who sends what to whom, in order, as a sequence diagram: a request flow, a protocol or an API handshake. Explain; don't invent facts: if the user needs facts you don't know, search first. Use 2-6 participants and short message labels; after the block, add at most one or two sentences. Limits: title ≤120 chars; participants 2–6 items; participants[].id ≤32 chars; participants[].label ≤30 chars; messages 1–30 items; messages[].label ≤60 chars; caption ≤300 chars; participants[].id uses only lowercase letters, digits and _."
     },
     "Flashcards": {
       "type": "object",

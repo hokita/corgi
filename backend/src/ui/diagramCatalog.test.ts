@@ -94,6 +94,12 @@ describe('validateDiagram', () => {
     expect(errorsOf({ ...states, nodes })).toEqual(['nodes.5.shape: only one start node'])
   })
 
+  it('accepts several start nodes in a flowchart, as when two clients each start a flow', () => {
+    const nodes = [...flow.nodes, { id: 'mobile', label: 'Mobile app', shape: 'start', tone: null }]
+    const edges = [...flow.edges, { from: 'mobile', to: 'searched', label: null }]
+    expect(validateDiagram({ ...flow, nodes, edges })).toMatchObject({ ok: true })
+  })
+
   it('rejects a duplicate edge', () => {
     const edges = [...flow.edges, { from: 'searched', to: 'validate', label: 'yes' }]
     expect(errorsOf({ ...flow, edges })).toEqual(['edges.4: duplicate edge'])
