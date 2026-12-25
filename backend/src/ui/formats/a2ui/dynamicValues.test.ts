@@ -277,3 +277,15 @@ describe('startA2uiEvaluation', () => {
     ])
   })
 })
+
+describe('formatNumber on a long numeric-looking string', () => {
+  it('rejects 64 KiB of digits ending in x in under 50 ms', () => {
+    const started = performance.now()
+    const text = textOf(call('formatNumber', { value: '1'.repeat(65535) + 'x' }), {
+      model: MODEL,
+      base: '',
+    })
+    expect(text).toBe('')
+    expect(performance.now() - started).toBeLessThan(50)
+  })
+})

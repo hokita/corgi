@@ -200,8 +200,34 @@ export function columnAlign(props: TableProps, index: number): 'left' | 'right' 
   return values.length > 0 && values.every((value) => typeof value === 'number') ? 'right' : 'left'
 }
 
+const WHITESPACE = /\s/
+
+export function oneLine(text: string): string {
+  const parts: string[] = []
+  let copied = 0
+  let index = 0
+  while (index < text.length) {
+    if (!WHITESPACE.test(text[index])) {
+      index++
+      continue
+    }
+    const start = index
+    let newline = false
+    while (index < text.length && WHITESPACE.test(text[index])) {
+      if (text[index] === '\n') newline = true
+      index++
+    }
+    if (newline) {
+      parts.push(text.slice(copied, start), ' ')
+      copied = index
+    }
+  }
+  parts.push(text.slice(copied))
+  return parts.join('')
+}
+
 function plainMarkdown(text: string): string {
-  return text.replace(/\s*\n\s*/g, ' ').replace(/[\\`*_[\]<>|~#!]/g, '\\$&')
+  return oneLine(text).replace(/[\\`*_[\]<>|~#!]/g, '\\$&')
 }
 
 export function tableFallbackText(props: TableProps): string {
@@ -466,7 +492,7 @@ export function diagramFallbackText(props: DiagramProps): string {
 }
 
 function mermaidText(text: string): string {
-  return text.replace(/\s*\n\s*/g, ' ').replace(/"/g, '#quot;')
+  return oneLine(text).replace(/"/g, '#quot;')
 }
 
 function mermaidId(id: string): string {
@@ -613,7 +639,7 @@ export function sequenceFallbackText(props: SequenceProps): string {
 }
 
 function sequenceMermaidText(text: string): string {
-  return text.replace(/\s*\n\s*/g, ' ').replace(/;/g, '#59;')
+  return oneLine(text).replace(/;/g, '#59;')
 }
 
 export function sequenceMermaid(props: SequenceProps): string {
