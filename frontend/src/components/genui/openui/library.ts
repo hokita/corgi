@@ -36,6 +36,10 @@ const CORGI_CARDS: Record<string, View> = {
   Flashcards: FlashcardsView,
 }
 
+const SHOWN_AS_SUGGESTION_CHIPS = ['FollowUpBlock', 'FollowUpItem']
+
+const nothing: View = () => null
+
 function argumentsOf(def: JsonSchema): z.ZodObject {
   const required = new Set((def.required ?? []) as string[])
   const names = Object.keys((def.properties ?? {}) as JsonSchema)
@@ -100,6 +104,7 @@ function build(): Library {
         ...Object.entries(CORGI_TEXT_VIEWS).map(([name, view]) =>
           redefined(name, original(name).props, view)
         ),
+        ...SHOWN_AS_SUGGESTION_CHIPS.map((name) => redefined(name, original(name).props, nothing)),
       ],
       add: Object.entries(CORGI_CARDS).map(([name, view]) => ({
         component: redefined(name, argumentsOf(defs[name]), view),

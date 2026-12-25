@@ -23,17 +23,15 @@ export const LIBRARY_OVERLAY_RULES: readonly string[] = [
   'Answer in chat text. Add ONE openui-lang block only when structure helps (a list with links, a comparison, a form to collect answers, steps, several sections); otherwise answer in text with no block.',
   'Write a short sentence before the block and at most one short sentence after it.',
   "Link only to URLs that came from this turn's web search or tool results, and only https URLs. Never invent a URL.",
-  'Put the replies the user can tap in a FollowUpBlock, not in your prose.',
 ]
 
 export const LIBRARY_EXAMPLES: readonly string[] = [
   [
-    'root = Card([header, list, followUp], sources)',
+    'root = Card([header, list], sources)',
     'header = CardHeader("Ramen near Kyoto Station", "From this search")',
     'list = ListBlock([shop1, shop2])',
     'shop1 = ListItem("Menbaka Ichidai", "Fire ramen, 10 min walk", "Open map", @OpenUrl("https://maps.example.com/menbaka"))',
     'shop2 = ListItem("Honke Daiichi-Asahi", "Soy broth, open late")',
-    'followUp = FollowUpBlock([FollowUpItem("Which one is vegetarian-friendly?")])',
     'sources = [{title: "Best ramen in Kyoto", sourceName: "example.com", url: "https://example.com/kyoto-ramen"}]',
   ].join('\n'),
   [

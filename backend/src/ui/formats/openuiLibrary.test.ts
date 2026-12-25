@@ -18,12 +18,25 @@ function decode(source: string) {
 }
 
 describe('openUILibraryFormat.prompt', () => {
-  it('prompt is the generated library prompt plus 4 overlay rules and contains no "ENTIRE response"', () => {
+  it('prompt is the generated library prompt plus 3 overlay rules and contains no "ENTIRE response"', () => {
     const prompt = openUILibraryFormat.prompt([])
     expect(prompt).toContain(generatedPrompt)
-    expect(LIBRARY_OVERLAY_RULES).toHaveLength(4)
+    expect(LIBRARY_OVERLAY_RULES).toHaveLength(3)
     for (const rule of LIBRARY_OVERLAY_RULES) expect(prompt).toContain(rule)
     expect(prompt).not.toContain('ENTIRE response')
+  })
+
+  it('never mentions FollowUpBlock or FollowUpItem, in rules, examples or the library', () => {
+    expect(openUILibraryFormat.prompt([])).not.toContain('FollowUp')
+  })
+
+  it('decodes a FollowUpBlock the model writes anyway, instead of rejecting the block', () => {
+    const source = [
+      'root = Card([header, more])',
+      'header = CardHeader("Ramen near Kyoto Station")',
+      'more = FollowUpBlock([FollowUpItem("Which one is vegetarian-friendly?")])',
+    ].join('\n')
+    expect(decode(source)).toMatchObject({ ok: true, items: [{ component: 'openui' }] })
   })
 
   it('carries two worked examples that decode', () => {

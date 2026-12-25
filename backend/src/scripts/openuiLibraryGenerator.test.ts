@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { generateOpenUILibrary, serializeOpenUILibrary } from './openuiLibraryGenerator'
-import { OPENUI_LIBRARY_COMPONENTS } from '../ui/formats/openuiLibraryDefinition'
+import {
+  OPENUI_LEGACY_COMPONENTS,
+  OPENUI_LIBRARY_COMPONENTS,
+} from '../ui/formats/openuiLibraryDefinition'
 
 const formats = resolve(__dirname, '../ui/formats')
 
@@ -25,10 +28,23 @@ describe('generateOpenUILibrary', () => {
     expect(readFileSync(resolve(formats, 'openui-library.prompt.json'), 'utf8')).toBe(files.prompt)
   })
 
-  it('defines the 39 curated components plus Diagram, Sequence and Flashcards', async () => {
+  it('defines the 37 curated components plus Diagram, Sequence and Flashcards', async () => {
     const { components } = await generateOpenUILibrary()
-    expect(OPENUI_LIBRARY_COMPONENTS).toHaveLength(42)
+    expect(OPENUI_LIBRARY_COMPONENTS).toHaveLength(40)
     expect([...components].sort()).toEqual([...OPENUI_LIBRARY_COMPONENTS].sort())
+  })
+
+  it('never offers FollowUpBlock or FollowUpItem: corgi shows its own suggestion chips', async () => {
+    const { prompt, components } = await generateOpenUILibrary()
+    expect(OPENUI_LEGACY_COMPONENTS).toEqual(['FollowUpBlock', 'FollowUpItem'])
+    expect(prompt).not.toContain('FollowUp')
+    for (const name of OPENUI_LEGACY_COMPONENTS) expect(components).not.toContain(name)
+  })
+
+  it('still parses FollowUpBlock and FollowUpItem, so older answers and a stray block render', async () => {
+    const { schema } = await generateOpenUILibrary()
+    const defs = Object.keys(schema.$defs ?? {})
+    for (const name of OPENUI_LEGACY_COMPONENTS) expect(defs).toContain(name)
   })
 
   it('never offers an excluded component, an image or a binding', async () => {
@@ -73,7 +89,9 @@ describe('generateOpenUILibrary', () => {
     const { prompt } = await generateOpenUILibrary()
     const line = (name: string) => prompt.split('\n').find((l) => l.startsWith(`${name}(`))
     const note = ' — description only when the label alone is unclear, ≤40 chars'
-    expect(line('RadioItem')).toBe(`RadioItem(label: string, value: string, description?: string)${note}`)
+    expect(line('RadioItem')).toBe(
+      `RadioItem(label: string, value: string, description?: string)${note}`
+    )
     expect(line('CheckBoxItem')).toBe(
       `CheckBoxItem(label: string, name: string, defaultChecked?: boolean, description?: string)${note}`
     )

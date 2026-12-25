@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { CORGI_A2UI_AGENT_CATALOG_ID } from '../ui/formats/a2uiAgentCatalog'
 import catalogDocument from '../ui/formats/a2ui-agent-catalog.json'
-import { OPENUI_LIBRARY_COMPONENTS } from '../ui/formats/openuiLibraryDefinition'
+import {
+  OPENUI_LEGACY_COMPONENTS,
+  OPENUI_LIBRARY_COMPONENTS,
+} from '../ui/formats/openuiLibraryDefinition'
 import type { UiItem } from '../providers/AIProvider'
 import {
   COMPONENT_ROLES,
@@ -105,9 +108,9 @@ const submit = {
 const label = (id: string) => ({ id, component: 'Text', text: id })
 
 describe('every component of every mode has a role', () => {
-  it('classifies each OpenUI library component, and nothing else', () => {
+  it('classifies each OpenUI library component and each legacy one older answers hold, and nothing else', () => {
     expect(Object.keys(COMPONENT_ROLES.openui).sort()).toEqual(
-      [...OPENUI_LIBRARY_COMPONENTS].sort()
+      [...OPENUI_LIBRARY_COMPONENTS, ...OPENUI_LEGACY_COMPONENTS].sort()
     )
   })
 

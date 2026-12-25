@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { OPENUI_LIBRARY_COMPONENTS } from './openuiLibraryDefinition'
+import { OPENUI_LEGACY_COMPONENTS, OPENUI_LIBRARY_COMPONENTS } from './openuiLibraryDefinition'
 import { OPENUI_SUMMARY_FIELDS, openUISummary } from './openuiProgram'
 
 interface Sample {
@@ -119,7 +119,9 @@ const SAMPLES: Record<string, Sample> = {
     hides: ['budget_id', 'continuous'],
   },
   CheckBoxGroup: {
-    source: form('CheckBoxGroup("g_id", [CheckBoxItem("Temples", "temples_id", false, "Old ones")])'),
+    source: form(
+      'CheckBoxGroup("g_id", [CheckBoxItem("Temples", "temples_id", false, "Old ones")])'
+    ),
     shows: ['Temples', 'Old ones'],
     hides: ['g_id', 'temples_id'],
   },
@@ -167,15 +169,6 @@ const SAMPLES: Record<string, Sample> = {
     source:
       'root = Card([ListBlock([ListItem("Shop", "Near the station", "Open map", @OpenUrl("https://m.example/s"))])])',
     shows: ['Shop', 'Near the station', '[Open map](https://m.example/s)'],
-  },
-  FollowUpBlock: {
-    source:
-      'root = Card([FollowUpBlock([FollowUpItem("Follow-up one"), FollowUpItem("Follow-up two")])])',
-    shows: ['Follow-up one', 'Follow-up two'],
-  },
-  FollowUpItem: {
-    source: 'root = Card([FollowUpBlock([FollowUpItem("What next?")])])',
-    shows: ['What next?'],
   },
   Tabs: {
     source: 'root = Card([Tabs([TabItem("t1", "First tab", [TextContent("Tab body")])])])',
@@ -236,12 +229,24 @@ const SAMPLES: Record<string, Sample> = {
 }
 
 describe('openUISummary coverage', () => {
+  it('leaves out a FollowUpBlock and its items: corgi shows suggestions as chips', () => {
+    const summary = openUISummary(
+      card(
+        'root = Card([TextContent("Body"), more])',
+        'more = FollowUpBlock([FollowUpItem("Follow-up one"), FollowUpItem("Follow-up two")])'
+      )
+    )
+    expect(summary).toBe('Body')
+  })
+
   it('has a sample for every library component', () => {
     expect(Object.keys(SAMPLES).sort()).toEqual([...OPENUI_LIBRARY_COMPONENTS].sort())
   })
 
   it('declares how every library component is summarised', () => {
-    expect(Object.keys(OPENUI_SUMMARY_FIELDS).sort()).toEqual([...OPENUI_LIBRARY_COMPONENTS].sort())
+    expect(Object.keys(OPENUI_SUMMARY_FIELDS).sort()).toEqual(
+      [...OPENUI_LIBRARY_COMPONENTS, ...OPENUI_LEGACY_COMPONENTS].sort()
+    )
   })
 
   it.each(Object.entries(SAMPLES))(
