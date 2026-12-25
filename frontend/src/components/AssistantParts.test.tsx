@@ -86,6 +86,34 @@ describe('AssistantParts', () => {
     expect(within(bubble).getByTestId('assistant-text')).toHaveTextContent('Partial')
   })
 
+  it('shows a notice text version under the notice, where only https links are clickable', () => {
+    render(
+      <AssistantParts
+        parts={[
+          {
+            id: 'p0',
+            index: 0,
+            type: 'notice',
+            kind: 'ui_fallback',
+            text: "Couldn't show this as UI, so here is a text version.",
+            source: 'root = Card([[[',
+            fallbackText:
+              'Ramen near **Shibuya**: see [Old](http://old.example.com/a), http://bare.example.com and [Docs](https://docs.example.com/a)',
+          },
+        ]}
+      />
+    )
+    const notice = screen.getByTestId('notice')
+    expect(notice).toHaveTextContent("Couldn't show this as UI, so here is a text version.")
+    const version = screen.getByTestId('notice-text-version')
+    expect(version).toHaveTextContent('Ramen near Shibuya')
+    expect(version.querySelector('strong')).toHaveTextContent('Shibuya')
+    expect(Array.from(version.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual([
+      'https://docs.example.com/a',
+    ])
+    expect(screen.getByTestId('message-balloon-assistant')).not.toHaveTextContent('root = Card')
+  })
+
   it('keeps text, an activity and text in one balloon', () => {
     render(
       <AssistantParts
@@ -256,6 +284,17 @@ describe('AssistantParts forward compatibility', () => {
     )
     render(<AssistantParts parts={parts} />)
     expect(screen.getByTestId('part-fallback')).toHaveTextContent('Fallback for a map')
+  })
+
+  it('makes only https links clickable in the fallback text of an unknown part', () => {
+    const parts: Part[] = JSON.parse(
+      JSON.stringify([
+        { id: 'p1', index: 1, type: 'map', fallbackText: '[Old](http://old.example.com/a)' },
+      ])
+    )
+    render(<AssistantParts parts={parts} />)
+    expect(screen.getByTestId('part-fallback')).toHaveTextContent('Old')
+    expect(screen.getByTestId('part-fallback').querySelector('a')).toBeNull()
   })
 })
 

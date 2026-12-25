@@ -45,7 +45,7 @@ export default function UiPartView({ part }: { part: UiPart }) {
   }
   return (
     <div data-testid="ui-fallback" className="max-w-full">
-      <MarkdownMessage content={part.fallbackText} />
+      <MarkdownMessage content={part.fallbackText} externalLinks explicitLinksOnly />
     </div>
   )
 }

@@ -380,6 +380,84 @@ describe('getMessages with limit notices', () => {
     expect(msg.parts).toEqual(parts)
   })
 
+  it('keeps the hidden block source on a stored ui fallback notice', async () => {
+    const parts = [
+      {
+        id: 'p0',
+        index: 0,
+        type: 'notice',
+        kind: 'ui_fallback',
+        text: "Couldn't show this as UI, so here is a text version.",
+        source: 'root = Card([[[',
+        fallbackText: 'Ramen near Shibuya',
+      },
+    ]
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [
+          {
+            data: () => ({
+              role: 'assistant',
+              content: 'x',
+              schemaVersion: 2,
+              parts,
+              createdAt: { toDate: () => new Date('2026-12-14T00:00:00Z') },
+            }),
+          },
+        ],
+      }),
+    })
+    const [msg] = await getMessages('conv1')
+    expect(msg.parts).toEqual(parts)
+  })
+
+  it.each([{ source: 7 }, { fallbackText: ['x'] }])(
+    'falls back to text when a notice field is not a string: %j',
+    async (field) => {
+      messagesCollection({
+        get: vi.fn().mockResolvedValue({
+          docs: [
+            {
+              data: () => ({
+                role: 'assistant',
+                content: 'Answer',
+                schemaVersion: 2,
+                parts: [
+                  { id: 'p0', index: 0, type: 'notice', kind: 'ui_fallback', text: 'n', ...field },
+                ],
+                createdAt: { toDate: () => new Date('2026-12-14T00:00:00Z') },
+              }),
+            },
+          ],
+        }),
+      })
+      const [msg] = await getMessages('conv1')
+      expect(msg.parts).toEqual([{ id: 'p0', index: 0, type: 'text', text: 'Answer' }])
+    }
+  )
+
+  it('falls back to text when a notice source is not a string', async () => {
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [
+          {
+            data: () => ({
+              role: 'assistant',
+              content: 'Answer',
+              schemaVersion: 2,
+              parts: [
+                { id: 'p0', index: 0, type: 'notice', kind: 'ui_fallback', text: 'n', source: 7 },
+              ],
+              createdAt: { toDate: () => new Date('2026-12-14T00:00:00Z') },
+            }),
+          },
+        ],
+      }),
+    })
+    const [msg] = await getMessages('conv1')
+    expect(msg.parts).toEqual([{ id: 'p0', index: 0, type: 'text', text: 'Answer' }])
+  })
+
   it('accepts stored step limit and deadline notice parts', async () => {
     const parts = [
       { id: 'p0', index: 0, type: 'text', text: 'A' },

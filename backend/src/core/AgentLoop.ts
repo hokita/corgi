@@ -27,6 +27,7 @@ import type { BlockResult, HeldBlock } from './blockRenderer'
 import type { OutputFormat } from '../ui/formats/types'
 import type { OutputMode } from '../ui/outputMode'
 import { uiFallbackText } from './parts'
+import { inlineText } from './streamParts'
 import { NOTICE_TEXT, deadlineNotice, inlineNotice, stepLimitNotice } from './notices'
 import type { NoticeKind } from './notices'
 import {
@@ -497,6 +498,7 @@ export class AgentLoop implements AIProvider {
         failures,
         details: [...failureDetails(first), ...failureDetails(settled)],
         overflow: first.overflow + settled.overflow,
+        componentFailures: settled.componentFailures,
       })
       const ended =
         activity && stream.activities.end(activity, failures.length > 0 ? 'error' : 'done')
@@ -506,11 +508,8 @@ export class AgentLoop implements AIProvider {
 
   private *emitResultItems(items: StreamItem[], state: TurnState): Generator<StreamItem> {
     for (const item of items) {
-      if (typeof item === 'string') state.reply += item
-      else if (item.type === 'ui') {
-        state.reply += uiFallbackText(item.fallbackText)
-        state.metrics.firstUi()
-      } else if (item.type === 'notice') state.reply += inlineNotice(item.text)
+      state.reply += inlineText(item) ?? ''
+      if (typeof item !== 'string' && item.type === 'ui') state.metrics.firstUi()
       yield item
     }
   }

@@ -26,7 +26,7 @@ export default function OpenUiPartView({
   const actions = useGenuiActions()
   const fallback = (
     <div data-testid="ui-fallback" className="max-w-full">
-      <MarkdownMessage content={part.fallbackText} externalLinks />
+      <MarkdownMessage content={part.fallbackText} externalLinks explicitLinksOnly />
     </div>
   )
   const source = sourceOf(part)

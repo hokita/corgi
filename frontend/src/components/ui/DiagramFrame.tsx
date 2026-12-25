@@ -48,7 +48,7 @@ export default function DiagramFrame({
       {drawn && <div className="overflow-x-auto px-2 pt-2">{children}</div>}
       {(showList || !drawn) && (
         <div data-testid="diagram-list" className="px-3 pt-2 text-sm">
-          <MarkdownMessage content={outline} />
+          <MarkdownMessage content={outline} explicitLinksOnly />
         </div>
       )}
       {caption && <div className="px-3 pt-1 text-xs text-gray-500">{caption}</div>}

@@ -22,10 +22,11 @@ function run(...args) {
   });
 }
 
-test("defines the four genui log-based metrics", () => {
+test("defines the five genui log-based metrics", () => {
   assert.deepEqual(metrics().map((m) => m.name).sort(), [
     "genui_block_failures",
     "genui_blocks",
+    "genui_component_failures",
     "genui_fallbacks",
     "genui_turns",
   ]);
@@ -65,12 +66,24 @@ for (const [name, field] of [
   });
 }
 
-test("genui_block_failures counts failure lines by mode and code", () => {
+test("genui_block_failures counts failure lines by mode and code, leaving out components that failed inside a shown block", () => {
   const m = metric("genui_block_failures");
   assert.match(m.filter, /jsonPayload\.event="genui\.block_failure"/);
+  assert.match(m.filter, /AND jsonPayload\.code!="component_invalid"/);
   assert.deepEqual(m.labelExtractors, {
     mode: "EXTRACT(jsonPayload.mode)",
     code: "EXTRACT(jsonPayload.code)",
+  });
+});
+
+test("genui_component_failures counts components that failed inside a shown block, by mode and component", () => {
+  const m = metric("genui_component_failures");
+  assert.match(m.filter, /jsonPayload\.event="genui\.block_failure"/);
+  assert.match(m.filter, /AND jsonPayload\.code="component_invalid"/);
+  assert.equal(m.metricDescriptor.valueType, "INT64");
+  assert.deepEqual(m.labelExtractors, {
+    mode: "EXTRACT(jsonPayload.mode)",
+    component: "EXTRACT(jsonPayload.component)",
   });
 });
 
@@ -90,6 +103,7 @@ test("the dashboard charts the fallback rate per mode from the two distributions
   assert.match(queries, /logging_googleapis_com:user_genui_blocks_sum/);
   assert.match(queries, /logging_googleapis_com:user_genui_block_failures/);
   assert.match(queries, /logging_googleapis_com:user_genui_turns/);
+  assert.match(queries, /logging_googleapis_com:user_genui_component_failures/);
 });
 
 test("the script refuses to run without --project", () => {
@@ -107,7 +121,13 @@ test("the script rejects an unknown argument", () => {
 test("a dry run lists every metric for the given service without calling gcloud", () => {
   const result = run("--project", "demo-project", "--service", "svc", "--dry-run");
   assert.equal(result.status, 0, result.stderr);
-  for (const name of ["genui_turns", "genui_blocks", "genui_fallbacks", "genui_block_failures"]) {
+  for (const name of [
+    "genui_turns",
+    "genui_blocks",
+    "genui_fallbacks",
+    "genui_block_failures",
+    "genui_component_failures",
+  ]) {
     assert.match(result.stdout, new RegExp(`${name}\\b`));
   }
   assert.match(result.stdout, /resource\.labels\.service_name=\\?"svc\\?"/);

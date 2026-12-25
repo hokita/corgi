@@ -19,9 +19,11 @@ import { MAX_REPORTED_ERRORS } from '../catalog'
 import catalogDocument from './a2ui-agent-catalog.json'
 import { CORGI_A2UI_AGENT_CATALOG_ID } from './a2uiAgentCatalog'
 import { validateA2uiSurface } from './a2uiSurface'
+import { a2uiSummary } from './a2uiSummary'
 import { withNullableOptionalEnums } from './a2ui/nullableEnums'
 import { bindQuotedNames } from './a2ui/quotedBindings'
 import { promptWithoutChecks } from './a2ui/withoutChecks'
+import { NO_TEXT_VERSION } from './types'
 import type { Decoded, DecodeErrorCode, DecodeIssue, OutputFormat } from './types'
 
 const VERSION = '1.0'
@@ -150,18 +152,30 @@ function compile(source: string): { messages: unknown[] } | Decoded {
   }
 }
 
-function decode(source: string): Decoded {
+function decodeSurface(source: string): Decoded {
   if (Buffer.byteLength(source) > MAX_BLOCK_BYTES) {
     return failure('too_large', [`The block is larger than ${MAX_BLOCK_BYTES} bytes.`])
   }
   if (!source.trim()) return failure('empty', ['The block is empty.'])
   const compiled = compile(source)
   if (!('messages' in compiled)) return compiled
+  const bound = bindQuotedNames(compiled.messages)
+  const normalized = bound.ok ? bound.messages : compiled.messages
+  const textVersion = () => a2uiSummary(normalized)
   const checked = validateA2uiSurface(compiled.messages)
-  if (!checked.ok) return failure(checked.code, checked.errors, checked.issues)
-  const bound = bindQuotedNames(checked.messages)
-  if (!bound.ok) return failure('invalid', bound.errors)
-  return { ok: true, items: [{ component: 'a2ui', args: { messages: bound.messages } }] }
+  if (!checked.ok) return { ...failure(checked.code, checked.errors, checked.issues), textVersion }
+  if (!bound.ok) return { ...failure('invalid', bound.errors), textVersion }
+  return {
+    ok: true,
+    items: [{ component: 'a2ui', args: { messages: bound.messages } }],
+    ...(checked.componentFailures && { componentFailures: checked.componentFailures }),
+    textVersion,
+  }
+}
+
+function decode(source: string): Decoded {
+  const decoded = decodeSurface(source)
+  return decoded.textVersion ? decoded : { ...decoded, textVersion: NO_TEXT_VERSION }
 }
 
 export const a2uiAgentFormat: OutputFormat = {
@@ -170,4 +184,5 @@ export const a2uiAgentFormat: OutputFormat = {
   label: 'A2UI',
   prompt,
   decode,
+  textVersions: true,
 }

@@ -219,6 +219,39 @@ describe('A2UI views', () => {
   })
 })
 
+describe('A2UI corgi components that break a rule', () => {
+  it('shows a Diagram that breaks a rule as its notice and outline, and the rest of the surface', async () => {
+    render(
+      <A2uiSurfaceView
+        messages={messages({
+          components: column(text('t', 'Before'), {
+            id: 'g',
+            component: 'Diagram',
+            kind: 'flowchart',
+            title: 'Dup',
+            nodes: [
+              { id: 'a', label: 'A' },
+              { id: 'a', label: 'B' },
+            ],
+            edges: [{ from: 'a', to: 'a' }],
+          }),
+          shows: [],
+        })}
+        version={1}
+        interactive
+        answered={false}
+        onAction={vi.fn()}
+        fallback={<p data-testid="ui-fallback">Fallback</p>}
+      />
+    )
+    expect(await screen.findByText('Before')).toBeInTheDocument()
+    const failure = await screen.findByTestId('corgi-failure')
+    expect(failure).toHaveTextContent("This diagram couldn't be shown.")
+    expect(failure).toHaveTextContent('Dup')
+    expect(screen.queryByTestId('ui-fallback')).toBeNull()
+  })
+})
+
 describe('A2UI icons', () => {
   it('has an icon for every icon name in the catalog', () => {
     const [names] = (catalog.components.Icon.properties.name as { oneOf: { enum?: string[] }[] })

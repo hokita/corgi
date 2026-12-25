@@ -8,6 +8,7 @@ import type { DecodeErrorCode, DecodeIssue } from '../types'
 import {
   A2UI_ENVELOPE_KEYS,
   checkCorgiA2uiComponent,
+  degradesAlone,
   isCorgiA2uiComponent,
 } from './corgiComponents'
 import { a2uiDataModel } from './dataModel'
@@ -59,6 +60,7 @@ interface Walk {
   issues: DecodeIssue[]
   children: string[]
   templates: Template[]
+  componentFailures: DecodeIssue[]
 }
 
 const catalog = catalogDocument as unknown as {
@@ -85,7 +87,7 @@ function isObject(value: unknown): value is Json {
 }
 
 function fresh(): Walk {
-  return { errors: [], issues: [], children: [], templates: [] }
+  return { errors: [], issues: [], children: [], templates: [], componentFailures: [] }
 }
 
 function merge(into: Walk, from: Walk): void {
@@ -93,6 +95,7 @@ function merge(into: Walk, from: Walk): void {
   into.issues.push(...from.issues)
   into.children.push(...from.children)
   into.templates.push(...from.templates)
+  into.componentFailures.push(...from.componentFailures)
 }
 
 function label(path: string): string {
@@ -449,6 +452,10 @@ function checkComponent(component: Json, prefix: string, walk: Walk): void {
   )
   if (isCorgiA2uiComponent(name)) {
     const checked = checkCorgiA2uiComponent(name, component, prefix)
+    if (checked.errors.length > 0 && degradesAlone(name)) {
+      walk.componentFailures.push(checked.issues[0] ?? { component: name })
+      return
+    }
     walk.errors.push(...checked.errors)
     walk.issues.push(...checked.issues)
     return
@@ -476,6 +483,7 @@ type Node = A2uiNode
 export interface A2uiSurfaceGraph {
   nodes: ReadonlyMap<string, A2uiNode>
   model: Record<string, unknown>
+  componentFailures: DecodeIssue[]
 }
 
 export type A2uiSurfaceGraphResult =
@@ -486,10 +494,16 @@ function references(node: Node): string[] {
   return [...node.children, ...node.templates.map((template) => template.componentId)]
 }
 
-function checkComponents(components: Json[]): Map<string, Node> {
+interface CheckedComponents {
+  nodes: Map<string, Node>
+  componentFailures: DecodeIssue[]
+}
+
+function checkComponents(components: Json[]): CheckedComponents {
   const unknown: string[] = []
   const errors: string[] = []
   const issues: DecodeIssue[] = []
+  const componentFailures: DecodeIssue[] = []
   const nodes = new Map<string, Node>()
   for (const component of components) {
     const id = component.id
@@ -507,11 +521,12 @@ function checkComponents(components: Json[]): Map<string, Node> {
     checkComponent(component, `${id} (${name})`, walk)
     errors.push(...walk.errors)
     issues.push(...walk.issues)
+    componentFailures.push(...walk.componentFailures)
     nodes.set(id, { id, children: walk.children, templates: walk.templates })
   }
   if (unknown.length > 0) throw new Rejection('unknown_component', unknown)
   if (errors.length > 0) throw new Rejection('invalid', errors, issues)
-  return nodes
+  return { nodes, componentFailures }
 }
 
 function checkExpansion(nodes: Map<string, Node>, model: Json): void {
@@ -584,10 +599,10 @@ function checkTree(nodes: Map<string, Node>, model: Json): void {
 export function a2uiSurfaceGraph(messages: unknown[]): A2uiSurfaceGraphResult {
   try {
     const { create, others } = surfaceMessages(messages)
-    const nodes = checkComponents(componentsOf(create, others))
+    const { nodes, componentFailures } = checkComponents(componentsOf(create, others))
     const model = a2uiDataModel(messages)
     checkTree(nodes, model)
-    return { ok: true, graph: { nodes, model } }
+    return { ok: true, graph: { nodes, model, componentFailures } }
   } catch (err) {
     if (!(err instanceof Rejection)) throw err
     return {
@@ -601,5 +616,7 @@ export function a2uiSurfaceGraph(messages: unknown[]): A2uiSurfaceGraphResult {
 
 export function corgiValidateA2uiSurface(messages: unknown[]): A2uiSurfaceResult {
   const graph = a2uiSurfaceGraph(messages)
-  return graph.ok ? { ok: true, messages } : graph
+  if (!graph.ok) return graph
+  const { componentFailures } = graph.graph
+  return { ok: true, messages, ...(componentFailures.length > 0 && { componentFailures }) }
 }

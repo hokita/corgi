@@ -25,9 +25,24 @@ export interface DecodeIssue {
   path?: string
 }
 
+export type TextVersion = () => string
+
 export type Decoded =
-  | { ok: true; items: DecodedItem[] }
-  | { ok: false; code: DecodeErrorCode; errors: string[]; issues?: DecodeIssue[] }
+  | {
+      ok: true
+      items: DecodedItem[]
+      componentFailures?: DecodeIssue[]
+      textVersion?: TextVersion
+    }
+  | {
+      ok: false
+      code: DecodeErrorCode
+      errors: string[]
+      issues?: DecodeIssue[]
+      textVersion?: TextVersion
+    }
+
+export const NO_TEXT_VERSION: TextVersion = () => ''
 
 export interface OutputFormat {
   mode: 'openui' | 'a2ui'
@@ -35,4 +50,5 @@ export interface OutputFormat {
   label: string
   prompt(components: UiComponent[]): string
   decode(source: string): Decoded
+  textVersions?: true
 }

@@ -50,6 +50,24 @@ describe('textOf', () => {
       ])
     ).toBe('Hello world')
   })
+
+  it('includes a notice text version, never its hidden source', () => {
+    expect(
+      textOf([
+        { id: 'p0', index: 0, type: 'text', text: 'Here.' },
+        {
+          id: 'p1',
+          index: 1,
+          type: 'notice',
+          kind: 'ui_fallback',
+          text: 'n',
+          source: 'root = x',
+          fallbackText: 'Ramen near Shibuya',
+        },
+        { id: 'p2', index: 2, type: 'notice', kind: 'truncated', text: 't' },
+      ])
+    ).toBe('Here.\n\nRamen near Shibuya\n\n')
+  })
 })
 
 describe('applyPartEvent and textOf with activity and notice parts', () => {

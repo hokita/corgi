@@ -34,6 +34,12 @@ const CORGI: Record<CorgiA2uiComponent, (value: unknown) => Validation<unknown>>
   Flashcards: validateFlashcards,
 }
 
+const DEGRADABLE: ReadonlySet<string> = new Set(['Diagram', 'Sequence', 'Flashcards'])
+
+export function degradesAlone(name: CorgiA2uiComponent): boolean {
+  return DEGRADABLE.has(name)
+}
+
 export function isCorgiA2uiComponent(name: string): name is CorgiA2uiComponent {
   return (CORGI_A2UI_COMPONENTS as readonly string[]).includes(name)
 }

@@ -227,7 +227,7 @@ export function oneLine(text: string): string {
 }
 
 function plainMarkdown(text: string): string {
-  return oneLine(text).replace(/[\\`*_[\]<>|~#!]/g, '\\$&')
+  return oneLine(text).replace(/[\\`*_[\]<>|~#!&]/g, '\\$&')
 }
 
 export function tableFallbackText(props: TableProps): string {
@@ -471,7 +471,18 @@ export function validateDiagram(value: unknown): Validation<DiagramProps> {
   return validate(diagramProps, value)
 }
 
-export function diagramOutline(props: DiagramProps): string {
+interface OutlineNode {
+  id: string
+  label: string
+}
+
+interface OutlineEdge {
+  from: string
+  to: string
+  label: string | null
+}
+
+export function diagramOutline(props: { nodes: OutlineNode[]; edges: OutlineEdge[] }): string {
   const labels = new Map(props.nodes.map((node) => [node.id, node.label]))
   return props.nodes
     .flatMap((node, index) => [
@@ -616,12 +627,24 @@ export function validateSequence(value: unknown): Validation<SequenceProps> {
   return validate(sequenceProps, value)
 }
 
-export function sequenceOutline(props: SequenceProps): string {
+type MessageStyle = 'call' | 'reply' | 'note'
+
+interface OutlineMessage {
+  from: string
+  to: string
+  label: string
+  style: MessageStyle | null
+}
+
+export function sequenceOutline(props: {
+  participants: OutlineNode[]
+  messages: OutlineMessage[]
+}): string {
   const names = new Map(props.participants.map((p) => [p.id, plainMarkdown(p.label)]))
   return props.messages
     .map((message, index) => {
-      const from = names.get(message.from) ?? message.from
-      const to = names.get(message.to) ?? message.to
+      const from = names.get(message.from) ?? plainMarkdown(message.from)
+      const to = names.get(message.to) ?? plainMarkdown(message.to)
       const label = plainMarkdown(message.label)
       if (message.style === 'note') {
         const over = message.from === message.to ? from : `${from}, ${to}`
@@ -701,10 +724,106 @@ export function validateFlashcards(value: unknown): Validation<FlashcardsProps> 
   return validate(flashcardsProps, value)
 }
 
+interface OutlineCard {
+  front: string
+  back: string
+  note: string | null
+}
+
+function flashcardsOutline(cards: OutlineCard[]): string {
+  return cards
+    .map((card, index) => {
+      const note = card.note ? ` (${plainMarkdown(card.note)})` : ''
+      return `${index + 1}. ${plainMarkdown(card.front)} → **${plainMarkdown(card.back)}**${note}`
+    })
+    .join('\n')
+}
+
 export function flashcardsFallbackText(props: FlashcardsProps): string {
-  const cards = props.cards.map((card, index) => {
-    const note = card.note ? ` (${plainMarkdown(card.note)})` : ''
-    return `${index + 1}. ${plainMarkdown(card.front)} → **${plainMarkdown(card.back)}**${note}`
+  return [`**${plainMarkdown(props.title)}**`, '', flashcardsOutline(props.cards)].join('\n')
+}
+
+export type CorgiBlockName = 'Diagram' | 'Sequence' | 'Flashcards'
+
+const FAILURE_NOTICE: Record<CorgiBlockName, string> = {
+  Diagram: "This diagram couldn't be shown.",
+  Sequence: "This sequence diagram couldn't be shown.",
+  Flashcards: "These flashcards couldn't be shown.",
+}
+
+export function corgiFailureNotice(name: CorgiBlockName): string {
+  return FAILURE_NOTICE[name]
+}
+
+type Readable = Record<string, unknown>
+
+function isReadable(value: unknown): value is Readable {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function readableText(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined
+}
+
+function readableList(value: unknown): Readable[] {
+  return Array.isArray(value) ? value.filter(isReadable) : []
+}
+
+function readableEnds(entry: Readable): { from: string; to: string } | undefined {
+  return typeof entry.from === 'string' && typeof entry.to === 'string'
+    ? { from: entry.from, to: entry.to }
+    : undefined
+}
+
+function readableNodes(value: unknown): OutlineNode[] {
+  return readableList(value).flatMap((entry) => {
+    const label = readableText(entry.label)
+    return label ? [{ id: typeof entry.id === 'string' ? entry.id : '', label }] : []
   })
-  return [`**${plainMarkdown(props.title)}**`, '', ...cards].join('\n')
+}
+
+const MESSAGE_STYLES: readonly string[] = ['call', 'reply', 'note']
+
+function readableStyle(value: unknown): MessageStyle | null {
+  return typeof value === 'string' && MESSAGE_STYLES.includes(value)
+    ? (value as MessageStyle)
+    : null
+}
+
+function readableBody(name: CorgiBlockName, props: Readable): string {
+  if (name === 'Diagram') {
+    const edges = readableList(props.edges).flatMap((entry) => {
+      const ends = readableEnds(entry)
+      return ends ? [{ ...ends, label: readableText(entry.label) ?? null }] : []
+    })
+    return diagramOutline({ nodes: readableNodes(props.nodes), edges })
+  }
+  if (name === 'Sequence') {
+    const messages = readableList(props.messages).flatMap((entry) => {
+      const ends = readableEnds(entry)
+      const label = readableText(entry.label)
+      return ends && label ? [{ ...ends, label, style: readableStyle(entry.style) }] : []
+    })
+    return sequenceOutline({ participants: readableNodes(props.participants), messages })
+  }
+  return flashcardsOutline(
+    readableList(props.cards).flatMap((entry) => {
+      const front = readableText(entry.front)
+      const back = readableText(entry.back)
+      return front && back ? [{ front, back, note: readableText(entry.note) ?? null }] : []
+    })
+  )
+}
+
+export function corgiOutline(name: CorgiBlockName, value: unknown): string {
+  if (!isReadable(value)) return ''
+  const title = readableText(value.title)
+  const body = readableBody(name, value)
+  const caption = name === 'Flashcards' ? undefined : readableText(value.caption)
+  const lines = [
+    ...(title ? [`**${plainMarkdown(title)}**`] : []),
+    ...(body ? [body] : []),
+    ...(caption ? [plainMarkdown(caption)] : []),
+  ]
+  return lines.join('\n\n')
 }

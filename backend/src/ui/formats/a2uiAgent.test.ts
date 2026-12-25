@@ -138,6 +138,36 @@ describe('a2uiAgentFormat', () => {
     expect(a2uiAgentFormat.prompt([]).length).toBeLessThan(26_000)
   })
 
+  it('a Diagram that breaks a corgi rule → the surface decodes and reports the one failed component', () => {
+    const source = [
+      'surface("answer")',
+      'root = Column([intro, flow])',
+      'intro = Text("Before")',
+      'flow = Diagram("flowchart", "Dup", _, [{id: "a", label: "A"}, {id: "a", label: "B"}], [{from: "a", to: "a"}])',
+    ].join('\n')
+    expect(a2uiAgentFormat.decode(source)).toMatchObject({
+      ok: true,
+      items: [{ component: 'a2ui' }],
+      componentFailures: [{ component: 'Diagram', rule: 'diagram.unique_ids' }],
+    })
+  })
+
+  it('a Table that breaks a corgi rule still fails the whole surface: only Diagram, Sequence and Flashcards degrade', () => {
+    const source = [
+      'surface("answer")',
+      'root = Column([intro, t])',
+      'intro = Text("Before")',
+      't = Table("T", [], [])',
+    ].join('\n')
+    expect(a2uiAgentFormat.decode(source)).toMatchObject({ ok: false, code: 'invalid' })
+  })
+
+  it('a valid surface reports no failed component', () => {
+    const decoded = a2uiAgentFormat.decode(A2UI_AGENT_EXAMPLES[2])
+    expect(decoded).toMatchObject({ ok: true })
+    expect(decoded).not.toHaveProperty('componentFailures')
+  })
+
   it('express fixture form-binding.txt → ok with a data model and a Button event action', () => {
     const decoded = a2uiAgentFormat.decode(fixture('form-binding'))
     expect(decoded.ok).toBe(true)
@@ -200,6 +230,43 @@ describe('the summary of the templated shop-list example', () => {
     const summary = a2uiSummary(item.args.messages)
     expect(summary).toContain('[Map](https://maps.example.com/menbaka)')
     expect(summary).toContain('[Map](https://maps.example.com/asahi)')
+  })
+})
+
+describe('the text version decode hands back (Codex 5055777997)', () => {
+  const rows = [
+    'surface("answer")',
+    'root = Column([intro, items])',
+    '$/rows = [{summary: "Menbaka: rich shoyu"}, {summary: "Asahi: light shio"}]',
+    'items = List(_template($/rows, row))',
+    'row = Text("$summary")',
+  ]
+
+  it('is built from the bound surface when a rejected link elsewhere fails the block', () => {
+    const decoded = a2uiAgentFormat.decode(
+      [...rows, 'intro = Text("Two shops, see [map](http://maps.example.com).")'].join('\n')
+    )
+    expect(decoded).toMatchObject({ ok: false, code: 'invalid' })
+    const text = decoded.textVersion?.() ?? ''
+    expect(text).toContain('Menbaka: rich shoyu')
+    expect(text).toContain('Asahi: light shio')
+    expect(text).not.toContain('$summary')
+  })
+
+  it('is built from the bound surface when the block decodes, for a later render refusal', () => {
+    const decoded = a2uiAgentFormat.decode([...rows, 'intro = Text("Two shops.")'].join('\n'))
+    expect(decoded.ok).toBe(true)
+    expect(decoded.textVersion?.()).toBe('Two shops.\n\nMenbaka: rich shoyu\n\nAsahi: light shio')
+  })
+
+  it('is empty, not missing, when the block does not compile', () => {
+    const decoded = a2uiAgentFormat.decode('surface("answer")\nroot = Column([[[')
+    expect(decoded.ok).toBe(false)
+    expect(decoded.textVersion?.()).toBe('')
+  })
+
+  it('replaces the separate summarize hook', () => {
+    expect(a2uiAgentFormat).not.toHaveProperty('summarize')
   })
 })
 

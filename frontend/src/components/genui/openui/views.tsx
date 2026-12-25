@@ -4,11 +4,12 @@ import schema from '../../../ui/openui-library.schema.json'
 import { fillNulls } from '../../../ui/jsonSchema'
 import type { JsonSchema } from '../../../ui/jsonSchema'
 import { validateDiagram, validateFlashcards, validateSequence } from '../../../ui/catalog'
-import type { Validation } from '../../../ui/catalog'
+import type { CorgiBlockName, Validation } from '../../../ui/catalog'
 import MarkdownMessage from '../../MarkdownMessage'
 import DiagramCard from '../../ui/DiagramCard'
 import SequenceCard from '../../ui/SequenceCard'
 import FlashcardsCard from '../../ui/FlashcardsCard'
+import CorgiFailure from '../CorgiFailure'
 
 type ViewProps = ComponentRenderProps<Record<string, unknown>>
 
@@ -89,18 +90,17 @@ export function StepsView({ props }: ViewProps) {
 }
 
 interface CorgiCardProps<P> {
-  name: string
+  name: CorgiBlockName
   value: unknown
   validate: (value: unknown) => Validation<P>
   Card: (args: { props: P }) => ReactNode
 }
 
 function CorgiCard<P>({ name, value, validate, Card }: CorgiCardProps<P>) {
-  const checked = validate(fillNulls(defs[name], value))
+  const filled = fillNulls(defs[name], value)
+  const checked = validate(filled)
   if (checked.ok) return <Card props={checked.props} />
-  return (
-    <p className="text-xs italic text-gray-500">This {name.toLowerCase()} couldn't be shown.</p>
-  )
+  return <CorgiFailure name={name} value={filled} />
 }
 
 export function DiagramView({ props }: ViewProps) {

@@ -3,6 +3,7 @@ import type { ElementNode, LibraryJSONSchema, ParseResult } from '@openuidev/lan
 import librarySchema from './openui-library.schema.json'
 import { z } from 'zod'
 import { safeHttpsUrl } from '../links'
+import { linkSafeText } from '../linkSafeText'
 import {
   diagramFallbackText,
   diagramProps,
@@ -16,7 +17,8 @@ import {
   validateSequence,
   validateTable,
 } from '../catalog'
-import type { Validation } from '../catalog'
+import { corgiFailureNotice, corgiOutline } from '../catalog'
+import type { CorgiBlockName, Validation } from '../catalog'
 import { fillNulls } from './jsonSchema'
 import type { JsonSchema } from './jsonSchema'
 
@@ -168,21 +170,29 @@ function namedValues(props: Record<string, unknown>): string[] | undefined {
 }
 
 function corgiFallback<P>(
+  name: CorgiBlockName,
   props: z.ZodType,
   validate: (value: unknown) => Validation<P>,
   text: (props: P) => string
-): (value: unknown) => string | undefined {
+): (value: unknown) => string {
   const schema = z.toJSONSchema(props) as JsonSchema
   return (value) => {
-    const checked = validate(fillNulls(schema, value))
-    return checked.ok ? text(checked.props) : undefined
+    const filled = fillNulls(schema, value)
+    const checked = validate(filled)
+    if (checked.ok) return text(checked.props)
+    return [corgiFailureNotice(name), corgiOutline(name, filled)].filter(Boolean).join('\n\n')
   }
 }
 
-const CORGI_FALLBACKS: Record<string, (value: unknown) => string | undefined> = {
-  Diagram: corgiFallback(diagramProps, validateDiagram, diagramFallbackText),
-  Sequence: corgiFallback(sequenceProps, validateSequence, sequenceFallbackText),
-  Flashcards: corgiFallback(flashcardsProps, validateFlashcards, flashcardsFallbackText),
+const CORGI_FALLBACKS: Record<string, (value: unknown) => string> = {
+  Diagram: corgiFallback('Diagram', diagramProps, validateDiagram, diagramFallbackText),
+  Sequence: corgiFallback('Sequence', sequenceProps, validateSequence, sequenceFallbackText),
+  Flashcards: corgiFallback(
+    'Flashcards',
+    flashcardsProps,
+    validateFlashcards,
+    flashcardsFallbackText
+  ),
 }
 
 function linkLine(text: string, url: string): SummaryLine {
@@ -276,7 +286,8 @@ const PARAGRAPH = '\n\n'
 export function cappedSummary(lines: SummaryLine[]): string {
   const kept: string[] = []
   let used = 0
-  for (const line of lines) {
+  for (const { text, link } of lines) {
+    const line = { text: linkSafeText(text), link }
     const separator = kept.length > 0 ? PARAGRAPH.length : 0
     const room = MAX_OPENUI_SUMMARY_CHARS - used - separator - PARAGRAPH.length - 1
     if (line.text.length <= room) {
@@ -292,7 +303,10 @@ export function cappedSummary(lines: SummaryLine[]): string {
 }
 
 export function openUISummary(source: string): string {
-  const result = parseOpenUI(source)
+  return openUISummaryOf(parseOpenUI(source))
+}
+
+export function openUISummaryOf(result: ParseResult | undefined): string {
   if (!result?.root) return ''
   const out: SummaryLine[] = []
   texts(result.root, out)

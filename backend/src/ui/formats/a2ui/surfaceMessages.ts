@@ -1,7 +1,7 @@
 import type { DecodeErrorCode, DecodeIssue } from '../types'
 
 export type A2uiSurfaceResult =
-  | { ok: true; messages: unknown[] }
+  | { ok: true; messages: unknown[]; componentFailures?: DecodeIssue[] }
   | { ok: false; code: DecodeErrorCode; errors: string[]; issues?: DecodeIssue[] }
 
 function isObject(value: unknown): value is Record<string, unknown> {

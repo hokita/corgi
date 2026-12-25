@@ -9,7 +9,7 @@ import {
 import type { Attribution, Citation } from './model'
 import type { NoticeKind } from './notices'
 import type { OutputMode } from '../ui/outputMode'
-import { MAX_DEGRADED_TEXT_BYTES } from './limits'
+import { MAX_DEGRADED_TEXT_BYTES, MAX_HIDDEN_SOURCE_MESSAGE_BYTES } from './limits'
 
 export const MAX_REASONING_SUMMARY = 8000
 
@@ -40,6 +40,8 @@ export interface NoticePart {
   type: 'notice'
   kind: NoticeKind
   text: string
+  source?: string
+  fallbackText?: string
 }
 
 export interface ReasoningPart {
@@ -146,6 +148,7 @@ export function degradedForStorage(message: AssistantMessageData): AssistantMess
     .map((part) => {
       if (part.type === 'text') return part.text
       if (part.type === 'ui') return uiFallbackText(UI_NOT_SAVED)
+      if (part.type === 'notice' && part.fallbackText) return uiFallbackText(part.fallbackText)
       return ''
     })
     .join('')
@@ -172,6 +175,7 @@ export function historyText(parts: Part[]): string {
     .map((part) => {
       if (part.type === 'text') return part.text
       if (part.type === 'ui') return uiStandIn(part)
+      if (part.type === 'notice' && part.fallbackText) return uiFallbackText(part.fallbackText)
       return ''
     })
     .join('')
@@ -204,11 +208,17 @@ export type PartEvent =
   | { type: 'part.delta'; index: number; delta: { text: string } }
   | { type: 'part.end'; index: number; part: Part }
 
+export interface NoticeExtra {
+  source?: string
+  fallbackText?: string
+}
+
 export class PartAssembler {
   private readonly assembled: Part[] = []
   private openText: TextPart | undefined
   private openReasoning: OpenReasoning | undefined
   private readonly runningActivities = new Map<string, ActivityPart>()
+  private hiddenSourceBytes = 0
 
   constructor(private readonly now: () => number = Date.now) {}
 
@@ -303,9 +313,24 @@ export class PartAssembler {
     return events
   }
 
-  notice(kind: NoticeKind, text: string): PartEvent[] {
+  private keepSource(source: string): string | undefined {
+    const bytes = Buffer.byteLength(source)
+    if (this.hiddenSourceBytes + bytes > MAX_HIDDEN_SOURCE_MESSAGE_BYTES) return undefined
+    this.hiddenSourceBytes += bytes
+    return source
+  }
+
+  notice(kind: NoticeKind, text: string, extra: NoticeExtra = {}): PartEvent[] {
     const events = this.closeOpen()
-    const part: NoticePart = { ...this.slot(), type: 'notice', kind, text }
+    const kept = extra.source === undefined ? undefined : this.keepSource(extra.source)
+    const part: NoticePart = {
+      ...this.slot(),
+      type: 'notice',
+      kind,
+      text,
+      ...(kept !== undefined && { source: kept }),
+      ...(extra.fallbackText && { fallbackText: extra.fallbackText }),
+    }
     this.assembled.push(part)
     events.push({ type: 'part.start', index: part.index, part: { ...part } })
     events.push({ type: 'part.end', index: part.index, part: { ...part } })
@@ -345,6 +370,7 @@ export class PartAssembler {
       .map((p) => {
         if (p.type === 'text') return p.text
         if (p.type === 'ui') return uiFallbackText(p.fallbackText)
+        if (p.type === 'notice' && p.fallbackText) return uiFallbackText(p.fallbackText)
         return ''
       })
       .join('')

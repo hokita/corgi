@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import UiPartView from './UiPartView'
 import type { UiPart } from '../../types'
@@ -102,6 +102,10 @@ describe('DiagramCard', () => {
     ['a kind that does not match the component', part(flow, 'state_diagram')],
     ['a newer version', { ...part(flow), version: 2 }],
   ])('renders the fallback text for %s', (_, uiPart) => {
+    render(<UiPartView part={{ ...uiPart, fallbackText: '[Old](http://old.example.com/a)' }} />)
+    expect(screen.getByTestId('ui-fallback')).toHaveTextContent('Old')
+    expect(screen.getByTestId('ui-fallback').querySelector('a')).toBeNull()
+    cleanup()
     render(<UiPartView part={uiPart} />)
     expect(screen.getByTestId('ui-fallback')).toHaveTextContent('Fallback outline')
     expect(screen.queryByTestId('diagram-card')).not.toBeInTheDocument()

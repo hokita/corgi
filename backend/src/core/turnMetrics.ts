@@ -4,7 +4,10 @@ import type { DecodeIssue } from '../ui/formats/types'
 import { failureDetails } from './blockRenderer'
 import type { BlockFailure, BlockResult } from './blockRenderer'
 
-export type BlockTally = Pick<BlockResult, 'rendered' | 'failures' | 'overflow' | 'details'>
+export type BlockTally = Pick<
+  BlockResult,
+  'rendered' | 'failures' | 'overflow' | 'details' | 'componentFailures'
+>
 
 export class TurnMetrics {
   private readonly startedAt: number
@@ -23,6 +26,7 @@ export class TurnMetrics {
   private nearMissFences = 0
   private readonly failureCodes: BlockFailure[] = []
   private readonly failureDetails: DecodeIssue[] = []
+  private readonly componentFailures: DecodeIssue[] = []
   readonly decodeErrors: string[] = []
 
   constructor(
@@ -60,6 +64,7 @@ export class TurnMetrics {
     if (result.failures.length > 0) this.fallbacks++
     this.failureCodes.push(...result.failures)
     this.failureDetails.push(...failureDetails(result))
+    this.componentFailures.push(...result.componentFailures)
   }
 
   decoded(errors: string[] | undefined): void {
@@ -75,9 +80,8 @@ export class TurnMetrics {
   }
 
   failureLines(): string[] {
-    return this.failureCodes.map((code, i) => {
-      const { component, rule, path } = this.failureDetails[i]
-      return JSON.stringify({
+    const line = (code: string, { component, rule, path }: DecodeIssue) =>
+      JSON.stringify({
         event: 'genui.block_failure',
         mode: this.effectiveMode,
         code,
@@ -85,7 +89,10 @@ export class TurnMetrics {
         rule,
         path,
       })
-    })
+    return [
+      ...this.failureCodes.map((code, i) => line(code, this.failureDetails[i])),
+      ...this.componentFailures.map((issue) => line('component_invalid', issue)),
+    ]
   }
 
   line(): string {
@@ -107,6 +114,7 @@ export class TurnMetrics {
       rendered: this.rendered,
       fallbacks: this.fallbacks,
       failureCodes: this.failureCodes,
+      partialFailures: this.componentFailures.length,
       overflow: this.overflowed,
       nearMissFences: this.nearMissFences,
     })

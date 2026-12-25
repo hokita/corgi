@@ -118,3 +118,21 @@ describe('malformed model output', () => {
     expect(() => render(<MarkdownMessage content={'<div>\uDC00\uDC00</div>'} />)).not.toThrow()
   })
 })
+
+describe('MarkdownMessage with explicitLinksOnly', () => {
+  it('leaves bare URLs as text and keeps explicit https links', () => {
+    const { container } = render(
+      <MarkdownMessage
+        content="see https://bare.example.com/a, www.w.example, \[go\](https://e.example/a) and [Docs](https://docs.example.com/a)"
+        externalLinks
+        explicitLinksOnly
+      />
+    )
+    expect(Array.from(container.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual([
+      'https://docs.example.com/a',
+    ])
+    expect(container).toHaveTextContent(
+      'see https://bare.example.com/a, www.w.example, [go](https://e.example/a) and Docs'
+    )
+  })
+})

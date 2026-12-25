@@ -10,6 +10,7 @@ import {
   validateSequence,
   validateTable,
 } from '../catalog'
+import { corgiFailureNotice, corgiOutline } from '../catalog'
 import type { Validation } from '../catalog'
 import { safeHttpsUrl } from '../links'
 import type { A2uiBasicComponent, CorgiA2uiComponent } from './a2uiAgentCatalog'
@@ -80,8 +81,11 @@ function corgiText<T>(
   fallback: (props: T) => string
 ): (component: Json) => string | undefined {
   return (component) => {
-    const checked = validate(corgiA2uiProps(name, component))
-    return checked.ok ? fallback(checked.props) : undefined
+    const props = corgiA2uiProps(name, component)
+    const checked = validate(props)
+    if (checked.ok) return fallback(checked.props)
+    if (name !== 'Diagram' && name !== 'Sequence' && name !== 'Flashcards') return undefined
+    return [corgiFailureNotice(name), corgiOutline(name, props)].filter(Boolean).join('\n\n')
   }
 }
 

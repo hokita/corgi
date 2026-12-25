@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AgentLoop } from '../core/AgentLoop'
+import type { AgentLoopOptions } from '../core/AgentLoop'
 import { ScriptedAdapter, stepEnd, text, toolCall } from '../core/testing/ScriptedAdapter'
 import { TurnLineCapture, evalExecutor, evalTurn, storedMessage } from './evalTurn'
 import type { ModePrompt } from './evalTurn'
@@ -18,11 +19,15 @@ const table = {
   caption: null,
 }
 
-function loopFor(script: ConstructorParameters<typeof ScriptedAdapter>[0]): AgentLoop {
+function loopFor(
+  script: ConstructorParameters<typeof ScriptedAdapter>[0],
+  formats?: AgentLoopOptions['formats']
+): AgentLoop {
   return new AgentLoop(new ScriptedAdapter(script), {
     webSearch: false,
     maxSteps: 3,
     uiComponents: ['table'],
+    ...(formats && { formats }),
   })
 }
 
@@ -54,7 +59,7 @@ describe('evalTurn', () => {
     expect(record.error).toBeUndefined()
   })
 
-  it('keeps the decode errors of a fallback, and none for a clean turn', async () => {
+  it('keeps the decode errors of a fallback, counts a failed component as partial, and none for a clean turn', async () => {
     const capture = new TurnLineCapture()
     const block = [
       'Here.',
@@ -71,7 +76,20 @@ describe('evalTurn', () => {
       formats: { openui: openUILibraryFormat },
     })
     const record = await withCapture(capture, () => evalTurn(loop, prompt, 'openui', 'r1', capture))
-    expect(record.decodeErrors).toEqual(['Diagram: nodes.1.shape: only one start node'])
+    expect(record.decodeErrors).toBeUndefined()
+    expect(record.metrics).toMatchObject({ rendered: 1, fallbacks: 0, partialFailures: 1 })
+    const broken = await withCapture(capture, () =>
+      evalTurn(
+        loopFor([[text('Here.\n```openui-lang\nroot = Card([[[ ))) = =\n```\n'), stepEnd()]], {
+          openui: openUILibraryFormat,
+        }),
+        prompt,
+        'openui',
+        'r1',
+        capture
+      )
+    )
+    expect(broken.decodeErrors?.length).toBeGreaterThan(0)
     const clean = await withCapture(capture, () =>
       evalTurn(loopFor([[text('Hi'), stepEnd()]]), prompt, 'tools', 'r1', capture)
     )
