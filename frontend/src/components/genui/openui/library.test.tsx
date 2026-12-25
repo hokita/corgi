@@ -92,7 +92,6 @@ describe('openUiLibrary', () => {
     ['CardHeader', `root = Card([CardHeader("${LINKS}", "${LINKS}")])`],
     ['ListItem', `root = Card([ListBlock([ListItem("${LINKS}", "${LINKS}")])])`],
     ['Tag', `root = Card([TagBlock(["${LINKS}"])])`],
-    ['FollowUpItem', `root = Card([FollowUpBlock([FollowUpItem("${LINKS}")])])`],
     ['Col', `root = Card([Table([Col("${LINKS}", ["${LINKS}"])])])`],
     ['TabItem', `root = Card([Tabs([TabItem("t", "${LINKS}", [TextContent("x")])])])`],
     [

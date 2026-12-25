@@ -52,10 +52,11 @@ describe('OpenUiPartView', () => {
     expect(isInteractive).toHaveBeenCalledWith('m1')
   })
 
-  it('FollowUpItem click calls sendAction with its text', async () => {
-    const { sendAction } = show(true)
-    await act(async () => fireEvent.click(await screen.findByText('Tell me more')))
-    expect(sendAction).toHaveBeenCalledWith({ source: 'openui', name: 'Tell me more', values: {} })
+  it("shows nothing for an older answer's FollowUpBlock: corgi's suggestion chips are the one follow-up UI", async () => {
+    show(true)
+    expect(await screen.findByText('Trip planner')).toBeInTheDocument()
+    expect(screen.getByText('Open site')).toBeInTheDocument()
+    expect(screen.queryByText('Tell me more')).toBeNull()
   })
 
   it('Form submit sends field values', async () => {
@@ -101,8 +102,7 @@ describe('OpenUiPartView', () => {
   it('not interactive when isInteractive is false', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
     const { sendAction } = show(false)
-    await act(async () => fireEvent.click(await screen.findByText('Tell me more')))
-    await act(async () => fireEvent.click(screen.getByText('Plan my trip')))
+    await act(async () => fireEvent.click(await screen.findByText('Plan my trip')))
     await act(async () => fireEvent.click(screen.getByText('Open site')))
     expect(sendAction).not.toHaveBeenCalled()
     expect(open).not.toHaveBeenCalled()
@@ -117,6 +117,20 @@ describe('OpenUiPartView', () => {
   it('does not show Answered on the latest card', async () => {
     show(true)
     expect(await screen.findByText('Trip planner')).toBeInTheDocument()
+    expect(screen.queryByTestId('genui-answered')).toBeNull()
+  })
+
+  it('does not show Answered on an older card whose only control was a FollowUpBlock', async () => {
+    show(
+      false,
+      true,
+      true,
+      [
+        'root = Card([CardHeader("Just facts"), more])',
+        'more = FollowUpBlock([FollowUpItem("Tell me more")])',
+      ].join('\n')
+    )
+    expect(await screen.findByText('Just facts')).toBeInTheDocument()
     expect(screen.queryByTestId('genui-answered')).toBeNull()
   })
 

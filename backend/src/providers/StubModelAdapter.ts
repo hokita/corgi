@@ -61,7 +61,7 @@ const A2UI_AGENT_BLOCKS: Record<string, string> = {
 }
 const OPENUI_LIBRARY_BLOCKS: Record<string, string> = {
   '/openui-card': [
-    'root = Card([header, steps, details, followUp])',
+    'root = Card([header, steps, details])',
     'header = CardHeader("Set up a Python virtual environment", "On a Mac, in three steps")',
     'steps = Steps([s1, s2, s3])',
     's1 = StepsItem("Create it", "Run python3 -m venv .venv in your project folder.")',
@@ -69,7 +69,6 @@ const OPENUI_LIBRARY_BLOCKS: Record<string, string> = {
     's3 = StepsItem("Install requests", "Run pip install requests.")',
     'details = Accordion([AccordionItem("why", "Why a virtual environment?", [why])])',
     'why = TextContent("It keeps each project\'s packages apart from the system Python.")',
-    'followUp = FollowUpBlock([FollowUpItem("How do I leave the environment?")])',
   ].join('\n'),
   '/openui-form': [
     'root = Card([header, form])',

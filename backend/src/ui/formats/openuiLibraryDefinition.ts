@@ -37,8 +37,6 @@ export const OPENUI_CURATED_COMPONENTS: readonly string[] = [
   'Icon',
   'ListBlock',
   'ListItem',
-  'FollowUpBlock',
-  'FollowUpItem',
   'Form',
   'FormControl',
   'Input',
@@ -53,6 +51,8 @@ export const OPENUI_CURATED_COMPONENTS: readonly string[] = [
   'Button',
   'Buttons',
 ]
+
+export const OPENUI_LEGACY_COMPONENTS: readonly string[] = ['FollowUpBlock', 'FollowUpItem']
 
 export type CorgiOpenUIComponent = 'Diagram' | 'Sequence' | 'Flashcards'
 
@@ -77,8 +77,6 @@ const KEPT_NOTES: readonly string[] = [
   '- rules is an optional object',
   '- The renderer shows error messages automatically',
   '- Use ListBlock with ListItem references',
-  '- Use FollowUpBlock with FollowUpItem references',
-  '- Clicking a FollowUpItem',
   '- Use Tabs to present alternative views',
 ]
 
@@ -199,12 +197,18 @@ function stepsItem<C>(
   })
 }
 
+export type OpenUILibraryUse = 'prompt' | 'parse'
+
 export function curateOpenUILibrary<C>(
   base: Required<Library<C>>,
   corgi: Record<CorgiOpenUIComponent, C>,
-  kit: OpenUILibraryKit
+  kit: OpenUILibraryKit,
+  use: OpenUILibraryUse
 ): Required<Library<C>> {
-  const keep = new Set(OPENUI_CURATED_COMPONENTS)
+  const keep = new Set([
+    ...OPENUI_CURATED_COMPONENTS,
+    ...(use === 'parse' ? OPENUI_LEGACY_COMPONENTS : []),
+  ])
   const component = (name: string) => base.components[name] as DefinedComponent<z.ZodObject, C>
   const extended = base.extend({
     components: {

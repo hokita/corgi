@@ -37,7 +37,7 @@ function elements(value: unknown, out: ElementNode[] = []): ElementNode[] {
   return out
 }
 
-const CONTROLS = new Set(['Form', 'Button', 'FollowUpItem'])
+const CONTROLS = new Set(['Form', 'Button'])
 
 export function hasControls(program: ElementNode | null | undefined): boolean {
   return elements(program).some(

@@ -173,7 +173,7 @@ describe('openUISummary', () => {
     expect(paragraphs[1]).toBe('Checked today')
     expect(paragraphs[2].split('\n')).toHaveLength(4)
     expect(paragraphs[2]).toMatch(/^\| Item \| Yen \|/)
-    expect(paragraphs[3]).toBe('Which work with a phone?')
+    expect(paragraphs).toHaveLength(3)
   })
 
   it('is at most 2,000 characters', () => {

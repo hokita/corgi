@@ -3,6 +3,7 @@ import {
   OPENUI_LIBRARY_PROMPT_OPTIONS,
   curateOpenUILibrary,
 } from '../ui/formats/openuiLibraryDefinition'
+import type { OpenUILibraryUse } from '../ui/formats/openuiLibraryDefinition'
 
 export interface GeneratedOpenUILibrary {
   components: string[]
@@ -21,19 +22,22 @@ export async function generateOpenUILibrary(): Promise<GeneratedOpenUILibrary> {
     import('@openuidev/lang-core'),
     import('zod'),
   ])
-  const library = curateOpenUILibrary(
-    openuiChatLibrary as Required<Library<unknown>>,
-    { Diagram: null, Sequence: null, Flashcards: null },
-    {
-      createLibrary,
-      defineComponent,
-      fromJSONSchema: (schema) => z.fromJSONSchema(schema as never),
-    }
-  )
+  const curate = (use: OpenUILibraryUse) =>
+    curateOpenUILibrary(
+      openuiChatLibrary as Required<Library<unknown>>,
+      { Diagram: null, Sequence: null, Flashcards: null },
+      {
+        createLibrary,
+        defineComponent,
+        fromJSONSchema: (schema) => z.fromJSONSchema(schema as never),
+      },
+      use
+    )
+  const offered = curate('prompt')
   return {
-    components: Object.keys(library.components),
-    schema: library.toJSONSchema(),
-    prompt: library.prompt(OPENUI_LIBRARY_PROMPT_OPTIONS),
+    components: Object.keys(offered.components),
+    schema: curate('parse').toJSONSchema(),
+    prompt: offered.prompt(OPENUI_LIBRARY_PROMPT_OPTIONS),
   }
 }
 

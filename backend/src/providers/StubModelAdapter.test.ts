@@ -744,7 +744,7 @@ describe('StubModelAdapter OpenUI library commands', () => {
     })
     expect(source).toContain('Steps(')
     expect(source).toContain('Accordion(')
-    expect(source).toContain('FollowUpBlock(')
+    expect(source).not.toContain('FollowUp')
   })
 
   it('/openui-form writes a form with a submit action that decodes', async () => {
