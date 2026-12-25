@@ -317,6 +317,10 @@ export function openUIComponentNames(source: string): string[] {
   return out
 }
 
+export function isOpenUIBlockComponent(name: string): boolean {
+  return BLOCK_COMPONENTS.has(name)
+}
+
 export function openUIBlockNames(source: string): string[] {
-  return openUIComponentNames(source).filter((name) => BLOCK_COMPONENTS.has(name))
+  return openUIComponentNames(source).filter(isOpenUIBlockComponent)
 }

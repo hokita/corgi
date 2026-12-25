@@ -45,7 +45,12 @@
    ],
    "tableShare": 0.7368421052631579,
    "medianContentKinds": 1,
-   "contentTableShare": 0.7368421052631579,
+   "contentTableShare": 0.8421052631578947,
+   "followUpTurns": 0,
+   "chartRepeatsTableTurns": 2,
+   "staleArgumentTurns": 0,
+   "unparsedUiTurns": 0,
+   "unclassifiedComponents": {},
    "fallbacks": 0,
    "blocks": 0,
    "fallbackRate": 0,
@@ -165,9 +170,7 @@
      "inputTurns": 0,
      "kinds": []
     }
-   },
-   "medianContentKindsWithFollowUps": 1,
-   "contentTableShareWithFollowUps": 0.7368421052631579
+   }
   },
   {
    "mode": "openui",
@@ -175,7 +178,7 @@
    "errors": 0,
    "uiTurns": 30,
    "linkTurns": 14,
-   "interactiveTurns": 30,
+   "interactiveTurns": 6,
    "inputTurns": 6,
    "componentsPerTurn": 4.766666666666667,
    "distinctKinds": [
@@ -197,8 +200,13 @@
     "TextContent"
    ],
    "tableShare": 0.08391608391608392,
-   "medianContentKinds": 2,
-   "contentTableShare": 0.19047619047619047,
+   "medianContentKinds": 1,
+   "contentTableShare": 0.3673469387755102,
+   "followUpTurns": 27,
+   "chartRepeatsTableTurns": 6,
+   "staleArgumentTurns": 3,
+   "unparsedUiTurns": 0,
+   "unclassifiedComponents": {},
    "fallbacks": 0,
    "blocks": 30,
    "fallbackRate": 0,
@@ -220,7 +228,7 @@
      "errors": 0,
      "uiTurns": 3,
      "linkTurns": 3,
-     "interactiveTurns": 3,
+     "interactiveTurns": 0,
      "inputTurns": 0,
      "kinds": [
       "BarChart",
@@ -235,7 +243,7 @@
      "errors": 0,
      "uiTurns": 3,
      "linkTurns": 3,
-     "interactiveTurns": 3,
+     "interactiveTurns": 0,
      "inputTurns": 0,
      "kinds": [
       "BarChart",
@@ -250,7 +258,7 @@
      "errors": 0,
      "uiTurns": 3,
      "linkTurns": 3,
-     "interactiveTurns": 3,
+     "interactiveTurns": 0,
      "inputTurns": 0,
      "kinds": [
       "CardHeader",
@@ -276,7 +284,7 @@
      "errors": 0,
      "uiTurns": 3,
      "linkTurns": 2,
-     "interactiveTurns": 3,
+     "interactiveTurns": 0,
      "inputTurns": 0,
      "kinds": [
       "CardHeader",
@@ -293,7 +301,7 @@
      "errors": 0,
      "uiTurns": 3,
      "linkTurns": 0,
-     "interactiveTurns": 3,
+     "interactiveTurns": 0,
      "inputTurns": 0,
      "kinds": [
       "Accordion",
@@ -311,7 +319,7 @@
      "errors": 0,
      "uiTurns": 3,
      "linkTurns": 3,
-     "interactiveTurns": 3,
+     "interactiveTurns": 0,
      "inputTurns": 0,
      "kinds": [
       "CardHeader",
@@ -326,7 +334,7 @@
      "errors": 0,
      "uiTurns": 3,
      "linkTurns": 0,
-     "interactiveTurns": 3,
+     "interactiveTurns": 0,
      "inputTurns": 0,
      "kinds": [
       "CardHeader",
@@ -339,7 +347,7 @@
      "errors": 0,
      "uiTurns": 3,
      "linkTurns": 0,
-     "interactiveTurns": 3,
+     "interactiveTurns": 0,
      "inputTurns": 0,
      "kinds": [
       "Callout",
@@ -364,9 +372,7 @@
       "Form"
      ]
     }
-   },
-   "medianContentKindsWithFollowUps": 3,
-   "contentTableShareWithFollowUps": 0.13333333333333333
+   }
   },
   {
    "mode": "a2ui",
@@ -374,7 +380,7 @@
    "errors": 0,
    "uiTurns": 27,
    "linkTurns": 27,
-   "interactiveTurns": 10,
+   "interactiveTurns": 6,
    "inputTurns": 6,
    "componentsPerTurn": 4.5,
    "distinctKinds": [
@@ -394,7 +400,12 @@
    ],
    "tableShare": 0.08148148148148149,
    "medianContentKinds": 1,
-   "contentTableShare": 0.2037037037037037,
+   "contentTableShare": 0.4482758620689655,
+   "followUpTurns": 0,
+   "chartRepeatsTableTurns": 2,
+   "staleArgumentTurns": 0,
+   "unparsedUiTurns": 0,
+   "unclassifiedComponents": {},
    "fallbacks": 0,
    "blocks": 27,
    "fallbackRate": 0,
@@ -442,7 +453,7 @@
      "errors": 0,
      "uiTurns": 3,
      "linkTurns": 3,
-     "interactiveTurns": 3,
+     "interactiveTurns": 0,
      "inputTurns": 0,
      "kinds": [
       "Button",
@@ -500,7 +511,7 @@
      "errors": 0,
      "uiTurns": 3,
      "linkTurns": 3,
-     "interactiveTurns": 1,
+     "interactiveTurns": 0,
      "inputTurns": 0,
      "kinds": [
       "Button",
@@ -551,10 +562,8 @@
       "TextField"
      ]
     }
-   },
-   "medianContentKindsWithFollowUps": 1,
-   "contentTableShareWithFollowUps": 0.2037037037037037
+   }
   }
  ],
- "summarizedWith": "decision 11: medianContentKinds and contentTableShare leave out FollowUpBlock; the *WithFollowUps fields keep it"
+ "summarizedWith": "decision 11: medianContentKinds and contentTableShare leave out FollowUpBlock; the *WithFollowUps fields keep it; decision 15 (PR-K1): content kinds come from the role table in backend/src/eval/contentKinds.ts (a form counts once, follow-ups and links never count, a chart that repeats a table counts as the table)"
 }

@@ -79,6 +79,12 @@ describe('parseEvalArgs', () => {
     ).toEqual({ kind: 'summarize', outDir: 'eval-out/a', gridFile: '../frontend/eval-data/a.json' })
   })
 
+  it('leaves out unparsed UI answers only with --allow-unparsed', () => {
+    expect(
+      parseEvalArgs(['--summarize', 'eval-out/a', '--allow-unparsed'], ['tools'], now)
+    ).toEqual({ kind: 'summarize', outDir: 'eval-out/a', allowUnparsed: true })
+  })
+
   it('switches to summarizing an existing output directory', () => {
     expect(parseEvalArgs(['--summarize', 'eval-out/a'], ['tools'], now)).toEqual({
       kind: 'summarize',

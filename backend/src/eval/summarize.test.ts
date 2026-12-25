@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { summarize } from './summarize'
+import { UnparsedRecordsError, summarize } from './summarize'
 import type { EvalRecord, GenuiTurnLine } from './summarize'
 import type { StreamItem, UiItem } from '../providers/AIProvider'
 import type { OutputMode } from '../ui/outputMode'
@@ -332,14 +332,15 @@ describe('summarize', () => {
     fallbackText: 'Kyoto',
   } as unknown as UiItem
 
-  it('counts content kinds per UI answer without layout, text and icons', () => {
+  it('counts content kinds per UI answer: the form once, no layout, text or icons, and a Button with no action as a follow-up', () => {
     const [summary] = summarize([
       record('P04', [kyotoSurface], line({ mode: 'a2ui', effectiveMode: 'a2ui' }), 'a2ui'),
     ])
     expect(summary).toMatchObject({
-      medianContentKinds: 3,
-      contentTableShare: 1 / 3,
+      medianContentKinds: 2,
+      contentTableShare: 1 / 2,
       inputTurns: 1,
+      followUpTurns: 1,
     })
     expect(summary.byPrompt.P04).toMatchObject({ inputTurns: 1, interactiveTurns: 1 })
   })
@@ -356,7 +357,7 @@ describe('summarize', () => {
     expect(summary.byPrompt.P01.inputTurns).toBe(0)
   })
 
-  it('does not count a FollowUpBlock as a content kind, and reports the count with it too', () => {
+  it('never counts a FollowUpBlock, and reports the turns that hold one', () => {
     const tableWithFollowUps = program(
       [
         'root = Card([table, followUp])',
@@ -367,9 +368,103 @@ describe('summarize', () => {
     const [summary] = summarize([record('P01', [tableWithFollowUps], line())])
     expect(summary).toMatchObject({
       medianContentKinds: 1,
-      medianContentKindsWithFollowUps: 2,
       contentTableShare: 1,
-      contentTableShareWithFollowUps: 1 / 2,
+      followUpTurns: 1,
+      interactiveTurns: 0,
+    })
+    expect(summary).not.toHaveProperty('medianContentKindsWithFollowUps')
+    expect(summary).not.toHaveProperty('contentTableShareWithFollowUps')
+  })
+
+  it('counts a chart that repeats its table as the table, and reports those turns', () => {
+    const chart = {
+      type: 'ui',
+      component: 'bar_chart',
+      version: 1,
+      props: {
+        kind: 'bar',
+        title: 'Rent',
+        x: { label: 'City', type: 'category', values: ['Tokyo'] },
+        series: [{ label: 'Rent', values: [152000] }],
+        yLabel: null,
+        unit: null,
+        stacked: null,
+      },
+      fallbackText: '',
+    } as unknown as UiItem
+    const rent = {
+      ...table,
+      props: { ...table.props, rows: [{ cells: ['Tokyo', 152000] }] },
+    } as UiItem
+    const [summary] = summarize([
+      record('P05', [rent, chart], line({ mode: 'tools', effectiveMode: 'tools' }), 'tools'),
+    ])
+    expect(summary).toMatchObject({
+      medianContentKinds: 1,
+      contentTableShare: 1,
+      chartRepeatsTableTurns: 1,
+    })
+  })
+
+  it('reports components it cannot classify and never counts them', () => {
+    const video: UiItem = {
+      ...kyotoSurface,
+      props: {
+        messages: [
+          {
+            version: '1.0',
+            createSurface: {
+              surfaceId: 'answer',
+              catalogId: 'c',
+              components: [
+                { id: 'root', component: 'Column', children: ['v'] },
+                { id: 'v', component: 'Video', url: 'https://example.com' },
+                { id: 'w', component: 'Video', url: 'https://example.com' },
+              ],
+            },
+          },
+        ],
+      },
+    } as UiItem
+    const [summary] = summarize([
+      record('P01', [video], line({ mode: 'a2ui', effectiveMode: 'a2ui' }), 'a2ui'),
+    ])
+    expect(summary).toMatchObject({ medianContentKinds: 0, unclassifiedComponents: { Video: 1 } })
+  })
+
+  it('throws, naming the answer, when an OpenUI program does not parse, instead of scoring it 0', () => {
+    const broken = program('root = Card([table])')
+    expect(() => summarize([record('P01', [broken], line())])).toThrow(UnparsedRecordsError)
+    expect(() => summarize([record('P01', [broken], line())])).toThrow(/P01\.openui\.r1/)
+  })
+
+  it('leaves out and counts unparsed answers only when asked to', () => {
+    const broken = program('root = Card([table])')
+    const [summary] = summarize([record('P01', [broken], line()), record('P02', [table], line())], {
+      allowUnparsed: true,
+    })
+    expect(summary).toMatchObject({
+      unparsedUiTurns: 1,
+      turns: 1,
+      uiTurns: 1,
+      medianContentKinds: 1,
+    })
+  })
+
+  it('counts an old program whose only errors are argument types, and reports it', () => {
+    const old = program(
+      [
+        'root = Card([form])',
+        'form = Form("trip", buttons, [FormControl("Interests", CheckBoxGroup("i", [CheckBoxItem("Temples", "Old wooden halls", "temples")]))])',
+        'buttons = Buttons([Button("Plan", @ToAssistant("Plan"))])',
+      ].join('\n')
+    )
+    const [summary] = summarize([record('P04', [old], line())])
+    expect(summary).toMatchObject({
+      medianContentKinds: 1,
+      inputTurns: 1,
+      staleArgumentTurns: 1,
+      unparsedUiTurns: 0,
     })
   })
 
