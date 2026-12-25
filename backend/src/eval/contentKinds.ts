@@ -346,6 +346,30 @@ interface NumberToken {
   value: number
 }
 
+const MINUS = new Set(['-', '−'])
+const DASHES = new Set(['-', '–', '—'])
+const RANGE_WORDS = new Set(['to', '~', '〜'])
+const CURRENCY = new Set(['¥', '$', '€', '£', '₩'])
+
+function isLetter(char: string | undefined): boolean {
+  return char !== undefined && char.toLowerCase() !== char.toUpperCase()
+}
+
+function isSpace(char: string | undefined): boolean {
+  return char === ' ' || char === '\t'
+}
+
+function signedStart(text: string, digits: number): number | undefined {
+  let index = digits
+  while (index > 0 && CURRENCY.has(text[index - 1])) index--
+  if (index > 0 && MINUS.has(text[index - 1])) {
+    const before = text[index - 2]
+    if (isLetter(before)) return undefined
+    if (!isDigit(before)) index--
+  }
+  return isLetter(text[index - 1]) ? undefined : index
+}
+
 function numberTokens(text: string): NumberToken[] | undefined {
   const tokens: NumberToken[] = []
   let index = 0
@@ -354,7 +378,7 @@ function numberTokens(text: string): NumberToken[] | undefined {
       index++
       continue
     }
-    const start = index
+    const digits = index
     let dots = 0
     while (
       index < text.length &&
@@ -365,34 +389,35 @@ function numberTokens(text: string): NumberToken[] | undefined {
     }
     let end = index
     while (!isDigit(text[end - 1])) end--
-    if (dots > 1) return undefined
-    tokens.push({ start, end, value: Number(text.slice(start, end).split(',').join('')) })
+    const start = signedStart(text, digits)
+    if (dots > 1 || start === undefined) return undefined
+    const magnitude = Number(text.slice(digits, end).split(',').join(''))
+    tokens.push({ start, end, value: MINUS.has(text[start]) ? -magnitude : magnitude })
   }
   return tokens
 }
 
-const RANGE_JOINS = new Set(['-', '–', '—', '~', '〜', 'to'])
-const CURRENCY = new Set(['¥', '$', '€', '£', '₩'])
-
-function isRangeJoin(text: string): boolean {
+function isRangeJoin(between: string, signedEnd: boolean): boolean {
   let kept = ''
-  for (const char of text.trim().toLowerCase()) {
-    if (char !== ' ' && char !== '\t' && !CURRENCY.has(char)) kept += char
-  }
-  return RANGE_JOINS.has(kept)
+  for (const char of between.toLowerCase()) if (!isSpace(char) && !CURRENCY.has(char)) kept += char
+  if (RANGE_WORDS.has(kept)) return true
+  if (!DASHES.has(kept)) return false
+  if (!signedEnd) return true
+  const trimmedStart = between.length - between.trimStart().length
+  const trimmedEnd = between.length - between.trimEnd().length
+  return trimmedStart > 0 && trimmedEnd > 0
 }
 
 export function cellRange(value: unknown): [number, number] | undefined {
   if (typeof value === 'number') return Number.isFinite(value) ? [value, value] : undefined
   if (typeof value !== 'string') return undefined
   const tokens = numberTokens(value)
-  if (tokens?.length === 1) {
-    const prefix = value.slice(0, tokens[0].start).trim()
-    const sign = prefix.endsWith('-') || prefix.endsWith('−') ? -1 : 1
-    return [sign * tokens[0].value, sign * tokens[0].value]
-  }
-  if (tokens?.length === 2 && isRangeJoin(value.slice(tokens[0].end, tokens[1].start))) {
-    return [Math.min(tokens[0].value, tokens[1].value), Math.max(tokens[0].value, tokens[1].value)]
+  if (tokens?.length === 1) return [tokens[0].value, tokens[0].value]
+  if (tokens?.length === 2) {
+    const [low, high] = tokens
+    const between = value.slice(low.end, high.start)
+    if (!isRangeJoin(between, high.value < 0)) return undefined
+    return [Math.min(low.value, high.value), Math.max(low.value, high.value)]
   }
   return undefined
 }

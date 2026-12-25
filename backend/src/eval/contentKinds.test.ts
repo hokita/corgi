@@ -8,6 +8,7 @@ import {
   UnparsedProgramError,
   answerContent,
   cellNumber,
+  cellRange,
 } from './contentKinds'
 
 function program(...lines: string[]): UiItem {
@@ -481,5 +482,48 @@ describe('OpenUI programs that do not parse', () => {
       ),
     ])
     expect(content).toMatchObject({ kinds: ['form'], staleArguments: true })
+  })
+})
+
+describe('cellRange', () => {
+  it.each([
+    ['-10 to 5', [-10, 5]],
+    ['-10 – -5', [-10, -5]],
+    ['10 to -5', [-5, 10]],
+    ['10-20', [10, 20]],
+    ['¥80,000 – ¥110,000', [80000, 110000]],
+    ['-$5', [-5, -5]],
+    ['$-5', [-5, -5]],
+    ['-1.5 kg', [-1.5, -1.5]],
+    ['−10 to 5', [-10, 5]],
+    ['−3.5 – −1.25', [-3.5, -1.25]],
+    ['-2.5 to 4.5', [-2.5, 4.5]],
+    ['0.5–1.5', [0.5, 1.5]],
+    ['-4 — 2', [-4, 2]],
+    ['152,000', [152000, 152000]],
+    [98000, [98000, 98000]],
+  ])('reads %j as %j', (value, expected) => {
+    expect(cellRange(value)).toEqual(expected)
+  })
+
+  it.each(['10 -5', '1 2', 'A-10 to 5x', '-10--5', '-10 -– -5', '1.2.3 to 4'])(
+    'reads %j as no number or range',
+    (value) => {
+      expect(cellRange(value)).toBeUndefined()
+    }
+  )
+
+  it('takes a negative chart value inside a negative range as the same number', () => {
+    const table = tool('table', {
+      title: 'Temperature',
+      columns: [{ label: 'City' }, { label: 'January' }],
+      rows: [{ cells: ['Sapporo', '-10 – -5'] }, { cells: ['Tokyo', '2 to 10'] }],
+      caption: null,
+    })
+    expect(kinds(table, rentChart(['Sapporo', 'Tokyo'], [-7, 6], 'January'))).toEqual(['table'])
+    expect(kinds(table, rentChart(['Sapporo', 'Tokyo'], [7, 6], 'January'))).toEqual([
+      'chart',
+      'table',
+    ])
   })
 })
