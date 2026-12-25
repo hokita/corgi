@@ -10,7 +10,7 @@ import { gridEntries, parseEvalArgs, promptTexts, unrunnableModes } from './eval
 import { TurnLineCapture, evalTurn, storedMessage } from './evalTurn'
 import type { ModePrompt } from './evalTurn'
 import { summarize } from './summarize'
-import type { EvalRecord } from './summarize'
+import type { EvalRecord, SummarizeOptions } from './summarize'
 import modePrompts from './modePrompts.json'
 
 const SUMMARY_FILE = 'summary.json'
@@ -38,8 +38,8 @@ function readRecords(outDir: string): EvalRecord[] {
     .map((file) => JSON.parse(readFileSync(join(outDir, file), 'utf8')) as EvalRecord)
 }
 
-function report(records: EvalRecord[], outDir: string): void {
-  const summary = summarize(records)
+function report(records: EvalRecord[], outDir: string, options: SummarizeOptions = {}): void {
+  const summary = summarize(records, options)
   writeJson(join(outDir, SUMMARY_FILE), summary)
   console.log(JSON.stringify(summary, null, 1))
 }
@@ -53,10 +53,13 @@ async function main(): Promise<void> {
   if (command.kind === 'summarize') {
     const records = readRecords(command.outDir)
     if (command.gridFile) {
-      const rebuilt = records.map((r) => ({ ...r, message: storedMessage(r.items, r.error, r.timing) }))
+      const rebuilt = records.map((r) => ({
+        ...r,
+        message: storedMessage(r.items, r.error, r.timing),
+      }))
       writeJson(command.gridFile, gridEntries(rebuilt, modePrompts as ModePrompt[]))
     }
-    report(records, command.outDir)
+    report(records, command.outDir, { allowUnparsed: command.allowUnparsed })
     return
   }
 

@@ -2,8 +2,10 @@ import type { StreamItem, UiItem } from '../providers/AIProvider'
 import type { Part } from '../core/parts'
 import { OUTPUT_MODES } from '../ui/outputMode'
 import type { OutputMode } from '../ui/outputMode'
-import { openUIBlockNames, openUIComponentNames } from '../ui/formats/openuiProgram'
+import { isOpenUIBlockComponent } from '../ui/formats/openuiProgram'
 import { a2uiComponentNames } from '../ui/formats/a2ui/surfaceMessages'
+import { UnparsedBlockError, answerContent, itemContent } from './contentKinds'
+import type { AnswerContent } from './contentKinds'
 
 export interface GenuiTurnLine {
   event: 'genui.turn'
@@ -60,9 +62,12 @@ export interface ModeSummary extends Omit<PromptSummary, 'kinds'> {
   distinctKinds: string[]
   tableShare: number
   medianContentKinds: number | null
-  medianContentKindsWithFollowUps: number | null
   contentTableShare: number
-  contentTableShareWithFollowUps: number
+  followUpTurns: number
+  chartRepeatsTableTurns: number
+  staleArgumentTurns: number
+  unparsedUiTurns: number
+  unclassifiedComponents: Record<string, number>
   fallbacks: number
   blocks: number
   fallbackRate: number
@@ -81,19 +86,6 @@ export interface ModeSummary extends Omit<PromptSummary, 'kinds'> {
   byPrompt: Record<string, PromptSummary>
 }
 
-const INTERACTIVE_COMPONENTS: readonly string[] = [
-  'flashcards',
-  'Flashcards',
-  'Form',
-  'Buttons',
-  'FollowUpBlock',
-  'Button',
-  'TextField',
-  'CheckBox',
-  'ChoicePicker',
-  'Slider',
-  'DateTimeInput',
-]
 const INPUT_COMPONENTS: readonly string[] = [
   'TextField',
   'CheckBox',
@@ -106,22 +98,29 @@ const INPUT_COMPONENTS: readonly string[] = [
   'RadioGroup',
   'CheckBoxGroup',
 ]
-const LAYOUT_COMPONENTS: readonly string[] = [
-  'Row',
-  'Column',
-  'List',
-  'Card',
-  'Divider',
-  'Text',
-  'Icon',
-  'CardHeader',
-  'TextContent',
-  'MarkDownRenderer',
-  'Separator',
-]
-const NAVIGATION_COMPONENTS: readonly string[] = ['FollowUpBlock']
 const TABLE_COMPONENTS: readonly string[] = ['table', 'Table']
 const HTTPS_URL = /["(<]https:\/\/[^"\s)>]+/
+
+export interface SummarizeOptions {
+  allowUnparsed?: boolean
+}
+
+export class UnparsedRecordsError extends Error {
+  constructor(readonly records: string[]) {
+    super(
+      `${records.length} UI answer(s) do not parse, so their components cannot be counted. Fix them, or pass --allow-unparsed to leave them out:\n${records.join('\n')}`
+    )
+    this.name = 'UnparsedRecordsError'
+  }
+}
+
+interface Analysis {
+  content: AnswerContent
+  blockNames: string[]
+  allNames: string[]
+}
+
+const analyses = new WeakMap<EvalRecord, Analysis>()
 
 function uiItems(record: EvalRecord): UiItem[] {
   return record.items.filter(
@@ -129,42 +128,53 @@ function uiItems(record: EvalRecord): UiItem[] {
   )
 }
 
+function itemNames(item: UiItem): { blockNames: string[]; allNames: string[] } {
+  if (item.component === 'openui') {
+    const allNames = itemContent(item).uses.map((use) => use.name)
+    return { blockNames: allNames.filter(isOpenUIBlockComponent), allNames }
+  }
+  const names =
+    item.component === 'a2ui' ? a2uiComponentNames(item.props.messages) : [item.component]
+  return { blockNames: names, allNames: names }
+}
+
+function analyze(record: EvalRecord): Analysis {
+  const names = uiItems(record).map(itemNames)
+  return {
+    content: answerContent(record.items),
+    blockNames: names.flatMap((n) => n.blockNames),
+    allNames: names.flatMap((n) => n.allNames),
+  }
+}
+
+function analysisOf(record: EvalRecord): Analysis {
+  const analysis = analyses.get(record)
+  if (!analysis) throw new Error(`${recordName(record)} was not analyzed`)
+  return analysis
+}
+
+function recordName(record: EvalRecord): string {
+  return `${record.id}.${record.mode}.${record.run}`
+}
+
 function componentsOf(record: EvalRecord): string[] {
-  return uiItems(record).flatMap((item) => {
-    if (item.component === 'openui') return openUIBlockNames(item.props.source)
-    if (item.component === 'a2ui') return a2uiComponentNames(item.props.messages)
-    return [item.component]
-  })
+  return analysisOf(record).blockNames
 }
 
-function contentWithFollowUpsOf(record: EvalRecord): string[] {
-  return componentsOf(record).filter((component) => !LAYOUT_COMPONENTS.includes(component))
+function contentOf(record: EvalRecord): AnswerContent {
+  return analysisOf(record).content
 }
 
-function contentOf(record: EvalRecord): string[] {
-  return contentWithFollowUpsOf(record).filter(
-    (component) => !NAVIGATION_COMPONENTS.includes(component)
-  )
+function tableShare(kinds: string[]): number {
+  return kinds.length > 0 ? kinds.filter((kind) => kind === 'table').length / kinds.length : 0
 }
 
-function tableShare(components: string[]): number {
-  return components.length > 0
-    ? components.filter((c) => TABLE_COMPONENTS.includes(c)).length / components.length
-    : 0
-}
-
-function medianKinds(records: EvalRecord[], of: (record: EvalRecord) => string[]): number | null {
-  return median(records.filter((r) => uiItems(r).length > 0).map((r) => new Set(of(r)).size))
-}
-
-function allNamesOf(record: EvalRecord): string[] {
-  return uiItems(record).flatMap((item) =>
-    item.component === 'openui' ? openUIComponentNames(item.props.source) : componentsOf(record)
-  )
+function medianKinds(records: EvalRecord[]): number | null {
+  return median(records.filter((r) => uiItems(r).length > 0).map((r) => contentOf(r).kinds.length))
 }
 
 function hasInput(record: EvalRecord): boolean {
-  return allNamesOf(record).some((component) => INPUT_COMPONENTS.includes(component))
+  return analysisOf(record).allNames.some((component) => INPUT_COMPONENTS.includes(component))
 }
 
 function hasLink(record: EvalRecord): boolean {
@@ -172,7 +182,8 @@ function hasLink(record: EvalRecord): boolean {
 }
 
 function isInteractive(record: EvalRecord): boolean {
-  return componentsOf(record).some((component) => INTERACTIVE_COMPONENTS.includes(component))
+  const { kinds } = contentOf(record)
+  return kinds.includes('flashcards') || kinds.includes('form')
 }
 
 function median(values: number[]): number | null {
@@ -213,11 +224,11 @@ function countCodes(codes: string[]): Record<string, number> {
   return counts
 }
 
-function modeSummary(mode: OutputMode, records: EvalRecord[]): ModeSummary {
+function modeSummary(mode: OutputMode, records: EvalRecord[], unparsed: number): ModeSummary {
   const ok = succeeded(records)
   const lines = ok.flatMap((r) => (r.metrics ? [r.metrics] : []))
   const components = ok.flatMap(componentsOf)
-  const content = ok.flatMap(contentOf)
+  const content = ok.map(contentOf)
   const blocks = sum(lines.map((l) => l.blocks))
   const fallbacks = sum(lines.map((l) => l.fallbacks))
   const ids = [...new Set(records.map((r) => r.id))].sort()
@@ -231,10 +242,13 @@ function modeSummary(mode: OutputMode, records: EvalRecord[]): ModeSummary {
       components.length > 0
         ? components.filter((c) => TABLE_COMPONENTS.includes(c)).length / components.length
         : 0,
-    medianContentKinds: medianKinds(ok, contentOf),
-    medianContentKindsWithFollowUps: medianKinds(ok, contentWithFollowUpsOf),
-    contentTableShare: tableShare(content),
-    contentTableShareWithFollowUps: tableShare(ok.flatMap(contentWithFollowUpsOf)),
+    medianContentKinds: medianKinds(ok),
+    contentTableShare: tableShare(content.flatMap((c) => c.instances)),
+    followUpTurns: content.filter((c) => c.followUps).length,
+    chartRepeatsTableTurns: content.filter((c) => c.chartRepeatsTable).length,
+    staleArgumentTurns: content.filter((c) => c.staleArguments).length,
+    unparsedUiTurns: unparsed,
+    unclassifiedComponents: countCodes(content.flatMap((c) => c.unclassified)),
     fallbacks,
     blocks,
     fallbackRate: blocks > 0 ? fallbacks / blocks : 0,
@@ -262,9 +276,26 @@ function ranAs(record: EvalRecord): OutputMode {
   return record.metrics?.effectiveMode ?? record.mode
 }
 
-export function summarize(records: EvalRecord[]): ModeSummary[] {
+export function summarize(records: EvalRecord[], options: SummarizeOptions = {}): ModeSummary[] {
+  const parsed: EvalRecord[] = []
+  const unparsed: EvalRecord[] = []
+  const reasons: string[] = []
+  for (const record of records) {
+    try {
+      analyses.set(record, analyze(record))
+      parsed.push(record)
+    } catch (err) {
+      if (!(err instanceof UnparsedBlockError)) throw err
+      unparsed.push(record)
+      reasons.push(`${recordName(record)}: ${err.message}`)
+    }
+  }
+  if (unparsed.length > 0 && !options.allowUnparsed) throw new UnparsedRecordsError(reasons)
   return OUTPUT_MODES.flatMap((mode) => {
-    const ofMode = records.filter((r) => ranAs(r) === mode)
-    return ofMode.length > 0 ? [modeSummary(mode, ofMode)] : []
+    const ofMode = parsed.filter((r) => ranAs(r) === mode)
+    const unparsedOfMode = unparsed.filter((r) => ranAs(r) === mode).length
+    return ofMode.length > 0 || unparsedOfMode > 0
+      ? [modeSummary(mode, ofMode, unparsedOfMode)]
+      : []
   })
 }

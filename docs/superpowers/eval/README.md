@@ -39,12 +39,23 @@ Score each column 1–5 on:
 
 Turns are grouped by the mode that ran (`effectiveMode` in the `genui.turn` line). The runner refuses a text mode the loop would run as Tools (no `AGENT_MAX_STEPS` or `GENUI_UI_COMPONENTS`), and `mismatchedTurns` counts any turn whose requested mode still differs from the one that ran. Turns that threw (`error` in the record, e.g. a rate limit) are counted in `errors` and left out of every other number.
 
-Per mode: `turns` (successful), `errors`, `uiTurns`, `componentsPerTurn`, `distinctKinds`, `tableShare`, `blocks`, `fallbacks`, `fallbackRate`, `failureCodes`, `invalidCalls`, `overflow`, `nearMissFences`, the medians of steps, input and output tokens, first-UI and total ms, `interactiveTurns` (flashcards today), `linkTurns` (a UI part holds an https URL; today that is a table cell, shown as plain text, not a clickable link), `missingMetrics`, and `byPrompt`.
+Per mode: `turns` (successful), `errors`, `uiTurns`, `componentsPerTurn`, `distinctKinds`, `tableShare`, `blocks`, `fallbacks`, `fallbackRate`, `failureCodes`, `invalidCalls`, `overflow`, `nearMissFences`, the medians of steps, input and output tokens, first-UI and total ms, `interactiveTurns` (answers with flashcards or a form; follow-ups and links never count), `linkTurns` (a UI part holds an https URL; today that is a table cell, shown as plain text, not a clickable link), `missingMetrics`, and `byPrompt`.
 
-For the §5 targets, where A2UI and OpenUI library answers are built from layout pieces:
-- `medianContentKinds`: the median, over UI answers, of distinct component kinds in the answer, leaving out layout, plain text and icons (Row, Column, List, Card, Divider, Text, Icon, CardHeader, TextContent, MarkDownRenderer, Separator) and navigation (FollowUpBlock, decision 11).
-- `medianContentKindsWithFollowUps`: the same median with FollowUpBlock counted, for information.
-- `contentTableShare`: the table share of those content components.
-- `contentTableShareWithFollowUps`: the same share with FollowUpBlock counted, for information.
+For the §5 targets, where A2UI and OpenUI library answers are built from layout pieces, content kinds come from one allow-list, `COMPONENT_ROLES` in `backend/src/eval/contentKinds.ts` (decision 15). It gives every component of every mode a role: content (with a kind shared across modes: table, chart, list, steps, callout, tags, diagram, sequence, flashcards), part (a piece of its parent, such as Col or Series), input-form, layout, follow-up, link, or "by action" for buttons. A test fails for any OpenUI library component, A2UI catalog component or Tools component that has no role, so a new component must be classified before CI passes.
+
+- A form counts once: Form, FormControl, every input and option, and a submit button are one `form` kind, in every mode. An A2UI Button is a submit when its event binds a data-model path; an OpenUI Button or Buttons inside a Form is part of the form.
+- Follow-ups never count: FollowUpBlock and FollowUpItem, an OpenUI Button or Buttons outside a Form that is not a link, and an A2UI Button whose event binds no data. Links (an `@OpenUrl` or `openUrl` button) never count either. Tabs and Accordion are layout; their content counts.
+- Kinds are shared across modes: OpenUI BarChart, LineChart and PieChart and A2UI Chart are all `chart`; OpenUI ListBlock and A2UI List are both `list`.
+- A chart that repeats a table counts as the table (decision 16). With one power-of-ten scale for the whole chart, it repeats a table in the same answer when either (a) every point's label matches a row and another cell of that row holds the value, or (b) for each series, one row holds every point's value in the column whose header matches the point's label. Labels match when, ignoring case, spacing and parenthesised parts, one label's words start the other's ("Tokyo" and "Tokyo (23 Wards)"). A value matches a cell within 1 %, or within the rounding the chart shows (half a unit of its last decimal, after scaling), or inside a range the cell gives ("¥80,000 – ¥110,000").
+- A component the role table does not know is never counted; it is listed in `unclassifiedComponents`.
+
+Fields:
+
+- `medianContentKinds`: the median, over UI answers, of distinct content kinds in the answer.
+- `contentTableShare`: the share of content instances that are tables (a repeating chart counts as a table; each form counts once).
+- `followUpTurns`, `chartRepeatsTableTurns`: answers with a follow-up, and answers with a chart that repeats a table, for information.
+- `staleArgumentTurns`: answers whose OpenUI program parses only with argument type mismatches, because a component's signature changed after the run (P-O moved RadioItem and CheckBoxItem `description` last). The tree is complete, so its components are counted.
+- `unparsedUiTurns`: a UI block that would not render (an OpenUI program with a syntax error, an unresolved reference or cut off; an A2UI surface the validator rejects) makes `--summarize` fail and name the answer, never score it 0. `--allow-unparsed` leaves such answers out of every number and counts them here.
+- Only what renders counts: OpenUI nodes reachable from root, and A2UI components reachable from root, with each List template counted once per item of its bound array (none for an empty array).
 - `inputTurns` (also per prompt): answers with an input (TextField, CheckBox, ChoicePicker, Slider, DateTimeInput, Input, TextArea, Select, RadioGroup, CheckBoxGroup), found inside OpenUI forms too. Buttons alone don't count.
 - `medianInputTokensPerStep`: the median of each turn's input tokens divided by its steps.

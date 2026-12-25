@@ -32,8 +32,9 @@
    "turns": 30,
    "errors": 0,
    "uiTurns": 17,
-   "linkTurns": 0,
+   "linkTurns": 1,
    "interactiveTurns": 0,
+   "inputTurns": 0,
    "componentsPerTurn": 0.6666666666666666,
    "distinctKinds": [
     "line_chart",
@@ -41,6 +42,13 @@
     "table"
    ],
    "tableShare": 0.75,
+   "medianContentKinds": 1,
+   "contentTableShare": 0.9,
+   "followUpTurns": 0,
+   "chartRepeatsTableTurns": 3,
+   "staleArgumentTurns": 0,
+   "unparsedUiTurns": 0,
+   "unclassifiedComponents": {},
    "fallbacks": 0,
    "blocks": 0,
    "fallbackRate": 0,
@@ -51,6 +59,7 @@
    "nearMissFences": 0,
    "medianSteps": 2,
    "medianInputTokens": 9046.5,
+   "medianInputTokensPerStep": 4523.25,
    "medianOutputTokens": 554,
    "medianFirstUiMs": 20164,
    "medianTotalMs": 23252.5,
@@ -62,10 +71,10 @@
      "uiTurns": 3,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "table"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P02": {
      "turns": 3,
@@ -73,22 +82,22 @@
      "uiTurns": 3,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "line_chart",
       "table"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P03": {
      "turns": 3,
      "errors": 0,
      "uiTurns": 3,
-     "linkTurns": 0,
+     "linkTurns": 1,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "table"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P04": {
      "turns": 3,
@@ -96,8 +105,8 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": [],
-     "inputTurns": 0
+     "inputTurns": 0,
+     "kinds": []
     },
     "P05": {
      "turns": 3,
@@ -105,10 +114,10 @@
      "uiTurns": 3,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "table"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P06": {
      "turns": 3,
@@ -116,10 +125,10 @@
      "uiTurns": 2,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "sequence_diagram"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P07": {
      "turns": 3,
@@ -127,8 +136,8 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": [],
-     "inputTurns": 0
+     "inputTurns": 0,
+     "kinds": []
     },
     "P08": {
      "turns": 3,
@@ -136,8 +145,8 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": [],
-     "inputTurns": 0
+     "inputTurns": 0,
+     "kinds": []
     },
     "P09": {
      "turns": 3,
@@ -145,10 +154,10 @@
      "uiTurns": 3,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "table"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P10": {
      "turns": 3,
@@ -156,16 +165,10 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": [],
-     "inputTurns": 0
+     "inputTurns": 0,
+     "kinds": []
     }
-   },
-   "medianContentKinds": 1,
-   "contentTableShare": 0.75,
-   "inputTurns": 0,
-   "medianInputTokensPerStep": 4523.25,
-   "medianContentKindsWithFollowUps": 1,
-   "contentTableShareWithFollowUps": 0.75
+   }
   },
   {
    "mode": "openui",
@@ -174,6 +177,7 @@
    "uiTurns": 21,
    "linkTurns": 1,
    "interactiveTurns": 0,
+   "inputTurns": 0,
    "componentsPerTurn": 0.7666666666666667,
    "distinctKinds": [
     "bar_chart",
@@ -183,6 +187,13 @@
     "table"
    ],
    "tableShare": 0.6956521739130435,
+   "medianContentKinds": 1,
+   "contentTableShare": 0.782608695652174,
+   "followUpTurns": 0,
+   "chartRepeatsTableTurns": 2,
+   "staleArgumentTurns": 0,
+   "unparsedUiTurns": 0,
+   "unclassifiedComponents": {},
    "fallbacks": 0,
    "blocks": 21,
    "fallbackRate": 0,
@@ -193,6 +204,7 @@
    "nearMissFences": 0,
    "medianSteps": 1,
    "medianInputTokens": 2961.5,
+   "medianInputTokensPerStep": 2961.5,
    "medianOutputTokens": 480,
    "medianFirstUiMs": 13650,
    "medianTotalMs": 11708.5,
@@ -204,10 +216,10 @@
      "uiTurns": 3,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "table"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P02": {
      "turns": 3,
@@ -215,12 +227,12 @@
      "uiTurns": 3,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "bar_chart",
       "line_chart",
       "table"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P03": {
      "turns": 3,
@@ -228,10 +240,10 @@
      "uiTurns": 2,
      "linkTurns": 1,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "table"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P04": {
      "turns": 3,
@@ -239,8 +251,8 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": [],
-     "inputTurns": 0
+     "inputTurns": 0,
+     "kinds": []
     },
     "P05": {
      "turns": 3,
@@ -248,10 +260,10 @@
      "uiTurns": 3,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "table"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P06": {
      "turns": 3,
@@ -259,10 +271,10 @@
      "uiTurns": 3,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "sequence_diagram"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P07": {
      "turns": 3,
@@ -270,10 +282,10 @@
      "uiTurns": 3,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "table"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P08": {
      "turns": 3,
@@ -281,10 +293,10 @@
      "uiTurns": 1,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "flowchart"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P09": {
      "turns": 3,
@@ -292,10 +304,10 @@
      "uiTurns": 3,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "table"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P10": {
      "turns": 3,
@@ -303,16 +315,10 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": [],
-     "inputTurns": 0
+     "inputTurns": 0,
+     "kinds": []
     }
-   },
-   "medianContentKinds": 1,
-   "contentTableShare": 0.6956521739130435,
-   "inputTurns": 0,
-   "medianInputTokensPerStep": 2961.5,
-   "medianContentKindsWithFollowUps": 1,
-   "contentTableShareWithFollowUps": 0.6956521739130435
+   }
   },
   {
    "mode": "a2ui",
@@ -321,6 +327,7 @@
    "uiTurns": 19,
    "linkTurns": 1,
    "interactiveTurns": 0,
+   "inputTurns": 0,
    "componentsPerTurn": 0.7,
    "distinctKinds": [
     "line_chart",
@@ -328,6 +335,13 @@
     "table"
    ],
    "tableShare": 0.7619047619047619,
+   "medianContentKinds": 1,
+   "contentTableShare": 0.8571428571428571,
+   "followUpTurns": 0,
+   "chartRepeatsTableTurns": 2,
+   "staleArgumentTurns": 0,
+   "unparsedUiTurns": 0,
+   "unclassifiedComponents": {},
    "fallbacks": 0,
    "blocks": 19,
    "fallbackRate": 0,
@@ -338,6 +352,7 @@
    "nearMissFences": 0,
    "medianSteps": 1,
    "medianInputTokens": 4504.5,
+   "medianInputTokensPerStep": 4504.5,
    "medianOutputTokens": 552,
    "medianFirstUiMs": 13823,
    "medianTotalMs": 13978.5,
@@ -349,10 +364,10 @@
      "uiTurns": 3,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "table"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P02": {
      "turns": 3,
@@ -360,11 +375,11 @@
      "uiTurns": 3,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "line_chart",
       "table"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P03": {
      "turns": 3,
@@ -372,10 +387,10 @@
      "uiTurns": 2,
      "linkTurns": 1,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "table"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P04": {
      "turns": 3,
@@ -383,8 +398,8 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": [],
-     "inputTurns": 0
+     "inputTurns": 0,
+     "kinds": []
     },
     "P05": {
      "turns": 3,
@@ -392,10 +407,10 @@
      "uiTurns": 3,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "table"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P06": {
      "turns": 3,
@@ -403,10 +418,10 @@
      "uiTurns": 2,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "sequence_diagram"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P07": {
      "turns": 3,
@@ -414,10 +429,10 @@
      "uiTurns": 3,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "table"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P08": {
      "turns": 3,
@@ -425,8 +440,8 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": [],
-     "inputTurns": 0
+     "inputTurns": 0,
+     "kinds": []
     },
     "P09": {
      "turns": 3,
@@ -434,10 +449,10 @@
      "uiTurns": 3,
      "linkTurns": 0,
      "interactiveTurns": 0,
+     "inputTurns": 0,
      "kinds": [
       "table"
-     ],
-     "inputTurns": 0
+     ]
     },
     "P10": {
      "turns": 3,
@@ -445,17 +460,11 @@
      "uiTurns": 0,
      "linkTurns": 0,
      "interactiveTurns": 0,
-     "kinds": [],
-     "inputTurns": 0
+     "inputTurns": 0,
+     "kinds": []
     }
-   },
-   "medianContentKinds": 1,
-   "contentTableShare": 0.7619047619047619,
-   "inputTurns": 0,
-   "medianInputTokensPerStep": 4504.5,
-   "medianContentKindsWithFollowUps": 1,
-   "contentTableShareWithFollowUps": 0.7619047619047619
+   }
   }
  ],
- "summarizedWith": "feat/genui-r1 summarizer (adds medianContentKinds, contentTableShare, inputTurns, medianInputTokensPerStep); decision 11: medianContentKinds and contentTableShare leave out FollowUpBlock; the *WithFollowUps fields keep it"
+ "summarizedWith": "feat/genui-r1 summarizer (adds medianContentKinds, contentTableShare, inputTurns, medianInputTokensPerStep); decision 11: medianContentKinds and contentTableShare leave out FollowUpBlock; the *WithFollowUps fields keep it; decision 15 (PR-K1): content kinds come from the role table in backend/src/eval/contentKinds.ts (a form counts once, follow-ups and links never count, a chart that repeats a table counts as the table)"
 }

@@ -18,7 +18,7 @@ export type EvalCommand =
       gridFile: string
     }
   | { kind: 'prompt-sizes'; modes: OutputMode[] }
-  | { kind: 'summarize'; outDir: string; gridFile?: string }
+  | { kind: 'summarize'; outDir: string; gridFile?: string; allowUnparsed?: boolean }
 
 export interface PromptText {
   mode: OutputMode
@@ -49,7 +49,7 @@ export function parseEvalArgs(argv: string[], enabled: OutputMode[], now: Date):
   const flags = new Set<string>()
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
-    if (arg === '--prompt-sizes') flags.add(arg)
+    if (arg === '--prompt-sizes' || arg === '--allow-unparsed') flags.add(arg)
     else if (['--modes', '--runs', '--prompts', '--out', '--grid', '--summarize'].includes(arg)) {
       values.set(arg, argv[++i] ?? '')
     } else throw new Error(`Unknown argument ${arg}`)
@@ -57,7 +57,12 @@ export function parseEvalArgs(argv: string[], enabled: OutputMode[], now: Date):
   const summarizeDir = values.get('--summarize')
   if (summarizeDir !== undefined) {
     const gridFile = values.get('--grid')
-    return { kind: 'summarize', outDir: summarizeDir, ...(gridFile !== undefined && { gridFile }) }
+    return {
+      kind: 'summarize',
+      outDir: summarizeDir,
+      ...(gridFile !== undefined && { gridFile }),
+      ...(flags.has('--allow-unparsed') && { allowUnparsed: true }),
+    }
   }
   const requested = values.has('--modes') ? list(values.get('--modes')) : enabled
   const unknown = requested.filter((mode) => !enabled.includes(mode as OutputMode))
