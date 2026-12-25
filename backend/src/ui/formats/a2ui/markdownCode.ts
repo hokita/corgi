@@ -95,6 +95,24 @@ function withoutCodeSpans(text: string): string {
   return parts.join('')
 }
 
+function lines(text: string): string[] {
+  const out: string[] = []
+  let start = 0
+  let index = 0
+  while (index < text.length) {
+    const char = text[index]
+    if (char === '\n' || char === '\r') {
+      out.push(text.slice(start, index))
+      index += char === '\r' && text[index + 1] === '\n' ? 2 : 1
+      start = index
+    } else {
+      index++
+    }
+  }
+  out.push(text.slice(start))
+  return out
+}
+
 export function withoutCode(text: string): string {
   const out: string[] = []
   let paragraph: string[] = []
@@ -103,7 +121,7 @@ export function withoutCode(text: string): string {
     if (paragraph.length > 0) out.push(withoutCodeSpans(paragraph.join('\n')))
     paragraph = []
   }
-  for (const line of text.split('\n')) {
+  for (const line of lines(text)) {
     if (fence) {
       if (closesFence(line, fence)) fence = undefined
       continue

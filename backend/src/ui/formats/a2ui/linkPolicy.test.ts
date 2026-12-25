@@ -116,3 +116,86 @@ describe('a2uiLinkErrors: fenced code', () => {
     expect(timed('    ```\nhttp://example.com').errors).toEqual([HTTP])
   })
 })
+
+describe('a2uiLinkErrors: line endings', () => {
+  it.each([
+    ['CRLF', '\r\n'],
+    ['CR', '\r'],
+  ])('closes a fence on %s line endings and checks the links after it', (_, eol) => {
+    expect(timed(['```', 'myapp://code', '```', 'http://example.com'].join(eol)).errors).toEqual([
+      HTTP,
+    ])
+    expect(timed(['~~~', 'myapp://code', '~~~', 'http://example.com'].join(eol)).errors).toEqual([
+      HTTP,
+    ])
+  })
+
+  it('ends a paragraph at a blank CRLF line, so a span cannot cross it', () => {
+    expect(timed('a `x\r\n\r\nhttp://example.com `').errors).toEqual([HTTP])
+  })
+
+  it('still skips code inside a CRLF fence', () => {
+    expect(timed('```\r\nmyapp://code\r\n```\r\nDone').errors).toEqual([])
+  })
+})
+
+describe('a2uiLinkErrors: CRLF versions of the fence and span cases', () => {
+  const crlf = (text: string) => text.replaceAll('\n', '\r\n')
+
+  it("rejects the http link after a CRLF fence, as Codex's example shows", () => {
+    expect(timed('```\r\ncode\r\n```\r\nhttp://example.com').errors).toEqual([HTTP])
+    expect(timed('```\ncode\n```\nhttp://example.com').errors).toEqual([HTTP])
+  })
+
+  it.each([
+    [
+      'skips any scheme inside a backtick fence',
+      'Then:\n```js\nGET myapp://callback\n```\nDone',
+      [],
+    ],
+    [
+      'skips any scheme inside an indented tilde fence',
+      'Config:\n  ~~~\nredirect: myapp://callback\n  ~~~',
+      [],
+    ],
+    ['treats an unclosed fence as code to the end', 'Intro\n```\nmyapp://callback', []],
+    [
+      'closes a tilde fence only with a run at least as long',
+      '~~~~\nmyapp://a\n~~~\nmyapp://b\n~~~~~\nmyapp://c',
+      ['Links must be https URLs: myapp://c'],
+    ],
+    [
+      'closes a fence only with the same character',
+      '```\nmyapp://a\n~~~\nmyapp://b\n```\nmyapp://c',
+      ['Links must be https URLs: myapp://c'],
+    ],
+    [
+      'does not close a fence with text after the run',
+      '```\nmyapp://a\n``` x\nmyapp://b\n```\nmyapp://c',
+      ['Links must be https URLs: myapp://c'],
+    ],
+    [
+      'does not open a backtick fence whose info string holds a backtick',
+      '``` a`b\nhttp://example.com',
+      [HTTP],
+    ],
+    ['does not open a fence indented by four spaces', '    ```\nhttp://example.com', [HTTP]],
+    [
+      'lets a span cross a line ending inside a paragraph',
+      'a `x\nmyapp://in` http://example.com',
+      [HTTP],
+    ],
+    [
+      'closes a span only with a run of the same length',
+      '``a\n` myapp://in ``\nmyapp://out',
+      ['Links must be https URLs: myapp://out'],
+    ],
+  ])('%s', (_, text, expected) => {
+    expect(timed(crlf(text)).errors).toEqual(expected)
+    expect(timed(text).errors).toEqual(expected)
+  })
+
+  it('does not count a closing run followed by a lone CR then text as blank', () => {
+    expect(timed('```\nmyapp://a\n```\rmore\nhttp://example.com').errors).toEqual([HTTP])
+  })
+})
