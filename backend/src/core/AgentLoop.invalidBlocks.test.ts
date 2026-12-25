@@ -248,6 +248,22 @@ describe('the whole block is unusable: a notice and a text version, never the ra
     }
   )
 
+  it.each(WHOLE.filter((f) => f.summary))(
+    '$name: the suggestion prompt sees the text version the user saw, never the source',
+    async (fixture) => {
+      const adapter = new ScriptedAdapter([[text(fixture.reply), stepEnd()]])
+      const loop = new AgentLoop(adapter, options)
+      for await (const item of loop.chatStream([], 'explain', vi.fn(), undefined, {
+        outputMode: fixture.mode,
+      })) {
+        expect(item).toBeDefined()
+      }
+      const [request] = adapter.structuredRequests
+      expect(request.prompt).toContain(fixture.summary)
+      expect(request.prompt).not.toContain('root =')
+    }
+  )
+
   it.each(WHOLE)('$name: keeps the raw source on the notice, out of sight', async (fixture) => {
     const items = await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })
     const [notice] = notices(items)

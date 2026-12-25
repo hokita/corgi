@@ -12,7 +12,9 @@ export interface PartFeatures {
 
 export function inlineText(item: StreamItem): string | undefined {
   if (typeof item === 'string') return item
-  if (item.type === 'notice') return inlineNotice(item.text)
+  if (item.type === 'notice') {
+    return inlineNotice(item.text) + (item.fallbackText ? uiFallbackText(item.fallbackText) : '')
+  }
   if (item.type === 'ui') return uiFallbackText(item.fallbackText)
   return undefined
 }

@@ -1054,6 +1054,54 @@ describe('notice and activity items without GENUI_ACTIVITY', () => {
   })
 })
 
+describe('a ui_fallback notice with a text version, without GENUI_ACTIVITY', () => {
+  const fallback: StreamItem = {
+    type: 'notice',
+    kind: 'ui_fallback',
+    text: "Couldn't show this as UI, so here is a text version.",
+    source: 'root = Card([[[ hidden',
+    fallbackText: 'Ramen near Shibuya',
+  }
+  const inline =
+    "\n\n*Couldn't show this as UI, so here is a text version.*\n\nRamen near Shibuya\n\n"
+
+  it('streams and stores the notice followed by its text version in v1, never the source', async () => {
+    replyStream('Here.', fallback)
+    const res = await request(app).post('/api/conversations').send({ message: 'Hi' }).buffer(true)
+    const events = parseSSE(res.text).filter((e) => e.type !== 'progress')
+    expect(events).toEqual([
+      { type: 'meta', conversationId: 'conv123', title: 'Mock Title' },
+      { type: 'chunk', text: 'Here.' },
+      { type: 'chunk', text: inline },
+      { type: 'done' },
+    ])
+    expect(res.text).not.toContain('hidden')
+    expect(firestoreService.addMessage).toHaveBeenCalledWith(
+      'conv123',
+      'assistant',
+      'Here.' + inline,
+      undefined
+    )
+  })
+
+  it('keeps the notice and its text version in the v2 text part, never the source', async () => {
+    replyStream('Here.', fallback)
+    const res = await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2 })
+      .buffer(true)
+    expect(res.text).not.toContain('hidden')
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'm1',
+      expect.objectContaining({
+        content: 'Here.' + inline,
+        parts: [{ id: 'p0', index: 0, type: 'text', text: 'Here.' + inline }],
+      })
+    )
+  })
+})
+
 describe('activity and notice parts (GENUI_ACTIVITY)', () => {
   const start: StreamItem = {
     type: 'activity',
