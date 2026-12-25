@@ -22,7 +22,7 @@ import { RenderSession } from './renderTools'
 import type { RenderContext } from './renderTools'
 import { BlockExtractor, NearMissDetector } from './blockExtractor'
 import type { BlockEvent } from './blockExtractor'
-import { failedBlock, renderBlock, renderHeld } from './blockRenderer'
+import { failedBlock, failureDetails, renderBlock, renderHeld } from './blockRenderer'
 import type { BlockResult, HeldBlock } from './blockRenderer'
 import type { OutputFormat } from '../ui/formats/types'
 import type { OutputMode } from '../ui/outputMode'
@@ -138,6 +138,7 @@ export class AgentLoop implements AIProvider {
       signal?.removeEventListener('abort', cancel)
       console.info(metrics.line())
       for (const line of metrics.failureLines()) console.info(line)
+      if (metrics.decodeErrors.length > 0) turn?.onDecodeErrors?.(metrics.decodeErrors)
     }
   }
 
@@ -490,9 +491,11 @@ export class AgentLoop implements AIProvider {
       const settled = renderHeld(block, format, render, renderContext(state))
       yield* this.emitResultItems(settled.items, state)
       const failures = [...first.failures, ...settled.failures]
+      state.metrics.decoded(settled.decodeErrors)
       state.metrics.block({
         rendered: first.rendered + settled.rendered,
         failures,
+        details: [...failureDetails(first), ...failureDetails(settled)],
         overflow: first.overflow + settled.overflow,
       })
       const ended =
@@ -542,6 +545,7 @@ export class AgentLoop implements AIProvider {
             ? renderBlock(event.source, format, render, renderContext(state), true)
             : failedBlock(event.source, format, event.reason)
         yield* this.emitResultItems(result.items, state)
+        state.metrics.decoded(result.decodeErrors)
         if (result.held) {
           stream.held.push({ block: result.held, activity: stream.openBlock, first: result })
           stream.openBlock = undefined

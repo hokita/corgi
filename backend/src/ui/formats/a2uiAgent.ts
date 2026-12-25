@@ -21,7 +21,7 @@ import { CORGI_A2UI_AGENT_CATALOG_ID } from './a2uiAgentCatalog'
 import { validateA2uiSurface } from './a2uiSurface'
 import { bindQuotedNames } from './a2ui/quotedBindings'
 import { promptWithoutChecks } from './a2ui/withoutChecks'
-import type { Decoded, DecodeErrorCode, OutputFormat } from './types'
+import type { Decoded, DecodeErrorCode, DecodeIssue, OutputFormat } from './types'
 
 const VERSION = '1.0'
 const SURFACE_ID = 'answer'
@@ -106,8 +106,13 @@ function prompt(): string {
     .trimEnd()
 }
 
-function failure(code: DecodeErrorCode, errors: string[]): Decoded {
-  return { ok: false, code, errors: errors.slice(0, MAX_REPORTED_ERRORS) }
+function failure(code: DecodeErrorCode, errors: string[], issues: DecodeIssue[] = []): Decoded {
+  return {
+    ok: false,
+    code,
+    errors: errors.slice(0, MAX_REPORTED_ERRORS),
+    issues: issues.slice(0, MAX_REPORTED_ERRORS),
+  }
 }
 
 function compileFailureCode(err: A2uiError): DecodeErrorCode {
@@ -127,7 +132,13 @@ function compile(source: string): { messages: unknown[] } | Decoded {
     const compiler = new ExpressCompiler([loadedCatalog()], VERSION)
     return { messages: compiler.compile(source, SURFACE_ID, true, VERSION) as unknown[] }
   } catch (err) {
-    if (err instanceof A2uiError) return failure(compileFailureCode(err), [err.message])
+    if (err instanceof A2uiError) {
+      return failure(
+        compileFailureCode(err),
+        [err.message],
+        [{ rule: `a2ui.${err.constructor.name}` }]
+      )
+    }
     throw err
   }
 }
@@ -140,7 +151,7 @@ function decode(source: string): Decoded {
   const compiled = compile(source)
   if (!('messages' in compiled)) return compiled
   const checked = validateA2uiSurface(compiled.messages)
-  if (!checked.ok) return failure(checked.code, checked.errors)
+  if (!checked.ok) return failure(checked.code, checked.errors, checked.issues)
   const bound = bindQuotedNames(checked.messages)
   if (!bound.ok) return failure('invalid', bound.errors)
   return { ok: true, items: [{ component: 'a2ui', args: { messages: bound.messages } }] }

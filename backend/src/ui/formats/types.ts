@@ -19,9 +19,15 @@ export type DecodedItem =
   | { component: 'openui'; args: { source: string } }
   | { component: 'a2ui'; args: { messages: unknown[] } }
 
+export interface DecodeIssue {
+  component?: string
+  rule?: string
+  path?: string
+}
+
 export type Decoded =
   | { ok: true; items: DecodedItem[] }
-  | { ok: false; code: DecodeErrorCode; errors: string[] }
+  | { ok: false; code: DecodeErrorCode; errors: string[]; issues?: DecodeIssue[] }
 
 export interface OutputFormat {
   mode: 'openui' | 'a2ui'

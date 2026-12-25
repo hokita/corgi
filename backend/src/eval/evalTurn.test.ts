@@ -4,6 +4,7 @@ import { ScriptedAdapter, stepEnd, text, toolCall } from '../core/testing/Script
 import { TurnLineCapture, evalExecutor, evalTurn, storedMessage } from './evalTurn'
 import type { ModePrompt } from './evalTurn'
 import type { AIProvider, StreamItem, UiItem } from '../providers/AIProvider'
+import { openUILibraryFormat } from '../ui/formats/openuiLibrary'
 
 const prompt: ModePrompt = { id: 'P01', category: 'table', text: 'show rents', uiSuited: true }
 
@@ -51,6 +52,30 @@ describe('evalTurn', () => {
       { type: 'text', text: 'Hi' },
     ])
     expect(record.error).toBeUndefined()
+  })
+
+  it('keeps the decode errors of a fallback, and none for a clean turn', async () => {
+    const capture = new TurnLineCapture()
+    const block = [
+      'Here.',
+      '```openui-lang',
+      'root = Card([d])',
+      'd = Diagram("state", "Door", null, [{id: "a", label: "A", shape: "start"}, {id: "b", label: "B", shape: "start"}], [{from: "a", to: "b"}])',
+      '```',
+      '',
+    ].join('\n')
+    const loop = new AgentLoop(new ScriptedAdapter([[text(block), stepEnd()]]), {
+      webSearch: false,
+      maxSteps: 3,
+      uiComponents: ['diagram'],
+      formats: { openui: openUILibraryFormat },
+    })
+    const record = await withCapture(capture, () => evalTurn(loop, prompt, 'openui', 'r1', capture))
+    expect(record.decodeErrors).toEqual(['Diagram: nodes.1.shape: only one start node'])
+    const clean = await withCapture(capture, () =>
+      evalTurn(loopFor([[text('Hi'), stepEnd()]]), prompt, 'tools', 'r1', capture)
+    )
+    expect(clean.decodeErrors).toBeUndefined()
   })
 
   it('stores a rendered table as a ui part', async () => {

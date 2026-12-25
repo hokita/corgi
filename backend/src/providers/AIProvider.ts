@@ -72,6 +72,7 @@ export type StreamItem =
 export interface TurnOptions {
   outputMode: OutputMode
   requestedMode?: OutputMode
+  onDecodeErrors?: (errors: string[]) => void
 }
 
 export type FunctionExecutor = (name: string, args: unknown) => Promise<Record<string, unknown>>

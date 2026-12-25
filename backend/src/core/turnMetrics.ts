@@ -1,8 +1,10 @@
 import type { OutputMode } from '../ui/outputMode'
 import type { Usage } from './model'
+import type { DecodeIssue } from '../ui/formats/types'
+import { failureDetails } from './blockRenderer'
 import type { BlockFailure, BlockResult } from './blockRenderer'
 
-export type BlockTally = Pick<BlockResult, 'rendered' | 'failures' | 'overflow'>
+export type BlockTally = Pick<BlockResult, 'rendered' | 'failures' | 'overflow' | 'details'>
 
 export class TurnMetrics {
   private readonly startedAt: number
@@ -20,6 +22,8 @@ export class TurnMetrics {
   private overflowed = 0
   private nearMissFences = 0
   private readonly failureCodes: BlockFailure[] = []
+  private readonly failureDetails: DecodeIssue[] = []
+  readonly decodeErrors: string[] = []
 
   constructor(
     private readonly requestedMode: OutputMode,
@@ -55,6 +59,11 @@ export class TurnMetrics {
     this.overflowed += result.overflow
     if (result.failures.length > 0) this.fallbacks++
     this.failureCodes.push(...result.failures)
+    this.failureDetails.push(...failureDetails(result))
+  }
+
+  decoded(errors: string[] | undefined): void {
+    this.decodeErrors.push(...(errors ?? []))
   }
 
   overflow(): void {
@@ -66,9 +75,17 @@ export class TurnMetrics {
   }
 
   failureLines(): string[] {
-    return this.failureCodes.map((code) =>
-      JSON.stringify({ event: 'genui.block_failure', mode: this.effectiveMode, code })
-    )
+    return this.failureCodes.map((code, i) => {
+      const { component, rule, path } = this.failureDetails[i]
+      return JSON.stringify({
+        event: 'genui.block_failure',
+        mode: this.effectiveMode,
+        code,
+        component,
+        rule,
+        path,
+      })
+    })
   }
 
   line(): string {

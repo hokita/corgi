@@ -58,5 +58,11 @@
     "category": "study / interactive",
     "text": "Quiz me on 5 common English phrasal verbs with 'get'.",
     "uiSuited": false
+  },
+  {
+    "id": "P11",
+    "category": "diagram",
+    "text": "What is the BFF (Backend for Frontend) pattern? Show how the pieces connect.",
+    "uiSuited": true
   }
 ]

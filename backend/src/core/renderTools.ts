@@ -8,6 +8,7 @@ import {
   diagramProps,
   flashcardsFallbackText,
   flashcardsProps,
+  rulesText,
   sequenceFallbackText,
   sequenceProps,
   tableFallbackText,
@@ -55,11 +56,13 @@ interface RenderTool extends RenderToolDefinition {
 }
 
 function renderTool(definition: RenderToolDefinition): RenderTool {
+  const guidance = definition.guidance + rulesText(definition.component)
   return {
     ...definition,
+    guidance,
     spec: {
       name: definition.name,
-      description: `${definition.guidance} ${definition.toolNotes}`,
+      description: `${guidance} ${definition.toolNotes}`,
       inputSchema: portableSchema(z.toJSONSchema(definition.props)),
     },
   }
