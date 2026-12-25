@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { CORGI_A2UI_AGENT_CATALOG_ID } from '../ui/formats/a2uiAgentCatalog'
 import catalogDocument from '../ui/formats/a2ui-agent-catalog.json'
 import { OPENUI_LIBRARY_COMPONENTS } from '../ui/formats/openuiLibraryDefinition'
 import type { UiItem } from '../providers/AIProvider'
 import {
   COMPONENT_ROLES,
   TOOLS_COMPONENTS,
-  UnparsedProgramError,
+  UnparsedBlockError,
   answerContent,
   cellNumber,
   cellRange,
@@ -21,6 +22,31 @@ function program(...lines: string[]): UiItem {
   }
 }
 
+function surfaceWith(
+  model: Record<string, unknown>,
+  ...components: Record<string, unknown>[]
+): UiItem {
+  return {
+    type: 'ui',
+    component: 'a2ui',
+    version: 1,
+    props: {
+      messages: [
+        {
+          version: '1.0',
+          createSurface: {
+            surfaceId: 'answer',
+            catalogId: CORGI_A2UI_AGENT_CATALOG_ID,
+            components,
+            dataModel: model,
+          },
+        },
+      ],
+    },
+    fallbackText: '',
+  }
+}
+
 function surface(...components: Record<string, unknown>[]): UiItem {
   return {
     type: 'ui',
@@ -28,7 +54,14 @@ function surface(...components: Record<string, unknown>[]): UiItem {
     version: 1,
     props: {
       messages: [
-        { version: '1.0', createSurface: { surfaceId: 'answer', catalogId: 'c', components } },
+        {
+          version: '1.0',
+          createSurface: {
+            surfaceId: 'answer',
+            catalogId: CORGI_A2UI_AGENT_CATALOG_ID,
+            components,
+          },
+        },
       ],
     },
     fallbackText: '',
@@ -98,20 +131,8 @@ describe('every component of every mode has a role', () => {
   })
 
   it('never counts a component it does not know, and reports it', () => {
-    const content = answerContent([
-      surface(
-        { id: 'root', component: 'Column', children: ['t', 'v'] },
-        {
-          id: 't',
-          component: 'Table',
-          title: 'T',
-          columns: [{ label: 'A' }],
-          rows: [{ cells: ['x'] }],
-        },
-        { id: 'v', component: 'Video', url: 'https://example.com' }
-      ),
-    ])
-    expect(content).toMatchObject({ kinds: ['table'], unclassified: ['Video'] })
+    const content = answerContent([RENT_TABLE, tool('video', { url: 'https://example.com' })])
+    expect(content).toMatchObject({ kinds: ['table'], unclassified: ['video'] })
   })
 })
 
@@ -483,11 +504,11 @@ describe('cellNumber', () => {
 
 describe('OpenUI programs that do not parse', () => {
   it('throws on a program with an unresolved reference, never scoring it 0', () => {
-    expect(() => answerContent([program('root = Card([table])')])).toThrow(UnparsedProgramError)
+    expect(() => answerContent([program('root = Card([table])')])).toThrow(UnparsedBlockError)
   })
 
   it('throws on a program that does not parse at all', () => {
-    expect(() => answerContent([program('root = Card([')])).toThrow(UnparsedProgramError)
+    expect(() => answerContent([program('root = Card([')])).toThrow(UnparsedBlockError)
   })
 
   it('counts a program whose only errors are argument types from an older signature, and says so', () => {
@@ -545,5 +566,59 @@ describe('cellRange', () => {
       'chart',
       'table',
     ])
+  })
+})
+
+describe('only what renders counts', () => {
+  const table = {
+    id: 't',
+    component: 'Table',
+    title: 'T',
+    columns: [{ label: 'A' }],
+    rows: [{ cells: ['x'] }],
+  }
+
+  it('a List whose template is bound to an empty array counts no template', () => {
+    const content = answerContent([
+      surfaceWith(
+        { items: [] },
+        { id: 'root', component: 'List', children: { path: '/items', componentId: 't' } },
+        table
+      ),
+    ])
+    expect(content).toMatchObject({ kinds: ['list'], instances: ['list'] })
+  })
+
+  it('a template counts once for each item of its bound array', () => {
+    const content = answerContent([
+      surfaceWith(
+        { items: [{}, {}] },
+        { id: 'root', component: 'List', children: { path: '/items', componentId: 't' } },
+        table
+      ),
+    ])
+    expect(content).toMatchObject({
+      kinds: ['list', 'table'],
+      instances: ['list', 'table', 'table'],
+    })
+  })
+
+  it('an A2UI surface with an unreachable Table never renders, so it is unparsed, never counted', () => {
+    expect(() =>
+      answerContent([
+        surface({ id: 'root', component: 'Column', children: ['x'] }, label('x'), table),
+      ])
+    ).toThrow(UnparsedBlockError)
+  })
+
+  it('an OpenUI statement that root never reaches does not count', () => {
+    expect(
+      kinds(
+        program(
+          'root = Card([TextContent("Hi"), ListBlock([ListItem("Shop")])])',
+          'spare = Table([Col("Day", ["1"])])'
+        )
+      )
+    ).toEqual(['list'])
   })
 })

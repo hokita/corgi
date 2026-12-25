@@ -4,7 +4,7 @@ import { OUTPUT_MODES } from '../ui/outputMode'
 import type { OutputMode } from '../ui/outputMode'
 import { isOpenUIBlockComponent } from '../ui/formats/openuiProgram'
 import { a2uiComponentNames } from '../ui/formats/a2ui/surfaceMessages'
-import { UnparsedProgramError, answerContent, itemContent } from './contentKinds'
+import { UnparsedBlockError, answerContent, itemContent } from './contentKinds'
 import type { AnswerContent } from './contentKinds'
 
 export interface GenuiTurnLine {
@@ -285,7 +285,7 @@ export function summarize(records: EvalRecord[], options: SummarizeOptions = {})
       analyses.set(record, analyze(record))
       parsed.push(record)
     } catch (err) {
-      if (!(err instanceof UnparsedProgramError)) throw err
+      if (!(err instanceof UnparsedBlockError)) throw err
       unparsed.push(record)
       reasons.push(`${recordName(record)}: ${err.message}`)
     }

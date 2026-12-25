@@ -55,6 +55,7 @@ Fields:
 - `contentTableShare`: the share of content instances that are tables (a repeating chart counts as a table; each form counts once).
 - `followUpTurns`, `chartRepeatsTableTurns`: answers with a follow-up, and answers with a chart that repeats a table, for information.
 - `staleArgumentTurns`: answers whose OpenUI program parses only with argument type mismatches, because a component's signature changed after the run (P-O moved RadioItem and CheckBoxItem `description` last). The tree is complete, so its components are counted.
-- `unparsedUiTurns`: an OpenUI program that does not parse (a syntax error, an unresolved reference, cut off) makes `--summarize` fail and name the answer, never score it 0. `--allow-unparsed` leaves such answers out of every number and counts them here.
+- `unparsedUiTurns`: a UI block that would not render (an OpenUI program with a syntax error, an unresolved reference or cut off; an A2UI surface the validator rejects) makes `--summarize` fail and name the answer, never score it 0. `--allow-unparsed` leaves such answers out of every number and counts them here.
+- Only what renders counts: OpenUI nodes reachable from root, and A2UI components reachable from root, with each List template counted once per item of its bound array (none for an empty array).
 - `inputTurns` (also per prompt): answers with an input (TextField, CheckBox, ChoicePicker, Slider, DateTimeInput, Input, TextArea, Select, RadioGroup, CheckBoxGroup), found inside OpenUI forms too. Buttons alone don't count.
 - `medianInputTokensPerStep`: the median of each turn's input tokens divided by its steps.

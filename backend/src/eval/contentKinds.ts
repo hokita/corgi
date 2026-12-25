@@ -2,6 +2,9 @@ import type { ElementNode } from '@openuidev/lang-core'
 import type { StreamItem, UiItem } from '../providers/AIProvider'
 import type { OutputMode } from '../ui/outputMode'
 import { isAst, isElement, parseOpenUI } from '../ui/formats/openuiProgram'
+import { MAX_DYNAMIC_CHILD_LIST_SIZE } from '@a2ui/web_core/resolution'
+import { a2uiSurfaceGraph } from '../ui/formats/a2ui/corgiValidator'
+import { absolutePath, lookup, pointer } from '../ui/formats/a2ui/dynamicValues'
 import { numberTokens, precisionOf } from './numberTokens'
 
 export type ContentKind =
@@ -118,10 +121,10 @@ export const COMPONENT_ROLES: Record<OutputMode, Record<string, Role>> = {
   },
 }
 
-export class UnparsedProgramError extends Error {
+export class UnparsedBlockError extends Error {
   constructor(readonly errors: string[]) {
-    super(`OpenUI program does not parse: ${errors.join('; ') || 'no root'}`)
-    this.name = 'UnparsedProgramError'
+    super(`UI block does not render: ${errors.join('; ') || 'no root'}`)
+    this.name = 'UnparsedBlockError'
   }
 }
 
@@ -276,7 +279,7 @@ function walkOpenUI(value: unknown, insideForm: boolean, out: Use[]): void {
 
 function openUIContent(source: string): ItemContent {
   const result = parseOpenUI(source)
-  if (!result?.root) throw new UnparsedProgramError(['no root'])
+  if (!result?.root) throw new UnparsedBlockError(['no root'])
   const errors = result.meta.errors
   const blocking = [
     ...errors
@@ -285,7 +288,7 @@ function openUIContent(source: string): ItemContent {
     ...result.meta.unresolved.map((name) => `${name} is used but never defined`),
     ...(result.meta.incomplete ? ['incomplete'] : []),
   ]
-  if (blocking.length > 0) throw new UnparsedProgramError(blocking)
+  if (blocking.length > 0) throw new UnparsedBlockError(blocking)
   const uses: Use[] = []
   walkOpenUI(result.root, false, uses)
   return { uses, staleArguments: errors.length > 0 }
@@ -320,14 +323,34 @@ function a2uiButtonRole(component: Record<string, unknown>): ResolvedRole {
   return event && bindsData(event.context) ? FORM : FOLLOW_UP
 }
 
+function a2uiUse(component: Record<string, unknown>): Use {
+  const name = String(component.component)
+  const use: Use = { name, role: resolved('a2ui', name, () => a2uiButtonRole(component)) }
+  if (name === 'Table') use.table = corgiTable(component)
+  if (name === 'Chart') use.chart = corgiChart(component)
+  return use
+}
+
 function a2uiContent(messages: unknown[]): ItemContent {
-  const uses = a2uiComponents(messages).map((component): Use => {
-    const name = String(component.component)
-    const use: Use = { name, role: resolved('a2ui', name, () => a2uiButtonRole(component)) }
-    if (name === 'Table') use.table = corgiTable(component)
-    if (name === 'Chart') use.chart = corgiChart(component)
-    return use
-  })
+  const graph = a2uiSurfaceGraph(messages)
+  if (!graph.ok) throw new UnparsedBlockError([`${graph.code}: ${graph.errors.join('; ')}`])
+  const { nodes, model } = graph.graph
+  const definitions = new Map(a2uiComponents(messages).map((c) => [String(c.id), c]))
+  const uses: Use[] = []
+  const render = (id: string, base: string): void => {
+    const node = nodes.get(id)
+    const definition = definitions.get(id)
+    if (!node || !definition) return
+    uses.push(a2uiUse(definition))
+    for (const child of node.children) render(child, base)
+    for (const template of node.templates) {
+      const items = absolutePath({ model, base }, template.path)
+      const bound = lookup(model, pointer(items))
+      const count = Array.isArray(bound) ? Math.min(bound.length, MAX_DYNAMIC_CHILD_LIST_SIZE) : 0
+      for (let i = 0; i < count; i++) render(template.componentId, `${items}/${i}`)
+    }
+  }
+  render('root', '')
   return { uses, staleArguments: false }
 }
 

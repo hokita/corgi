@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CORGI_A2UI_AGENT_CATALOG_ID } from '../ui/formats/a2uiAgentCatalog'
 import { UnparsedRecordsError, summarize } from './summarize'
 import type { EvalRecord, GenuiTurnLine } from './summarize'
 import type { StreamItem, UiItem } from '../providers/AIProvider'
@@ -193,7 +194,7 @@ describe('summarize', () => {
             version: '1.0',
             createSurface: {
               surfaceId: 'answer',
-              catalogId: 'c',
+              catalogId: CORGI_A2UI_AGENT_CATALOG_ID,
               components: [
                 { id: 'root', component: 'Column', children: ['t', 'p', 'go'] },
                 { id: 't', component: 'Text', text: 'See [the guide](https://example.com/kyoto)' },
@@ -314,16 +315,31 @@ describe('summarize', () => {
           version: '1.0',
           createSurface: {
             surfaceId: 'main',
-            catalogId: 'x',
+            catalogId: CORGI_A2UI_AGENT_CATALOG_ID,
             components: [
-              { id: 'root', component: 'Column', children: ['title', 'card', 'rent'] },
+              {
+                id: 'root',
+                component: 'Column',
+                children: ['title', 'icon', 'card', 'rent', 'go'],
+              },
               { id: 'title', component: 'Text', text: 'Kyoto' },
-              { id: 'card', component: 'Card', child: 'name' },
-              { id: 'name', component: 'TextField', label: 'Name' },
-              { id: 'go', component: 'Button', child: 'go_label' },
-              { id: 'go_label', component: 'Text', text: 'Go' },
               { id: 'icon', component: 'Icon', name: 'home' },
-              { id: 'rent', component: 'Table', title: 'Rent', columns: [], rows: [] },
+              { id: 'card', component: 'Card', child: 'name' },
+              { id: 'name', component: 'TextField', label: 'Name', value: '' },
+              {
+                id: 'go',
+                component: 'Button',
+                child: 'go_label',
+                action: { event: { name: 'more', context: {} } },
+              },
+              { id: 'go_label', component: 'Text', text: 'Tell me more' },
+              {
+                id: 'rent',
+                component: 'Table',
+                title: 'Rent',
+                columns: [{ label: 'Ward' }],
+                rows: [{ cells: ['Sakyo'] }],
+              },
             ],
           },
         },
@@ -332,7 +348,7 @@ describe('summarize', () => {
     fallbackText: 'Kyoto',
   } as unknown as UiItem
 
-  it('counts content kinds per UI answer: the form once, no layout, text or icons, and a Button with no action as a follow-up', () => {
+  it('counts content kinds per UI answer: the form once, no layout, text or icons, and a Button whose event binds no value as a follow-up', () => {
     const [summary] = summarize([
       record('P04', [kyotoSurface], line({ mode: 'a2ui', effectiveMode: 'a2ui' }), 'a2ui'),
     ])
@@ -407,29 +423,17 @@ describe('summarize', () => {
   })
 
   it('reports components it cannot classify and never counts them', () => {
-    const video: UiItem = {
-      ...kyotoSurface,
-      props: {
-        messages: [
-          {
-            version: '1.0',
-            createSurface: {
-              surfaceId: 'answer',
-              catalogId: 'c',
-              components: [
-                { id: 'root', component: 'Column', children: ['v'] },
-                { id: 'v', component: 'Video', url: 'https://example.com' },
-                { id: 'w', component: 'Video', url: 'https://example.com' },
-              ],
-            },
-          },
-        ],
-      },
-    } as UiItem
+    const video = {
+      type: 'ui',
+      component: 'video',
+      version: 1,
+      props: { url: 'https://example.com' },
+      fallbackText: '',
+    } as unknown as UiItem
     const [summary] = summarize([
-      record('P01', [video], line({ mode: 'a2ui', effectiveMode: 'a2ui' }), 'a2ui'),
+      record('P01', [video, video], line({ mode: 'tools', effectiveMode: 'tools' }), 'tools'),
     ])
-    expect(summary).toMatchObject({ medianContentKinds: 0, unclassifiedComponents: { Video: 1 } })
+    expect(summary).toMatchObject({ medianContentKinds: 0, unclassifiedComponents: { video: 1 } })
   })
 
   it('throws, naming the answer, when an OpenUI program does not parse, instead of scoring it 0', () => {
