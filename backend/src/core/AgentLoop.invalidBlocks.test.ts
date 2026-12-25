@@ -82,6 +82,13 @@ const WHOLE: WholeFixture[] = [
     summary: `Readable ${SECRET}`,
   },
   {
+    name: 'OpenUI library: an http link next to a component the library does not have',
+    mode: 'openui',
+    reply: `Here it is.\n\`\`\`openui-lang\nroot = Card([note, clip])\nnote = TextContent("Readable ${SECRET}, see [the guide](http://old.example/a).")\nclip = Video("https://v.example/a")\n\`\`\`\n`,
+    code: 'unknown_component',
+    summary: `Readable ${SECRET}, see the guide.`,
+  },
+  {
     name: 'A2UI: a block that does not parse',
     mode: 'a2ui',
     reply: `Here it is.\n<a2ui>\nsurface("answer")\nroot = Column([[[ "${SECRET}" ))) = =\n</a2ui>\n`,
@@ -100,7 +107,14 @@ const WHOLE: WholeFixture[] = [
     mode: 'a2ui',
     reply: `Here it is.\n<a2ui>\nsurface("answer")\nroot = Column([note])\nnote = Text("Readable ${SECRET}, see [the guide](http://old.example/a).")\n</a2ui>\n`,
     code: 'invalid',
-    summary: `Readable ${SECRET}`,
+    summary: `Readable ${SECRET}, see the guide.`,
+  },
+  {
+    name: 'A2UI: a markdown link to http (Codex 5055777992)',
+    mode: 'a2ui',
+    reply: `Here it is.\n<a2ui>\nsurface("answer")\nroot = Column([note, go])\nnote = Text("Readable ${SECRET}")\ngo = Text("[Go](http://example.com)")\n</a2ui>\n`,
+    code: 'invalid',
+    summary: 'Go',
   },
 ]
 
@@ -209,16 +223,30 @@ describe('one corgi component breaks a rule: the rest of the block still shows (
 })
 
 describe('the whole block is unusable: a notice and a text version, never the raw code (B)', () => {
-  it.each(WHOLE)('$name: the notice, then the text summary when there is one', async (fixture) => {
-    const items = await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })
-    const display = shown(items)
-    expect(display.ui).toBe(0)
-    expect(display.notices).toEqual([TEXT_VERSION])
-    expect(display.text).not.toContain('```')
-    expect(display.text).not.toContain('root =')
-    if (fixture.summary) expect(display.text).toContain(fixture.summary)
-    else expect(display.text).toBe('Here it is.\n')
-  })
+  it.each(WHOLE)(
+    '$name: the notice carries the text summary when there is one, never the code',
+    async (fixture) => {
+      const items = await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })
+      const display = shown(items)
+      expect(display.ui).toBe(0)
+      expect(display.notices).toEqual([TEXT_VERSION])
+      expect(display.text).toBe('Here it is.\n')
+      const [notice] = notices(items)
+      expect(notice.fallbackText ?? '').not.toContain('```')
+      expect(notice.fallbackText ?? '').not.toContain('root =')
+      if (fixture.summary) expect(notice.fallbackText).toContain(fixture.summary)
+      else expect(notice).not.toHaveProperty('fallbackText')
+    }
+  )
+
+  it.each(WHOLE)(
+    '$name: the text summary holds no link the link policy rejects',
+    async (fixture) => {
+      const items = await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })
+      const [notice] = notices(items)
+      expect(notice.fallbackText ?? '').not.toContain('http://')
+    }
+  )
 
   it.each(WHOLE)('$name: keeps the raw source on the notice, out of sight', async (fixture) => {
     const items = await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })

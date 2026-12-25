@@ -50,6 +50,7 @@ export function textOf(parts: Part[]): string {
     .map((p) => {
       if (p.type === 'text') return p.text
       if (p.type === 'ui') return `\n\n${p.fallbackText}\n\n`
+      if (p.type === 'notice' && p.fallbackText) return `\n\n${p.fallbackText}\n\n`
       return ''
     })
     .join('')

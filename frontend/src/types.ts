@@ -43,6 +43,7 @@ export interface NoticePart {
   kind: 'truncated' | 'repetition' | 'step_limit' | 'deadline' | 'ui_fallback'
   text: string
   source?: string
+  fallbackText?: string
 }
 
 export interface ReasoningPart {

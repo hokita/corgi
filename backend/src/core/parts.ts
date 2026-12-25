@@ -41,6 +41,7 @@ export interface NoticePart {
   kind: NoticeKind
   text: string
   source?: string
+  fallbackText?: string
 }
 
 export interface ReasoningPart {
@@ -147,6 +148,7 @@ export function degradedForStorage(message: AssistantMessageData): AssistantMess
     .map((part) => {
       if (part.type === 'text') return part.text
       if (part.type === 'ui') return uiFallbackText(UI_NOT_SAVED)
+      if (part.type === 'notice' && part.fallbackText) return uiFallbackText(part.fallbackText)
       return ''
     })
     .join('')
@@ -173,6 +175,7 @@ export function historyText(parts: Part[]): string {
     .map((part) => {
       if (part.type === 'text') return part.text
       if (part.type === 'ui') return uiStandIn(part)
+      if (part.type === 'notice' && part.fallbackText) return uiFallbackText(part.fallbackText)
       return ''
     })
     .join('')
@@ -204,6 +207,11 @@ export type PartEvent =
   | { type: 'part.start'; index: number; part: Part }
   | { type: 'part.delta'; index: number; delta: { text: string } }
   | { type: 'part.end'; index: number; part: Part }
+
+export interface NoticeExtra {
+  source?: string
+  fallbackText?: string
+}
 
 export class PartAssembler {
   private readonly assembled: Part[] = []
@@ -312,15 +320,16 @@ export class PartAssembler {
     return source
   }
 
-  notice(kind: NoticeKind, text: string, source?: string): PartEvent[] {
+  notice(kind: NoticeKind, text: string, extra: NoticeExtra = {}): PartEvent[] {
     const events = this.closeOpen()
-    const kept = source === undefined ? undefined : this.keepSource(source)
+    const kept = extra.source === undefined ? undefined : this.keepSource(extra.source)
     const part: NoticePart = {
       ...this.slot(),
       type: 'notice',
       kind,
       text,
       ...(kept !== undefined && { source: kept }),
+      ...(extra.fallbackText && { fallbackText: extra.fallbackText }),
     }
     this.assembled.push(part)
     events.push({ type: 'part.start', index: part.index, part: { ...part } })
@@ -361,6 +370,7 @@ export class PartAssembler {
       .map((p) => {
         if (p.type === 'text') return p.text
         if (p.type === 'ui') return uiFallbackText(p.fallbackText)
+        if (p.type === 'notice' && p.fallbackText) return uiFallbackText(p.fallbackText)
         return ''
       })
       .join('')

@@ -3,6 +3,7 @@ import type { ElementNode, LibraryJSONSchema, ParseResult } from '@openuidev/lan
 import librarySchema from './openui-library.schema.json'
 import { z } from 'zod'
 import { safeHttpsUrl } from '../links'
+import { linkSafeText } from '../linkSafeText'
 import {
   diagramFallbackText,
   diagramProps,
@@ -285,7 +286,8 @@ const PARAGRAPH = '\n\n'
 export function cappedSummary(lines: SummaryLine[]): string {
   const kept: string[] = []
   let used = 0
-  for (const line of lines) {
+  for (const { text, link } of lines) {
+    const line = { text: linkSafeText(text), link }
     const separator = kept.length > 0 ? PARAGRAPH.length : 0
     const room = MAX_OPENUI_SUMMARY_CHARS - used - separator - PARAGRAPH.length - 1
     if (line.text.length <= room) {

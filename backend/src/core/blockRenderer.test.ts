@@ -220,8 +220,8 @@ describe('renderBlock with the OpenUI library format', () => {
         kind: 'ui_fallback',
         text: "Couldn't show this as UI, so here is a text version.",
         source: bad,
+        fallbackText: 'Shops\n\nGo',
       },
-      '\n\nShops\n\nGo\n\n',
     ])
   })
 
@@ -255,7 +255,7 @@ describe('renderBlock with the OpenUI library format', () => {
       text: "Couldn't show this as a card (there was no study material in this conversation), so here is a text version.",
       source: deck,
     })
-    expect(result.items.join('')).not.toContain('```')
+    expect(JSON.stringify(result.items)).not.toContain('```')
   })
 
   it('names a card when the program does not fit in the message', () => {

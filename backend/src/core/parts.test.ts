@@ -162,7 +162,7 @@ describe('PartAssembler activity and notice parts', () => {
 
   it('carries a notice source on the part, and leaves it off when there is none', () => {
     const parts = new PartAssembler()
-    parts.notice('ui_fallback', 'n', 'root = x')
+    parts.notice('ui_fallback', 'n', { source: 'root = x' })
     parts.notice('truncated', 't')
     expect(parts.parts).toEqual([
       { id: 'p0', index: 0, type: 'notice', kind: 'ui_fallback', text: 'n', source: 'root = x' },
@@ -170,10 +170,26 @@ describe('PartAssembler activity and notice parts', () => {
     ])
   })
 
+  it('puts a notice text version in the content and the history, never its hidden source', () => {
+    const parts = new PartAssembler()
+    parts.text('Here.')
+    parts.notice('ui_fallback', 'n', { source: 'root = x', fallbackText: 'Ramen near Shibuya' })
+    parts.notice('truncated', 't')
+    expect(parts.parts[1]).toMatchObject({ fallbackText: 'Ramen near Shibuya' })
+    expect(parts.content).toBe('Here.\n\nRamen near Shibuya\n\n')
+    expect(historyText(parts.parts)).toBe('Here.\n\nRamen near Shibuya\n\n')
+    const degraded = degradedForStorage({
+      content: parts.content,
+      parts: parts.storedParts,
+      status: 'complete',
+    })
+    expect(degraded.content).toBe('Here.\n\nRamen near Shibuya\n\n')
+  })
+
   it('keeps hidden notice sources only up to 64 KiB per message', () => {
     const parts = new PartAssembler()
     const source = 'x'.repeat(16 * 1024)
-    for (let i = 0; i < 5; i++) parts.notice('ui_fallback', `n${i}`, source)
+    for (let i = 0; i < 5; i++) parts.notice('ui_fallback', `n${i}`, { source })
     const kept = parts.parts.map((p) => (p.type === 'notice' ? p.source : undefined))
     expect(kept).toEqual([source, source, source, source, undefined])
     expect(parts.parts.every((p) => p.type === 'notice')).toBe(true)

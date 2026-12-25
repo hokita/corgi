@@ -32,7 +32,12 @@ export function partEvents(
   }
   if (features.activity && typeof item !== 'string') {
     if (item.type === 'activity') return parts.activity(item)
-    if (item.type === 'notice') return parts.notice(item.kind, item.text, item.source)
+    if (item.type === 'notice') {
+      return parts.notice(item.kind, item.text, {
+        source: item.source,
+        fallbackText: item.fallbackText,
+      })
+    }
   }
   const text = inlineText(item)
   return text ? parts.text(text) : []

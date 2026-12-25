@@ -7,7 +7,7 @@ export default function CorgiFailure({ name, value }: { name: CorgiBlockName; va
   return (
     <div data-testid="corgi-failure" className="min-w-0">
       <p className="text-xs italic text-gray-500">{corgiFailureNotice(name)}</p>
-      {outline && <MarkdownMessage content={outline} />}
+      {outline && <MarkdownMessage content={outline} externalLinks />}
     </div>
   )
 }

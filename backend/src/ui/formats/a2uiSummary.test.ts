@@ -261,6 +261,10 @@ describe('a2uiSummary', () => {
     ])
   })
 
+  it('turns links the link policy rejects into plain text', () => {
+    expect(a2uiSummary(surface(column(text('a', '[Go](http://example.com)'))))).toBe('Go')
+  })
+
   it('fills formatString placeholders from the data model', () => {
     const components = column(
       text('a', { '@call': 'formatString', args: { value: 'Total: ${/budget/total} JPY' } })

@@ -160,4 +160,13 @@ describe('openUiLibrary', () => {
     expect(failure).toHaveTextContent("These flashcards couldn't be shown.")
     expect(failure.querySelectorAll('li')).toHaveLength(0)
   })
+
+  it('makes no link clickable in the outline of a failed component unless it is https', () => {
+    show(
+      'root = Card([d])\nd = Diagram("flowchart", "Dup", null, [{id: "a", label: "see http://old.example.com/a"}, {id: "a", label: "B"}], [{from: "a", to: "a"}])'
+    )
+    const failure = screen.getByTestId('corgi-failure')
+    expect(failure).toHaveTextContent('see http://old.example.com/a')
+    expect(failure.querySelector('a')).toBeNull()
+  })
 })

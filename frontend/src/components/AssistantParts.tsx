@@ -49,14 +49,21 @@ function BubbleContent({ part, messageId }: { part: Part; messageId: string }) {
   }
   if (part.type === 'notice') {
     return (
-      <div data-testid="notice" className="text-xs italic text-gray-500">
-        {part.text}
-      </div>
+      <>
+        <div data-testid="notice" className="text-xs italic text-gray-500">
+          {part.text}
+        </div>
+        {part.fallbackText && (
+          <div data-testid="notice-text-version">
+            <MarkdownMessage content={part.fallbackText} externalLinks />
+          </div>
+        )}
+      </>
     )
   }
   return (
     <div data-testid="part-fallback">
-      <MarkdownMessage content={fallbackTextOf(part) ?? ''} />
+      <MarkdownMessage content={fallbackTextOf(part) ?? ''} externalLinks />
     </div>
   )
 }

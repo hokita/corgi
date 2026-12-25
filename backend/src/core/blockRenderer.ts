@@ -101,12 +101,12 @@ function fallbackItems(
       {
         type: 'notice',
         kind: 'ui_fallback',
+        ...(summary && { fallbackText: summary }),
         text: component
           ? `Couldn't show this as ${NOUN[component]} (${reasonText(failure, format, component)}), so here is a text version.`
           : TEXT_VERSION_NOTICE,
         source: hiddenSource(source),
       },
-      ...(summary ? [uiFallbackText(summary)] : []),
     ]
   }
   const noun = component ? NOUN[component] : 'UI'

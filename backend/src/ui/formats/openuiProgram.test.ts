@@ -176,6 +176,14 @@ describe('openUISummary', () => {
     expect(paragraphs).toHaveLength(3)
   })
 
+  it('turns links the link policy rejects into plain text, and keeps https links', () => {
+    expect(
+      openUISummary(
+        'root = Card([TextContent("[Go](http://example.com), <myapp://x> and [Docs](https://docs.example.com/a)")])'
+      )
+    ).toBe('Go, myapp://x and [Docs](https://docs.example.com/a)')
+  })
+
   it('summarises a Diagram that breaks a rule as its notice and outline, never its raw props', () => {
     const summary = openUISummary(
       [

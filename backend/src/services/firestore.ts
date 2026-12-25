@@ -107,7 +107,8 @@ function isPart(value: unknown): value is Part {
         NOTICE_KINDS.includes(value.kind) &&
         'text' in value &&
         typeof value.text === 'string' &&
-        (!('source' in value) || typeof value.source === 'string')
+        (!('source' in value) || typeof value.source === 'string') &&
+        (!('fallbackText' in value) || typeof value.fallbackText === 'string')
       )
     default:
       return false
