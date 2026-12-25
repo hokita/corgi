@@ -190,7 +190,7 @@
         "rows"
       ],
       "additionalProperties": false,
-      "description": "Show data to the user as a table. Use it instead of writing a markdown table when you present 4 or more rows or compare numbers across items. Cells are plain text or numbers; put units in the column label, for example \"Rent (JPY)\". After the block, do not repeat the table's rows in your reply; at most add a short sentence about it."
+      "description": "Show data to the user as a table. Use it instead of writing a markdown table when you present 4 or more rows or compare numbers across items. Cells are plain text or numbers; put units in the column label, for example \"Rent (JPY)\". After the block, do not repeat the table's rows in your reply; at most add a short sentence about it. Rules: each row has one cell per column, in column order."
     },
     "Chart": {
       "type": "object",
@@ -340,7 +340,7 @@
         "series"
       ],
       "additionalProperties": false,
-      "description": "Show numbers as a bar chart (compare items) or a line chart (change over x). Only chart numbers that a tool or web search returned earlier in this turn, or numbers the user wrote; never numbers from memory. After the block, state the main takeaway in one or two sentences; do not repeat every value."
+      "description": "Show numbers as a bar chart (compare items) or a line chart (change over x). Only chart numbers that a tool or web search returned earlier in this turn, or numbers the user wrote; never numbers from memory. After the block, state the main takeaway in one or two sentences; do not repeat every value. Rules: each series has one value per x value; only bar charts can be stacked; at least one value is not null."
     },
     "Diagram": {
       "type": "object",
@@ -514,7 +514,7 @@
         "edges"
       ],
       "additionalProperties": false,
-      "description": "Show a process as a flowchart (steps and decisions) or a state diagram (states and the events that move between them) when branches, loops or transitions matter. Explain; don't invent facts: if the user needs facts you don't know, search first. Use short labels and at most 24 nodes; after the block, add at most one or two sentences."
+      "description": "Show a process as a flowchart (steps and decisions) or a state diagram (states and the events that move between them) when branches, loops or transitions matter. Explain; don't invent facts: if the user needs facts you don't know, search first. Use short labels and at most 24 nodes; after the block, add at most one or two sentences. Rules: nodes[].id uses only lowercase letters, digits and _; node ids are unique; a state diagram uses only state, start and end shapes; a state diagram has at most one start node; edges[].from and edges[].to name existing node ids; no two edges share the same from, to and label."
     },
     "Sequence": {
       "type": "object",
@@ -640,7 +640,7 @@
         "messages"
       ],
       "additionalProperties": false,
-      "description": "Show who sends what to whom, in order, as a sequence diagram: a request flow, a protocol or an API handshake. Explain; don't invent facts: if the user needs facts you don't know, search first. Use 2-6 participants and short message labels; after the block, add at most one or two sentences."
+      "description": "Show who sends what to whom, in order, as a sequence diagram: a request flow, a protocol or an API handshake. Explain; don't invent facts: if the user needs facts you don't know, search first. Use 2-6 participants and short message labels; after the block, add at most one or two sentences. Rules: participants[].id uses only lowercase letters, digits and _; participant ids are unique; messages[].from and messages[].to name existing participant ids."
     },
     "Flashcards": {
       "type": "object",

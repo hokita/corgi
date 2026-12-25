@@ -1,8 +1,8 @@
-import type { DecodeErrorCode } from '../types'
+import type { DecodeErrorCode, DecodeIssue } from '../types'
 
 export type A2uiSurfaceResult =
   | { ok: true; messages: unknown[] }
-  | { ok: false; code: DecodeErrorCode; errors: string[] }
+  | { ok: false; code: DecodeErrorCode; errors: string[]; issues?: DecodeIssue[] }
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)

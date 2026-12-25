@@ -11,6 +11,7 @@ import { CORGI_A2UI_COMPONENTS } from '../a2uiAgentCatalog'
 import type { CorgiA2uiComponent } from '../a2uiAgentCatalog'
 import { fillNulls } from '../jsonSchema'
 import type { JsonSchema } from '../jsonSchema'
+import type { DecodeIssue } from '../types'
 
 type Json = Record<string, unknown>
 
@@ -46,11 +47,20 @@ export function corgiA2uiProps(name: CorgiA2uiComponent, component: Json): unkno
   return fillNulls(components[name], props)
 }
 
+export interface CorgiA2uiCheck {
+  errors: string[]
+  issues: DecodeIssue[]
+}
+
 export function checkCorgiA2uiComponent(
   name: CorgiA2uiComponent,
   component: Json,
   prefix: string
-): string[] {
+): CorgiA2uiCheck {
   const checked = CORGI[name](corgiA2uiProps(name, component))
-  return checked.ok ? [] : checked.errors.map((error) => `${prefix}: ${error}`)
+  if (checked.ok) return { errors: [], issues: [] }
+  return {
+    errors: checked.errors.map((error) => `${prefix}: ${error}`),
+    issues: checked.issues.map((issue) => ({ component: name, ...issue })),
+  }
 }

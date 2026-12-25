@@ -80,10 +80,12 @@ export async function evalTurn(
   const arrivedAtMs: number[] = []
   const startedAt = Date.now()
   let error: string | undefined
+  const decodeErrors: string[] = []
   try {
     for await (const item of loop.chatStream([], prompt.text, evalExecutor, undefined, {
       outputMode: mode,
       requestedMode: mode,
+      onDecodeErrors: (errors) => decodeErrors.push(...errors),
     })) {
       items.push(item)
       arrivedAtMs.push(Date.now() - startedAt)
@@ -101,5 +103,6 @@ export async function evalTurn(
     message: storedMessage(items, error, timing),
     timing,
     ...(error && { error }),
+    ...(decodeErrors.length > 0 && { decodeErrors }),
   }
 }

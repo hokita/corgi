@@ -15,7 +15,7 @@ import { OPENUI_LIBRARY_ROOT, isAst, isElement, parseOpenUI } from './openuiProg
 import type { AstNode } from './openuiProgram'
 import type { CorgiOpenUIComponent } from './openuiLibraryDefinition'
 import { fillNulls } from './jsonSchema'
-import type { Decoded, DecodeErrorCode, OutputFormat } from './types'
+import type { Decoded, DecodeErrorCode, DecodeIssue, OutputFormat } from './types'
 
 export const MAX_OPENUI_LIBRARY_STATEMENTS = 120
 
@@ -56,12 +56,18 @@ const VALIDATORS: Record<CorgiOpenUIComponent, (value: unknown) => Validation<un
 class Rejection {
   constructor(
     readonly code: DecodeErrorCode,
-    readonly errors: string[]
+    readonly errors: string[],
+    readonly issues: DecodeIssue[] = []
   ) {}
 }
 
-function failure(code: DecodeErrorCode, errors: string[]): Decoded {
-  return { ok: false, code, errors: errors.slice(0, MAX_REPORTED_ERRORS) }
+function failure(code: DecodeErrorCode, errors: string[], issues: DecodeIssue[] = []): Decoded {
+  return {
+    ok: false,
+    code,
+    errors: errors.slice(0, MAX_REPORTED_ERRORS),
+    issues: issues.slice(0, MAX_REPORTED_ERRORS),
+  }
 }
 
 function checkStep(node: AstNode): void {
@@ -86,7 +92,8 @@ function checkCorgiComponent(element: ElementNode): void {
   if (!checked.ok) {
     throw new Rejection(
       'invalid',
-      checked.errors.map((error) => `${name}: ${error}`)
+      checked.errors.map((error) => `${name}: ${error}`),
+      checked.issues.map((issue) => ({ component: name, ...issue }))
     )
   }
 }
@@ -123,7 +130,8 @@ function decodeResult(result: ParseResult): Decoded {
   if (errors.some((error) => error.code === 'unknown-component')) {
     return failure(
       'unknown_component',
-      errors.map((error) => error.message)
+      errors.map((error) => error.message),
+      errors.map((error) => ({ rule: `openui.${error.code}` }))
     )
   }
   const bindings = [
@@ -138,7 +146,14 @@ function decodeResult(result: ParseResult): Decoded {
     ...result.meta.orphaned.map((name) => `${name} is defined but never used.`),
     ...(result.meta.incomplete ? ['The block is incomplete.'] : []),
   ]
-  if (problems.length > 0) return failure('syntax', problems)
+  if (problems.length > 0) {
+    return failure('syntax', problems, [
+      ...errors.map((error) => ({ rule: `openui.${error.code}` })),
+      ...result.meta.unresolved.map(() => ({ rule: 'openui.unresolved' })),
+      ...result.meta.orphaned.map(() => ({ rule: 'openui.orphaned' })),
+      ...(result.meta.incomplete ? [{ rule: 'openui.incomplete' }] : []),
+    ])
+  }
   if (!result.root || result.root.typeName !== OPENUI_LIBRARY_ROOT) {
     return failure('syntax', [`The block must define root = ${OPENUI_LIBRARY_ROOT}([...]).`])
   }
@@ -149,7 +164,7 @@ function decodeResult(result: ParseResult): Decoded {
   try {
     check(result.root)
   } catch (err) {
-    if (err instanceof Rejection) return failure(err.code, err.errors)
+    if (err instanceof Rejection) return failure(err.code, err.errors, err.issues)
     throw err
   }
   return { ok: true, items: [] }

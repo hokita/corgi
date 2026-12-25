@@ -4,7 +4,7 @@ import catalogDocument from '../a2ui-agent-catalog.json'
 import { A2UI_COMMON_TYPES_URL, CORGI_A2UI_AGENT_CATALOG_ID } from '../a2uiAgentCatalog'
 import type { A2uiCommonType } from '../a2uiAgentCatalog'
 import type { JsonSchema } from '../jsonSchema'
-import type { DecodeErrorCode } from '../types'
+import type { DecodeErrorCode, DecodeIssue } from '../types'
 import {
   A2UI_ENVELOPE_KEYS,
   checkCorgiA2uiComponent,
@@ -56,6 +56,7 @@ type Template = A2uiTemplate
 
 interface Walk {
   errors: string[]
+  issues: DecodeIssue[]
   children: string[]
   templates: Template[]
 }
@@ -74,7 +75,8 @@ const INDEX_CALL = '@index'
 class Rejection {
   constructor(
     readonly code: DecodeErrorCode,
-    readonly errors: string[]
+    readonly errors: string[],
+    readonly issues: DecodeIssue[] = []
   ) {}
 }
 
@@ -83,11 +85,12 @@ function isObject(value: unknown): value is Json {
 }
 
 function fresh(): Walk {
-  return { errors: [], children: [], templates: [] }
+  return { errors: [], issues: [], children: [], templates: [] }
 }
 
 function merge(into: Walk, from: Walk): void {
   into.errors.push(...from.errors)
+  into.issues.push(...from.issues)
   into.children.push(...from.children)
   into.templates.push(...from.templates)
 }
@@ -445,7 +448,9 @@ function checkComponent(component: Json, prefix: string, walk: Walk): void {
     )
   )
   if (isCorgiA2uiComponent(name)) {
-    walk.errors.push(...checkCorgiA2uiComponent(name, component, prefix))
+    const checked = checkCorgiA2uiComponent(name, component, prefix)
+    walk.errors.push(...checked.errors)
+    walk.issues.push(...checked.issues)
     return
   }
   const schema = catalog.components[name]
@@ -475,7 +480,7 @@ export interface A2uiSurfaceGraph {
 
 export type A2uiSurfaceGraphResult =
   | { ok: true; graph: A2uiSurfaceGraph }
-  | { ok: false; code: DecodeErrorCode; errors: string[] }
+  | { ok: false; code: DecodeErrorCode; errors: string[]; issues: DecodeIssue[] }
 
 function references(node: Node): string[] {
   return [...node.children, ...node.templates.map((template) => template.componentId)]
@@ -484,6 +489,7 @@ function references(node: Node): string[] {
 function checkComponents(components: Json[]): Map<string, Node> {
   const unknown: string[] = []
   const errors: string[] = []
+  const issues: DecodeIssue[] = []
   const nodes = new Map<string, Node>()
   for (const component of components) {
     const id = component.id
@@ -500,10 +506,11 @@ function checkComponents(components: Json[]): Map<string, Node> {
     const walk = fresh()
     checkComponent(component, `${id} (${name})`, walk)
     errors.push(...walk.errors)
+    issues.push(...walk.issues)
     nodes.set(id, { id, children: walk.children, templates: walk.templates })
   }
   if (unknown.length > 0) throw new Rejection('unknown_component', unknown)
-  if (errors.length > 0) throw new Rejection('invalid', errors)
+  if (errors.length > 0) throw new Rejection('invalid', errors, issues)
   return nodes
 }
 
@@ -583,7 +590,12 @@ export function a2uiSurfaceGraph(messages: unknown[]): A2uiSurfaceGraphResult {
     return { ok: true, graph: { nodes, model } }
   } catch (err) {
     if (!(err instanceof Rejection)) throw err
-    return { ok: false, code: err.code, errors: err.errors.slice(0, MAX_REPORTED_ERRORS) }
+    return {
+      ok: false,
+      code: err.code,
+      errors: err.errors.slice(0, MAX_REPORTED_ERRORS),
+      issues: err.issues.slice(0, MAX_REPORTED_ERRORS),
+    }
   }
 }
 

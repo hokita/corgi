@@ -8,6 +8,61 @@ export const MAX_REPORTED_ERRORS = 5
 export const MAX_CHART_POINTS = 500
 export const MAX_CHART_SERIES = 6
 
+export type RuledComponent = 'table' | 'chart' | 'diagram' | 'sequence' | 'flashcards'
+
+export interface ValidatorRule {
+  id: string
+  teach: string | null
+}
+
+export interface ValidationIssue {
+  rule: string
+  path: string
+}
+
+export const VALIDATOR_RULES: Record<RuledComponent, readonly ValidatorRule[]> = {
+  table: [
+    { id: 'table.row_cells', teach: 'each row has one cell per column, in column order' },
+    { id: 'table.props_size', teach: null },
+  ],
+  chart: [
+    { id: 'chart.series_length', teach: 'each series has one value per x value' },
+    { id: 'chart.stacked_bar_only', teach: 'only bar charts can be stacked' },
+    { id: 'chart.has_values', teach: 'at least one value is not null' },
+    { id: 'chart.props_size', teach: null },
+  ],
+  diagram: [
+    { id: 'diagram.id_pattern', teach: 'nodes[].id uses only lowercase letters, digits and _' },
+    { id: 'diagram.unique_ids', teach: 'node ids are unique' },
+    {
+      id: 'diagram.state_shapes',
+      teach: 'a state diagram uses only state, start and end shapes',
+    },
+    { id: 'diagram.state_one_start', teach: 'a state diagram has at most one start node' },
+    { id: 'diagram.edge_nodes', teach: 'edges[].from and edges[].to name existing node ids' },
+    { id: 'diagram.unique_edges', teach: 'no two edges share the same from, to and label' },
+    { id: 'diagram.props_size', teach: null },
+  ],
+  sequence: [
+    {
+      id: 'sequence.id_pattern',
+      teach: 'participants[].id uses only lowercase letters, digits and _',
+    },
+    { id: 'sequence.unique_ids', teach: 'participant ids are unique' },
+    {
+      id: 'sequence.message_participants',
+      teach: 'messages[].from and messages[].to name existing participant ids',
+    },
+    { id: 'sequence.props_size', teach: null },
+  ],
+  flashcards: [{ id: 'flashcards.props_size', teach: null }],
+}
+
+export function rulesText(component: RuledComponent): string {
+  const taught = VALIDATOR_RULES[component].flatMap((rule) => (rule.teach ? [rule.teach] : []))
+  return taught.length > 0 ? ` Rules: ${taught.join('; ')}.` : ''
+}
+
 function propsBytes(value: unknown): number {
   return new TextEncoder().encode(JSON.stringify(value)).length
 }
@@ -61,28 +116,40 @@ export const tableProps = z
       if (row.cells.length !== value.columns.length) {
         ctx.addIssue({
           code: 'custom',
+          params: { rule: 'table.row_cells' },
           path: ['rows', index],
           message: `row has ${row.cells.length} cells but there are ${value.columns.length} columns`,
         })
       }
     })
     if (propsBytes(value) > MAX_UI_PROPS_BYTES) {
-      ctx.addIssue({ code: 'custom', message: `props are larger than ${MAX_UI_PROPS_BYTES} bytes` })
+      ctx.addIssue({
+        code: 'custom',
+        params: { rule: 'table.props_size' },
+        message: `props are larger than ${MAX_UI_PROPS_BYTES} bytes`,
+      })
     }
   })
 
 export type TableProps = z.infer<typeof tableProps>
 
-export type Validation<T> = { ok: true; props: T } | { ok: false; errors: string[] }
+export type Validation<T> =
+  | { ok: true; props: T }
+  | { ok: false; errors: string[]; issues: ValidationIssue[] }
 
 function validate<T>(schema: z.ZodType<T>, value: unknown): Validation<T> {
   const result = schema.safeParse(value)
   if (result.success) return { ok: true, props: result.data }
-  const errors = result.error.issues.slice(0, MAX_REPORTED_ERRORS).map((issue) => {
+  const reported = result.error.issues.slice(0, MAX_REPORTED_ERRORS)
+  const errors = reported.map((issue) => {
     const path = issue.path.map(String).join('.')
     return path ? `${path}: ${issue.message}` : issue.message
   })
-  return { ok: false, errors }
+  const issues = reported.map((issue) => ({
+    rule: issue.code === 'custom' ? String(issue.params?.rule) : `schema.${issue.code}`,
+    path: issue.path.map(String).join('.'),
+  }))
+  return { ok: false, errors, issues }
 }
 
 export function validateTable(value: unknown): Validation<TableProps> {
@@ -184,20 +251,35 @@ export const chartProps = z
       if (series.values.length !== value.x.values.length) {
         ctx.addIssue({
           code: 'custom',
+          params: { rule: 'chart.series_length' },
           path: ['series', index, 'values'],
           message: `series has ${series.values.length} values but x has ${value.x.values.length}`,
         })
       }
     })
     if (value.stacked && value.kind !== 'bar') {
-      ctx.addIssue({ code: 'custom', path: ['stacked'], message: 'only bar charts can be stacked' })
+      ctx.addIssue({
+        code: 'custom',
+        params: { rule: 'chart.stacked_bar_only' },
+        path: ['stacked'],
+        message: 'only bar charts can be stacked',
+      })
     }
     const values = value.series.flatMap((series) => series.values)
     if (values.length > 0 && values.every((v) => v === null)) {
-      ctx.addIssue({ code: 'custom', path: ['series'], message: 'the chart has no values' })
+      ctx.addIssue({
+        code: 'custom',
+        params: { rule: 'chart.has_values' },
+        path: ['series'],
+        message: 'the chart has no values',
+      })
     }
     if (propsBytes(value) > MAX_UI_PROPS_BYTES) {
-      ctx.addIssue({ code: 'custom', message: `props are larger than ${MAX_UI_PROPS_BYTES} bytes` })
+      ctx.addIssue({
+        code: 'custom',
+        params: { rule: 'chart.props_size' },
+        message: `props are larger than ${MAX_UI_PROPS_BYTES} bytes`,
+      })
     }
   })
 
@@ -238,11 +320,6 @@ export const MAX_DIAGRAM_EDGES = 40
 
 const NODE_ID = /^[a-z0-9_]+$/
 const STATE_SHAPES = new Set(['state', 'start', 'end'])
-
-export const DIAGRAM_RULES: readonly string[] = [
-  'nodes[].id uses only lowercase letters, digits and _',
-  'a state diagram has at most one start node',
-]
 
 export const diagramProps = z
   .object({
@@ -300,12 +377,14 @@ export const diagramProps = z
       if (!NODE_ID.test(node.id)) {
         ctx.addIssue({
           code: 'custom',
+          params: { rule: 'diagram.id_pattern' },
           path: ['nodes', index, 'id'],
           message: 'use only lowercase letters, digits and _',
         })
       } else if (ids.has(node.id)) {
         ctx.addIssue({
           code: 'custom',
+          params: { rule: 'diagram.unique_ids' },
           path: ['nodes', index, 'id'],
           message: `duplicate id "${node.id}"`,
         })
@@ -314,6 +393,7 @@ export const diagramProps = z
       if (value.kind === 'state' && node.shape !== null && !STATE_SHAPES.has(node.shape)) {
         ctx.addIssue({
           code: 'custom',
+          params: { rule: 'diagram.state_shapes' },
           path: ['nodes', index, 'shape'],
           message: 'a state diagram uses state, start and end shapes only',
         })
@@ -321,6 +401,7 @@ export const diagramProps = z
       if (value.kind === 'state' && node.shape === 'start' && ++starts > 1) {
         ctx.addIssue({
           code: 'custom',
+          params: { rule: 'diagram.state_one_start' },
           path: ['nodes', index, 'shape'],
           message: 'only one start node',
         })
@@ -332,6 +413,7 @@ export const diagramProps = z
         if (!ids.has(edge[end])) {
           ctx.addIssue({
             code: 'custom',
+            params: { rule: 'diagram.edge_nodes' },
             path: ['edges', index, end],
             message: `unknown node "${edge[end]}"`,
           })
@@ -339,12 +421,21 @@ export const diagramProps = z
       }
       const key = JSON.stringify([edge.from, edge.to, edge.label])
       if (seen.has(key)) {
-        ctx.addIssue({ code: 'custom', path: ['edges', index], message: 'duplicate edge' })
+        ctx.addIssue({
+          code: 'custom',
+          params: { rule: 'diagram.unique_edges' },
+          path: ['edges', index],
+          message: 'duplicate edge',
+        })
       }
       seen.add(key)
     })
     if (propsBytes(value) > MAX_UI_PROPS_BYTES) {
-      ctx.addIssue({ code: 'custom', message: `props are larger than ${MAX_UI_PROPS_BYTES} bytes` })
+      ctx.addIssue({
+        code: 'custom',
+        params: { rule: 'diagram.props_size' },
+        message: `props are larger than ${MAX_UI_PROPS_BYTES} bytes`,
+      })
     }
   })
 
@@ -420,10 +511,6 @@ export function diagramMermaid(props: DiagramProps): string {
 export const MAX_SEQUENCE_PARTICIPANTS = 6
 export const MAX_SEQUENCE_MESSAGES = 30
 
-export const SEQUENCE_RULES: readonly string[] = [
-  'participants[].id uses only lowercase letters, digits and _',
-]
-
 export const sequenceProps = z
   .object({
     title: z.string().min(1).max(120).describe("Short title, also the diagram's accessible name"),
@@ -462,12 +549,14 @@ export const sequenceProps = z
       if (!NODE_ID.test(participant.id)) {
         ctx.addIssue({
           code: 'custom',
+          params: { rule: 'sequence.id_pattern' },
           path: ['participants', index, 'id'],
           message: 'use only lowercase letters, digits and _',
         })
       } else if (ids.has(participant.id)) {
         ctx.addIssue({
           code: 'custom',
+          params: { rule: 'sequence.unique_ids' },
           path: ['participants', index, 'id'],
           message: `duplicate id "${participant.id}"`,
         })
@@ -479,6 +568,7 @@ export const sequenceProps = z
         if (!ids.has(message[end])) {
           ctx.addIssue({
             code: 'custom',
+            params: { rule: 'sequence.message_participants' },
             path: ['messages', index, end],
             message: `unknown participant "${message[end]}"`,
           })
@@ -486,7 +576,11 @@ export const sequenceProps = z
       }
     })
     if (propsBytes(value) > MAX_UI_PROPS_BYTES) {
-      ctx.addIssue({ code: 'custom', message: `props are larger than ${MAX_UI_PROPS_BYTES} bytes` })
+      ctx.addIssue({
+        code: 'custom',
+        params: { rule: 'sequence.props_size' },
+        message: `props are larger than ${MAX_UI_PROPS_BYTES} bytes`,
+      })
     }
   })
 
@@ -567,7 +661,11 @@ export const flashcardsProps = z
   })
   .superRefine((value, ctx) => {
     if (propsBytes(value) > MAX_UI_PROPS_BYTES) {
-      ctx.addIssue({ code: 'custom', message: `props are larger than ${MAX_UI_PROPS_BYTES} bytes` })
+      ctx.addIssue({
+        code: 'custom',
+        params: { rule: 'flashcards.props_size' },
+        message: `props are larger than ${MAX_UI_PROPS_BYTES} bytes`,
+      })
     }
   })
 

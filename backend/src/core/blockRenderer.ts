@@ -1,5 +1,5 @@
 import type { RenderComponent, StreamItem } from '../providers/AIProvider'
-import type { DecodeErrorCode, DecodedItem, OutputFormat } from '../ui/formats/types'
+import type { DecodeErrorCode, DecodeIssue, DecodedItem, OutputFormat } from '../ui/formats/types'
 import type { RenderContext, RenderFailure, RenderSession } from './renderTools'
 import { uiFallbackText } from './parts'
 
@@ -16,8 +16,14 @@ export interface BlockResult {
   items: StreamItem[]
   rendered: number
   failures: BlockFailure[]
+  details?: DecodeIssue[]
+  decodeErrors?: string[]
   overflow: number
   held?: HeldBlock
+}
+
+export function failureDetails(result: Pick<BlockResult, 'failures' | 'details'>): DecodeIssue[] {
+  return result.failures.map((_, i) => result.details?.[i] ?? {})
 }
 
 const NOUN: Record<RenderComponent, string> = {
@@ -84,14 +90,22 @@ export function failedBlock(
   format: OutputFormat,
   failure: 'too_large' | 'unclosed'
 ): BlockResult {
-  return failedResult(source, format, failure)
+  return failedResult(source, format, failure, [reasonText(failure, format)])
 }
 
-function failedResult(source: string, format: OutputFormat, failure: BlockFailure): BlockResult {
+function failedResult(
+  source: string,
+  format: OutputFormat,
+  failure: BlockFailure,
+  decodeErrors: string[],
+  issue: DecodeIssue = {}
+): BlockResult {
   return {
     items: fallbackItems(source, format, failure),
     rendered: 0,
     failures: [failure],
+    details: [issue],
+    decodeErrors,
     overflow: 0,
   }
 }
@@ -153,7 +167,7 @@ function guarded(source: string, format: OutputFormat, work: () => BlockResult):
         error: exceptionClass(err),
       })
     )
-    return failedResult(source, format, 'syntax')
+    return failedResult(source, format, 'syntax', [exceptionClass(err)])
   }
 }
 
@@ -166,8 +180,12 @@ export function renderBlock(
 ): BlockResult {
   return guarded(source, format, () => {
     const decoded = format.decode(source)
-    if (!decoded.ok) return failedResult(source, format, decoded.code)
-    if (decoded.items.length === 0) return failedResult(source, format, 'empty')
+    if (!decoded.ok) {
+      return failedResult(source, format, decoded.code, decoded.errors, decoded.issues?.[0])
+    }
+    if (decoded.items.length === 0) {
+      return failedResult(source, format, 'empty', ['The block has no components.'])
+    }
     return acceptItems(source, decoded.items, format, render, context, holdRefusals)
   })
 }
