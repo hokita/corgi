@@ -5,6 +5,7 @@ import rehypeRaw from 'rehype-raw'
 import rehypeSanitize from 'rehype-sanitize'
 import type { Components } from 'react-markdown'
 import ExternalLink from './genui/ExternalLink'
+import remarkExplicitLinksOnly from './remarkExplicitLinksOnly'
 
 const components: Components = {
   p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
@@ -61,12 +62,17 @@ const externalLinkComponents: Components = {
 interface Props {
   content: string
   externalLinks?: boolean
+  explicitLinksOnly?: boolean
 }
 
-export default function MarkdownMessage({ content, externalLinks = false }: Props) {
+export default function MarkdownMessage({
+  content,
+  externalLinks = false,
+  explicitLinksOnly = false,
+}: Props) {
   return (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
+      remarkPlugins={explicitLinksOnly ? [remarkGfm, remarkExplicitLinksOnly] : [remarkGfm]}
       rehypePlugins={[rehypeRaw, rehypeSanitize]}
       components={externalLinks ? externalLinkComponents : components}
     >

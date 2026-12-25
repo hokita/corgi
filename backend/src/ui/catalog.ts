@@ -227,7 +227,7 @@ export function oneLine(text: string): string {
 }
 
 function plainMarkdown(text: string): string {
-  return oneLine(text).replace(/[\\`*_[\]<>|~#!]/g, '\\$&')
+  return oneLine(text).replace(/[\\`*_[\]<>|~#!&]/g, '\\$&')
 }
 
 export function tableFallbackText(props: TableProps): string {
@@ -643,8 +643,8 @@ export function sequenceOutline(props: {
   const names = new Map(props.participants.map((p) => [p.id, plainMarkdown(p.label)]))
   return props.messages
     .map((message, index) => {
-      const from = names.get(message.from) ?? message.from
-      const to = names.get(message.to) ?? message.to
+      const from = names.get(message.from) ?? plainMarkdown(message.from)
+      const to = names.get(message.to) ?? plainMarkdown(message.to)
       const label = plainMarkdown(message.label)
       if (message.style === 'note') {
         const over = message.from === message.to ? from : `${from}, ${to}`

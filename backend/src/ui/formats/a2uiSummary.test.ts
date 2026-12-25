@@ -238,6 +238,19 @@ describe('a2uiSummary coverage', () => {
 })
 
 describe('a2uiSummary', () => {
+  it('stores an unknown Sequence participant in the outline as escaped text (Codex 5055880700)', () => {
+    const components = column({
+      id: 'q',
+      component: 'Sequence',
+      title: 'Calls',
+      participants: [{ id: 'a', label: 'App' }],
+      messages: [{ from: '![remote](https://example.com/pixel.png)', to: 'a', label: 'hi' }],
+    })
+    expect(a2uiSummary(surface(components))).toContain(
+      '1. \\!\\[remote\\](https://example.com/pixel.png) → App: hi'
+    )
+  })
+
   it('summarises a Diagram that breaks a rule as its notice and outline', () => {
     const components = column(
       { id: 'intro', component: 'Text', text: 'Before' },

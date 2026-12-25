@@ -55,7 +55,7 @@ function BubbleContent({ part, messageId }: { part: Part; messageId: string }) {
         </div>
         {part.fallbackText && (
           <div data-testid="notice-text-version">
-            <MarkdownMessage content={part.fallbackText} externalLinks />
+            <MarkdownMessage content={part.fallbackText} externalLinks explicitLinksOnly />
           </div>
         )}
       </>
@@ -63,7 +63,7 @@ function BubbleContent({ part, messageId }: { part: Part; messageId: string }) {
   }
   return (
     <div data-testid="part-fallback">
-      <MarkdownMessage content={fallbackTextOf(part) ?? ''} externalLinks />
+      <MarkdownMessage content={fallbackTextOf(part) ?? ''} externalLinks explicitLinksOnly />
     </div>
   )
 }

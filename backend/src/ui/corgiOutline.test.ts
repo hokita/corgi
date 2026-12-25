@@ -151,3 +151,18 @@ describe('corgiOutline', () => {
     expect(outline).toContain('\\*\\*a\\*\\*')
   })
 })
+
+describe('corgiOutline escapes model text everywhere (Codex 5055880700)', () => {
+  it('escapes an unknown Sequence participant instead of inserting it raw', () => {
+    const outline = corgiOutline('Sequence', {
+      participants: [{ id: 'a', label: 'App' }],
+      messages: [{ from: '![remote](https://example.com/pixel.png)', to: 'a', label: 'hi' }],
+    })
+    expect(outline).toContain('1. \\!\\[remote\\](https://example.com/pixel.png) → App: hi')
+  })
+
+  it('escapes HTML entities so they show as typed', () => {
+    const outline = corgiOutline('Flashcards', { cards: [{ front: '&lt;b&gt; &amp;', back: 'b' }] })
+    expect(outline).toBe('1. \\&lt;b\\&gt; \\&amp; → **b**')
+  })
+})
