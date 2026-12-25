@@ -236,3 +236,50 @@ describe('a2uiAgentFormat.decode: limits before normalization', () => {
     expect(performance.now() - started).toBeLessThan(1000)
   })
 })
+
+describe('a2uiAgentFormat.decode: links inside code are not links', () => {
+  const surface = (text: string) =>
+    `surface("answer")\nroot = Column([t])\nt = Text(${JSON.stringify(text)})`
+
+  it('accepts a custom-scheme redirect URI in inline code, as an OAuth answer writes it', () => {
+    expect(
+      a2uiAgentFormat.decode(surface('Register `redirect_uri=myapp://callback` in the console.'))
+    ).toMatchObject({ ok: true })
+  })
+
+  it('accepts any scheme inside a fenced code block', () => {
+    const text = 'Then:\n```\nGET myapp://callback?code=abc\nhttp://localhost:8080/token\n```'
+    expect(a2uiAgentFormat.decode(surface(text))).toMatchObject({ ok: true })
+  })
+
+  it('accepts any scheme inside a tilde fence', () => {
+    const text = 'Config:\n~~~\nredirect: myapp://callback\n~~~'
+    expect(a2uiAgentFormat.decode(surface(text))).toMatchObject({ ok: true })
+  })
+
+  it('accepts a longer backtick run holding a backtick', () => {
+    expect(a2uiAgentFormat.decode(surface('Use ``myapp://cb?x=`y` `` here.'))).toMatchObject({
+      ok: true,
+    })
+  })
+
+  it('still rejects a custom-scheme URL written as plain text', () => {
+    expect(decodeFailure(surface('Open myapp://callback now.'))).toMatchObject({
+      code: 'invalid',
+      errors: ['Links must be https URLs: myapp://callback'],
+    })
+  })
+
+  it('still rejects an http markdown link next to inline code', () => {
+    expect(decodeFailure(surface('Set `x`, see [docs](http://example.com).'))).toMatchObject({
+      code: 'invalid',
+      errors: ['Links must be https URLs: http://example.com'],
+    })
+  })
+
+  it('still rejects a link after an unclosed backtick', () => {
+    expect(decodeFailure(surface('A stray ` then http://example.com'))).toMatchObject({
+      code: 'invalid',
+    })
+  })
+})
