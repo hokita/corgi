@@ -11,10 +11,17 @@ import { safeHttpsUrl } from '../links'
 import libraryPrompt from './openui-library.prompt.json'
 import { preScanOpenUI } from './openui'
 import { corgiComponentOf, corgiComponentSchema } from './openuiLibraryDefinition'
-import { OPENUI_LIBRARY_ROOT, isAst, isElement, openUISummary, parseOpenUI } from './openuiProgram'
+import {
+  OPENUI_LIBRARY_ROOT,
+  isAst,
+  isElement,
+  openUISummaryOf,
+  parseOpenUI,
+} from './openuiProgram'
 import type { AstNode } from './openuiProgram'
 import type { CorgiOpenUIComponent } from './openuiLibraryDefinition'
 import { fillNulls } from './jsonSchema'
+import { NO_TEXT_VERSION } from './types'
 import type { Decoded, DecodeErrorCode, DecodeIssue, OutputFormat } from './types'
 
 export const MAX_OPENUI_LIBRARY_STATEMENTS = 120
@@ -163,7 +170,7 @@ function decodeResult(result: ParseResult): Decoded {
   return { ok: true, items: [], ...(componentFailures.length > 0 && { componentFailures }) }
 }
 
-function decode(source: string): Decoded {
+function decodeProgram(source: string): Decoded {
   const rejected = preScanOpenUI(source, MAX_OPENUI_LIBRARY_STATEMENTS)
   if (rejected) return rejected
   if (new TextEncoder().encode(JSON.stringify({ source })).length > MAX_UI_PROPS_BYTES) {
@@ -171,9 +178,15 @@ function decode(source: string): Decoded {
   }
   const result = parseOpenUI(source)
   if (!result) return failure('syntax', ['The block could not be parsed.'])
+  const textVersion = () => openUISummaryOf(result)
   const decoded = decodeResult(result)
-  if (!decoded.ok) return decoded
-  return { ...decoded, items: [{ component: 'openui', args: { source } }] }
+  if (!decoded.ok) return { ...decoded, textVersion }
+  return { ...decoded, items: [{ component: 'openui', args: { source } }], textVersion }
+}
+
+function decode(source: string): Decoded {
+  const decoded = decodeProgram(source)
+  return decoded.textVersion ? decoded : { ...decoded, textVersion: NO_TEXT_VERSION }
 }
 
 function prompt(): string {
@@ -196,5 +209,5 @@ export const openUILibraryFormat: OutputFormat = {
   label: 'OpenUI Lang',
   prompt,
   decode,
-  summarize: openUISummary,
+  textVersions: true,
 }

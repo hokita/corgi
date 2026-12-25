@@ -233,6 +233,43 @@ describe('the summary of the templated shop-list example', () => {
   })
 })
 
+describe('the text version decode hands back (Codex 5055777997)', () => {
+  const rows = [
+    'surface("answer")',
+    'root = Column([intro, items])',
+    '$/rows = [{summary: "Menbaka: rich shoyu"}, {summary: "Asahi: light shio"}]',
+    'items = List(_template($/rows, row))',
+    'row = Text("$summary")',
+  ]
+
+  it('is built from the bound surface when a rejected link elsewhere fails the block', () => {
+    const decoded = a2uiAgentFormat.decode(
+      [...rows, 'intro = Text("Two shops, see [map](http://maps.example.com).")'].join('\n')
+    )
+    expect(decoded).toMatchObject({ ok: false, code: 'invalid' })
+    const text = decoded.textVersion?.() ?? ''
+    expect(text).toContain('Menbaka: rich shoyu')
+    expect(text).toContain('Asahi: light shio')
+    expect(text).not.toContain('$summary')
+  })
+
+  it('is built from the bound surface when the block decodes, for a later render refusal', () => {
+    const decoded = a2uiAgentFormat.decode([...rows, 'intro = Text("Two shops.")'].join('\n'))
+    expect(decoded.ok).toBe(true)
+    expect(decoded.textVersion?.()).toBe('Two shops.\n\nMenbaka: rich shoyu\n\nAsahi: light shio')
+  })
+
+  it('is empty, not missing, when the block does not compile', () => {
+    const decoded = a2uiAgentFormat.decode('surface("answer")\nroot = Column([[[')
+    expect(decoded.ok).toBe(false)
+    expect(decoded.textVersion?.()).toBe('')
+  })
+
+  it('replaces the separate summarize hook', () => {
+    expect(a2uiAgentFormat).not.toHaveProperty('summarize')
+  })
+})
+
 describe('a2uiAgentFormat.decode: a quoted $name in a template', () => {
   const source = (body: string) =>
     [

@@ -1,5 +1,11 @@
 import type { RenderComponent, StreamItem } from '../providers/AIProvider'
-import type { DecodeErrorCode, DecodeIssue, DecodedItem, OutputFormat } from '../ui/formats/types'
+import type {
+  DecodeErrorCode,
+  DecodeIssue,
+  DecodedItem,
+  OutputFormat,
+  TextVersion,
+} from '../ui/formats/types'
 import type { RenderContext, RenderFailure, RenderSession } from './renderTools'
 import { uiFallbackText } from './parts'
 
@@ -13,6 +19,7 @@ export interface HeldBlock {
   source: string
   items: DecodedItem[]
   componentFailures: DecodeIssue[]
+  textVersion?: TextVersion
 }
 
 export interface BlockResult {
@@ -81,9 +88,9 @@ export function hiddenSource(source: string): string {
   return source.slice(0, last >= 0xd800 && last <= 0xdbff ? end - 1 : end)
 }
 
-function textVersion(source: string, summarize: (source: string) => string): string {
+function textOf(version: TextVersion | undefined): string {
   try {
-    return summarize(source)
+    return version?.() ?? ''
   } catch {
     return ''
   }
@@ -93,10 +100,11 @@ function fallbackItems(
   source: string,
   format: OutputFormat,
   failure: BlockFailure,
+  version: TextVersion | undefined,
   component?: RenderComponent
 ): StreamItem[] {
-  if (format.summarize) {
-    const summary = textVersion(source, format.summarize)
+  if (format.textVersions) {
+    const summary = textOf(version)
     return [
       {
         type: 'notice',
@@ -125,7 +133,9 @@ export function failedBlock(
   format: OutputFormat,
   failure: 'too_large' | 'unclosed'
 ): BlockResult {
-  return failedResult(source, format, failure, [reasonText(failure, format)])
+  return failedResult(source, format, failure, [reasonText(failure, format)], {}, () =>
+    format.textVersions ? textOf(format.decode(source).textVersion) : ''
+  )
 }
 
 function failedResult(
@@ -133,10 +143,11 @@ function failedResult(
   format: OutputFormat,
   failure: BlockFailure,
   decodeErrors: string[],
-  issue: DecodeIssue = {}
+  issue: DecodeIssue = {},
+  version?: TextVersion
 ): BlockResult {
   return {
-    items: fallbackItems(source, format, failure),
+    items: fallbackItems(source, format, failure, version),
     rendered: 0,
     failures: [failure],
     details: [issue],
@@ -150,6 +161,7 @@ function acceptItems(
   source: string,
   decoded: DecodedItem[],
   componentFailures: DecodeIssue[],
+  version: TextVersion | undefined,
   format: OutputFormat,
   render: RenderSession,
   context: RenderContext,
@@ -179,13 +191,15 @@ function acceptItems(
   return {
     items:
       failures.length > 0
-        ? [...items, ...fallbackItems(source, format, failures[0], firstFailed)]
+        ? [...items, ...fallbackItems(source, format, failures[0], version, firstFailed)]
         : items,
     rendered,
     failures,
     overflow,
     componentFailures: rendered > 0 ? componentFailures : [],
-    ...(held.length > 0 && { held: { source, items: held, componentFailures } }),
+    ...(held.length > 0 && {
+      held: { source, items: held, componentFailures, textVersion: version },
+    }),
   }
 }
 
@@ -219,15 +233,30 @@ export function renderBlock(
   return guarded(source, format, () => {
     const decoded = format.decode(source)
     if (!decoded.ok) {
-      return failedResult(source, format, decoded.code, decoded.errors, decoded.issues?.[0])
+      return failedResult(
+        source,
+        format,
+        decoded.code,
+        decoded.errors,
+        decoded.issues?.[0],
+        decoded.textVersion
+      )
     }
     if (decoded.items.length === 0) {
-      return failedResult(source, format, 'empty', ['The block has no components.'])
+      return failedResult(
+        source,
+        format,
+        'empty',
+        ['The block has no components.'],
+        {},
+        decoded.textVersion
+      )
     }
     return acceptItems(
       source,
       decoded.items,
       decoded.componentFailures ?? [],
+      decoded.textVersion,
       format,
       render,
       context,
@@ -243,6 +272,15 @@ export function renderHeld(
   context: RenderContext
 ): BlockResult {
   return guarded(held.source, format, () =>
-    acceptItems(held.source, held.items, held.componentFailures, format, render, context, false)
+    acceptItems(
+      held.source,
+      held.items,
+      held.componentFailures,
+      held.textVersion,
+      format,
+      render,
+      context,
+      false
+    )
   )
 }

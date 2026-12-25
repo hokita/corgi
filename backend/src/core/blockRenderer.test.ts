@@ -13,6 +13,7 @@ import type { Decoded, OutputFormat } from '../ui/formats/types'
 import type { StreamItem } from '../providers/AIProvider'
 import type { TableProps } from '../ui/catalog'
 import { openUILibraryFormat } from '../ui/formats/openuiLibrary'
+import { a2uiAgentFormat } from '../ui/formats/a2uiAgent'
 
 const table: TableProps = {
   title: 'Rent',
@@ -270,6 +271,47 @@ describe('renderBlock with the OpenUI library format', () => {
       text: "Couldn't show this as a card (this message has no room left), so here is a text version.",
     })
     expect(JSON.stringify(result.items)).not.toContain('```')
+  })
+})
+
+describe('a text-version format whose decode throws', () => {
+  it('shows the notice alone, never the source as code', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const throwing: OutputFormat = {
+      ...format({ ok: true, items: [] }),
+      textVersions: true,
+      decode: () => {
+        throw new TypeError('boom')
+      },
+    }
+    const result = renderBlock('root = x', throwing, new RenderSession([]), noData)
+    expect(result.items).toEqual([
+      {
+        type: 'notice',
+        kind: 'ui_fallback',
+        text: "Couldn't show this as UI, so here is a text version.",
+        source: 'root = x',
+      },
+    ])
+  })
+})
+
+describe('renderBlock with the A2UI agent format', () => {
+  it('gives a refused surface the text version of its bound surface (Codex 5055777997)', () => {
+    const source = [
+      'surface("answer")',
+      'root = Column([items, deck])',
+      '$/rows = [{summary: "get up: rise"}, {summary: "give up: stop"}]',
+      'items = List(_template($/rows, row))',
+      'row = Text("$summary")',
+      'deck = Flashcards("Verbs", [{front: "get up", back: "rise"}])',
+    ].join('\n')
+    const result = renderBlock(source, a2uiAgentFormat, new RenderSession([]), { hasData: false })
+    expect(result.failures).toEqual(['refused'])
+    const [notice] = notices(result.items)
+    expect(notice.fallbackText).toContain('get up: rise')
+    expect(notice.fallbackText).toContain('give up: stop')
+    expect(notice.fallbackText).not.toContain('$summary')
   })
 })
 

@@ -303,7 +303,10 @@ export function cappedSummary(lines: SummaryLine[]): string {
 }
 
 export function openUISummary(source: string): string {
-  const result = parseOpenUI(source)
+  return openUISummaryOf(parseOpenUI(source))
+}
+
+export function openUISummaryOf(result: ParseResult | undefined): string {
   if (!result?.root) return ''
   const out: SummaryLine[] = []
   texts(result.root, out)

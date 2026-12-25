@@ -100,6 +100,7 @@ describe('openUILibraryFormat.decode', () => {
       expect(decode(source)).toEqual({
         ok: true,
         items: [{ component: 'openui', args: { source } }],
+        textVersion: expect.any(Function),
       })
     }
   )
@@ -243,5 +244,30 @@ describe('openUILibraryFormat.decode', () => {
   it('a block over 96 KiB → too_large', () => {
     const source = `root = Card([TextContent("${'x'.repeat(100 * 1024)}")])`
     expect(decode(source)).toMatchObject({ ok: false, code: 'too_large' })
+  })
+})
+
+describe('the text version openUILibraryFormat.decode hands back', () => {
+  it('summarises the same parse result, on failure and on success', () => {
+    const broken =
+      'root = Card([h, clip])\nh = CardHeader("Shops")\nclip = Video("https://v.example/a")'
+    const failed = openUILibraryFormat.decode(broken)
+    expect(failed).toMatchObject({ ok: false, code: 'unknown_component' })
+    expect(failed.textVersion?.()).toBe('Shops')
+    const fine = openUILibraryFormat.decode('root = Card([CardHeader("Shops")])')
+    expect(fine.ok).toBe(true)
+    expect(fine.textVersion?.()).toBe('Shops')
+  })
+
+  it('is empty, not missing, for a block too large to parse', () => {
+    const decoded = openUILibraryFormat.decode(
+      `root = Card([TextContent("${'x'.repeat(70 * 1024)}")])`
+    )
+    expect(decoded.ok).toBe(false)
+    expect(decoded.textVersion?.()).toBe('')
+  })
+
+  it('replaces the separate summarize hook', () => {
+    expect(openUILibraryFormat).not.toHaveProperty('summarize')
   })
 })
