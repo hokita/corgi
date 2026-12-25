@@ -294,6 +294,8 @@ export function summarize(records: EvalRecord[], options: SummarizeOptions = {})
   return OUTPUT_MODES.flatMap((mode) => {
     const ofMode = parsed.filter((r) => ranAs(r) === mode)
     const unparsedOfMode = unparsed.filter((r) => ranAs(r) === mode).length
-    return ofMode.length > 0 ? [modeSummary(mode, ofMode, unparsedOfMode)] : []
+    return ofMode.length > 0 || unparsedOfMode > 0
+      ? [modeSummary(mode, ofMode, unparsedOfMode)]
+      : []
   })
 }

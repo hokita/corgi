@@ -451,6 +451,13 @@ describe('summarize', () => {
     })
   })
 
+  it('keeps a mode whose every UI answer is unparsed, so the left-out count still shows', () => {
+    const broken = program('root = Card([table])')
+    expect(summarize([record('P01', [broken], line())], { allowUnparsed: true })).toMatchObject([
+      { mode: 'openui', turns: 0, uiTurns: 0, unparsedUiTurns: 1, medianContentKinds: null },
+    ])
+  })
+
   it('counts an old program whose only errors are argument types, and reports it', () => {
     const old = program(
       [
