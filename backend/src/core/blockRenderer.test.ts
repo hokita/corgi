@@ -3,6 +3,7 @@ import {
   MAX_FALLBACK_SOURCE_CHARS,
   failedBlock,
   fallbackFence,
+  hiddenSource,
   renderBlock,
   renderHeld,
 } from './blockRenderer'
@@ -206,17 +207,41 @@ describe('renderBlock with the OpenUI library format', () => {
     ])
   })
 
-  it('shows a program that breaks the link policy as a notice and the fenced source', () => {
-    const bad = 'root = Card([b])\nb = Buttons([Button("Go", @OpenUrl("http://x"))])'
+  it('shows a program that breaks the link policy as a notice and its text version, keeping the source out of sight', () => {
+    const bad =
+      'root = Card([h, b])\nh = CardHeader("Shops")\nb = Buttons([Button("Go", @OpenUrl("http://x"))])'
     const result = renderBlock(bad, openUILibraryFormat, new RenderSession([]), {
       hasData: false,
     })
     expect(result.failures).toEqual(['invalid'])
-    expect(result.items[0]).toEqual({
-      type: 'notice',
-      kind: 'ui_fallback',
-      text: "Couldn't show this as UI (the OpenUI Lang block was invalid), so here it is as text.",
-    })
+    expect(result.items).toEqual([
+      {
+        type: 'notice',
+        kind: 'ui_fallback',
+        text: "Couldn't show this as UI, so here is a text version.",
+        source: bad,
+      },
+      '\n\nShops\n\nGo\n\n',
+    ])
+  })
+
+  it('shows only the notice when the block has no text version', () => {
+    const result = renderBlock(
+      'root = Card([[[ ))) = =',
+      openUILibraryFormat,
+      new RenderSession([]),
+      {
+        hasData: false,
+      }
+    )
+    expect(result.items).toEqual([
+      {
+        type: 'notice',
+        kind: 'ui_fallback',
+        text: "Couldn't show this as UI, so here is a text version.",
+        source: 'root = Card([[[ ))) = =',
+      },
+    ])
   })
 
   it('refuses a card with Flashcards and no study material, and says why', () => {
@@ -227,8 +252,10 @@ describe('renderBlock with the OpenUI library format', () => {
     expect(result.failures).toEqual(['refused'])
     expect(result.rendered).toBe(0)
     expect(result.items[0]).toMatchObject({
-      text: "Couldn't show this as a card (there was no study material in this conversation), so here it is as text.",
+      text: "Couldn't show this as a card (there was no study material in this conversation), so here is a text version.",
+      source: deck,
     })
+    expect(result.items.join('')).not.toContain('```')
   })
 
   it('names a card when the program does not fit in the message', () => {
@@ -240,8 +267,9 @@ describe('renderBlock with the OpenUI library format', () => {
     }
     expect(result.failures).toEqual(['over_budget'])
     expect(result.items[0]).toMatchObject({
-      text: "Couldn't show this as a card (this message has no room left), so here it is as text.",
+      text: "Couldn't show this as a card (this message has no room left), so here is a text version.",
     })
+    expect(JSON.stringify(result.items)).not.toContain('```')
   })
 })
 
@@ -259,6 +287,26 @@ describe('failedBlock', () => {
     expect(notices(result.items)[0]).toMatchObject({
       text: "Couldn't show this as UI (the OpenUI Lang block was too large), so here it is as text.",
     })
+  })
+})
+
+describe('hiddenSource', () => {
+  it('keeps a source up to 16 KiB as it is', () => {
+    const source = 'x'.repeat(16 * 1024)
+    expect(hiddenSource(source)).toBe(source)
+  })
+
+  it('cuts a longer source to 16 KiB of UTF-8', () => {
+    expect(hiddenSource('x'.repeat(20 * 1024))).toHaveLength(16 * 1024)
+    const kana = hiddenSource('あ'.repeat(10 * 1024))
+    expect(new TextEncoder().encode(kana).length).toBeLessThanOrEqual(16 * 1024)
+    expect(kana).toBe('あ'.repeat(Math.floor((16 * 1024) / 3)))
+  })
+
+  it('never splits a surrogate pair', () => {
+    const emoji = hiddenSource('x' + '😀'.repeat(5000))
+    expect(new TextEncoder().encode(emoji).length).toBeLessThanOrEqual(16 * 1024)
+    expect(emoji.endsWith('😀')).toBe(true)
   })
 })
 

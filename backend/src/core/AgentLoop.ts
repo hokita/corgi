@@ -497,6 +497,7 @@ export class AgentLoop implements AIProvider {
         failures,
         details: [...failureDetails(first), ...failureDetails(settled)],
         overflow: first.overflow + settled.overflow,
+        componentFailures: settled.componentFailures,
       })
       const ended =
         activity && stream.activities.end(activity, failures.length > 0 ? 'error' : 'done')

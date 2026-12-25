@@ -27,6 +27,7 @@ describe('TurnMetrics', () => {
       rendered: 0,
       fallbacks: 0,
       failureCodes: [],
+      partialFailures: 0,
       overflow: 0,
       nearMissFences: 0,
     })
@@ -70,9 +71,9 @@ describe('TurnMetrics', () => {
 
   it('counts blocks, rendered components, fallbacks and their failure codes', () => {
     const metrics = new TurnMetrics('openui', 'openui', clock(0))
-    metrics.block({ rendered: 2, failures: [], overflow: 0 })
-    metrics.block({ rendered: 0, failures: ['syntax'], overflow: 0 })
-    metrics.block({ rendered: 1, failures: ['refused'], overflow: 0 })
+    metrics.block({ rendered: 2, failures: [], overflow: 0, componentFailures: [] })
+    metrics.block({ rendered: 0, failures: ['syntax'], overflow: 0, componentFailures: [] })
+    metrics.block({ rendered: 1, failures: ['refused'], overflow: 0, componentFailures: [] })
     expect(JSON.parse(metrics.line())).toMatchObject({
       blocks: 3,
       rendered: 3,
@@ -92,7 +93,12 @@ describe('TurnMetrics', () => {
 
   it('records every failure code of a block but counts the block as one fallback', () => {
     const metrics = new TurnMetrics('a2ui', 'a2ui', clock(0))
-    metrics.block({ rendered: 1, failures: ['invalid', 'invalid'], overflow: 0 })
+    metrics.block({
+      rendered: 1,
+      failures: ['invalid', 'invalid'],
+      overflow: 0,
+      componentFailures: [],
+    })
     expect(JSON.parse(metrics.line())).toMatchObject({
       blocks: 1,
       fallbacks: 1,
@@ -102,7 +108,7 @@ describe('TurnMetrics', () => {
 
   it('counts components shown as text because the message was full', () => {
     const metrics = new TurnMetrics('openui', 'openui', clock(0))
-    metrics.block({ rendered: 4, failures: [], overflow: 2 })
+    metrics.block({ rendered: 4, failures: [], overflow: 2, componentFailures: [] })
     metrics.overflow()
     expect(JSON.parse(metrics.line())).toMatchObject({ rendered: 4, overflow: 3, fallbacks: 0 })
   })
@@ -117,12 +123,54 @@ describe('TurnMetrics', () => {
 
   it('emits one genui.block_failure line per failure with the effective mode', () => {
     const metrics = new TurnMetrics('openui', 'openui', clock(0))
-    metrics.block({ rendered: 0, failures: ['syntax'], overflow: 0 })
-    metrics.block({ rendered: 0, failures: ['invalid', 'refused'], overflow: 0 })
+    metrics.block({ rendered: 0, failures: ['syntax'], overflow: 0, componentFailures: [] })
+    metrics.block({
+      rendered: 0,
+      failures: ['invalid', 'refused'],
+      overflow: 0,
+      componentFailures: [],
+    })
     expect(metrics.failureLines().map((line) => JSON.parse(line))).toEqual([
       { event: 'genui.block_failure', mode: 'openui', code: 'syntax' },
       { event: 'genui.block_failure', mode: 'openui', code: 'invalid' },
       { event: 'genui.block_failure', mode: 'openui', code: 'refused' },
+    ])
+  })
+
+  it('counts a component that failed inside a rendered block as a partial failure, not a fallback', () => {
+    const metrics = new TurnMetrics('a2ui', 'a2ui', clock(0))
+    metrics.block({
+      rendered: 1,
+      failures: [],
+      overflow: 0,
+      componentFailures: [
+        { component: 'Diagram', rule: 'diagram.unique_ids', path: 'nodes.1.id' },
+        { component: 'Flashcards', rule: 'flashcards.front_length' },
+      ],
+    })
+    expect(JSON.parse(metrics.line())).toMatchObject({
+      blocks: 1,
+      rendered: 1,
+      fallbacks: 0,
+      failureCodes: [],
+      partialFailures: 2,
+    })
+    expect(metrics.failureLines().map((line) => JSON.parse(line))).toEqual([
+      {
+        event: 'genui.block_failure',
+        mode: 'a2ui',
+        code: 'component_invalid',
+        component: 'Diagram',
+        rule: 'diagram.unique_ids',
+        path: 'nodes.1.id',
+      },
+      {
+        event: 'genui.block_failure',
+        mode: 'a2ui',
+        code: 'component_invalid',
+        component: 'Flashcards',
+        rule: 'flashcards.front_length',
+      },
     ])
   })
 

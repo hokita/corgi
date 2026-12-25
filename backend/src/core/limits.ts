@@ -3,3 +3,4 @@ export const DEFAULT_TOOL_TIMEOUT_MS = 15_000
 export const MAX_UI_PARTS = 4
 export const MAX_UI_STORAGE_BYTES = 384 * 1024
 export const MAX_DEGRADED_TEXT_BYTES = 300 * 1024
+export const MAX_HIDDEN_SOURCE_MESSAGE_BYTES = 64 * 1024

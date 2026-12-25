@@ -11,7 +11,7 @@ import { safeHttpsUrl } from '../links'
 import libraryPrompt from './openui-library.prompt.json'
 import { preScanOpenUI } from './openui'
 import { corgiComponentOf, corgiComponentSchema } from './openuiLibraryDefinition'
-import { OPENUI_LIBRARY_ROOT, isAst, isElement, parseOpenUI } from './openuiProgram'
+import { OPENUI_LIBRARY_ROOT, isAst, isElement, openUISummary, parseOpenUI } from './openuiProgram'
 import type { AstNode } from './openuiProgram'
 import type { CorgiOpenUIComponent } from './openuiLibraryDefinition'
 import { fillNulls } from './jsonSchema'
@@ -83,22 +83,16 @@ function checkStep(node: AstNode): void {
   }
 }
 
-function checkCorgiComponent(element: ElementNode): void {
+function checkCorgiComponent(element: ElementNode, failures: DecodeIssue[]): void {
   const name = element.typeName as CorgiOpenUIComponent
   if (!corgiComponentOf(name)) return
   const checked = VALIDATORS[name](fillNulls(corgiComponentSchema(name), element.props))
-  if (!checked.ok) {
-    throw new Rejection(
-      'invalid',
-      checked.errors.map((error) => `${name}: ${error}`),
-      checked.issues.map((issue) => ({ component: name, ...issue }))
-    )
-  }
+  if (!checked.ok) failures.push({ component: name, ...checked.issues[0] })
 }
 
-function check(value: unknown, key?: string): void {
+function check(value: unknown, failures: DecodeIssue[], key?: string): void {
   if (Array.isArray(value)) {
-    value.forEach((item) => check(item))
+    value.forEach((item) => check(item, failures))
     return
   }
   if (typeof value !== 'object' || value === null) {
@@ -108,19 +102,19 @@ function check(value: unknown, key?: string): void {
     return
   }
   if (isElement(value)) {
-    checkCorgiComponent(value)
-    check(value.props)
+    checkCorgiComponent(value, failures)
+    check(value.props, failures)
     return
   }
   if (isAst(value)) {
     if (key === 'url') throw new Rejection('invalid', ['Links must be https URLs.'])
     checkStep(value)
     for (const [childKey, child] of Object.entries(value)) {
-      if (childKey !== 'mappedProps') check(child)
+      if (childKey !== 'mappedProps') check(child, failures)
     }
     return
   }
-  for (const [childKey, child] of Object.entries(value)) check(child, childKey)
+  for (const [childKey, child] of Object.entries(value)) check(child, failures, childKey)
 }
 
 function decodeResult(result: ParseResult): Decoded {
@@ -159,13 +153,14 @@ function decodeResult(result: ParseResult): Decoded {
   if (!Array.isArray(children) || children.length === 0) {
     return failure('empty', ['The Card has no components.'])
   }
+  const componentFailures: DecodeIssue[] = []
   try {
-    check(result.root)
+    check(result.root, componentFailures)
   } catch (err) {
     if (err instanceof Rejection) return failure(err.code, err.errors, err.issues)
     throw err
   }
-  return { ok: true, items: [] }
+  return { ok: true, items: [], ...(componentFailures.length > 0 && { componentFailures }) }
 }
 
 function decode(source: string): Decoded {
@@ -178,7 +173,7 @@ function decode(source: string): Decoded {
   if (!result) return failure('syntax', ['The block could not be parsed.'])
   const decoded = decodeResult(result)
   if (!decoded.ok) return decoded
-  return { ok: true, items: [{ component: 'openui', args: { source } }] }
+  return { ...decoded, items: [{ component: 'openui', args: { source } }] }
 }
 
 function prompt(): string {
@@ -201,4 +196,5 @@ export const openUILibraryFormat: OutputFormat = {
   label: 'OpenUI Lang',
   prompt,
   decode,
+  summarize: openUISummary,
 }

@@ -23,5 +23,5 @@ export function validateA2uiSurface(messages: unknown[]): A2uiSurfaceResult {
   if (links.length > 0) {
     return { ok: false, code: 'invalid', errors: links.slice(0, MAX_REPORTED_ERRORS) }
   }
-  return { ok: true, messages }
+  return structure
 }

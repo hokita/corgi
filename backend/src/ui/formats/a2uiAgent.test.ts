@@ -138,6 +138,36 @@ describe('a2uiAgentFormat', () => {
     expect(a2uiAgentFormat.prompt([]).length).toBeLessThan(26_000)
   })
 
+  it('a Diagram that breaks a corgi rule → the surface decodes and reports the one failed component', () => {
+    const source = [
+      'surface("answer")',
+      'root = Column([intro, flow])',
+      'intro = Text("Before")',
+      'flow = Diagram("flowchart", "Dup", _, [{id: "a", label: "A"}, {id: "a", label: "B"}], [{from: "a", to: "a"}])',
+    ].join('\n')
+    expect(a2uiAgentFormat.decode(source)).toMatchObject({
+      ok: true,
+      items: [{ component: 'a2ui' }],
+      componentFailures: [{ component: 'Diagram', rule: 'diagram.unique_ids' }],
+    })
+  })
+
+  it('a Table that breaks a corgi rule still fails the whole surface: only Diagram, Sequence and Flashcards degrade', () => {
+    const source = [
+      'surface("answer")',
+      'root = Column([intro, t])',
+      'intro = Text("Before")',
+      't = Table("T", [], [])',
+    ].join('\n')
+    expect(a2uiAgentFormat.decode(source)).toMatchObject({ ok: false, code: 'invalid' })
+  })
+
+  it('a valid surface reports no failed component', () => {
+    const decoded = a2uiAgentFormat.decode(A2UI_AGENT_EXAMPLES[2])
+    expect(decoded).toMatchObject({ ok: true })
+    expect(decoded).not.toHaveProperty('componentFailures')
+  })
+
   it('express fixture form-binding.txt → ok with a data model and a Button event action', () => {
     const decoded = a2uiAgentFormat.decode(fixture('form-binding'))
     expect(decoded.ok).toBe(true)

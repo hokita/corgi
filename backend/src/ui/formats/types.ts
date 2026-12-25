@@ -26,7 +26,7 @@ export interface DecodeIssue {
 }
 
 export type Decoded =
-  | { ok: true; items: DecodedItem[] }
+  | { ok: true; items: DecodedItem[]; componentFailures?: DecodeIssue[] }
   | { ok: false; code: DecodeErrorCode; errors: string[]; issues?: DecodeIssue[] }
 
 export interface OutputFormat {
@@ -35,4 +35,5 @@ export interface OutputFormat {
   label: string
   prompt(components: UiComponent[]): string
   decode(source: string): Decoded
+  summarize?(source: string): string
 }

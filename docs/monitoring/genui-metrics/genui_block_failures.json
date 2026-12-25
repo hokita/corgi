@@ -1,7 +1,7 @@
 {
   "name": "genui_block_failures",
-  "description": "Failed UI components or blocks, by output mode and failure code. One log line per failure.",
-  "filter": "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"SERVICE_NAME\" AND jsonPayload.event=\"genui.block_failure\"",
+  "description": "UI blocks shown as text instead, by output mode and failure code. One log line per failure. Components that failed inside a shown block are in genui_component_failures.",
+  "filter": "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"SERVICE_NAME\" AND jsonPayload.event=\"genui.block_failure\" AND jsonPayload.code!=\"component_invalid\"",
   "metricDescriptor": {
     "metricKind": "DELTA",
     "valueType": "INT64",

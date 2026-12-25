@@ -201,13 +201,33 @@ describe('openUILibraryFormat.decode', () => {
     expect(decode('root = Card([])')).toMatchObject({ ok: false, code: 'empty' })
   })
 
-  it('a Diagram that breaks corgi rules (duplicate node ids) → invalid, even inside Tabs', () => {
+  it('a Diagram that breaks corgi rules (duplicate node ids) → the block decodes and reports the one failed component, even inside Tabs', () => {
     const diagram =
-      'Diagram("flowchart", "Dup", null, [{id: "a", label: "A"}, {id: "a", label: "B"}], [])'
-    expect(decode(`root = Card([${diagram}])`)).toMatchObject({ ok: false, code: 'invalid' })
-    expect(decode(`root = Card([t])\nt = Tabs([TabItem("x", "X", [${diagram}])])`)).toMatchObject({
-      ok: false,
-      code: 'invalid',
+      'Diagram("flowchart", "Dup", null, [{id: "a", label: "A"}, {id: "a", label: "B"}], [{from: "a", to: "a"}])'
+    for (const source of [
+      `root = Card([TextContent("Before"), ${diagram}])`,
+      `root = Card([t])\nt = Tabs([TabItem("x", "X", [${diagram}])])`,
+    ]) {
+      expect(decode(source)).toMatchObject({
+        ok: true,
+        items: [{ component: 'openui', args: { source } }],
+        componentFailures: [{ component: 'Diagram', rule: 'diagram.unique_ids' }],
+      })
+    }
+  })
+
+  it('a valid program reports no failed component', () => {
+    const decoded = decode('root = Card([TextContent("Hi")])')
+    expect(decoded).toMatchObject({ ok: true })
+    expect(decoded).not.toHaveProperty('componentFailures')
+  })
+
+  it('a Diagram whose props are not even objects still fails only that component', () => {
+    expect(
+      decode('root = Card([TextContent("Before"), Diagram("flowchart", "T", null, [], [])])')
+    ).toMatchObject({
+      ok: true,
+      componentFailures: [{ component: 'Diagram' }],
     })
   })
 

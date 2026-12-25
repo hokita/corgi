@@ -25,6 +25,7 @@ export interface GenuiTurnLine {
   rendered: number
   fallbacks: number
   failureCodes: string[]
+  partialFailures?: number
   overflow: number
   nearMissFences: number
 }
@@ -69,6 +70,7 @@ export interface ModeSummary extends Omit<PromptSummary, 'kinds'> {
   unparsedUiTurns: number
   unclassifiedComponents: Record<string, number>
   fallbacks: number
+  partialFailures: number
   blocks: number
   fallbackRate: number
   failureCodes: Record<string, number>
@@ -250,6 +252,7 @@ function modeSummary(mode: OutputMode, records: EvalRecord[], unparsed: number):
     unparsedUiTurns: unparsed,
     unclassifiedComponents: countCodes(content.flatMap((c) => c.unclassified)),
     fallbacks,
+    partialFailures: sum(lines.map((l) => l.partialFailures ?? 0)),
     blocks,
     fallbackRate: blocks > 0 ? fallbacks / blocks : 0,
     failureCodes: countCodes(lines.flatMap((l) => l.failureCodes)),

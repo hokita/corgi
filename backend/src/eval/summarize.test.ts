@@ -143,6 +143,14 @@ describe('summarize', () => {
     ])
   })
 
+  it('sums the components that failed inside rendered blocks, reading older lines as none', () => {
+    const [summary] = summarize([
+      record('P01', [table], line({ blocks: 1, rendered: 1, partialFailures: 2 })),
+      record('P02', [table], line({ blocks: 1, rendered: 1 })),
+    ])
+    expect(summary).toMatchObject({ partialFailures: 2, fallbacks: 0 })
+  })
+
   it('takes the mean of the two middle values for an even count', () => {
     const [summary] = summarize(fixture.slice(0, 2))
     expect(summary.medianInputTokens).toBe(150)

@@ -19,6 +19,7 @@ import { MAX_REPORTED_ERRORS } from '../catalog'
 import catalogDocument from './a2ui-agent-catalog.json'
 import { CORGI_A2UI_AGENT_CATALOG_ID } from './a2uiAgentCatalog'
 import { validateA2uiSurface } from './a2uiSurface'
+import { a2uiSummary } from './a2uiSummary'
 import { withNullableOptionalEnums } from './a2ui/nullableEnums'
 import { bindQuotedNames } from './a2ui/quotedBindings'
 import { promptWithoutChecks } from './a2ui/withoutChecks'
@@ -161,7 +162,16 @@ function decode(source: string): Decoded {
   if (!checked.ok) return failure(checked.code, checked.errors, checked.issues)
   const bound = bindQuotedNames(checked.messages)
   if (!bound.ok) return failure('invalid', bound.errors)
-  return { ok: true, items: [{ component: 'a2ui', args: { messages: bound.messages } }] }
+  return {
+    ok: true,
+    items: [{ component: 'a2ui', args: { messages: bound.messages } }],
+    ...(checked.componentFailures && { componentFailures: checked.componentFailures }),
+  }
+}
+
+function summarize(source: string): string {
+  const compiled = compile(source)
+  return 'messages' in compiled ? a2uiSummary(compiled.messages) : ''
 }
 
 export const a2uiAgentFormat: OutputFormat = {
@@ -170,4 +180,5 @@ export const a2uiAgentFormat: OutputFormat = {
   label: 'A2UI',
   prompt,
   decode,
+  summarize,
 }

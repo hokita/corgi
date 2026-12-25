@@ -30,76 +30,77 @@ const A2UI_DIAGRAM = [
   `door = Diagram("state", "Door ${SECRET}", "down", [{id: "start", label: "Start ${SECRET}", shape: "start"}, {id: "shut", label: "Shut ${SECRET}", shape: "start"}], [{from: "start", to: "shut", label: "${SECRET}"}])`,
 ].join('\n')
 
-interface Fixture {
+interface PartialFixture {
   name: string
   mode: 'openui' | 'a2ui'
   reply: string
-  code: string
-  notice: string
-  failure: Record<string, unknown>
 }
 
-const OPENUI_NOTICE = 'the OpenUI Lang block was'
-const A2UI_NOTICE = 'the A2UI block was'
-
-const FIXTURES: Fixture[] = [
+const PARTIAL: PartialFixture[] = [
   {
     name: 'OpenUI library: one Diagram breaks a rule',
     mode: 'openui',
     reply: `Here it is.\n\`\`\`openui-lang\n${OPENUI_DIAGRAM}\n\`\`\`\n`,
-    code: 'invalid',
-    notice: `${OPENUI_NOTICE} invalid`,
-    failure: {
-      code: 'invalid',
-      component: 'Diagram',
-      rule: 'diagram.state_one_start',
-      path: 'nodes.1.shape',
-    },
   },
+  {
+    name: 'A2UI: one Diagram breaks a rule',
+    mode: 'a2ui',
+    reply: `Here it is.\n<a2ui>\n${A2UI_DIAGRAM}\n</a2ui>\n`,
+  },
+]
+
+interface WholeFixture {
+  name: string
+  mode: 'openui' | 'a2ui'
+  reply: string
+  code: string
+  summary: string | null
+}
+
+const TEXT_VERSION = "Couldn't show this as UI, so here is a text version."
+
+const WHOLE: WholeFixture[] = [
   {
     name: 'OpenUI library: a block that does not parse',
     mode: 'openui',
     reply: `Here it is.\n\`\`\`openui-lang\nroot = Card([[[ "${SECRET}" ))) = =\n\`\`\`\n`,
     code: 'syntax',
-    notice: `${OPENUI_NOTICE} invalid`,
-    failure: { code: 'syntax' },
+    summary: null,
   },
   {
     name: 'OpenUI library: a block cut off before its fence closes',
     mode: 'openui',
     reply: `Here it is.\n\`\`\`openui-lang\nroot = Card([header])\nheader = CardHeader("${SECRET}`,
     code: 'unclosed',
-    notice: `${OPENUI_NOTICE} cut off`,
-    failure: { code: 'unclosed' },
+    summary: SECRET,
   },
   {
-    name: 'A2UI: one Diagram breaks a rule',
-    mode: 'a2ui',
-    reply: `Here it is.\n<a2ui>\n${A2UI_DIAGRAM}\n</a2ui>\n`,
-    code: 'invalid',
-    notice: `${A2UI_NOTICE} invalid`,
-    failure: {
-      code: 'invalid',
-      component: 'Diagram',
-      rule: 'diagram.state_one_start',
-      path: 'nodes.1.shape',
-    },
+    name: 'OpenUI library: a component the library does not have',
+    mode: 'openui',
+    reply: `Here it is.\n\`\`\`openui-lang\nroot = Card([note, clip])\nnote = TextContent("Readable ${SECRET}")\nclip = Video("https://v.example/a")\n\`\`\`\n`,
+    code: 'unknown_component',
+    summary: `Readable ${SECRET}`,
   },
   {
     name: 'A2UI: a block that does not parse',
     mode: 'a2ui',
     reply: `Here it is.\n<a2ui>\nsurface("answer")\nroot = Column([[[ "${SECRET}" ))) = =\n</a2ui>\n`,
     code: 'syntax',
-    notice: `${A2UI_NOTICE} invalid`,
-    failure: { code: 'syntax' },
+    summary: null,
   },
   {
     name: 'A2UI: a block cut off before it closes',
     mode: 'a2ui',
     reply: `Here it is.\n<a2ui>\nsurface("answer")\nroot = Column([intro])\nintro = Text("${SECRET}`,
     code: 'unclosed',
-    notice: `${A2UI_NOTICE} cut off`,
-    failure: { code: 'unclosed' },
+    summary: null,
+  },
+  {
+    name: 'A2UI: a link that is not https',
+    mode: 'a2ui',
+    reply: `Here it is.\n<a2ui>\nsurface("answer")\nroot = Column([note])\nnote = Text("Readable ${SECRET}, see [the guide](http://old.example/a).")\n</a2ui>\n`,
+    code: 'invalid',
+    summary: `Readable ${SECRET}`,
   },
 ]
 
@@ -144,19 +145,89 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('invalid blocks today, per mode', () => {
-  it.each(FIXTURES)('$name: notice plus the source as code, no UI', async (fixture) => {
+function notices(items: StreamItem[]) {
+  return items.flatMap((i) =>
+    typeof i !== 'string' && i.type === 'notice' && i.kind === 'ui_fallback' ? [i] : []
+  )
+}
+
+describe('one corgi component breaks a rule: the rest of the block still shows (A)', () => {
+  it.each(PARTIAL)('$name: the card renders, with no notice and no code', async (fixture) => {
+    const items = await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })
+    const display = shown(items)
+    expect(display.ui).toBe(1)
+    expect(display.notices).toEqual([])
+    expect(display.text).not.toContain('```')
+  })
+
+  it.each(PARTIAL)(
+    "$name: the card's text version says the diagram couldn't be shown and outlines it",
+    async (fixture) => {
+      const items = await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })
+      const ui = items.find((i) => typeof i !== 'string' && i.type === 'ui')
+      if (!ui || typeof ui === 'string' || ui.type !== 'ui') throw new Error('no ui item')
+      expect(ui.fallbackText).toContain("This diagram couldn't be shown.")
+      expect(ui.fallbackText).toContain(`1. Start ${SECRET}`)
+    }
+  )
+
+  it.each(PARTIAL)('$name: counted as rendered, with one partial failure', async (fixture) => {
+    await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })
+    expect(logged('genui.turn')[0]).toMatchObject({
+      mode: fixture.mode,
+      blocks: 1,
+      rendered: 1,
+      fallbacks: 0,
+      failureCodes: [],
+      partialFailures: 1,
+    })
+  })
+
+  it.each(PARTIAL)(
+    '$name: genui.block_failure says component_invalid, with the component and rule',
+    async (fixture) => {
+      await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })
+      expect(logged('genui.block_failure')).toEqual([
+        {
+          event: 'genui.block_failure',
+          mode: fixture.mode,
+          code: 'component_invalid',
+          component: 'Diagram',
+          rule: 'diagram.state_one_start',
+          path: 'nodes.1.shape',
+        },
+      ])
+    }
+  )
+
+  it.each(PARTIAL)('$name: no user or model text reaches the logs', async (fixture) => {
+    await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })
+    const lines = consoleLines()
+    expect(lines.some((line) => line.includes('genui.block_failure'))).toBe(true)
+    for (const line of lines) expect(line).not.toContain(SECRET)
+  })
+})
+
+describe('the whole block is unusable: a notice and a text version, never the raw code (B)', () => {
+  it.each(WHOLE)('$name: the notice, then the text summary when there is one', async (fixture) => {
     const items = await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })
     const display = shown(items)
     expect(display.ui).toBe(0)
-    expect(display.notices).toHaveLength(1)
-    expect(display.notices[0]).toContain(fixture.notice)
-    expect(display.notices[0]).toContain('so here it is as text')
-    expect(display.text).toContain('```')
-    expect(display.text).toContain(SECRET)
+    expect(display.notices).toEqual([TEXT_VERSION])
+    expect(display.text).not.toContain('```')
+    expect(display.text).not.toContain('root =')
+    if (fixture.summary) expect(display.text).toContain(fixture.summary)
+    else expect(display.text).toBe('Here it is.\n')
   })
 
-  it.each(FIXTURES)('$name: logged as one fallback with its code', async (fixture) => {
+  it.each(WHOLE)('$name: keeps the raw source on the notice, out of sight', async (fixture) => {
+    const items = await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })
+    const [notice] = notices(items)
+    expect(notice.source).toContain('root =')
+    expect(notice.source).toContain(SECRET)
+  })
+
+  it.each(WHOLE)('$name: logged as one fallback with its code', async (fixture) => {
     await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })
     expect(logged('genui.turn')[0]).toMatchObject({
       mode: fixture.mode,
@@ -164,38 +235,36 @@ describe('invalid blocks today, per mode', () => {
       rendered: 0,
       fallbacks: 1,
       failureCodes: [fixture.code],
+      partialFailures: 0,
     })
   })
 
-  it.each(FIXTURES)(
-    '$name: genui.block_failure names the component and rule, if any',
-    async (fixture) => {
-      await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })
-      const [failure] = logged('genui.block_failure')
-      expect(failure).toMatchObject({
-        event: 'genui.block_failure',
-        mode: fixture.mode,
-        ...fixture.failure,
-      })
-      if (!('rule' in fixture.failure)) expect(failure.path).toBeUndefined()
-    }
-  )
+  it.each(WHOLE)('$name: genui.block_failure carries its code', async (fixture) => {
+    await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })
+    expect(logged('genui.block_failure')[0]).toMatchObject({
+      event: 'genui.block_failure',
+      mode: fixture.mode,
+      code: fixture.code,
+    })
+  })
 
-  it.each(FIXTURES)('$name: no user or model text reaches the logs', async (fixture) => {
+  it.each(WHOLE)('$name: no user or model text reaches the logs', async (fixture) => {
     await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })
     const lines = consoleLines()
     expect(lines.some((line) => line.includes('genui.block_failure'))).toBe(true)
     for (const line of lines) expect(line).not.toContain(SECRET)
   })
 
-  it.each(FIXTURES)('$name: hands the decode errors to onDecodeErrors', async (fixture) => {
+  it.each(WHOLE)('$name: hands the decode errors to onDecodeErrors', async (fixture) => {
     const onDecodeErrors = vi.fn()
     await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode, onDecodeErrors })
     expect(onDecodeErrors).toHaveBeenCalledTimes(1)
     const [errors] = onDecodeErrors.mock.calls[0] as [string[]]
     expect(errors.length).toBeGreaterThan(0)
   })
+})
 
+describe('Tools stays as it was', () => {
   it('Tools: an invalid render_diagram call goes back to the model as an error, counted, never logged as a block', async () => {
     const bad = {
       kind: 'state',

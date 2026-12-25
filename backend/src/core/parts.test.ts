@@ -160,6 +160,25 @@ describe('PartAssembler activity and notice parts', () => {
     expect(parts.parts.map((p) => p.type)).toEqual(['text', 'notice'])
   })
 
+  it('carries a notice source on the part, and leaves it off when there is none', () => {
+    const parts = new PartAssembler()
+    parts.notice('ui_fallback', 'n', 'root = x')
+    parts.notice('truncated', 't')
+    expect(parts.parts).toEqual([
+      { id: 'p0', index: 0, type: 'notice', kind: 'ui_fallback', text: 'n', source: 'root = x' },
+      { id: 'p1', index: 1, type: 'notice', kind: 'truncated', text: 't' },
+    ])
+  })
+
+  it('keeps hidden notice sources only up to 64 KiB per message', () => {
+    const parts = new PartAssembler()
+    const source = 'x'.repeat(16 * 1024)
+    for (let i = 0; i < 5; i++) parts.notice('ui_fallback', `n${i}`, source)
+    const kept = parts.parts.map((p) => (p.type === 'notice' ? p.source : undefined))
+    expect(kept).toEqual([source, source, source, source, undefined])
+    expect(parts.parts.every((p) => p.type === 'notice')).toBe(true)
+  })
+
   it('ends activities still running when the message closes', () => {
     const parts = new PartAssembler()
     parts.activity(start)

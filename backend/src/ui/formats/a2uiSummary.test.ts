@@ -238,6 +238,29 @@ describe('a2uiSummary coverage', () => {
 })
 
 describe('a2uiSummary', () => {
+  it('summarises a Diagram that breaks a rule as its notice and outline', () => {
+    const components = column(
+      { id: 'intro', component: 'Text', text: 'Before' },
+      {
+        id: 'flow',
+        component: 'Diagram',
+        kind: 'flowchart',
+        title: 'Dup',
+        nodes: [
+          { id: 'a', label: 'A' },
+          { id: 'a', label: 'B' },
+        ],
+        edges: [{ from: 'a', to: 'a' }],
+      }
+    )
+    expect(a2uiSummary(surface(components)).split('\n\n')).toEqual([
+      'Before',
+      "This diagram couldn't be shown.",
+      '**Dup**',
+      ['1. A', '   - → B', '2. B', '   - → B'].join('\n'),
+    ])
+  })
+
   it('fills formatString placeholders from the data model', () => {
     const components = column(
       text('a', { '@call': 'formatString', args: { value: 'Total: ${/budget/total} JPY' } })

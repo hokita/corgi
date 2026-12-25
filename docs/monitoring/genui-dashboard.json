@@ -53,7 +53,7 @@
         "width": 12,
         "height": 4,
         "widget": {
-          "title": "Failures per day by mode and code",
+          "title": "Blocks shown as text per day by mode and code",
           "xyChart": {
             "dataSets": [
               {
@@ -72,6 +72,28 @@
       {
         "xPos": 0,
         "yPos": 12,
+        "width": 12,
+        "height": 4,
+        "widget": {
+          "title": "Components that could not be shown inside a shown block, per day by mode and component",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (mode, component) (increase(logging_googleapis_com:user_genui_component_failures[1d]))"
+                },
+                "plotType": "STACKED_BAR"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 16,
         "width": 12,
         "height": 4,
         "widget": {

@@ -4,12 +4,15 @@ import type { RenderContext, RenderFailure, RenderSession } from './renderTools'
 import { uiFallbackText } from './parts'
 
 export const MAX_FALLBACK_SOURCE_CHARS = 2000
+export const MAX_HIDDEN_SOURCE_BYTES = 16 * 1024
+export const TEXT_VERSION_NOTICE = "Couldn't show this as UI, so here is a text version."
 
 export type BlockFailure = DecodeErrorCode | RenderFailure
 
 export interface HeldBlock {
   source: string
   items: DecodedItem[]
+  componentFailures: DecodeIssue[]
 }
 
 export interface BlockResult {
@@ -19,6 +22,7 @@ export interface BlockResult {
   details?: DecodeIssue[]
   decodeErrors?: string[]
   overflow: number
+  componentFailures: DecodeIssue[]
   held?: HeldBlock
 }
 
@@ -68,12 +72,43 @@ export function fallbackFence(source: string): string {
   return `${fence}\n${shown}\n${fence}`
 }
 
+export function hiddenSource(source: string): string {
+  const encoder = new TextEncoder()
+  if (encoder.encode(source).length <= MAX_HIDDEN_SOURCE_BYTES) return source
+  let end = Math.min(source.length, MAX_HIDDEN_SOURCE_BYTES)
+  while (encoder.encode(source.slice(0, end)).length > MAX_HIDDEN_SOURCE_BYTES) end--
+  const last = source.charCodeAt(end - 1)
+  return source.slice(0, last >= 0xd800 && last <= 0xdbff ? end - 1 : end)
+}
+
+function textVersion(source: string, summarize: (source: string) => string): string {
+  try {
+    return summarize(source)
+  } catch {
+    return ''
+  }
+}
+
 function fallbackItems(
   source: string,
   format: OutputFormat,
   failure: BlockFailure,
   component?: RenderComponent
 ): StreamItem[] {
+  if (format.summarize) {
+    const summary = textVersion(source, format.summarize)
+    return [
+      {
+        type: 'notice',
+        kind: 'ui_fallback',
+        text: component
+          ? `Couldn't show this as ${NOUN[component]} (${reasonText(failure, format, component)}), so here is a text version.`
+          : TEXT_VERSION_NOTICE,
+        source: hiddenSource(source),
+      },
+      ...(summary ? [uiFallbackText(summary)] : []),
+    ]
+  }
   const noun = component ? NOUN[component] : 'UI'
   return [
     {
@@ -107,12 +142,14 @@ function failedResult(
     details: [issue],
     decodeErrors,
     overflow: 0,
+    componentFailures: [],
   }
 }
 
 function acceptItems(
   source: string,
   decoded: DecodedItem[],
+  componentFailures: DecodeIssue[],
   format: OutputFormat,
   render: RenderSession,
   context: RenderContext,
@@ -147,7 +184,8 @@ function acceptItems(
     rendered,
     failures,
     overflow,
-    ...(held.length > 0 && { held: { source, items: held } }),
+    componentFailures: rendered > 0 ? componentFailures : [],
+    ...(held.length > 0 && { held: { source, items: held, componentFailures } }),
   }
 }
 
@@ -186,7 +224,15 @@ export function renderBlock(
     if (decoded.items.length === 0) {
       return failedResult(source, format, 'empty', ['The block has no components.'])
     }
-    return acceptItems(source, decoded.items, format, render, context, holdRefusals)
+    return acceptItems(
+      source,
+      decoded.items,
+      decoded.componentFailures ?? [],
+      format,
+      render,
+      context,
+      holdRefusals
+    )
   })
 }
 
@@ -197,6 +243,6 @@ export function renderHeld(
   context: RenderContext
 ): BlockResult {
   return guarded(held.source, format, () =>
-    acceptItems(held.source, held.items, format, render, context, false)
+    acceptItems(held.source, held.items, held.componentFailures, format, render, context, false)
   )
 }

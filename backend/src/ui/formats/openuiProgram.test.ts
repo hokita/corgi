@@ -176,6 +176,23 @@ describe('openUISummary', () => {
     expect(paragraphs).toHaveLength(3)
   })
 
+  it('summarises a Diagram that breaks a rule as its notice and outline, never its raw props', () => {
+    const summary = openUISummary(
+      [
+        'root = Card([CardHeader("Flow"), d])',
+        'd = Diagram("state", "Order states", null, [{id: "a", label: "Client A", shape: "start"}, {id: "b", label: "Client B", shape: "start"}, {id: "paid", label: "Paid", shape: "state"}], [{from: "a", to: "paid", label: "pay"}, {from: "b", to: "paid"}])',
+      ].join('\n')
+    )
+    expect(summary.split('\n\n')).toEqual([
+      'Flow',
+      "This diagram couldn't be shown.",
+      '**Order states**',
+      ['1. Client A', '   - pay → Paid', '2. Client B', '   - → Paid', '3. Paid'].join('\n'),
+    ])
+    expect(summary).not.toContain('state\n')
+    expect(summary).not.toContain('neutral')
+  })
+
   it('is at most 2,000 characters', () => {
     const names = Array.from({ length: 60 }, (_, i) => `t${i}`)
     const source = [

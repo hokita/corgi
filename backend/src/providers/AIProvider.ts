@@ -62,7 +62,7 @@ export type UiItem =
 export type StreamItem =
   | string
   | { type: 'suggestions'; items: string[] }
-  | { type: 'notice'; kind: NoticeKind; text: string }
+  | { type: 'notice'; kind: NoticeKind; text: string; source?: string }
   | { type: 'reasoning'; text: string }
   | { type: 'sources'; queries?: string[]; sources: Citation[]; attribution?: Attribution }
   | ActivityStart

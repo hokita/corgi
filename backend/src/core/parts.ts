@@ -9,7 +9,7 @@ import {
 import type { Attribution, Citation } from './model'
 import type { NoticeKind } from './notices'
 import type { OutputMode } from '../ui/outputMode'
-import { MAX_DEGRADED_TEXT_BYTES } from './limits'
+import { MAX_DEGRADED_TEXT_BYTES, MAX_HIDDEN_SOURCE_MESSAGE_BYTES } from './limits'
 
 export const MAX_REASONING_SUMMARY = 8000
 
@@ -40,6 +40,7 @@ export interface NoticePart {
   type: 'notice'
   kind: NoticeKind
   text: string
+  source?: string
 }
 
 export interface ReasoningPart {
@@ -209,6 +210,7 @@ export class PartAssembler {
   private openText: TextPart | undefined
   private openReasoning: OpenReasoning | undefined
   private readonly runningActivities = new Map<string, ActivityPart>()
+  private hiddenSourceBytes = 0
 
   constructor(private readonly now: () => number = Date.now) {}
 
@@ -303,9 +305,23 @@ export class PartAssembler {
     return events
   }
 
-  notice(kind: NoticeKind, text: string): PartEvent[] {
+  private keepSource(source: string): string | undefined {
+    const bytes = Buffer.byteLength(source)
+    if (this.hiddenSourceBytes + bytes > MAX_HIDDEN_SOURCE_MESSAGE_BYTES) return undefined
+    this.hiddenSourceBytes += bytes
+    return source
+  }
+
+  notice(kind: NoticeKind, text: string, source?: string): PartEvent[] {
     const events = this.closeOpen()
-    const part: NoticePart = { ...this.slot(), type: 'notice', kind, text }
+    const kept = source === undefined ? undefined : this.keepSource(source)
+    const part: NoticePart = {
+      ...this.slot(),
+      type: 'notice',
+      kind,
+      text,
+      ...(kept !== undefined && { source: kept }),
+    }
     this.assembled.push(part)
     events.push({ type: 'part.start', index: part.index, part: { ...part } })
     events.push({ type: 'part.end', index: part.index, part: { ...part } })

@@ -137,4 +137,27 @@ describe('openUiLibrary', () => {
     expect(screen.getByTestId('sequence-card')).toBeInTheDocument()
     expect(screen.getByTestId('flashcards-card')).toBeInTheDocument()
   })
+
+  it('shows a Diagram that breaks a rule as its notice and outline, and the rest of the card', () => {
+    show(
+      [
+        'root = Card([t, d])',
+        't = TextContent("Before")',
+        'd = Diagram("flowchart", "Dup", null, [{id: "a", label: "A"}, {id: "a", label: "B"}], [{from: "a", to: "a"}])',
+      ].join('\n')
+    )
+    expect(screen.getByText('Before')).toBeInTheDocument()
+    const failure = screen.getByTestId('corgi-failure')
+    expect(failure).toHaveTextContent("This diagram couldn't be shown.")
+    expect(failure).toHaveTextContent('Dup')
+    expect(failure.querySelectorAll('li').length).toBeGreaterThan(0)
+    expect(screen.queryByTestId('diagram-card')).toBeNull()
+  })
+
+  it('shows only the notice when nothing in the failed component is readable', () => {
+    show('root = Card([f])\nf = Flashcards("Deck", [])')
+    const failure = screen.getByTestId('corgi-failure')
+    expect(failure).toHaveTextContent("These flashcards couldn't be shown.")
+    expect(failure.querySelectorAll('li')).toHaveLength(0)
+  })
 })
