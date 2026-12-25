@@ -20,7 +20,7 @@ import type { Decoded, DecodeErrorCode, DecodeIssue, OutputFormat } from './type
 export const MAX_OPENUI_LIBRARY_STATEMENTS = 120
 
 export const LIBRARY_OVERLAY_RULES: readonly string[] = [
-  'Answer in chat text. Add ONE openui-lang block only when structure helps (a list with links, a comparison, a form to collect answers, steps, several sections); otherwise answer in text with no block.',
+  'Answer in chat text. Add ONE openui-lang block only when structure helps (a list with links, a table to compare, with a chart only when it shows something the table does not (a trend over time, shares of a whole), a form to collect answers, steps, several sections); otherwise answer in text with no block.',
   'Write a short sentence before the block and at most one short sentence after it.',
   "Link only to URLs that came from this turn's web search or tool results, and only https URLs. Never invent a URL.",
 ]

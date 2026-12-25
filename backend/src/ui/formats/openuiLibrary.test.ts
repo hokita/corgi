@@ -26,6 +26,16 @@ describe('openUILibraryFormat.prompt', () => {
     expect(prompt).not.toContain('ENTIRE response')
   })
 
+  it('rule 1 adds a chart to a table only when the chart shows something the table does not', () => {
+    expect(LIBRARY_OVERLAY_RULES[0]).toContain(
+      'a table to compare, with a chart only when it shows something the table does not (a trend over time, shares of a whole)'
+    )
+  })
+
+  it('has no example with a chart, so no example can teach a chart that repeats a table', () => {
+    for (const example of LIBRARY_EXAMPLES) expect(example).not.toMatch(/(Bar|Line|Pie)Chart\(/)
+  })
+
   it('never mentions FollowUpBlock or FollowUpItem, in rules, examples or the library', () => {
     expect(openUILibraryFormat.prompt([])).not.toContain('FollowUp')
   })
