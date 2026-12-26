@@ -5,6 +5,7 @@ import { ScriptedAdapter, stepEnd, text } from './testing/ScriptedAdapter'
 import { openUILibraryFormat } from '../ui/formats/openuiLibrary'
 import { a2uiAgentFormat } from '../ui/formats/a2uiAgent'
 import type { OutputMode } from '../ui/outputMode'
+import { ANSWER_PRINCIPLES } from '../prompts/chat'
 
 const options: AgentLoopOptions = {
   webSearch: true,
@@ -20,6 +21,10 @@ const SNAPSHOT_FILES: Record<OutputMode, string> = {
 }
 
 const MODES: OutputMode[] = ['tools', 'openui', 'a2ui']
+
+function occurrences(haystack: string, needle: string): number {
+  return haystack.split(needle).length - 1
+}
 
 async function assembledPrompt(mode: OutputMode): Promise<string> {
   const adapter = new ScriptedAdapter([[text('ok'), stepEnd()]])
@@ -46,5 +51,11 @@ describe('assembled system prompt', () => {
     await expect(await assembledPrompt(mode)).toMatchFileSnapshot(
       `__snapshots__/prompt.${SNAPSHOT_FILES[mode]}.txt`
     )
+  })
+
+  it.each(MODES)('contains the answer principles exactly once in %s mode', async (mode) => {
+    const prompt = await assembledPrompt(mode)
+    expect(occurrences(prompt, ANSWER_PRINCIPLES)).toBe(1)
+    expect(occurrences(prompt, 'How to write answers')).toBe(1)
   })
 })
