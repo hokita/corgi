@@ -120,10 +120,6 @@ export function formatValue(value: number | null, unit: string | null): string {
   return unit === '%' ? `${number}%` : `${number} ${unit}`
 }
 
-export function formatX(value: string | number): string {
-  return String(value)
-}
-
 function timeValue(value: string | number): number {
   return typeof value === 'number' ? value : Date.parse(value)
 }

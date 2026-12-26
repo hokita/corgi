@@ -13,7 +13,7 @@ interface Props {
   budget: number
 }
 
-export function A2uiNode({ id, data, ancestors, budget }: Props) {
+function A2uiNode({ id, data, ancestors, budget }: Props) {
   const { surface } = useA2uiEnvironment()
   const component = renderableComponent(surface, id, ancestors)
   if (!component) return null

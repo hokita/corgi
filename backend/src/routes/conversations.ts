@@ -25,7 +25,7 @@ import { OUTPUT_MODES, resolveOutputMode } from '../ui/outputMode'
 import type { OutputMode } from '../ui/outputMode'
 import { formatActionMessage, parseUiAction } from '../ui/actions'
 
-export interface PendingReplyWait {
+interface PendingReplyWait {
   timeoutMs: number
   pollMs: number
 }

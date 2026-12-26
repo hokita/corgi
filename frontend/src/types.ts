@@ -19,7 +19,7 @@ export interface Message {
   outputMode?: OutputMode
 }
 
-export interface TextPart {
+interface TextPart {
   id: string
   index: number
   type: 'text'
@@ -36,7 +36,7 @@ export interface ActivityPart {
   durationMs?: number
 }
 
-export interface NoticePart {
+interface NoticePart {
   id: string
   index: number
   type: 'notice'
@@ -54,13 +54,13 @@ export interface ReasoningPart {
   durationMs?: number
 }
 
-export interface Citation {
+interface Citation {
   title: string
   url: string
   domain?: string
 }
 
-export interface Attribution {
+interface Attribution {
   provider: string
   html: string
 }
@@ -86,15 +86,9 @@ export interface UiPart {
 
 export type Part = TextPart | ActivityPart | NoticePart | ReasoningPart | SourcesPart | UiPart
 
-export type MessageStatus = 'complete' | 'interrupted' | 'error'
+type MessageStatus = 'complete' | 'interrupted' | 'error'
 
-export type EndReason =
-  | 'max_tokens'
-  | 'step_limit'
-  | 'deadline'
-  | 'cancelled'
-  | 'content_filter'
-  | 'error'
+type EndReason = 'max_tokens' | 'step_limit' | 'deadline' | 'cancelled' | 'content_filter' | 'error'
 
 export type PartEvent =
   | { type: 'part.start'; index: number; part: Part }

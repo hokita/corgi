@@ -14,7 +14,7 @@ export interface LaidOutNode {
   lines: string[]
 }
 
-export interface LaidOutEdge {
+interface LaidOutEdge {
   from: string
   to: string
   label: string | null

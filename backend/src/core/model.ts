@@ -56,7 +56,7 @@ export interface ProviderState {
 
 export type StopReason = 'complete' | 'tool_calls' | 'max_tokens' | 'content_filter' | 'other'
 
-export type BuiltinTool = 'web_search'
+type BuiltinTool = 'web_search'
 
 export interface Citation {
   title: string
@@ -100,7 +100,7 @@ export interface StepRequest {
   signal: AbortSignal
 }
 
-export type StructuredPurpose = 'suggestions' | 'title'
+type StructuredPurpose = 'suggestions' | 'title'
 
 export interface StructuredRequest {
   purpose: StructuredPurpose

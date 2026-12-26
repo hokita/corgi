@@ -1,5 +1,5 @@
 export const PRELOAD_RELOAD_KEY = 'corgi:preload-reload-at'
-export const PRELOAD_RELOAD_GUARD_MS = 60_000
+const PRELOAD_RELOAD_GUARD_MS = 60_000
 
 export interface PreloadErrorDeps {
   canReload: () => boolean

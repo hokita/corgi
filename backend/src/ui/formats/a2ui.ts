@@ -11,8 +11,8 @@ import { blockGuidance } from './guidance'
 import type { Decoded, DecodeErrorCode, DecodedItem, OutputFormat } from './types'
 
 export const CORGI_A2UI_CATALOG_ID = 'https://corgi-8732c.web.app/a2ui/catalog/v1.json'
-export const MAX_A2UI_MESSAGES = 8
-export const MAX_A2UI_COMPONENTS = 32
+const MAX_A2UI_MESSAGES = 8
+const MAX_A2UI_COMPONENTS = 32
 export const MAX_A2UI_DEPTH = 24
 
 const VERSION = '1.0'

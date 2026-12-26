@@ -12,7 +12,7 @@ import { nonNull, optionalNullables } from './jsonSchema'
 import type { JsonSchema } from './jsonSchema'
 import { OPENUI_LIBRARY_ROOT } from './openuiProgram'
 
-export const OPENUI_CURATED_COMPONENTS: readonly string[] = [
+const OPENUI_CURATED_COMPONENTS: readonly string[] = [
   'Card',
   'CardHeader',
   'TextContent',
@@ -62,7 +62,7 @@ const CORGI_COMPONENTS: Record<CorgiOpenUIComponent, UiComponent> = {
   Flashcards: 'flashcards',
 }
 
-export const OPENUI_CORGI_COMPONENTS = Object.keys(CORGI_COMPONENTS) as CorgiOpenUIComponent[]
+const OPENUI_CORGI_COMPONENTS = Object.keys(CORGI_COMPONENTS) as CorgiOpenUIComponent[]
 
 export const OPENUI_LIBRARY_COMPONENTS: readonly string[] = [
   ...OPENUI_CURATED_COMPONENTS,

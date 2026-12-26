@@ -698,7 +698,7 @@ The stored `ui.props` is corgi's component schema, normalised by the server from
 validated args (nulls dropped, keys assigned), so stored props do not change if a
 provider needs a different argument encoding later.
 
-Added 2026-12-15 (plan `docs/superpowers/plans/2026-12-15-genui-next.md`, flag value `diagram`):
+Added 2026-12-15 (PR #69, flag value `diagram`):
 
 ```ts
 render_diagram {

@@ -16,7 +16,7 @@ import { absolutePath, lookup, pointer } from './dynamicValues'
 import type { A2uiSurfaceResult } from './surfaceMessages'
 
 export const MAX_A2UI_SURFACE_COMPONENTS = 120
-export const MAX_A2UI_SURFACE_DEPTH = 24
+const MAX_A2UI_SURFACE_DEPTH = 24
 export const MAX_A2UI_SURFACE_EXPANDED = 500
 
 export const A2UI_SCHEMA_KEYWORDS = [
@@ -48,7 +48,7 @@ export const A2UI_ANNOTATION_KEYWORDS = [
 
 type Json = Record<string, unknown>
 
-export interface A2uiTemplate {
+interface A2uiTemplate {
   componentId: string
   path: string
 }
@@ -472,7 +472,7 @@ function checkComponent(component: Json, prefix: string, walk: Walk): void {
   walk.templates.push(...own.templates)
 }
 
-export interface A2uiNode {
+interface A2uiNode {
   id: string
   children: string[]
   templates: Template[]

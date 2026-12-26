@@ -9,8 +9,8 @@ import { fillNulls, nonNull, optionalNullables } from './jsonSchema'
 import type { JsonSchema } from './jsonSchema'
 import { blockGuidance } from './guidance'
 
-export const MAX_OPENUI_STATEMENTS = 32
-export const MAX_OPENUI_DEPTH = 24
+const MAX_OPENUI_STATEMENTS = 32
+const MAX_OPENUI_DEPTH = 24
 
 const ALL_COMPONENTS: UiComponent[] = ['table', 'chart', 'diagram', 'sequence', 'flashcards']
 

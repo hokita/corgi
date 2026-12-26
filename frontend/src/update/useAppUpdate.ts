@@ -2,9 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { UpdateSource } from './swClient'
 import { handlePreloadError } from './preloadError'
 
-export const SILENT_RELOAD_WINDOW_MS = 5_000
-export const VISIBLE_CHECK_THROTTLE_MS = 300_000
-export const PERIODIC_CHECK_MS = 3_600_000
+const SILENT_RELOAD_WINDOW_MS = 5_000
+const VISIBLE_CHECK_THROTTLE_MS = 300_000
+const PERIODIC_CHECK_MS = 3_600_000
 
 export interface AppUpdateOptions {
   source: UpdateSource | null

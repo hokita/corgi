@@ -6,7 +6,7 @@ import type { OutputMode } from '../ui/outputMode'
 import type { ModePrompt } from './evalTurn'
 import type { EvalRecord } from './summarize'
 
-export const DEFAULT_RUNS = 3
+const DEFAULT_RUNS = 3
 
 export type EvalCommand =
   | {

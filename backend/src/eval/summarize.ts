@@ -47,7 +47,7 @@ export interface TurnTiming {
   endedAtMs: number
 }
 
-export interface PromptSummary {
+interface PromptSummary {
   turns: number
   errors: number
   uiTurns: number
