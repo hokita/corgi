@@ -10,8 +10,8 @@ import type { RenderContext, RenderFailure, RenderSession } from './renderTools'
 import { uiFallbackText } from './parts'
 
 export const MAX_FALLBACK_SOURCE_CHARS = 2000
-export const MAX_HIDDEN_SOURCE_BYTES = 16 * 1024
-export const TEXT_VERSION_NOTICE = "Couldn't show this as UI, so here is a text version."
+const MAX_HIDDEN_SOURCE_BYTES = 16 * 1024
+const TEXT_VERSION_NOTICE = "Couldn't show this as UI, so here is a text version."
 
 export type BlockFailure = DecodeErrorCode | RenderFailure
 

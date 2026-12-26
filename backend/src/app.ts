@@ -33,7 +33,7 @@ const UI_COMPONENTS: readonly UiComponent[] = [
   'flashcards',
 ]
 
-export function uiComponents(value: string | undefined): UiComponent[] {
+function uiComponents(value: string | undefined): UiComponent[] {
   const requested = (value ?? '').split(',').map((name) => name.trim())
   return UI_COMPONENTS.filter((component) => requested.includes(component))
 }

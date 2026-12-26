@@ -11,7 +11,7 @@ import type { NoticeKind } from './notices'
 import type { OutputMode } from '../ui/outputMode'
 import { MAX_DEGRADED_TEXT_BYTES, MAX_HIDDEN_SOURCE_MESSAGE_BYTES } from './limits'
 
-export const MAX_REASONING_SUMMARY = 8000
+const MAX_REASONING_SUMMARY = 8000
 
 export function uiFallbackText(fallbackText: string): string {
   return `\n\n${fallbackText}\n\n`
@@ -34,7 +34,7 @@ export interface ActivityPart {
   durationMs?: number
 }
 
-export interface NoticePart {
+interface NoticePart {
   id: string
   index: number
   type: 'notice'
@@ -44,7 +44,7 @@ export interface NoticePart {
   fallbackText?: string
 }
 
-export interface ReasoningPart {
+interface ReasoningPart {
   id: string
   index: number
   type: 'reasoning'
@@ -52,7 +52,7 @@ export interface ReasoningPart {
   durationMs?: number
 }
 
-export interface SourcesPart {
+interface SourcesPart {
   id: string
   index: number
   type: 'sources'
@@ -61,7 +61,7 @@ export interface SourcesPart {
   attribution?: Attribution
 }
 
-export interface UiPart {
+interface UiPart {
   id: string
   index: number
   type: 'ui'

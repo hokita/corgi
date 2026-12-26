@@ -29,12 +29,12 @@ interface Call {
 
 type Evaluator = (args: Json, call: Call) => unknown
 
-export const A2UI_LOCALE = 'en-US'
-export const MAX_A2UI_EVALUATION_DEPTH = 64
-export const MAX_A2UI_EVALUATION_VISITS = 20_000
-export const MAX_A2UI_EVALUATION_CHARS = 4 * MAX_OPENUI_SUMMARY_CHARS
-export const MAX_A2UI_VALUE_VISITS = 2_000
-export const MAX_A2UI_VALUE_CHARS = MAX_OPENUI_SUMMARY_CHARS / 2
+const A2UI_LOCALE = 'en-US'
+const MAX_A2UI_EVALUATION_DEPTH = 64
+const MAX_A2UI_EVALUATION_VISITS = 20_000
+const MAX_A2UI_EVALUATION_CHARS = 4 * MAX_OPENUI_SUMMARY_CHARS
+const MAX_A2UI_VALUE_VISITS = 2_000
+const MAX_A2UI_VALUE_CHARS = MAX_OPENUI_SUMMARY_CHARS / 2
 const MAX_DECIMALS = 100
 const CURRENCY_CODE = /^[A-Za-z]{3}$/
 const DATE_TOKENS = /yyyy|yy|MMMM|MMM|MM|M|EEEE|E|dd|d|HH|H|hh|h|mm|ss|a/g
@@ -328,14 +328,6 @@ function evaluate(value: unknown, scope: A2uiScope, evaluation: A2uiEvaluation):
     Object.entries(raw).map(([key, arg]) => [key, evaluate(arg, scope, inner)])
   )
   return evaluator(args, { raw, scope, evaluation: inner })
-}
-
-export function evaluateA2uiValue(
-  value: unknown,
-  scope: A2uiScope,
-  evaluation: A2uiEvaluation
-): unknown {
-  return evaluate(value, scope, evaluation)
 }
 
 function text(value: unknown): string {

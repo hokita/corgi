@@ -20,15 +20,9 @@ import type { ComponentApi } from '@a2ui/web_core/v1_0'
 import catalogDocument from '../../../ui/a2ui-agent-catalog.json'
 import { A2UI_FUNCTIONS } from './functions'
 
-export const A2UI_CATALOG_ID = catalogDocument.catalogId
+const A2UI_CATALOG_ID = catalogDocument.catalogId
 
-export const CORGI_A2UI_COMPONENTS = [
-  'Table',
-  'Chart',
-  'Diagram',
-  'Sequence',
-  'Flashcards',
-] as const
+const CORGI_A2UI_COMPONENTS = ['Table', 'Chart', 'Diagram', 'Sequence', 'Flashcards'] as const
 export type CorgiA2uiComponent = (typeof CORGI_A2UI_COMPONENTS)[number]
 
 export function isCorgiA2uiComponent(name: string): name is CorgiA2uiComponent {

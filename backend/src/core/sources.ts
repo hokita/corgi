@@ -1,6 +1,6 @@
 import type { Citation } from './model'
 
-export const MAX_SOURCES = 20
+const MAX_SOURCES = 20
 
 function isWebUrl(url: string): boolean {
   try {

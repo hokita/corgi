@@ -2,20 +2,20 @@ import type { SequenceProps } from '../../ui/catalog'
 import { LABEL_LINE_HEIGHT, textWidth, wrapLabel } from './diagramLayout'
 import type { Point } from './diagramLayout'
 
-export interface Box {
+interface Box {
   x: number
   y: number
   width: number
   height: number
 }
 
-export interface SequenceColumn {
+interface SequenceColumn {
   id: string
   x: number
   header: { width: number; height: number; lines: string[] }
 }
 
-export interface SequenceRow {
+interface SequenceRow {
   kind: 'arrow' | 'self' | 'note'
   y: number
   fromX: number

@@ -36,11 +36,11 @@ export type UiComponent = 'table' | 'chart' | 'diagram' | 'sequence' | 'flashcar
 
 export type RenderComponent = UiComponent | 'openui' | 'a2ui'
 
-export interface OpenUIProps {
+interface OpenUIProps {
   source: string
 }
 
-export interface A2UIProps {
+interface A2UIProps {
   messages: unknown[]
 }
 

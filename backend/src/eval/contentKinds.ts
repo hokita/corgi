@@ -410,7 +410,7 @@ function labelWords(value: unknown): string[] {
   return text.split(/\s+/).filter(Boolean)
 }
 
-export function sameLabel(a: unknown, b: unknown): boolean {
+function sameLabel(a: unknown, b: unknown): boolean {
   const left = labelWords(a)
   const right = labelWords(b)
   if (left.length === 0 || right.length === 0) return false
@@ -458,7 +458,7 @@ function columnWise(chart: Point[], grid: Grid, scale: number): boolean {
   })
 }
 
-export function chartRepeatsTable(chart: Point[], grid: Grid): boolean {
+function chartRepeatsTable(chart: Point[], grid: Grid): boolean {
   if (chart.length === 0) return false
   return SCALES.some((scale) => rowWise(chart, grid, scale) || columnWise(chart, grid, scale))
 }

@@ -20,7 +20,7 @@ export function resolvedText(value: unknown, data: DataContext): string {
   return ''
 }
 
-export function boundPath(value: unknown): string | undefined {
+function boundPath(value: unknown): string | undefined {
   if (!isRecord(value)) return undefined
   const path = value['@path'] ?? value.path
   return typeof path === 'string' && Object.keys(value).length === 1 ? path : undefined

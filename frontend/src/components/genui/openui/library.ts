@@ -15,7 +15,7 @@ import {
   TextContentView,
 } from './views'
 
-export const OPENUI_ROOT = 'Card'
+const OPENUI_ROOT = 'Card'
 
 const CORGI_SLOTS = ['Card.children', 'TabItem.content', 'AccordionItem.content']
 

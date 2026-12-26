@@ -4,9 +4,9 @@ export const MAX_BLOCK_BYTES = 96 * 1024
 
 const BACKTICKS = '```'
 
-export type BlockFailure = 'too_large' | 'unclosed'
+type BlockFailure = 'too_large' | 'unclosed'
 
-export interface BlockTags {
+interface BlockTags {
   open: string
   close: string
 }
