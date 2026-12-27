@@ -201,6 +201,15 @@ describe('evalTurn', () => {
     expect(record).not.toHaveProperty('errorStatus')
   })
 
+  it('marks a step cut off before it reported usage as unpriced', async () => {
+    const capture = new TurnLineCapture()
+    const cutOff = loopFor([[text('half an answer')]])
+    const record = await withCapture(capture, () =>
+      evalTurn(cutOff, prompt, 'tools', 'r1', capture)
+    )
+    expect(record.metrics).toMatchObject({ steps: 0, unpricedSteps: 1, inputTokens: 0 })
+  })
+
   it.each([402, 429])('records HTTP %i from the provider and stops on it', async (status) => {
     const capture = new TurnLineCapture()
     const refused: AIProvider = {

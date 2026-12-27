@@ -400,6 +400,7 @@ export class AgentLoop implements AIProvider {
       ...(state.textMode && { nearMiss: new NearMissDetector(state.textMode.format.fence) }),
       held: [],
     }
+    state.metrics.stepStarted()
     try {
       for await (const event of this.adapter.streamStep(request)) {
         if (abort.signal.aborted) {

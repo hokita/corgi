@@ -13,6 +13,7 @@ export interface GenuiTurnLine {
   requestedMode: OutputMode
   effectiveMode: OutputMode
   steps: number
+  unpricedSteps?: number
   inputTokens: number
   outputTokens: number
   reasoningTokens: number

@@ -33,6 +33,12 @@ describe('turnCostUsd', () => {
     expect(turnCostUsd('openui', line(4000, 600, 2500))).toBeCloseTo(0.02925)
   })
 
+  it('adds the high per-turn rate for each step that never reported usage', () => {
+    expect(turnCostUsd('openui', { ...line(4000, 600, 2500), unpricedSteps: 2 })).toBeCloseTo(
+      0.02925 + 2 * 0.0558
+    )
+  })
+
   it('prices a turn without metrics at the high per-turn rate of its mode', () => {
     expect(turnCostUsd('openui', null)).toBe(0.0558)
     expect(turnCostUsd('tools', null)).toBe(0.0524)

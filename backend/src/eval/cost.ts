@@ -16,10 +16,12 @@ const R1D_TURN_USD: Record<OutputMode, TurnRate> = {
 }
 
 export function turnCostUsd(mode: OutputMode, metrics: GenuiTurnLine | null): number {
-  if (!metrics) return R1D_TURN_USD[mode].high
+  const high = R1D_TURN_USD[mode].high
+  if (!metrics) return high
   return (
     metrics.inputTokens * USD_PER_INPUT_TOKEN +
-    (metrics.outputTokens + metrics.reasoningTokens) * USD_PER_OUTPUT_TOKEN
+    (metrics.outputTokens + metrics.reasoningTokens) * USD_PER_OUTPUT_TOKEN +
+    (metrics.unpricedSteps ?? 0) * high
   )
 }
 
