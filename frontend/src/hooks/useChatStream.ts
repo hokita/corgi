@@ -51,7 +51,8 @@ export function useChatStream({
     text: string,
     outputMode: OutputMode,
     action?: UiAction,
-    clientMessageId: string = crypto.randomUUID()
+    clientMessageId: string = crypto.randomUUID(),
+    destination: string | null = activeId
   ) {
     if (sending) return
     const myGeneration = ++generation.current
@@ -73,8 +74,8 @@ export function useChatStream({
       outputMode,
     }
     setMessages((prev) => [...prev, userMsg, placeholder])
-    if (activeId) {
-      setConversations((prev) => prev.map((c) => (c.id === activeId ? { ...c, outputMode } : c)))
+    if (destination) {
+      setConversations((prev) => prev.map((c) => (c.id === destination ? { ...c, outputMode } : c)))
     }
 
     const appendChunk = (chunk: string) => {
@@ -97,7 +98,7 @@ export function useChatStream({
       })
     }
 
-    let conversationId = activeId ?? ''
+    let conversationId = destination ?? ''
     let messageId: string | undefined
     let accumulated = ''
     let parts: Part[] = []
@@ -112,7 +113,7 @@ export function useChatStream({
 
     const markNotSent = () => {
       if (!isCurrent()) return
-      const unsent = action ? { action } : {}
+      const unsent = { ...(action && { action }), conversationId: destination }
       setMessages((prev) =>
         prev.slice(0, -1).map((m) => (m.id === userMsg.id ? { ...m, unsent } : m))
       )
@@ -225,18 +226,18 @@ export function useChatStream({
     }
 
     try {
-      await (activeId && action
+      await (destination && action
         ? api.sendAction(
-            activeId,
+            destination,
             action,
             outputMode,
             callbacks,
             controller.signal,
             clientMessageId
           )
-        : activeId
+        : destination
           ? api.sendMessage(
-              activeId,
+              destination,
               text,
               outputMode,
               callbacks,
@@ -258,7 +259,13 @@ export function useChatStream({
   function retry(message: Message, outputMode: OutputMode) {
     if (sending) return
     setMessages((prev) => prev.filter((m) => m.id !== message.id))
-    void send(message.content, outputMode, message.unsent?.action, message.id)
+    void send(
+      message.content,
+      outputMode,
+      message.unsent?.action,
+      message.id,
+      message.unsent ? message.unsent.conversationId : activeId
+    )
   }
 
   return { sending, currentStep, stoppable, send, retry, abandon, stop }

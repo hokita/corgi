@@ -283,6 +283,37 @@ describe('ChatPage error toasts', () => {
     ])
   })
 
+  it('retries an unsent first message as a new conversation after another message created one', async () => {
+    const reply =
+      (conversationId: string, text: string) =>
+      (_msg: string, _mode: string, callbacks: StreamCallbacks) => {
+        callbacks.onAccepted?.()
+        callbacks.onMeta?.({ conversationId, title: text })
+        callbacks.onChunk(text)
+        callbacks.onDone()
+        return Promise.resolve()
+      }
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockImplementationOnce(reply('c1', 'Answer to second'))
+    mockApi.createConversation.mockImplementationOnce(reply('c2', 'Answer to first'))
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'first' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await screen.findByRole('button', { name: 'Retry' })
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'second' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await screen.findByText('Answer to second')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByText('Answer to first')
+    expect(mockApi.sendMessage).not.toHaveBeenCalled()
+    expect(mockApi.createConversation).toHaveBeenCalledTimes(3)
+    expect(mockApi.createConversation.mock.calls[2][0]).toBe('first')
+    expect(screen.getAllByTestId('message-balloon-user').map((b) => b.textContent)).toEqual([
+      'first',
+    ])
+  })
+
   it('keeps the error toast when the server accepted the message but the reply failed', async () => {
     mockApi.createConversation.mockImplementation(
       (_msg: string, _mode: string, callbacks: StreamCallbacks) => {

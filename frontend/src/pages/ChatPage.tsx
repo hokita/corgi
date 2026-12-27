@@ -111,6 +111,7 @@ export default function ChatPage({ user }: Props) {
 
   function handleRetry(message: Message) {
     invalidateHistoryLoads()
+    if (message.unsent && message.unsent.conversationId !== activeId) clearActiveChat()
     retrySend(message, outputMode)
   }
 
