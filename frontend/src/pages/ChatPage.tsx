@@ -16,7 +16,7 @@ import { availableOutputModes, resolveOutputMode } from '../outputMode'
 import type { OutputMode } from '../outputMode'
 import { useToast } from '../hooks/useToast'
 import { useConversationList } from '../hooks/useConversationList'
-import { mergeUnsent } from '../unsentMessages'
+import { markUnanswered, mergeUnsent } from '../unsentMessages'
 import { useChatStream } from '../hooks/useChatStream'
 import { useAppUpdate } from '../update/useAppUpdate'
 import { serviceWorkerUpdateSource } from '../update/swClient'
@@ -115,6 +115,12 @@ export default function ChatPage({ user }: Props) {
     retrySend(message, outputMode)
   }
 
+  function handleAskAgain(message: Message) {
+    invalidateHistoryLoads()
+    setMessages((prev) => prev.map((m) => (m.id === message.id ? { ...m, unanswered: false } : m)))
+    void startSend(message.content, outputMode)
+  }
+
   function handleAction(action: UiAction) {
     invalidateHistoryLoads()
     void startSend(formatActionMessage(action), outputMode, action)
@@ -140,9 +146,11 @@ export default function ChatPage({ user }: Props) {
     [showToast, abandonStream]
   )
 
-  function showStoredConversation(conversationId: string) {
+  function showStoredConversation(conversationId: string, clientMessageId: string) {
     retryHistory()
-    void loadConversation(conversationId, mergeUnsent)
+    void loadConversation(conversationId, (stored, local) =>
+      markUnanswered(mergeUnsent(stored, local), clientMessageId)
+    )
   }
 
   const reopened = useRef(false)
@@ -227,6 +235,7 @@ export default function ChatPage({ user }: Props) {
               messages={messages}
               onSuggestionClick={handleSend}
               onRetry={handleRetry}
+              onAskAgain={handleAskAgain}
               currentStep={currentStep}
               streaming={sending}
               conversationId={activeId}

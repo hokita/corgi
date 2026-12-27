@@ -314,6 +314,38 @@ describe('ChatPage error toasts', () => {
     ])
   })
 
+  it('offers to ask again when the stored message never got a complete reply', async () => {
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockRejectedValueOnce(new MessageAlreadySentError('c1'))
+    mockApi.getMessages.mockImplementation(async () => [
+      {
+        id: mockApi.createConversation.mock.calls[0][4],
+        role: 'user',
+        content: 'hello',
+        createdAt: '',
+      },
+      { id: 'r1', role: 'assistant', content: '', createdAt: '', status: 'interrupted' },
+    ])
+    mockApi.sendMessage.mockImplementation(
+      (_id: string, _msg: string, _mode: string, callbacks: StreamCallbacks) => {
+        callbacks.onAccepted?.()
+        callbacks.onChunk('Fresh answer')
+        callbacks.onDone()
+        return Promise.resolve()
+      }
+    )
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The reply was interrupted')
+    fireEvent.click(screen.getByRole('button', { name: 'Ask again' }))
+    await screen.findByText('Fresh answer')
+    expect(mockApi.sendMessage.mock.calls[0].slice(0, 2)).toEqual(['c1', 'hello'])
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('keeps the error toast when the server accepted the message but the reply failed', async () => {
     mockApi.createConversation.mockImplementation(
       (_msg: string, _mode: string, callbacks: StreamCallbacks) => {

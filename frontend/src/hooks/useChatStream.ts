@@ -14,7 +14,7 @@ interface UseChatStreamArgs {
   setMessages: Dispatch<SetStateAction<Message[]>>
   setConversations: Dispatch<SetStateAction<Conversation[]>>
   showToast: (msg: string) => void
-  onAlreadySent: (conversationId: string) => void
+  onAlreadySent: (conversationId: string, clientMessageId: string) => void
 }
 
 export function useChatStream({
@@ -124,7 +124,7 @@ export function useChatStream({
       if (!isCurrent()) return
       setMessages((prev) => prev.slice(0, -1))
       endTurn()
-      onAlreadySent(storedIn)
+      onAlreadySent(storedIn, clientMessageId)
     }
 
     const onError = (message: string) => {

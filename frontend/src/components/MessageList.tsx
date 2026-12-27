@@ -6,7 +6,7 @@ import AssistantParts from './AssistantParts'
 import SuggestionButtons from './SuggestionButtons'
 import ThinkingProgress from './ThinkingProgress'
 import ModeBadge from './ModeBadge'
-import NotSentNotice from './NotSentNotice'
+import MessageNotice from './MessageNotice'
 import { showsModeBadge } from '../outputMode'
 import { useBottomFollow } from './useBottomFollow'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -16,6 +16,7 @@ interface Props {
   messages: Message[]
   onSuggestionClick?: (text: string) => void
   onRetry?: (message: Message) => void
+  onAskAgain?: (message: Message) => void
   currentStep?: string | null
   streaming?: boolean
   conversationId?: string | null
@@ -38,6 +39,7 @@ export default function MessageList({
   messages,
   onSuggestionClick,
   onRetry,
+  onAskAgain,
   currentStep,
   streaming = false,
   conversationId = null,
@@ -141,7 +143,20 @@ export default function MessageList({
               )}
             </div>
             {m.unsent && onRetry && (
-              <NotSentNotice onRetry={() => onRetry(m)} disabled={streaming} />
+              <MessageNotice
+                text="Not sent"
+                actionLabel="Retry"
+                onAction={() => onRetry(m)}
+                disabled={streaming}
+              />
+            )}
+            {m.unanswered && onAskAgain && (
+              <MessageNotice
+                text="The reply was interrupted"
+                actionLabel="Ask again"
+                onAction={() => onAskAgain(m)}
+                disabled={streaming}
+              />
             )}
             {m.role === 'assistant' && m.suggestions && m.suggestions.length > 0 && (
               <SuggestionButtons

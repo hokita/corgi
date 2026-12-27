@@ -19,6 +19,7 @@ export interface Message {
   status?: MessageStatus
   outputMode?: OutputMode
   unsent?: { action?: UiAction; conversationId: string | null }
+  unanswered?: boolean
 }
 
 interface TextPart {
