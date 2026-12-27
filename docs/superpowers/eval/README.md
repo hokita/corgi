@@ -15,7 +15,7 @@ npm run mode-eval -- --prompts P03,P04 --modes openui
 - Caps: $6 per run and $30 per calendar month (Asia/Tokyo), at $1.50 / $7.50 per 1M tokens. A run above either is refused even when approved.
 - `--runs` defaults to 1 and `--prompts` is required. `--full-grid` runs every prompt 3 times (for switch-on decisions).
 - A 402 or 429, from an agent step or the suggestion call, stops the run after that prompt and exits 3.
-- Spend: one line per run (`<ISO time>\t<USD>\t<run folder>`) in `~/.corgi-eval/spend.tsv`, shared by every worktree; `EVAL_SPEND_LOG` overrides the path.
+- Spend: one line per run (`<ISO time>\t<USD>\t<run folder>`) in `~/.corgi-eval/spend.tsv`, shared by every worktree; `EVAL_SPEND_LOG` overrides the path. Spend from before the log existed goes in as one carry line, for example the $20.27 for December 2026: `2026-12-26T00:00:00.000Z\t20.2700\tcarry: earlier comparison runs`.
 - `.env` needs only `GEMINI_API_KEY`. The runner drops every `LANGFUSE_*` variable before the turns start.
 - `--modes tools,openui`, `--out DIR` and `--grid FILE` narrow a run.
 - `--summarize DIR` rebuilds `summary.json` from the records in DIR.
