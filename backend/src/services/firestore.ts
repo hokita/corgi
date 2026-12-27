@@ -2,6 +2,7 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import type { EnglishMistakeData, EnglishMistakeDoc, GetMistakesParams } from '../models/api'
 import type { AssistantMessageData, MessageStatus, Part } from '../core/parts'
 import { OUTPUT_MODES } from '../ui/outputMode'
+import { isAlreadyExists } from './firestoreErrors'
 import type { OutputMode } from '../ui/outputMode'
 
 export interface ConversationDoc {
@@ -131,8 +132,7 @@ function messagesRef(conversationId: string) {
 export async function createConversation(
   uid: string,
   title: string,
-  outputMode: OutputMode,
-  clientMessageId?: string
+  outputMode: OutputMode
 ): Promise<string> {
   const db = getFirestore()
   const ref = await db.collection('conversations').add({
@@ -142,22 +142,42 @@ export async function createConversation(
     lastMessage: '',
     createdAt: Timestamp.now(),
     updatedAt: Timestamp.now(),
-    ...(clientMessageId && { clientMessageId }),
   })
   return ref.id
 }
 
-export async function findConversationIdByClientMessageId(
+export interface ReservedConversation {
+  id: string
+  created: boolean
+  title: string
+}
+
+export async function reserveConversation(
   uid: string,
-  clientMessageId: string
-): Promise<string | null> {
-  const snap = await getFirestore()
-    .collection('conversations')
-    .where('uid', '==', uid)
-    .where('clientMessageId', '==', clientMessageId)
-    .limit(1)
-    .get()
-  return snap.docs[0]?.id ?? null
+  clientMessageId: string,
+  outputMode: OutputMode
+): Promise<ReservedConversation> {
+  const id = `${uid}_${clientMessageId}`
+  const ref = getFirestore().collection('conversations').doc(id)
+  try {
+    await ref.create({
+      uid,
+      title: '',
+      outputMode,
+      lastMessage: '',
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    })
+    return { id, created: true, title: '' }
+  } catch (err) {
+    if (!isAlreadyExists(err)) throw err
+    const title = (await ref.get()).get('title')
+    return { id, created: false, title: typeof title === 'string' ? title : '' }
+  }
+}
+
+export async function setConversationTitle(conversationId: string, title: string): Promise<void> {
+  await getFirestore().collection('conversations').doc(conversationId).update({ title })
 }
 
 export async function setConversationOutputMode(

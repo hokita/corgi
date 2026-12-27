@@ -27,6 +27,7 @@ import { parseClientMessageId } from './turnPlan'
 import type { PendingReplyWait } from './userTurn'
 import {
   DEFAULT_PENDING_REPLY_WAIT,
+  openNewConversation,
   settledHistory,
   startUserTurn,
   userTurnMessage,
@@ -380,14 +381,14 @@ export function createConversationsRouter(
     const outputMode = turnModeOf(sse, req.body.outputMode)
     await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
-      const existingId = clientMessageId
-        ? await db.findConversationIdByClientMessageId(uid, clientMessageId)
-        : null
-      const existing = existingId ? await db.getConversation(existingId, uid) : null
-      const title = existing?.title ?? (await titleGen.generateTitle(message))
-      const conversationId =
-        existing?.id ?? (await db.createConversation(uid, title, outputMode, clientMessageId))
-      const history = existing ? await settledHistory(conversationId, pendingReply) : []
+      const { conversationId, title, history } = await openNewConversation({
+        uid,
+        message,
+        outputMode,
+        clientMessageId,
+        titleGen,
+        pendingReply,
+      })
       const turn = await startUserTurn(
         res,
         conversationId,

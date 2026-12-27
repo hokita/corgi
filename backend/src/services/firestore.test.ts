@@ -31,7 +31,8 @@ import {
   watchTurnCancel,
   createConversation,
   setConversationOutputMode,
-  findConversationIdByClientMessageId,
+  reserveConversation,
+  setConversationTitle,
 } from './firestore'
 
 function makeDoc(id: string, category: string) {
@@ -274,18 +275,52 @@ describe('addUserMessage', () => {
   })
 })
 
-describe('findConversationIdByClientMessageId', () => {
-  it("finds the user's conversation started by that client message", async () => {
-    mockGet.mockResolvedValueOnce({ docs: [{ id: 'c9' }] })
-    expect(await findConversationIdByClientMessageId('u1', 'cid-1')).toBe('c9')
-    expect(mockQuery.where).toHaveBeenCalledWith('uid', '==', 'u1')
-    expect(mockQuery.where).toHaveBeenCalledWith('clientMessageId', '==', 'cid-1')
-    expect(mockQuery.limit).toHaveBeenCalledWith(1)
+describe('reserveConversation', () => {
+  function conversationRef(ref: Record<string, unknown>) {
+    const doc = vi.fn(() => ref)
+    mockDb.collection.mockReturnValueOnce({ doc })
+    return doc
+  }
+
+  it('creates the conversation under an id derived from the user and the client message', async () => {
+    const create = vi.fn().mockResolvedValue(undefined)
+    const doc = conversationRef({ create })
+    expect(await reserveConversation('u1', 'cid-1', 'tools')).toEqual({
+      id: 'u1_cid-1',
+      created: true,
+      title: '',
+    })
+    expect(doc).toHaveBeenCalledWith('u1_cid-1')
+    expect(create.mock.calls[0][0]).toMatchObject({ uid: 'u1', title: '', outputMode: 'tools' })
   })
 
-  it('returns null when no conversation was started by it', async () => {
-    mockGet.mockResolvedValueOnce({ docs: [] })
-    expect(await findConversationIdByClientMessageId('u1', 'cid-1')).toBeNull()
+  it('returns the existing conversation when another request reserved it first', async () => {
+    const create = vi.fn().mockRejectedValue(Object.assign(new Error('exists'), { code: 6 }))
+    const get = vi
+      .fn()
+      .mockResolvedValue({ get: (field: string) => (field === 'title' ? 'Hi' : undefined) })
+    conversationRef({ create, get })
+    expect(await reserveConversation('u1', 'cid-1', 'tools')).toEqual({
+      id: 'u1_cid-1',
+      created: false,
+      title: 'Hi',
+    })
+  })
+
+  it('passes on other errors', async () => {
+    conversationRef({ create: vi.fn().mockRejectedValue(new Error('unavailable')) })
+    await expect(reserveConversation('u1', 'cid-1', 'tools')).rejects.toThrow('unavailable')
+  })
+})
+
+describe('setConversationTitle', () => {
+  it('updates only the title', async () => {
+    const update = vi.fn().mockResolvedValue(undefined)
+    const doc = vi.fn(() => ({ update }))
+    mockDb.collection.mockReturnValueOnce({ doc })
+    await setConversationTitle('c9', 'Hello')
+    expect(doc).toHaveBeenCalledWith('c9')
+    expect(update).toHaveBeenCalledWith({ title: 'Hello' })
   })
 })
 
@@ -674,13 +709,6 @@ describe('output mode', () => {
     mockDb.collection.mockReturnValueOnce({ add })
     expect(await createConversation('u1', 'Title', 'openui')).toBe('c9')
     expect(add.mock.calls[0][0]).toMatchObject({ uid: 'u1', title: 'Title', outputMode: 'openui' })
-  })
-
-  it('stores the client message id that started a new conversation', async () => {
-    const add = vi.fn().mockResolvedValue({ id: 'c9' })
-    mockDb.collection.mockReturnValueOnce({ add })
-    await createConversation('u1', 'Title', 'tools', 'cid-1')
-    expect(add.mock.calls[0][0]).toMatchObject({ clientMessageId: 'cid-1' })
   })
 
   it('updates only the output mode of a conversation', async () => {

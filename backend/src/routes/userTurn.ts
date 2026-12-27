@@ -1,7 +1,9 @@
 import type { Response } from 'express'
-import type { Message } from '../providers/AIProvider'
+import type { Message, TitleGenerator } from '../providers/AIProvider'
 import type { AlreadySentResponse, SendMessageRequest } from '../models/api'
+import type { OutputMode } from '../ui/outputMode'
 import * as db from '../services/firestore'
+import { isAlreadyExists } from '../services/firestoreErrors'
 import { historyText } from '../core/parts'
 import { formatActionMessage, parseUiAction } from '../ui/shared/actions'
 import { planTurn } from './turnPlan'
@@ -84,14 +86,48 @@ export async function startUserTurn(
   clientMessageId: string | undefined
 ): Promise<StartedTurn | undefined> {
   const plan = planTurn(history, clientMessageId)
-  if (plan.kind === 'answered') {
-    const body: AlreadySentResponse = { error: 'Message already sent', conversationId }
-    res.status(409).json(body)
-    return undefined
-  }
+  if (plan.kind === 'answered') return alreadySent(res, conversationId)
   if (plan.kind === 'rerun') {
     return { message: plan.message, replyId: plan.replyId, history: toModelHistory(plan.earlier) }
   }
-  const replyId = await addUserTurn(conversationId, message, v2, clientMessageId)
-  return { message, replyId, history: toModelHistory(history) }
+  try {
+    const replyId = await addUserTurn(conversationId, message, v2, clientMessageId)
+    return { message, replyId, history: toModelHistory(history) }
+  } catch (err) {
+    if (isAlreadyExists(err)) return alreadySent(res, conversationId)
+    throw err
+  }
+}
+
+function alreadySent(res: Response, conversationId: string): undefined {
+  const body: AlreadySentResponse = { error: 'Message already sent', conversationId }
+  res.status(409).json(body)
+  return undefined
+}
+
+interface OpenedConversation {
+  conversationId: string
+  title: string
+  history: db.FirestoreMessage[]
+}
+
+export async function openNewConversation(opts: {
+  uid: string
+  message: string
+  outputMode: OutputMode
+  clientMessageId: string | undefined
+  titleGen: TitleGenerator
+  pendingReply: PendingReplyWait
+}): Promise<OpenedConversation> {
+  const { uid, message, outputMode, clientMessageId, titleGen, pendingReply } = opts
+  if (!clientMessageId) {
+    const title = await titleGen.generateTitle(message)
+    const conversationId = await db.createConversation(uid, title, outputMode)
+    return { conversationId, title, history: [] }
+  }
+  const reserved = await db.reserveConversation(uid, clientMessageId, outputMode)
+  const title = reserved.title || (await titleGen.generateTitle(message))
+  if (!reserved.title) await db.setConversationTitle(reserved.id, title)
+  const history = reserved.created ? [] : await settledHistory(reserved.id, pendingReply)
+  return { conversationId: reserved.id, title, history }
 }
