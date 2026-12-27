@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 export const UI_COMPONENT_VERSION = 1
 export const MAX_TABLE_ROWS = 200
-export const MAX_TABLE_COLUMNS = 12
+const MAX_TABLE_COLUMNS = 12
 export const MAX_UI_PROPS_BYTES = 64 * 1024
 export const MAX_REPORTED_ERRORS = 5
 export const MAX_CHART_POINTS = 500
@@ -15,7 +15,7 @@ export interface ValidatorRule {
   teach: string | null
 }
 
-export interface ValidationIssue {
+interface ValidationIssue {
   rule: string
   path: string
 }
