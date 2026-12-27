@@ -11,6 +11,21 @@ describe('the mode eval prompt set', () => {
     )
   })
 
+  it('counts every prompt except P10 toward the UI-turn target, P11 included', () => {
+    expect(prompts.filter((p) => p.uiSuited).map((p) => p.id)).toEqual([
+      'P01',
+      'P02',
+      'P03',
+      'P04',
+      'P05',
+      'P06',
+      'P07',
+      'P08',
+      'P09',
+      'P11',
+    ])
+  })
+
   it('asks for an architecture diagram, so Diagram is drawn in every run', () => {
     expect(prompts).toContainEqual({
       id: 'P11',

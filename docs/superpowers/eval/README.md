@@ -1,6 +1,6 @@
 # Mode eval
 
-A fixed set of 10 prompts (`backend/src/eval/modePrompts.json`) runs through the real `AgentLoop` and Gemini in each output mode. No Firestore, no Langfuse.
+A fixed set of 11 prompts (`backend/src/eval/modePrompts.json`) runs through the real `AgentLoop` and Gemini in each output mode. No Firestore, no Langfuse. The UI-turn target (≥ 90 %) counts the prompts marked `uiSuited`: every prompt except P10, so P01–P09 and P11 (user decision 2026-12-27).
 
 ## Run
 
