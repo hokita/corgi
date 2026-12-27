@@ -1,5 +1,6 @@
 import type { StreamItem, UiItem } from '../providers/AIProvider'
 import type { Part } from '../core/parts'
+import type { Usage } from '../core/model'
 import { OUTPUT_MODES } from '../ui/outputMode'
 import type { OutputMode } from '../ui/outputMode'
 import { isOpenUIBlockComponent } from '../ui/formats/openuiProgram'
@@ -13,6 +14,7 @@ export interface GenuiTurnLine {
   requestedMode: OutputMode
   effectiveMode: OutputMode
   steps: number
+  unpricedSteps?: number
   inputTokens: number
   outputTokens: number
   reasoningTokens: number
@@ -39,6 +41,9 @@ export interface EvalRecord {
   message: { content: string; parts: Part[] }
   timing?: TurnTiming
   error?: string
+  errorStatus?: number
+  suggestionErrorStatus?: number
+  suggestionUsage?: Usage | null
   decodeErrors?: string[]
 }
 

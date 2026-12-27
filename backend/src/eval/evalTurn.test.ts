@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { AgentLoop } from '../core/AgentLoop'
 import type { AgentLoopOptions } from '../core/AgentLoop'
 import { ScriptedAdapter, stepEnd, text, toolCall } from '../core/testing/ScriptedAdapter'
-import { TurnLineCapture, evalExecutor, evalTurn, storedMessage } from './evalTurn'
+import { TurnLineCapture, evalExecutor, evalTurn, quotaStop, storedMessage } from './evalTurn'
 import type { ModePrompt } from './evalTurn'
 import type { AIProvider, StreamItem, UiItem } from '../providers/AIProvider'
 import { openUILibraryFormat } from '../ui/formats/openuiLibrary'
@@ -198,6 +198,80 @@ describe('evalTurn', () => {
       evalTurn(failing, prompt, 'tools', 'r1', capture)
     )
     expect(record).toMatchObject({ items: ['partial'], error: 'TypeError', metrics: null })
+    expect(record).not.toHaveProperty('errorStatus')
+  })
+
+  it('marks a step cut off before it reported usage as unpriced', async () => {
+    const capture = new TurnLineCapture()
+    const cutOff = loopFor([[text('half an answer')]])
+    const record = await withCapture(capture, () =>
+      evalTurn(cutOff, prompt, 'tools', 'r1', capture)
+    )
+    expect(record.metrics).toMatchObject({ steps: 0, unpricedSteps: 1, inputTokens: 0 })
+  })
+
+  it.each([402, 429])('records HTTP %i from the provider and stops on it', async (status) => {
+    const capture = new TurnLineCapture()
+    const refused: AIProvider = {
+      effectiveMode: (mode) => mode,
+      async *chatStream() {
+        yield* []
+        throw Object.assign(new Error('refused'), { status })
+      },
+    }
+    const record = await withCapture(capture, () =>
+      evalTurn(refused, prompt, 'openui', 'r1', capture)
+    )
+    expect(record).toMatchObject({ error: 'Error', errorStatus: status })
+    expect(quotaStop([{ ...record, id: 'P00', errorStatus: 500 }, record])).toBe(record)
+  })
+
+  it('stops on a 429 from the suggestion call even though the answer finished', async () => {
+    const capture = new TurnLineCapture()
+    const limited = Object.assign(new Error('rate limited'), { status: 429 })
+    const loop = new AgentLoop(
+      new ScriptedAdapter([[text('done'), stepEnd()]], async () => Promise.reject(limited)),
+      { webSearch: false }
+    )
+    const record = await withCapture(capture, () => evalTurn(loop, prompt, 'tools', 'r1', capture))
+    expect(record).toMatchObject({ suggestionErrorStatus: 429 })
+    expect(record).not.toHaveProperty('error')
+    expect(quotaStop([record])).toBe(record)
+  })
+
+  it.each([
+    [
+      { input: 300, output: 20 },
+      { input: 300, output: 20 },
+    ],
+    [undefined, null],
+  ])('records the suggestion call usage %j as %j', async (usage, recorded) => {
+    const capture = new TurnLineCapture()
+    const loop = new AgentLoop(
+      new ScriptedAdapter([[text('done'), stepEnd()]], async (req) => {
+        req.onUsage?.(usage)
+        return { suggestions: [] }
+      }),
+      { webSearch: false }
+    )
+    const record = await withCapture(capture, () => evalTurn(loop, prompt, 'tools', 'r1', capture))
+    expect(record.suggestionUsage).toEqual(recorded)
+  })
+
+  it('does not stop on other failures', async () => {
+    const capture = new TurnLineCapture()
+    const failing: AIProvider = {
+      effectiveMode: (mode) => mode,
+      async *chatStream() {
+        yield* []
+        throw Object.assign(new Error('down'), { status: 503 })
+      },
+    }
+    const record = await withCapture(capture, () =>
+      evalTurn(failing, prompt, 'tools', 'r1', capture)
+    )
+    expect(record.errorStatus).toBe(503)
+    expect(quotaStop([record])).toBeUndefined()
   })
 
   it('ignores log lines that are not genui.turn', () => {

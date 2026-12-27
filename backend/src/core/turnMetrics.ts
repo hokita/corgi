@@ -12,6 +12,8 @@ export type BlockTally = Pick<
 export class TurnMetrics {
   private readonly startedAt: number
   private steps = 0
+  private stepOpen = false
+  private unpricedSteps = 0
   private inputTokens = 0
   private outputTokens = 0
   private reasoningTokens = 0
@@ -37,7 +39,14 @@ export class TurnMetrics {
     this.startedAt = now()
   }
 
+  stepStarted(): void {
+    if (this.stepOpen) this.unpricedSteps++
+    this.stepOpen = true
+  }
+
   step(usage?: Usage): void {
+    this.stepOpen = false
+    if (!usage) this.unpricedSteps++
     this.steps++
     this.inputTokens += usage?.input ?? 0
     this.outputTokens += usage?.output ?? 0
@@ -102,6 +111,7 @@ export class TurnMetrics {
       requestedMode: this.requestedMode,
       effectiveMode: this.effectiveMode,
       steps: this.steps,
+      unpricedSteps: this.unpricedSteps + (this.stepOpen ? 1 : 0),
       inputTokens: this.inputTokens,
       outputTokens: this.outputTokens,
       reasoningTokens: this.reasoningTokens,

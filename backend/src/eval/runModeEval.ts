@@ -1,19 +1,30 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { GoogleGenAI } from '@google/genai'
 import { AgentLoop } from '../core/AgentLoop'
+import type { AgentLoopOptions } from '../core/AgentLoop'
 import { GeminiAdapter } from '../providers/gemini/GeminiAdapter'
 import { GEMINI_CHAT_MODEL } from '../providers/gemini/config'
 import { agentLoopOptions } from '../app'
 import { enabledOutputModes } from '../ui/outputMode'
 import { gridEntries, parseEvalArgs, promptTexts, unrunnableModes } from './evalCli'
+import type { EvalCommand } from './evalCli'
 import { TurnLineCapture, evalTurn, storedMessage } from './evalTurn'
 import type { ModePrompt } from './evalTurn'
 import { summarize } from './summarize'
 import type { EvalRecord, SummarizeOptions } from './summarize'
+import { estimateLines, refusal } from './approval'
+import { estimateUsd, turnCostUsd } from './cost'
+import { runBatches } from './runBatches'
+import { appendSpend, monthOf, monthSpentUsd, readSpendLog, spendLogPath } from './spendLog'
 import modePrompts from './modePrompts.json'
 
 const SUMMARY_FILE = 'summary.json'
+const REFUSED_EXIT = 2
+const STOPPED_EXIT = 3
+
+type RunCommand = Extract<EvalCommand, { kind: 'run' }>
 
 function apiKey(): string {
   const key = process.env.GEMINI_API_KEY
@@ -76,9 +87,73 @@ async function main(): Promise<void> {
     return
   }
 
+  await runEval(command, options)
+}
+
+function approved(command: RunCommand, prompts: ModePrompt[], logPath: string): boolean {
+  const turnsPerMode = prompts.length * command.runs
+  const estimate = estimateUsd(command.modes, turnsPerMode)
+  const month = monthOf(new Date())
+  const monthSoFar = {
+    month,
+    monthSpentUsd: monthSpentUsd(readSpendLog(logPath), month),
+    highUsd: estimate.high,
+  }
+  const lines = estimateLines({
+    ...monthSoFar,
+    turns: turnsPerMode * command.modes.length,
+    expectedUsd: estimate.expected,
+  })
+  for (const line of lines) console.log(line)
+  const refused = refusal({
+    ...monthSoFar,
+    ...(command.approveUsd !== undefined && { approveUsd: command.approveUsd }),
+  })
+  if (refused) console.error(refused)
+  return refused === undefined
+}
+
+function writeTurn(outDir: string, record: EvalRecord, log: typeof console.log): void {
+  writeJson(join(outDir, `${record.id}.${record.mode}.${record.run}.json`), record)
+  const ui = record.message.parts.filter((p) => p.type === 'ui').length
+  log(
+    `${record.id} ${record.mode} ${record.run} ui=${ui} fallbacks=${record.metrics?.fallbacks ?? '?'}${record.error ? ` error=${record.error}` : ''}`
+  )
+}
+
+function promptBatches(
+  command: RunCommand,
+  prompts: ModePrompt[],
+  loop: AgentLoop,
+  capture: TurnLineCapture
+): Array<() => Promise<EvalRecord[]>> {
+  const runs = Array.from({ length: command.runs }, (_, i) => `r${i + 1}`)
+  return runs.flatMap((run) =>
+    prompts.map(
+      (prompt) => () =>
+        Promise.all(command.modes.map((mode) => evalTurn(loop, prompt, mode, run, capture)))
+    )
+  )
+}
+
+function reportStop(stoppedBy: EvalRecord, done: number, total: number): void {
+  const { id, mode, run, errorStatus, suggestionErrorStatus } = stoppedBy
+  const status = errorStatus ?? `${suggestionErrorStatus} (suggestion call)`
+  console.error(
+    `Stopped: HTTP ${status} at ${id} ${mode} ${run}, ${done} of ${total} turns done. The key is out of credit or rate-limited.`
+  )
+  process.exitCode = STOPPED_EXIT
+}
+
+async function runEval(command: RunCommand, options: AgentLoopOptions): Promise<void> {
   const prompts = (modePrompts as ModePrompt[]).filter(
     (p) => command.promptIds.length === 0 || command.promptIds.includes(p.id)
   )
+  const logPath = spendLogPath(process.env, homedir())
+  if (!approved(command, prompts, logPath)) {
+    process.exitCode = REFUSED_EXIT
+    return
+  }
   const loop = new AgentLoop(new GeminiAdapter(apiKey()), options)
   const unrunnable = unrunnableModes(command.modes, loop)
   if (unrunnable.length > 0) {
@@ -89,24 +164,26 @@ async function main(): Promise<void> {
   const capture = new TurnLineCapture()
   const log = console.log
   console.info = (...args: unknown[]) => capture.hook(String(args[0]))
-  const records: EvalRecord[] = []
-  for (let run = 1; run <= command.runs; run++) {
-    for (const prompt of prompts) {
-      const turns = await Promise.all(
-        command.modes.map((mode) => evalTurn(loop, prompt, mode, `r${run}`, capture))
-      )
-      for (const record of turns) {
-        writeJson(join(command.outDir, `${record.id}.${record.mode}.${record.run}.json`), record)
-        const ui = record.message.parts.filter((p) => p.type === 'ui').length
-        log(
-          `${record.id} ${record.mode} ${record.run} ui=${ui} fallbacks=${record.metrics?.fallbacks ?? '?'}${record.error ? ` error=${record.error}` : ''}`
-        )
-      }
-      records.push(...turns)
+  const batches = promptBatches(command, prompts, loop, capture)
+  const done: EvalRecord[] = []
+  try {
+    const outcome = await runBatches(batches, (turns) => {
+      done.push(...turns)
+      for (const record of turns) writeTurn(command.outDir, record, log)
+    })
+    writeJson(command.gridFile, gridEntries(outcome.records, prompts))
+    report(outcome.records, command.outDir)
+    if (outcome.stoppedBy) {
+      reportStop(outcome.stoppedBy, outcome.records.length, batches.length * command.modes.length)
     }
+  } finally {
+    const spent = done.reduce(
+      (sum, r) => sum + turnCostUsd(r.mode, r.metrics, r.suggestionUsage),
+      0
+    )
+    appendSpend(logPath, new Date(), spent, command.outDir)
+    log(`Spent about $${spent.toFixed(2)} (logged to ${logPath})`)
   }
-  writeJson(command.gridFile, gridEntries(records, prompts))
-  report(records, command.outDir)
 }
 
 main().catch((err: unknown) => {

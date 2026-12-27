@@ -4,7 +4,7 @@ export interface Message {
 }
 
 import type { NoticeKind } from '../core/notices'
-import type { Attribution, Citation } from '../core/model'
+import type { Attribution, Citation, Usage } from '../core/model'
 import type {
   ChartProps,
   DiagramProps,
@@ -73,6 +73,8 @@ export interface TurnOptions {
   outputMode: OutputMode
   requestedMode?: OutputMode
   onDecodeErrors?: (errors: string[]) => void
+  onSuggestionError?: (err: unknown) => void
+  onSuggestionUsage?: (usage: Usage | undefined) => void
 }
 
 export type FunctionExecutor = (name: string, args: unknown) => Promise<Record<string, unknown>>

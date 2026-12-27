@@ -132,7 +132,7 @@ export class AgentLoop implements AIProvider {
     const format = this.textFormat(mode)
     const metrics = new TurnMetrics(turn?.requestedMode ?? mode, format ? mode : 'tools')
     try {
-      yield* this.runTurn(history, newMessage, executeFn, abort, metrics, format)
+      yield* this.runTurn(history, newMessage, executeFn, abort, metrics, format, turn)
     } catch (err) {
       if (!signal?.aborted) throw err
     } finally {
@@ -149,7 +149,8 @@ export class AgentLoop implements AIProvider {
     executeFn: FunctionExecutor,
     abort: AbortController,
     metrics: TurnMetrics,
-    format: OutputFormat | undefined
+    format: OutputFormat | undefined,
+    turn: TurnOptions | undefined
   ): AsyncIterable<StreamItem> {
     const state: TurnState = {
       reply: '',
@@ -192,7 +193,8 @@ export class AgentLoop implements AIProvider {
       history,
       newMessage,
       state.reply,
-      abort.signal
+      abort.signal,
+      turn
     )
     if (suggestions.length > 0) yield { type: 'suggestions', items: suggestions }
   }
@@ -400,6 +402,7 @@ export class AgentLoop implements AIProvider {
       ...(state.textMode && { nearMiss: new NearMissDetector(state.textMode.format.fence) }),
       held: [],
     }
+    state.metrics.stepStarted()
     try {
       for await (const event of this.adapter.streamStep(request)) {
         if (abort.signal.aborted) {
@@ -582,7 +585,8 @@ export class AgentLoop implements AIProvider {
     history: Message[],
     newMessage: string,
     reply: string,
-    requestSignal: AbortSignal
+    requestSignal: AbortSignal,
+    turn: TurnOptions | undefined
   ): Promise<string[]> {
     const abort = new AbortController()
     const abortSuggestion = () => abort.abort()
@@ -596,10 +600,12 @@ export class AgentLoop implements AIProvider {
         schema: SUGGESTION_SCHEMA,
         maxOutputTokens: SUGGESTION_MAX_OUTPUT_TOKENS,
         signal: abort.signal,
+        ...(turn?.onSuggestionUsage && { onUsage: turn.onSuggestionUsage }),
       })
       return parseSuggestions(value)
     } catch (err) {
       console.error('[agent] failed to generate suggestions:', err)
+      turn?.onSuggestionError?.(err)
       return []
     } finally {
       clearTimeout(timeout)

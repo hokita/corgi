@@ -6,7 +6,8 @@ import type { OutputMode } from '../ui/outputMode'
 import type { ModePrompt } from './evalTurn'
 import type { EvalRecord } from './summarize'
 
-const DEFAULT_RUNS = 3
+const DEFAULT_RUNS = 1
+const FULL_GRID_RUNS = 3
 
 export type EvalCommand =
   | {
@@ -16,6 +17,7 @@ export type EvalCommand =
       promptIds: string[]
       outDir: string
       gridFile: string
+      approveUsd?: number
     }
   | { kind: 'prompt-sizes'; modes: OutputMode[] }
   | { kind: 'summarize'; outDir: string; gridFile?: string; allowUnparsed?: boolean }
@@ -49,8 +51,18 @@ export function parseEvalArgs(argv: string[], enabled: OutputMode[], now: Date):
   const flags = new Set<string>()
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
-    if (arg === '--prompt-sizes' || arg === '--allow-unparsed') flags.add(arg)
-    else if (['--modes', '--runs', '--prompts', '--out', '--grid', '--summarize'].includes(arg)) {
+    if (['--prompt-sizes', '--allow-unparsed', '--full-grid'].includes(arg)) flags.add(arg)
+    else if (
+      [
+        '--modes',
+        '--runs',
+        '--prompts',
+        '--out',
+        '--grid',
+        '--summarize',
+        '--approve-usd',
+      ].includes(arg)
+    ) {
       values.set(arg, argv[++i] ?? '')
     } else throw new Error(`Unknown argument ${arg}`)
   }
@@ -71,17 +83,37 @@ export function parseEvalArgs(argv: string[], enabled: OutputMode[], now: Date):
   }
   const modes = requested as OutputMode[]
   if (flags.has('--prompt-sizes')) return { kind: 'prompt-sizes', modes }
-  const runs = Number(values.get('--runs') ?? DEFAULT_RUNS)
+  const fullGrid = flags.has('--full-grid')
+  if (fullGrid && (values.has('--prompts') || values.has('--runs'))) {
+    throw new Error('--full-grid runs all prompts 3 times; drop --prompts and --runs')
+  }
+  const runs = Number(values.get('--runs') ?? (fullGrid ? FULL_GRID_RUNS : DEFAULT_RUNS))
   if (!Number.isInteger(runs) || runs < 1) throw new Error('--runs must be a positive integer')
+  const promptIds = list(values.get('--prompts'))
+  if (!fullGrid && promptIds.length === 0) {
+    throw new Error(
+      'Pass --prompts P01,P02 for a targeted run, or --full-grid for all prompts × 3 runs'
+    )
+  }
   const tag = stamp(now)
+  const approved = values.get('--approve-usd')
   return {
     kind: 'run',
     modes,
     runs,
-    promptIds: list(values.get('--prompts')),
+    promptIds,
     outDir: values.get('--out') ?? `eval-out/${tag}`,
     gridFile: values.get('--grid') ?? `../frontend/eval-data/${tag}.json`,
+    ...(approved !== undefined && { approveUsd: positiveUsd(approved) }),
   }
+}
+
+function positiveUsd(value: string): number {
+  const amount = Number(value)
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new Error('--approve-usd must be a positive amount in USD')
+  }
+  return amount
 }
 
 export function promptTexts(

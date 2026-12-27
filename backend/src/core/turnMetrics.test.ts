@@ -15,6 +15,7 @@ describe('TurnMetrics', () => {
       requestedMode: 'tools',
       effectiveMode: 'tools',
       steps: 0,
+      unpricedSteps: 0,
       inputTokens: 0,
       outputTokens: 0,
       reasoningTokens: 0,
@@ -46,6 +47,16 @@ describe('TurnMetrics', () => {
       outputTokens: 20,
       reasoningTokens: 5,
     })
+  })
+
+  it('counts steps that started but never reported usage as unpriced', () => {
+    const metrics = new TurnMetrics('openui', 'openui', clock(0))
+    metrics.stepStarted()
+    metrics.step({ input: 100 })
+    metrics.stepStarted()
+    metrics.step()
+    metrics.stepStarted()
+    expect(JSON.parse(metrics.line())).toMatchObject({ steps: 2, unpricedSteps: 2 })
   })
 
   it('keeps only the first text and first ui times', () => {

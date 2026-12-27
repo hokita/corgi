@@ -52,6 +52,21 @@ function errorClass(err: unknown): string {
   return err instanceof Error ? err.constructor.name : typeof err
 }
 
+function errorStatus(err: unknown): number | undefined {
+  if (typeof err !== 'object' || err === null || !('status' in err)) return undefined
+  return typeof err.status === 'number' ? err.status : undefined
+}
+
+const QUOTA_STATUSES = [402, 429]
+
+export function quotaStop(records: EvalRecord[]): EvalRecord | undefined {
+  return records.find((record) =>
+    [record.errorStatus, record.suggestionErrorStatus].some(
+      (status) => status !== undefined && QUOTA_STATUSES.includes(status)
+    )
+  )
+}
+
 export function storedMessage(
   items: StreamItem[],
   error?: string,
@@ -80,18 +95,28 @@ export async function evalTurn(
   const arrivedAtMs: number[] = []
   const startedAt = Date.now()
   let error: string | undefined
+  let status: number | undefined
+  const suggestion: Pick<EvalRecord, 'suggestionErrorStatus' | 'suggestionUsage'> = {}
   const decodeErrors: string[] = []
   try {
     for await (const item of loop.chatStream([], prompt.text, evalExecutor, undefined, {
       outputMode: mode,
       requestedMode: mode,
       onDecodeErrors: (errors) => decodeErrors.push(...errors),
+      onSuggestionError: (err) => {
+        const status = errorStatus(err)
+        if (status !== undefined) suggestion.suggestionErrorStatus = status
+      },
+      onSuggestionUsage: (usage) => {
+        suggestion.suggestionUsage = usage ?? null
+      },
     })) {
       items.push(item)
       arrivedAtMs.push(Date.now() - startedAt)
     }
   } catch (err) {
     error = errorClass(err)
+    status = errorStatus(err)
   }
   const timing = { arrivedAtMs, endedAtMs: Date.now() - startedAt }
   return {
@@ -103,6 +128,8 @@ export async function evalTurn(
     message: storedMessage(items, error, timing),
     timing,
     ...(error && { error }),
+    ...(status !== undefined && { errorStatus: status }),
+    ...suggestion,
     ...(decodeErrors.length > 0 && { decodeErrors }),
   }
 }

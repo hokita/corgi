@@ -366,6 +366,22 @@ describe('GeminiAdapter.generateStructured', () => {
     })
   })
 
+  it('hands the usage it already has to onUsage, or undefined when the reply carries none', async () => {
+    mockGenerateContent.mockResolvedValueOnce({
+      text: '{"suggestions":[]}',
+      usageMetadata: { promptTokenCount: 200, candidatesTokenCount: 30, thoughtsTokenCount: 5 },
+    })
+    mockGenerateContent.mockResolvedValueOnce({ text: '{"suggestions":[]}' })
+    const onUsage = vi.fn()
+    const request = { purpose: 'suggestions' as const, prompt: 'P', schema: {}, onUsage }
+    await new GeminiAdapter('k').generateStructured(request)
+    await new GeminiAdapter('k').generateStructured(request)
+    expect(onUsage.mock.calls).toEqual([
+      [expect.objectContaining({ input: 200, output: 30, reasoning: 5 })],
+      [undefined],
+    ])
+  })
+
   it('uses the title model for titles', async () => {
     mockGenerateContent.mockResolvedValueOnce({ text: '{"title":"T"}' })
     await new GeminiAdapter('k').generateStructured({

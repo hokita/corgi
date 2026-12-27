@@ -2,7 +2,7 @@ import { beforeEach, describe, it, expect, vi } from 'vitest'
 import type { StreamItem, FunctionExecutor } from '../providers/AIProvider'
 import { AgentLoop } from './AgentLoop'
 import { ScriptedAdapter, text, toolCall, stepEnd } from './testing/ScriptedAdapter'
-import type { ModelAdapter as ModelAdapterLike } from './model'
+import type { ModelAdapter as ModelAdapterLike, StructuredRequest } from './model'
 
 const noopExecutor: FunctionExecutor = vi.fn().mockResolvedValue({})
 
@@ -240,6 +240,42 @@ describe('AgentLoop', () => {
 })
 
 describe('AgentLoop suggestions', () => {
+  it('passes a failed suggestion call to onSuggestionError and still ends the reply', async () => {
+    const refused = Object.assign(new Error('payment required'), { status: 402 })
+    const adapter = new ScriptedAdapter([[text('Here are your options.'), stepEnd()]], async () =>
+      Promise.reject(refused)
+    )
+    const onSuggestionError = vi.fn()
+    const items = await collect(
+      loopWith(adapter).chatStream([], 'Options?', noopExecutor, undefined, {
+        outputMode: 'tools',
+        onSuggestionError,
+      })
+    )
+    expect(items).toEqual(['Here are your options.'])
+    expect(onSuggestionError).toHaveBeenCalledWith(refused)
+  })
+
+  it('reports the suggestion call usage only when onSuggestionUsage is set', async () => {
+    const respond = async (req: StructuredRequest) => {
+      req.onUsage?.({ input: 40, output: 8 })
+      return { suggestions: ['Yes'] }
+    }
+    const withOption = new ScriptedAdapter([[text('Reply.'), stepEnd()]], respond)
+    const onSuggestionUsage = vi.fn()
+    await collect(
+      loopWith(withOption).chatStream([], 'Q?', noopExecutor, undefined, {
+        outputMode: 'tools',
+        onSuggestionUsage,
+      })
+    )
+    expect(onSuggestionUsage).toHaveBeenCalledWith({ input: 40, output: 8 })
+
+    const chat = new ScriptedAdapter([[text('Reply.'), stepEnd()]], respond)
+    await collect(loopWith(chat).chatStream([], 'Q?', noopExecutor))
+    expect(chat.structuredRequests[0]).not.toHaveProperty('onUsage')
+  })
+
   it('yields suggestions from generateStructured after the reply', async () => {
     const adapter = new ScriptedAdapter(
       [[text('Here are your options.'), stepEnd()]],

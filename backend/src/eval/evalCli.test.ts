@@ -12,15 +12,49 @@ const prompts: ModePrompt[] = [
 ]
 
 describe('parseEvalArgs', () => {
-  it('defaults to every enabled mode, 3 runs, all prompts and stamped output paths', () => {
-    expect(parseEvalArgs([], ['tools', 'openui', 'a2ui'], now)).toEqual({
+  it('defaults to every enabled mode, 1 run on the named prompts and stamped output paths', () => {
+    expect(parseEvalArgs(['--prompts', 'P01'], ['tools', 'openui', 'a2ui'], now)).toEqual({
       kind: 'run',
       modes: ['tools', 'openui', 'a2ui'],
-      runs: 3,
-      promptIds: [],
+      runs: 1,
+      promptIds: ['P01'],
       outDir: 'eval-out/20261223-150405',
       gridFile: '../frontend/eval-data/20261223-150405.json',
     })
+  })
+
+  it('requires named prompts unless the full grid is asked for', () => {
+    expect(() => parseEvalArgs([], ['tools'], now)).toThrow(
+      'Pass --prompts P01,P02 for a targeted run, or --full-grid for all prompts × 3 runs'
+    )
+  })
+
+  it('runs every prompt 3 times for --full-grid', () => {
+    expect(parseEvalArgs(['--full-grid'], ['tools'], now)).toMatchObject({
+      runs: 3,
+      promptIds: [],
+    })
+  })
+
+  it.each([[['--full-grid', '--prompts', 'P01']], [['--full-grid', '--runs', '2']]])(
+    'refuses --full-grid with a narrower size: %j',
+    (argv) => {
+      expect(() => parseEvalArgs(argv, ['tools'], now)).toThrow(
+        '--full-grid runs all prompts 3 times; drop --prompts and --runs'
+      )
+    }
+  )
+
+  it('reads the approved amount', () => {
+    expect(
+      parseEvalArgs(['--prompts', 'P01', '--approve-usd', '0.25'], ['tools'], now)
+    ).toMatchObject({ approveUsd: 0.25 })
+  })
+
+  it.each(['0', '-1', 'abc', ''])('rejects an approved amount of %j', (value) => {
+    expect(() =>
+      parseEvalArgs(['--prompts', 'P01', '--approve-usd', value], ['tools'], now)
+    ).toThrow('--approve-usd must be a positive amount in USD')
   })
 
   it('reads modes, runs, prompts and paths', () => {

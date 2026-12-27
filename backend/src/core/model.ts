@@ -109,6 +109,7 @@ export interface StructuredRequest {
   schema: JsonSchema
   maxOutputTokens?: number
   signal?: AbortSignal
+  onUsage?: (usage: Usage | undefined) => void
 }
 
 export interface ModelAdapter {
