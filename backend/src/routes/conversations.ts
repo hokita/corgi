@@ -14,7 +14,7 @@ import { createFunctionExecutor } from '../tools/registry'
 import { requireUid } from '../middleware/auth'
 import { startActiveObservation, propagateAttributes } from '@langfuse/tracing'
 import { flushLangfuse, errorMessage, toTraceValue } from '../config/langfuse'
-import { PartAssembler, degradedForStorage, historyText, withUiFallbacks } from '../core/parts'
+import { PartAssembler, degradedForStorage, withUiFallbacks } from '../core/parts'
 import type { AssistantMessageData } from '../core/parts'
 import type { EndReason } from '../core/parts'
 import type { NoticeKind } from '../core/notices'
@@ -23,12 +23,14 @@ import { inlineText, partEvents } from '../core/streamParts'
 import type { PartFeatures } from '../core/streamParts'
 import { OUTPUT_MODES, resolveOutputMode } from '../ui/outputMode'
 import type { OutputMode } from '../ui/outputMode'
-import { formatActionMessage, parseUiAction } from '../ui/shared/actions'
-
-interface PendingReplyWait {
-  timeoutMs: number
-  pollMs: number
-}
+import { parseClientMessageId } from './turnPlan'
+import type { PendingReplyWait } from './userTurn'
+import {
+  DEFAULT_PENDING_REPLY_WAIT,
+  settledHistory,
+  startUserTurn,
+  userTurnMessage,
+} from './userTurn'
 
 export interface ConversationsRouterOptions {
   protocolV2: boolean
@@ -38,54 +40,6 @@ export interface ConversationsRouterOptions {
   ui?: boolean
   outputModes?: OutputMode[]
   pendingReply?: PendingReplyWait
-}
-
-const DEFAULT_PENDING_REPLY_WAIT: PendingReplyWait = { timeoutMs: 10_000, pollMs: 250 }
-const PENDING_REPLY_MAX_AGE_MS = 2 * 60_000
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-function awaitsReply(last: db.FirestoreMessage | undefined): boolean {
-  if (last?.role !== 'user' || !last.replyId) return false
-  return Date.now() - Date.parse(last.createdAt) < PENDING_REPLY_MAX_AGE_MS
-}
-
-async function settledHistory(
-  conversationId: string,
-  wait: PendingReplyWait
-): Promise<db.FirestoreMessage[]> {
-  const deadline = Date.now() + wait.timeoutMs
-  for (;;) {
-    const history = await db.getMessages(conversationId)
-    if (!awaitsReply(history[history.length - 1]) || Date.now() >= deadline) return history
-    await sleep(wait.pollMs)
-  }
-}
-
-function userTurnMessage(body: SendMessageRequest): { message: string } | { error: string } {
-  if (body.action === undefined) {
-    return body.message?.trim() ? { message: body.message } : { error: 'message is required' }
-  }
-  if (body.message !== undefined) return { error: 'send either message or action' }
-  const parsed = parseUiAction(body.action)
-  if (!parsed.ok) return { error: parsed.tooLarge ? 'action is too large' : 'invalid action' }
-  return { message: formatActionMessage(parsed.action) }
-}
-
-async function addUserTurn(
-  conversationId: string,
-  message: string,
-  v2: boolean
-): Promise<string | undefined> {
-  if (!v2) {
-    await db.addMessage(conversationId, 'user', message)
-    return undefined
-  }
-  const replyId = db.newMessageId(conversationId)
-  await db.addUserMessage(conversationId, message, replyId)
-  return replyId
 }
 
 interface SSEStream {
@@ -416,13 +370,33 @@ export function createConversationsRouter(
       res.status(400).json({ error: 'message is required' } as ErrorResponse)
       return
     }
-    const title = await titleGen.generateTitle(message)
+    const clientId = parseClientMessageId(req.body.clientMessageId)
+    if (!clientId.ok) {
+      res.status(400).json({ error: 'invalid clientMessageId' } as ErrorResponse)
+      return
+    }
     const sse = openSSE(res, wantsV2(protocol), features, components)
+    const clientMessageId = sse.v2 ? clientId.id : undefined
     const outputMode = turnModeOf(sse, req.body.outputMode)
     await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
-      const conversationId = await db.createConversation(uid, title, outputMode)
-      const replyId = await addUserTurn(conversationId, message, sse.v2)
+      const existingId = clientMessageId
+        ? await db.findConversationIdByClientMessageId(uid, clientMessageId)
+        : null
+      const existing = existingId ? await db.getConversation(existingId, uid) : null
+      const title = existing?.title ?? (await titleGen.generateTitle(message))
+      const conversationId =
+        existing?.id ?? (await db.createConversation(uid, title, outputMode, clientMessageId))
+      const history = existing ? await settledHistory(conversationId, pendingReply) : []
+      const turn = await startUserTurn(
+        res,
+        conversationId,
+        history,
+        message,
+        sse.v2,
+        clientMessageId
+      )
+      if (!turn) return
 
       beginSSE(res)
       sse.send({ type: 'meta', ...(sse.v2 && { v: 2 }), conversationId, title })
@@ -433,9 +407,7 @@ export function createConversationsRouter(
         ai,
         uid,
         conversationId,
-        history: [],
-        message,
-        replyId,
+        ...turn,
         outputMode,
         requestedMode: requestedModeOf(req.body.outputMode),
       })
@@ -452,7 +424,13 @@ export function createConversationsRouter(
       return
     }
     const { message } = turnMessage
+    const clientId = parseClientMessageId(req.body.clientMessageId)
+    if (!clientId.ok) {
+      res.status(400).json({ error: 'invalid clientMessageId' } as ErrorResponse)
+      return
+    }
     const sse = openSSE(res, wantsV2(protocol), features, components)
+    const clientMessageId = sse.v2 ? clientId.id : undefined
     const outputMode = turnModeOf(sse, req.body.outputMode)
     await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
@@ -465,13 +443,8 @@ export function createConversationsRouter(
         await db.setConversationOutputMode(id, outputMode)
       }
       const history = await settledHistory(id, pendingReply)
-      const aiHistory = history
-        .filter((m) => m.role === 'user' || m.content.trim() !== '')
-        .map(({ role, content, parts }) => ({
-          role,
-          content: parts?.some((p) => p.type === 'ui') ? historyText(parts) : content,
-        }))
-      const replyId = await addUserTurn(id, message, sse.v2)
+      const turn = await startUserTurn(res, id, history, message, sse.v2, clientMessageId)
+      if (!turn) return
 
       beginSSE(res)
 
@@ -481,9 +454,7 @@ export function createConversationsRouter(
         ai,
         uid,
         conversationId: id,
-        history: aiHistory,
-        message,
-        replyId,
+        ...turn,
         outputMode,
         requestedMode: requestedModeOf(req.body.outputMode),
       })

@@ -9,6 +9,7 @@ vi.mock('./firebase', () => ({
 }))
 
 import { api } from './api'
+import { MessageAlreadySentError } from './messageAlreadySent'
 import { BUILD_ID } from './buildId'
 
 const mockFetch = vi.fn()
@@ -472,5 +473,51 @@ describe('X-Corgi-Build header', () => {
 
   it('is a non-empty build id', () => {
     expect(BUILD_ID).toMatch(/\S/)
+  })
+})
+
+describe('client message ids', () => {
+  const callbacks = () => ({ onChunk: vi.fn(), onDone: vi.fn(), onError: vi.fn() })
+  const sentBody = () => JSON.parse(mockFetch.mock.calls[0][1].body)
+
+  it('sends the client message id with a new conversation', async () => {
+    mockStreamResponse([{ type: 'done' }])
+    await api.createConversation('Hello', 'tools', callbacks(), undefined, 'cid-1')
+    expect(sentBody()).toMatchObject({ message: 'Hello', clientMessageId: 'cid-1' })
+  })
+
+  it('sends the client message id with a message', async () => {
+    mockStreamResponse([{ type: 'done' }])
+    await api.sendMessage('c1', 'hi', 'tools', callbacks(), undefined, 'cid-1')
+    expect(sentBody()).toMatchObject({ message: 'hi', clientMessageId: 'cid-1' })
+  })
+
+  it('sends the client message id with an action', async () => {
+    mockStreamResponse([{ type: 'done' }])
+    const action = { source: 'a2ui' as const, name: 'Go', values: {} }
+    await api.sendAction('c1', action, 'a2ui', callbacks(), undefined, 'cid-1')
+    expect(sentBody()).toMatchObject({ action, clientMessageId: 'cid-1' })
+  })
+
+  it('reports a message the server already stored, with its conversation', async () => {
+    mockResponse({ error: 'Message already sent', conversationId: 'c7' }, 409)
+    const onAccepted = vi.fn()
+    const sent = api.sendMessage(
+      'c7',
+      'hi',
+      'tools',
+      { ...callbacks(), onAccepted },
+      undefined,
+      'cid-1'
+    )
+    await expect(sent).rejects.toEqual(new MessageAlreadySentError('c7'))
+    await expect(sent).rejects.toHaveProperty('conversationId', 'c7')
+    expect(onAccepted).not.toHaveBeenCalled()
+  })
+
+  it('treats a 409 without a conversation id as an ordinary failure', async () => {
+    mockResponse({ error: 'Conflict' }, 409)
+    const sent = api.sendMessage('c7', 'hi', 'tools', callbacks(), undefined, 'cid-1')
+    await expect(sent).rejects.not.toBeInstanceOf(MessageAlreadySentError)
   })
 })

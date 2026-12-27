@@ -18,6 +18,7 @@ vi.mock('../firebase', () => ({ auth: {} }))
 vi.mock('firebase/auth', () => ({ signOut: vi.fn() }))
 
 import { api } from '../api'
+import { MessageAlreadySentError } from '../messageAlreadySent'
 import ChatPage from './ChatPage'
 
 const mockApi = api as {
@@ -227,8 +228,29 @@ describe('ChatPage error toasts', () => {
     await waitFor(() => expect(screen.getByText('Hi there')).toBeInTheDocument())
     expect(mockApi.createConversation).toHaveBeenCalledTimes(2)
     expect(mockApi.createConversation.mock.calls[1][0]).toBe('hello')
+    const [first, second] = mockApi.createConversation.mock.calls.map((call) => call[4])
+    expect(first).toEqual(expect.any(String))
+    expect(second).toBe(first)
     expect(screen.getAllByTestId('message-balloon-user')).toHaveLength(1)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows the stored conversation when the server already has the retried message', async () => {
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockRejectedValueOnce(new MessageAlreadySentError('c1'))
+    mockApi.getMessages.mockResolvedValue([
+      { id: 'u1', role: 'user', content: 'hello', createdAt: '' },
+      { id: 'r1', role: 'assistant', content: 'Stored answer', createdAt: '' },
+    ])
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.getByText('Stored answer')).toBeInTheDocument())
+    expect(mockApi.getMessages).toHaveBeenCalledWith('c1')
+    expect(screen.getAllByTestId('message-balloon-user')).toHaveLength(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText('Failed to send message')).not.toBeInTheDocument()
   })
 
   it('keeps the error toast when the server accepted the message but the reply failed', async () => {
@@ -1183,7 +1205,8 @@ describe('ChatPage output mode', () => {
       'hello',
       'openui',
       expect.anything(),
-      expect.anything()
+      expect.anything(),
+      expect.any(String)
     )
   })
 
@@ -1201,7 +1224,8 @@ describe('ChatPage output mode', () => {
       'again',
       'a2ui',
       expect.anything(),
-      expect.anything()
+      expect.anything(),
+      expect.any(String)
     )
   })
 
@@ -1276,7 +1300,8 @@ describe('ChatPage output mode', () => {
       'fresh',
       'tools',
       expect.anything(),
-      expect.anything()
+      expect.anything(),
+      expect.any(String)
     )
   })
 

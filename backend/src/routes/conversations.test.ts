@@ -9,6 +9,7 @@ import { localServers } from '../testing/serveLocally'
 
 vi.mock('../services/firestore', () => ({
   createConversation: vi.fn().mockResolvedValue('conv123'),
+  findConversationIdByClientMessageId: vi.fn().mockResolvedValue(null),
   getConversation: vi.fn().mockResolvedValue({
     id: 'conv123',
     uid: 'u1',
@@ -154,6 +155,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(firestoreService.newMessageId).mockReturnValue('m1')
   vi.mocked(firestoreService.getMessages).mockResolvedValue([])
+  vi.mocked(firestoreService.findConversationIdByClientMessageId).mockResolvedValue(null)
   capturedExecuteFn = undefined
   vi.mocked(mockAI.chatStream).mockImplementation((_history, _msg, executeFn: FunctionExecutor) => {
     capturedExecuteFn = executeFn
@@ -207,7 +209,8 @@ describe('POST /api/conversations', () => {
     expect(firestoreService.createConversation).toHaveBeenCalledWith(
       'u1',
       'Learning Japanese',
-      'tools'
+      'tools',
+      undefined
     )
   })
 
@@ -562,7 +565,8 @@ describe('actions from interactive UI', () => {
     expect(firestoreService.addUserMessage).toHaveBeenCalledWith(
       'conv123',
       'Plan my trip: budget=moderate, pace=relaxed',
-      expect.any(String)
+      expect.any(String),
+      undefined
     )
   })
 
@@ -807,7 +811,7 @@ describe('protocol v2 turn ordering', () => {
       .post('/api/conversations')
       .send({ message: 'Hi', protocol: 2 })
       .buffer(true)
-    expect(firestoreService.addUserMessage).toHaveBeenCalledWith('conv123', 'Hi', 'm1')
+    expect(firestoreService.addUserMessage).toHaveBeenCalledWith('conv123', 'Hi', 'm1', undefined)
     expect(firestoreService.addMessage).not.toHaveBeenCalled()
     expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
       'conv123',
@@ -895,6 +899,132 @@ describe('protocol v2 turn ordering', () => {
       outputMode: 'tools',
     })
     expect(parseSSE(res.text)).toContainEqual({ type: 'error', message: 'Internal server error' })
+  })
+})
+
+describe('retrying a turn with a client message id', () => {
+  const at = new Date().toISOString()
+  const storedTurn = {
+    id: 'cid-1',
+    role: 'user' as const,
+    content: 'Hi',
+    createdAt: at,
+    replyId: 'r1',
+  }
+  const reply = (status: 'complete' | 'interrupted') => ({
+    id: 'r1',
+    role: 'assistant' as const,
+    content: '',
+    createdAt: at,
+    status,
+  })
+
+  it('stores a new turn under its client message id', async () => {
+    replyStream('Hello')
+    await request(appV2)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi', protocol: 2, clientMessageId: 'cid-1' })
+      .buffer(true)
+    expect(firestoreService.addUserMessage).toHaveBeenCalledWith('conv123', 'Hi', 'm1', 'cid-1')
+  })
+
+  it('rejects an invalid client message id with 400', async () => {
+    const res = await request(appV2)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi', protocol: 2, clientMessageId: 'a/b' })
+    expect(res.status).toBe(400)
+    expect(firestoreService.addUserMessage).not.toHaveBeenCalled()
+  })
+
+  it('answers 409 without storing or running the model when the turn was answered', async () => {
+    vi.mocked(firestoreService.getMessages).mockResolvedValue([storedTurn, reply('complete')])
+    const res = await request(appV2)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi', protocol: 2, clientMessageId: 'cid-1' })
+    expect(res.status).toBe(409)
+    expect(res.body).toEqual({ error: 'Message already sent', conversationId: 'conv123' })
+    expect(firestoreService.addUserMessage).not.toHaveBeenCalled()
+    expect(mockAI.chatStream).not.toHaveBeenCalled()
+  })
+
+  it('reruns an interrupted turn into the same reply without storing the turn again', async () => {
+    const earlier = [
+      { id: 'u0', role: 'user' as const, content: 'Before', createdAt: at, replyId: 'r0' },
+      { id: 'r0', role: 'assistant' as const, content: 'Earlier answer', createdAt: at },
+    ]
+    vi.mocked(firestoreService.getMessages).mockResolvedValue([
+      ...earlier,
+      storedTurn,
+      reply('interrupted'),
+    ])
+    replyStream('Answer')
+    const res = await request(appV2)
+      .post('/api/conversations/conv123/messages')
+      .send({ message: 'Hi', protocol: 2, clientMessageId: 'cid-1' })
+      .buffer(true)
+    expect(res.status).toBe(200)
+    expect(firestoreService.addUserMessage).not.toHaveBeenCalled()
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][0]).toEqual([
+      { role: 'user', content: 'Before' },
+      { role: 'assistant', content: 'Earlier answer' },
+    ])
+    expect(vi.mocked(mockAI.chatStream).mock.calls[0][1]).toBe('Hi')
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'r1',
+      expect.objectContaining({ status: 'complete' })
+    )
+  })
+
+  it('creates a new conversation that remembers the client message id', async () => {
+    replyStream('Hello')
+    await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2, clientMessageId: 'cid-1' })
+      .buffer(true)
+    expect(firestoreService.findConversationIdByClientMessageId).toHaveBeenCalledWith('u1', 'cid-1')
+    expect(firestoreService.createConversation).toHaveBeenCalledWith(
+      'u1',
+      'Mock Title',
+      'tools',
+      'cid-1'
+    )
+    expect(firestoreService.addUserMessage).toHaveBeenCalledWith('conv123', 'Hi', 'm1', 'cid-1')
+  })
+
+  it('answers 409 for a new conversation the server already created and answered', async () => {
+    vi.mocked(firestoreService.findConversationIdByClientMessageId).mockResolvedValue('conv123')
+    vi.mocked(firestoreService.getMessages).mockResolvedValue([storedTurn, reply('complete')])
+    const res = await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2, clientMessageId: 'cid-1' })
+    expect(res.status).toBe(409)
+    expect(res.body).toEqual({ error: 'Message already sent', conversationId: 'conv123' })
+    expect(firestoreService.createConversation).not.toHaveBeenCalled()
+    expect(mockTitleGen.generateTitle).not.toHaveBeenCalled()
+    expect(mockAI.chatStream).not.toHaveBeenCalled()
+  })
+
+  it('reruns the first turn of a conversation the server created before the drop', async () => {
+    vi.mocked(firestoreService.findConversationIdByClientMessageId).mockResolvedValue('conv123')
+    vi.mocked(firestoreService.getMessages).mockResolvedValue([storedTurn, reply('interrupted')])
+    replyStream('Answer')
+    const res = await request(appV2)
+      .post('/api/conversations')
+      .send({ message: 'Hi', protocol: 2, clientMessageId: 'cid-1' })
+      .buffer(true)
+    expect(parseSSE(res.text)[0]).toMatchObject({
+      type: 'meta',
+      conversationId: 'conv123',
+      title: 'Hello world',
+    })
+    expect(firestoreService.createConversation).not.toHaveBeenCalled()
+    expect(firestoreService.addUserMessage).not.toHaveBeenCalled()
+    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
+      'conv123',
+      'r1',
+      expect.objectContaining({ status: 'complete' })
+    )
   })
 })
 
@@ -1901,7 +2031,12 @@ describe('output modes (GENUI_OUTPUT_MODES)', () => {
       .post('/api/conversations')
       .send({ message: 'Hi', protocol: 2, outputMode: 'openui' })
       .buffer(true)
-    expect(firestoreService.createConversation).toHaveBeenCalledWith('u1', 'Mock Title', 'openui')
+    expect(firestoreService.createConversation).toHaveBeenCalledWith(
+      'u1',
+      'Mock Title',
+      'openui',
+      undefined
+    )
     expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({
       outputMode: 'openui',
       requestedMode: 'openui',
@@ -1925,7 +2060,12 @@ describe('output modes (GENUI_OUTPUT_MODES)', () => {
       .post('/api/conversations')
       .send({ message: 'Hi', protocol: 2, outputMode: 'openui' })
       .buffer(true)
-    expect(firestoreService.createConversation).toHaveBeenCalledWith('u1', 'Mock Title', 'tools')
+    expect(firestoreService.createConversation).toHaveBeenCalledWith(
+      'u1',
+      'Mock Title',
+      'tools',
+      undefined
+    )
     expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({
       outputMode: 'tools',
       requestedMode: 'openui',
@@ -1972,7 +2112,12 @@ describe('output modes (GENUI_OUTPUT_MODES)', () => {
       .post('/api/conversations')
       .send({ message: 'Hi', outputMode: 'openui' })
       .buffer(true)
-    expect(firestoreService.createConversation).toHaveBeenCalledWith('u1', 'Mock Title', 'tools')
+    expect(firestoreService.createConversation).toHaveBeenCalledWith(
+      'u1',
+      'Mock Title',
+      'tools',
+      undefined
+    )
     expect(vi.mocked(mockAI.chatStream).mock.calls[0][4]).toEqual({
       outputMode: 'tools',
       requestedMode: 'openui',
@@ -2021,7 +2166,12 @@ describe('output modes (GENUI_OUTPUT_MODES)', () => {
       .post('/api/conversations')
       .send({ message: 'Hi', protocol: 2, outputMode: 'openui' })
       .buffer(true)
-    expect(firestoreService.createConversation).toHaveBeenCalledWith('u1', 'Mock Title', 'openui')
+    expect(firestoreService.createConversation).toHaveBeenCalledWith(
+      'u1',
+      'Mock Title',
+      'openui',
+      undefined
+    )
     expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
       'conv123',
       'm1',

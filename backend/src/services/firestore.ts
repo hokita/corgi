@@ -131,7 +131,8 @@ function messagesRef(conversationId: string) {
 export async function createConversation(
   uid: string,
   title: string,
-  outputMode: OutputMode
+  outputMode: OutputMode,
+  clientMessageId?: string
 ): Promise<string> {
   const db = getFirestore()
   const ref = await db.collection('conversations').add({
@@ -141,8 +142,22 @@ export async function createConversation(
     lastMessage: '',
     createdAt: Timestamp.now(),
     updatedAt: Timestamp.now(),
+    ...(clientMessageId && { clientMessageId }),
   })
   return ref.id
+}
+
+export async function findConversationIdByClientMessageId(
+  uid: string,
+  clientMessageId: string
+): Promise<string | null> {
+  const snap = await getFirestore()
+    .collection('conversations')
+    .where('uid', '==', uid)
+    .where('clientMessageId', '==', clientMessageId)
+    .limit(1)
+    .get()
+  return snap.docs[0]?.id ?? null
 }
 
 export async function setConversationOutputMode(
@@ -191,14 +206,12 @@ export function newMessageId(conversationId: string): string {
 export async function addUserMessage(
   conversationId: string,
   content: string,
-  replyId: string
+  replyId: string,
+  clientMessageId?: string
 ): Promise<void> {
-  await messagesRef(conversationId).add({
-    role: 'user',
-    content,
-    replyId,
-    createdAt: Timestamp.now(),
-  })
+  const data = { role: 'user', content, replyId, createdAt: Timestamp.now() }
+  const messages = messagesRef(conversationId)
+  await (clientMessageId ? messages.doc(clientMessageId).create(data) : messages.add(data))
 }
 
 export async function addAssistantMessage(

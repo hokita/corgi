@@ -31,6 +31,7 @@ import {
   watchTurnCancel,
   createConversation,
   setConversationOutputMode,
+  findConversationIdByClientMessageId,
 } from './firestore'
 
 function makeDoc(id: string, category: string) {
@@ -261,6 +262,30 @@ describe('addUserMessage', () => {
     messagesCollection({ add })
     await addUserMessage('conv1', 'Hi', 'm7')
     expect(add.mock.calls[0][0]).toMatchObject({ role: 'user', content: 'Hi', replyId: 'm7' })
+  })
+
+  it('creates the user message under its client message id so a repeat cannot store it twice', async () => {
+    const create = vi.fn().mockResolvedValue(undefined)
+    const doc = vi.fn(() => ({ create }))
+    messagesCollection({ doc })
+    await addUserMessage('conv1', 'Hi', 'm7', 'cid-1')
+    expect(doc).toHaveBeenCalledWith('cid-1')
+    expect(create.mock.calls[0][0]).toMatchObject({ role: 'user', content: 'Hi', replyId: 'm7' })
+  })
+})
+
+describe('findConversationIdByClientMessageId', () => {
+  it("finds the user's conversation started by that client message", async () => {
+    mockGet.mockResolvedValueOnce({ docs: [{ id: 'c9' }] })
+    expect(await findConversationIdByClientMessageId('u1', 'cid-1')).toBe('c9')
+    expect(mockQuery.where).toHaveBeenCalledWith('uid', '==', 'u1')
+    expect(mockQuery.where).toHaveBeenCalledWith('clientMessageId', '==', 'cid-1')
+    expect(mockQuery.limit).toHaveBeenCalledWith(1)
+  })
+
+  it('returns null when no conversation was started by it', async () => {
+    mockGet.mockResolvedValueOnce({ docs: [] })
+    expect(await findConversationIdByClientMessageId('u1', 'cid-1')).toBeNull()
   })
 })
 
@@ -649,6 +674,13 @@ describe('output mode', () => {
     mockDb.collection.mockReturnValueOnce({ add })
     expect(await createConversation('u1', 'Title', 'openui')).toBe('c9')
     expect(add.mock.calls[0][0]).toMatchObject({ uid: 'u1', title: 'Title', outputMode: 'openui' })
+  })
+
+  it('stores the client message id that started a new conversation', async () => {
+    const add = vi.fn().mockResolvedValue({ id: 'c9' })
+    mockDb.collection.mockReturnValueOnce({ add })
+    await createConversation('u1', 'Title', 'tools', 'cid-1')
+    expect(add.mock.calls[0][0]).toMatchObject({ clientMessageId: 'cid-1' })
   })
 
   it('updates only the output mode of a conversation', async () => {

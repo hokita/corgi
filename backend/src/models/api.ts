@@ -6,6 +6,7 @@ export interface CreateConversationRequest {
   protocol?: number
   components?: unknown
   outputMode?: unknown
+  clientMessageId?: unknown
 }
 
 export interface SendMessageRequest {
@@ -14,6 +15,7 @@ export interface SendMessageRequest {
   protocol?: number
   components?: unknown
   outputMode?: unknown
+  clientMessageId?: unknown
 }
 
 export interface ConversationSummary {
@@ -68,6 +70,11 @@ export type SSEEvent =
   | { type: 'progress'; message: string }
   | { type: 'done' }
   | { type: 'error'; message: string }
+
+export interface AlreadySentResponse {
+  error: 'Message already sent'
+  conversationId: string
+}
 
 export interface ErrorResponse {
   error: string

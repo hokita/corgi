@@ -66,6 +66,7 @@ export default function ChatPage({ user }: Props) {
     setMessages,
     setConversations,
     showToast,
+    onAlreadySent: showStoredConversation,
   })
 
   const [initialDraft] = useState(readDraft)
@@ -129,6 +130,11 @@ export default function ChatPage({ user }: Props) {
     },
     [showToast, abandonStream]
   )
+
+  function showStoredConversation(conversationId: string) {
+    retryHistory()
+    void loadConversation(conversationId)
+  }
 
   const reopened = useRef(false)
   useEffect(() => {

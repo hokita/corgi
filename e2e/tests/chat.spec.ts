@@ -52,4 +52,30 @@ test.describe('chat', () => {
     await expect(page.getByTestId('message-balloon-user')).toHaveCount(1)
     await expect(page.getByRole('alert')).toHaveCount(0)
   })
+
+  test('retrying a message the server stored before the connection dropped does not store it twice', async ({
+    page,
+  }) => {
+    let dropResponse = true
+    await page.route(
+      (url) => url.pathname === '/api/conversations',
+      async (route) => {
+        if (!dropResponse || route.request().method() !== 'POST') return route.fallback()
+        dropResponse = false
+        await route.fetch()
+        await route.abort('connectionreset')
+      }
+    )
+    await page.getByPlaceholder('Message...').fill('Hello from Playwright')
+    await page.getByRole('button', { name: 'Send message' }).click()
+    await expect(page.getByRole('alert')).toContainText('Not sent')
+
+    await page.getByRole('button', { name: 'Retry' }).click()
+    await expect(page.getByTestId('message-balloon-assistant')).toHaveText('This is a stub reply.')
+    await expect(page.getByTestId('message-balloon-user')).toHaveCount(1)
+    await expect(page.getByRole('alert')).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Toggle menu' }).click()
+    await expect(page.locator('[data-testid^="conversation-row-"]')).toHaveCount(1)
+  })
 })
