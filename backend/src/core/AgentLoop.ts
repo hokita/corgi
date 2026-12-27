@@ -194,7 +194,7 @@ export class AgentLoop implements AIProvider {
       newMessage,
       state.reply,
       abort.signal,
-      turn?.onSuggestionError
+      turn
     )
     if (suggestions.length > 0) yield { type: 'suggestions', items: suggestions }
   }
@@ -586,7 +586,7 @@ export class AgentLoop implements AIProvider {
     newMessage: string,
     reply: string,
     requestSignal: AbortSignal,
-    onError: TurnOptions['onSuggestionError']
+    turn: TurnOptions | undefined
   ): Promise<string[]> {
     const abort = new AbortController()
     const abortSuggestion = () => abort.abort()
@@ -600,11 +600,12 @@ export class AgentLoop implements AIProvider {
         schema: SUGGESTION_SCHEMA,
         maxOutputTokens: SUGGESTION_MAX_OUTPUT_TOKENS,
         signal: abort.signal,
+        ...(turn?.onSuggestionUsage && { onUsage: turn.onSuggestionUsage }),
       })
       return parseSuggestions(value)
     } catch (err) {
       console.error('[agent] failed to generate suggestions:', err)
-      onError?.(err)
+      turn?.onSuggestionError?.(err)
       return []
     } finally {
       clearTimeout(timeout)

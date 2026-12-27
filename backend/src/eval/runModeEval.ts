@@ -177,7 +177,10 @@ async function runEval(command: RunCommand, options: AgentLoopOptions): Promise<
       reportStop(outcome.stoppedBy, outcome.records.length, batches.length * command.modes.length)
     }
   } finally {
-    const spent = done.reduce((sum, r) => sum + turnCostUsd(r.mode, r.metrics), 0)
+    const spent = done.reduce(
+      (sum, r) => sum + turnCostUsd(r.mode, r.metrics, r.suggestionUsage),
+      0
+    )
     appendSpend(logPath, new Date(), spent, command.outDir)
     log(`Spent about $${spent.toFixed(2)} (logged to ${logPath})`)
   }

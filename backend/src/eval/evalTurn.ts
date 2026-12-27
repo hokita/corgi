@@ -96,7 +96,7 @@ export async function evalTurn(
   const startedAt = Date.now()
   let error: string | undefined
   let status: number | undefined
-  let suggestionStatus: number | undefined
+  const suggestion: Pick<EvalRecord, 'suggestionErrorStatus' | 'suggestionUsage'> = {}
   const decodeErrors: string[] = []
   try {
     for await (const item of loop.chatStream([], prompt.text, evalExecutor, undefined, {
@@ -104,7 +104,11 @@ export async function evalTurn(
       requestedMode: mode,
       onDecodeErrors: (errors) => decodeErrors.push(...errors),
       onSuggestionError: (err) => {
-        suggestionStatus = errorStatus(err)
+        const status = errorStatus(err)
+        if (status !== undefined) suggestion.suggestionErrorStatus = status
+      },
+      onSuggestionUsage: (usage) => {
+        suggestion.suggestionUsage = usage ?? null
       },
     })) {
       items.push(item)
@@ -125,7 +129,7 @@ export async function evalTurn(
     timing,
     ...(error && { error }),
     ...(status !== undefined && { errorStatus: status }),
-    ...(suggestionStatus !== undefined && { suggestionErrorStatus: suggestionStatus }),
+    ...suggestion,
     ...(decodeErrors.length > 0 && { decodeErrors }),
   }
 }

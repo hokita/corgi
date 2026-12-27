@@ -39,6 +39,15 @@ describe('turnCostUsd', () => {
     )
   })
 
+  it('adds the suggestion call at the same rates, or the high rate when its usage is missing', () => {
+    const answer = line(4000, 600, 2500)
+    expect(turnCostUsd('openui', answer, { input: 1000, output: 100 })).toBeCloseTo(
+      0.02925 + 0.0015 + 0.00075
+    )
+    expect(turnCostUsd('openui', answer, null)).toBeCloseTo(0.02925 + 0.0558)
+    expect(turnCostUsd('openui', answer, undefined)).toBeCloseTo(0.02925)
+  })
+
   it('prices a turn without metrics at the high per-turn rate of its mode', () => {
     expect(turnCostUsd('openui', null)).toBe(0.0558)
     expect(turnCostUsd('tools', null)).toBe(0.0524)

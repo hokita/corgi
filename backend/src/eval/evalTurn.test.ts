@@ -239,6 +239,25 @@ describe('evalTurn', () => {
     expect(quotaStop([record])).toBe(record)
   })
 
+  it.each([
+    [
+      { input: 300, output: 20 },
+      { input: 300, output: 20 },
+    ],
+    [undefined, null],
+  ])('records the suggestion call usage %j as %j', async (usage, recorded) => {
+    const capture = new TurnLineCapture()
+    const loop = new AgentLoop(
+      new ScriptedAdapter([[text('done'), stepEnd()]], async (req) => {
+        req.onUsage?.(usage)
+        return { suggestions: [] }
+      }),
+      { webSearch: false }
+    )
+    const record = await withCapture(capture, () => evalTurn(loop, prompt, 'tools', 'r1', capture))
+    expect(record.suggestionUsage).toEqual(recorded)
+  })
+
   it('does not stop on other failures', async () => {
     const capture = new TurnLineCapture()
     const failing: AIProvider = {

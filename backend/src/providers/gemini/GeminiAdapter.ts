@@ -299,13 +299,10 @@ export class GeminiAdapter implements ModelAdapter {
           ...(req.signal && { abortSignal: req.signal }),
         },
       })
+      const usage = result.usageMetadata && mapUsage(result.usageMetadata)
+      req.onUsage?.(usage)
       const value: unknown = JSON.parse(result.text ?? '')
-      generation
-        .update({
-          output: toTraceValue(value),
-          usageDetails: toUsageDetails(result.usageMetadata && mapUsage(result.usageMetadata)),
-        })
-        .end()
+      generation.update({ output: toTraceValue(value), usageDetails: toUsageDetails(usage) }).end()
       return value
     } catch (err) {
       generation.update({ level: 'ERROR', statusMessage: errorMessage(err) }).end()
