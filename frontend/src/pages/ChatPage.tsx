@@ -16,6 +16,7 @@ import { availableOutputModes, resolveOutputMode } from '../outputMode'
 import type { OutputMode } from '../outputMode'
 import { useToast } from '../hooks/useToast'
 import { useConversationList } from '../hooks/useConversationList'
+import { mergeUnsent } from '../unsentMessages'
 import { useChatStream } from '../hooks/useChatStream'
 import { useAppUpdate } from '../update/useAppUpdate'
 import { serviceWorkerUpdateSource } from '../update/swClient'
@@ -34,6 +35,10 @@ import { faBars, faPenToSquare } from '@fortawesome/free-solid-svg-icons'
 
 interface Props {
   user: User
+}
+
+function replaceAll(stored: Message[]): Message[] {
+  return stored
 }
 
 export default function ChatPage({ user }: Props) {
@@ -115,7 +120,10 @@ export default function ChatPage({ user }: Props) {
   }
 
   const loadConversation = useCallback(
-    async (id: string) => {
+    async (
+      id: string,
+      combine: (stored: Message[], local: Message[]) => Message[] = replaceAll
+    ) => {
       const ticket = ++historyLoad.current
       abandonStream()
       setActiveId(id)
@@ -123,7 +131,7 @@ export default function ChatPage({ user }: Props) {
       setDrawerOpen(false)
       try {
         const msgs = await api.getMessages(id)
-        if (ticket === historyLoad.current) setMessages(msgs)
+        if (ticket === historyLoad.current) setMessages((local) => combine(msgs, local))
       } catch {
         if (ticket === historyLoad.current) showToast('Failed to load messages')
       }
@@ -133,7 +141,7 @@ export default function ChatPage({ user }: Props) {
 
   function showStoredConversation(conversationId: string) {
     retryHistory()
-    void loadConversation(conversationId)
+    void loadConversation(conversationId, mergeUnsent)
   }
 
   const reopened = useRef(false)

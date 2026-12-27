@@ -253,6 +253,36 @@ describe('ChatPage error toasts', () => {
     expect(screen.queryByText('Failed to send message')).not.toBeInTheDocument()
   })
 
+  it('keeps another unsent message and its Retry when a retry turns out to be stored', async () => {
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockRejectedValueOnce(new MessageAlreadySentError('c1'))
+    mockApi.getMessages.mockImplementation(async () => [
+      {
+        id: mockApi.createConversation.mock.calls[1][4],
+        role: 'user',
+        content: 'second',
+        createdAt: '',
+      },
+      { id: 'r1', role: 'assistant', content: 'Stored answer', createdAt: '' },
+    ])
+    render(<ChatPage user={fakeUser} />)
+    for (const text of ['first', 'second']) {
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: text } })
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+      await waitFor(() => expect(screen.getByRole('textbox')).not.toBeDisabled())
+    }
+    expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(2)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[1])
+    await waitFor(() => expect(screen.getByText('Stored answer')).toBeInTheDocument())
+    expect(screen.getByText('first')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1)
+    expect(screen.getAllByTestId('message-balloon-user').map((b) => b.textContent)).toEqual([
+      'second',
+      'first',
+    ])
+  })
+
   it('keeps the error toast when the server accepted the message but the reply failed', async () => {
     mockApi.createConversation.mockImplementation(
       (_msg: string, _mode: string, callbacks: StreamCallbacks) => {
