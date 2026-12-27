@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Provisional caps: $6 per run, $30 per calendar month (Asia/Tokyo), priced at $1.50 input / $7.50 output per 1M tokens. Thinking is billed as output.
+- Caps (confirmed by the user 2026-12-27): $6 per run, $30 per calendar month (Asia/Tokyo), priced at $1.50 input / $7.50 output per 1M tokens. Thinking is billed as output. Any paid run still needs the printed estimate and an explicit `--approve-usd`.
 - Unit tests only, with fakes. No paid model calls and no eval runs.
 - No comments, no lint or type suppressions; knip must stay clean (no unused exports).
 

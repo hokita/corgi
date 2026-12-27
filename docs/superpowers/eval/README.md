@@ -8,11 +8,16 @@ A fixed set of 10 prompts (`backend/src/eval/modePrompts.json`) runs through the
 cd backend
 AGENT_MAX_STEPS=5 GENUI_REASONING=true \
 GENUI_UI_COMPONENTS=table,chart,diagram,sequence,flashcards GENUI_OUTPUT_MODES=openui,a2ui \
-npm run mode-eval -- --runs 3
+npm run mode-eval -- --prompts P03,P04 --modes openui
 ```
 
+- Every run prints its estimate (R1d per-turn median and p95) and this month's spend, then refuses (exit 2) until it is rerun with `--approve-usd` at or above the high estimate.
+- Caps: $6 per run and $30 per calendar month (Asia/Tokyo), at $1.50 / $7.50 per 1M tokens. A run above either is refused even when approved.
+- `--runs` defaults to 1 and `--prompts` is required. `--full-grid` runs every prompt 3 times (for switch-on decisions).
+- A 402 or 429, from an agent step or the suggestion call, stops the run after that prompt and exits 3.
+- Spend: one line per run (`<ISO time>\t<USD>\t<run folder>`) in `~/.corgi-eval/spend.tsv`, shared by every worktree; `EVAL_SPEND_LOG` overrides the path.
 - `.env` needs only `GEMINI_API_KEY`. The runner drops every `LANGFUSE_*` variable before the turns start.
-- `--modes tools,openui`, `--prompts P03,P04`, `--out DIR` and `--grid FILE` narrow a run.
+- `--modes tools,openui`, `--out DIR` and `--grid FILE` narrow a run.
 - `--summarize DIR` rebuilds `summary.json` from the records in DIR.
 - `GENUI_OPENUI_LIBRARY=chat` runs OpenUI with its own component library (one `openui` part per program) instead of corgi's five components.
 - `--prompt-sizes` prints `{mode, chars, tokens}` for each mode's UI prompt (Tools: the render tool specs).
