@@ -12,6 +12,8 @@ describe('HistoryDrawer', () => {
     render(
       <HistoryDrawer
         conversations={[conv('c1', 'Chat 1'), conv('c2', 'Chat 2')]}
+        status="ready"
+        onRetry={() => {}}
         activeId={null}
         onSelect={() => {}}
         onDelete={() => {}}
@@ -28,6 +30,8 @@ describe('HistoryDrawer', () => {
     render(
       <HistoryDrawer
         conversations={[conv('c1', 'Chat 1'), conv('c2', 'Chat 2')]}
+        status="ready"
+        onRetry={() => {}}
         activeId={null}
         onSelect={() => {}}
         onDelete={onDelete}
@@ -48,6 +52,8 @@ describe('HistoryDrawer', () => {
     render(
       <HistoryDrawer
         conversations={[conv('c1', 'Chat 1'), conv('c2', 'Chat 2')]}
+        status="ready"
+        onRetry={() => {}}
         activeId={null}
         onSelect={props.onSelect}
         onDelete={props.onDelete}

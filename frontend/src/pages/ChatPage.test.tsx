@@ -60,15 +60,41 @@ describe('ChatPage title click', () => {
   })
 })
 
-describe('ChatPage error toasts', () => {
-  it('shows "Failed to load conversations" when listConversations rejects', async () => {
-    mockApi.listConversations.mockRejectedValue(new Error('Network error'))
+describe('ChatPage history list states', () => {
+  it('shows loading rows, not the empty message, while the list is loading', async () => {
+    mockApi.listConversations.mockReturnValue(new Promise(() => {}))
     render(<ChatPage user={fakeUser} />)
-    await waitFor(() =>
-      expect(screen.getByText('Failed to load conversations')).toBeInTheDocument()
-    )
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    expect(screen.getByRole('status', { name: 'Loading conversations' })).toBeInTheDocument()
+    expect(screen.queryByText('No conversations yet')).not.toBeInTheDocument()
   })
 
+  it('says the list failed and retries it from the drawer', async () => {
+    mockApi.listConversations.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.listConversations.mockResolvedValueOnce([
+      { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
+    ])
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    await waitFor(() =>
+      expect(screen.getByText("Couldn't load your conversations.")).toBeInTheDocument()
+    )
+    expect(screen.queryByText('No conversations yet')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.getByText('Chat 1')).toBeInTheDocument())
+    expect(screen.queryByText("Couldn't load your conversations.")).not.toBeInTheDocument()
+    expect(mockApi.listConversations).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows the empty message only after an empty list loads', async () => {
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    await waitFor(() => expect(screen.getByText('No conversations yet')).toBeInTheDocument())
+    expect(screen.queryByRole('status', { name: 'Loading conversations' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ChatPage error toasts', () => {
   it('shows "Failed to load messages" when getMessages rejects', async () => {
     mockApi.listConversations.mockResolvedValue([
       { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
