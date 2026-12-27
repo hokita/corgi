@@ -17,7 +17,7 @@ import {
   validateFlashcards,
   validateSequence,
   validateTable,
-} from '../catalog'
+} from '../shared/catalog'
 import { MAX_BLOCK_BYTES } from '../../core/blockExtractor'
 import { MAX_UI_PARTS } from '../../core/limits'
 import { componentGuides } from '../../core/renderTools'

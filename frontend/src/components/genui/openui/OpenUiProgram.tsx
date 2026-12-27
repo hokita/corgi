@@ -5,8 +5,8 @@ import type { ActionEvent, ElementNode, OpenUIError, ParseResult } from '@openui
 import '@openuidev/react-ui/components.css'
 import './theme.css'
 import '../../ui/tableCells.css'
-import type { UiAction } from '../../../ui/actions'
-import { UI_COMPONENT_VERSION } from '../../../ui/catalog'
+import type { UiAction } from '@shared-ui/actions'
+import { UI_COMPONENT_VERSION } from '@shared-ui/catalog'
 import { hasControls, intentOf } from '../openuiActions'
 import { openUiLibrary } from './library'
 

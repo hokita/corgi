@@ -18,8 +18,8 @@ import {
   validateFlashcards,
   validateSequence,
   validateTable,
-} from '../ui/catalog'
-import type { Validation } from '../ui/catalog'
+} from '../ui/shared/catalog'
+import type { Validation } from '../ui/shared/catalog'
 import { portableSchema } from '../ui/portableSchema'
 import { MAX_UI_PARTS, MAX_UI_STORAGE_BYTES } from './limits'
 import type { ToolCall, ToolSpec } from './model'

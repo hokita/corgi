@@ -5,9 +5,9 @@ import {
   validateSequence,
   MAX_REPORTED_ERRORS,
   MAX_UI_PROPS_BYTES,
-} from '../catalog'
-import type { Validation } from '../catalog'
-import { safeHttpsUrl } from '../links'
+} from '../shared/catalog'
+import type { Validation } from '../shared/catalog'
+import { safeHttpsUrl } from '../shared/links'
 import libraryPrompt from './openui-library.prompt.json'
 import { preScanOpenUI } from './openui'
 import { corgiComponentOf, corgiComponentSchema } from './openuiLibraryDefinition'
@@ -20,7 +20,7 @@ import {
 } from './openuiProgram'
 import type { AstNode } from './openuiProgram'
 import type { CorgiOpenUIComponent } from './openuiLibraryDefinition'
-import { fillNulls } from './jsonSchema'
+import { fillNulls } from '../shared/jsonSchema'
 import { NO_TEXT_VERSION } from './types'
 import type { Decoded, DecodeErrorCode, DecodeIssue, OutputFormat } from './types'
 

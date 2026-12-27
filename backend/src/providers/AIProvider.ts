@@ -11,7 +11,7 @@ import type {
   FlashcardsProps,
   SequenceProps,
   TableProps,
-} from '../ui/catalog'
+} from '../ui/shared/catalog'
 import type { OutputMode } from '../ui/outputMode'
 
 export interface ActivityStart {

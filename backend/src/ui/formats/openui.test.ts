@@ -14,7 +14,7 @@ import {
   validateFlashcards,
   validateSequence,
   validateTable,
-} from '../catalog'
+} from '../shared/catalog'
 import { MAX_BLOCK_BYTES } from '../../core/blockExtractor'
 import type { Decoded } from './types'
 

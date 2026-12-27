@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { ReactNode } from 'react'
 import type { Message } from '../../types'
-import type { UiAction } from '../../ui/actions'
+import type { UiAction } from '@shared-ui/actions'
 import { GenuiActionsContext } from './actionsContext'
 import { isAnswered, isInteractive } from './interactive'
 

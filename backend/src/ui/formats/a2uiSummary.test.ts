@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import catalog from './a2ui-agent-catalog.json'
+import catalog from '../shared/a2ui-agent-catalog.json'
 import { CORGI_A2UI_AGENT_CATALOG_ID } from './a2uiAgentCatalog'
 import { A2UI_SUMMARY_FIELDS, a2uiSummary } from './a2uiSummary'
 import { MAX_OPENUI_SUMMARY_CHARS } from './openuiProgram'

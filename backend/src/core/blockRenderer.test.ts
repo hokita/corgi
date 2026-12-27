@@ -11,7 +11,7 @@ import { RenderSession } from './renderTools'
 import { MAX_UI_PARTS } from './limits'
 import type { Decoded, OutputFormat } from '../ui/formats/types'
 import type { StreamItem } from '../providers/AIProvider'
-import type { TableProps } from '../ui/catalog'
+import type { TableProps } from '../ui/shared/catalog'
 import { openUILibraryFormat } from '../ui/formats/openuiLibrary'
 import { a2uiAgentFormat } from '../ui/formats/a2uiAgent'
 

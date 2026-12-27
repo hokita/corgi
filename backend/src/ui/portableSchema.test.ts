@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { z } from 'zod'
 import type { JsonSchema } from '../core/model'
 import { portableSchema } from './portableSchema'
-import { tableProps } from './catalog'
+import { tableProps } from './shared/catalog'
 
 function walk(schema: JsonSchema, visit: (node: JsonSchema) => void): void {
   visit(schema)

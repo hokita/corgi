@@ -6,7 +6,7 @@ import {
   validateFlashcards,
   validateSequence,
   validateTable,
-} from '../../ui/catalog'
+} from '@shared-ui/catalog'
 import MarkdownMessage from '../MarkdownMessage'
 import TableCard from './TableCard'
 import ChartCard from './ChartCard'

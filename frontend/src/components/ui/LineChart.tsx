@@ -1,4 +1,4 @@
-import type { ChartProps } from '../../ui/catalog'
+import type { ChartProps } from '@shared-ui/catalog'
 import { COLORS, DASHES, SHAPES, isOpenShape, markerPath } from './chartStyle'
 import type { Plot } from './chartStyle'
 import { positionGroups } from './chartScale'

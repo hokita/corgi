@@ -1,5 +1,5 @@
-import { corgiFailureNotice, corgiOutline } from '../../ui/catalog'
-import type { CorgiBlockName } from '../../ui/catalog'
+import { corgiFailureNotice, corgiOutline } from '@shared-ui/catalog'
+import type { CorgiBlockName } from '@shared-ui/catalog'
 import MarkdownMessage from '../MarkdownMessage'
 
 export default function CorgiFailure({ name, value }: { name: CorgiBlockName; value: unknown }) {

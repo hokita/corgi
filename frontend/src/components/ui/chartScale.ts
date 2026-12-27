@@ -1,4 +1,4 @@
-import type { ChartProps } from '../../ui/catalog'
+import type { ChartProps } from '@shared-ui/catalog'
 
 const STEPS = [1, 2, 5, 10]
 

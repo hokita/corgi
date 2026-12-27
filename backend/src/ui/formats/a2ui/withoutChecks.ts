@@ -1,4 +1,4 @@
-import type { JsonSchema } from '../jsonSchema'
+import type { JsonSchema } from '../../shared/jsonSchema'
 
 export const A2UI_CHECK_FUNCTIONS = ['required', 'regex', 'length', 'numeric', 'email'] as const
 

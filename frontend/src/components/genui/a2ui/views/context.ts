@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { DataContext } from '@a2ui/web_core/v1_0'
-import type { UiAction } from '../../../../ui/actions'
+import type { UiAction } from '@shared-ui/actions'
 import type { A2uiSurface } from '../surface'
 
 export interface A2uiViewEnvironment {

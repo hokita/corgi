@@ -1,7 +1,7 @@
 import type { ActionEvent, ElementNode } from '@openuidev/react-lang'
-import { MAX_ACTION_NAME_CHARS, parseUiAction } from '../../ui/actions'
-import type { UiAction, UiActionValue } from '../../ui/actions'
-import { safeHttpsUrl } from '../../ui/links'
+import { MAX_ACTION_NAME_CHARS, parseUiAction } from '@shared-ui/actions'
+import type { UiAction, UiActionValue } from '@shared-ui/actions'
+import { safeHttpsUrl } from '@shared-ui/links'
 
 export type OpenUiIntent = { kind: 'message'; action: UiAction } | { kind: 'link'; url: string }
 

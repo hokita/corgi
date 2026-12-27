@@ -7,7 +7,7 @@ import {
   OPENUI_LIBRARY_COMPONENTS,
 } from '../ui/formats/openuiLibraryDefinition'
 
-const formats = resolve(__dirname, '../ui/formats')
+const ui = resolve(__dirname, '../ui')
 
 const EXCLUDED = [
   'Image',
@@ -24,8 +24,12 @@ const EXCLUDED = [
 describe('generateOpenUILibrary', () => {
   it('checked-in schema equals generator output', async () => {
     const files = serializeOpenUILibrary(await generateOpenUILibrary())
-    expect(readFileSync(resolve(formats, 'openui-library.schema.json'), 'utf8')).toBe(files.schema)
-    expect(readFileSync(resolve(formats, 'openui-library.prompt.json'), 'utf8')).toBe(files.prompt)
+    expect(readFileSync(resolve(ui, 'shared/openui-library.schema.json'), 'utf8')).toBe(
+      files.schema
+    )
+    expect(readFileSync(resolve(ui, 'formats/openui-library.prompt.json'), 'utf8')).toBe(
+      files.prompt
+    )
   })
 
   it('defines the 37 curated components plus Diagram, Sequence and Flashcards', async () => {

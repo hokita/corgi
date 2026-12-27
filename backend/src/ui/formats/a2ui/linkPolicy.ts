@@ -1,4 +1,4 @@
-import { safeHttpsUrl } from '../../links'
+import { safeHttpsUrl } from '../../shared/links'
 import { withoutCode } from './markdownCode'
 import { autolinkTargets, bareUrls } from './textScan'
 

@@ -1,4 +1,4 @@
-import type { SequenceProps } from '../../ui/catalog'
+import type { SequenceProps } from '@shared-ui/catalog'
 import { LABEL_LINE_HEIGHT, textWidth, wrapLabel } from './diagramLayout'
 import type { Point } from './diagramLayout'
 

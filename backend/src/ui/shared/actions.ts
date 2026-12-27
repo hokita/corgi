@@ -1,7 +1,7 @@
 export const MAX_ACTION_BYTES = 4096
 export const MAX_ACTION_NAME_CHARS = 80
 
-export type UiActionSource = 'openui' | 'a2ui'
+type UiActionSource = 'openui' | 'a2ui'
 export type UiActionValue = string | number | boolean | string[]
 
 export interface UiAction {

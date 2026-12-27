@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CORGI_A2UI_AGENT_CATALOG_ID } from '../ui/formats/a2uiAgentCatalog'
-import catalogDocument from '../ui/formats/a2ui-agent-catalog.json'
+import catalogDocument from '../ui/shared/a2ui-agent-catalog.json'
 import {
   OPENUI_LEGACY_COMPONENTS,
   OPENUI_LIBRARY_COMPONENTS,

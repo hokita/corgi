@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
-import { chartAsTable } from '../../ui/catalog'
-import type { ChartProps } from '../../ui/catalog'
+import { chartAsTable } from '@shared-ui/catalog'
+import type { ChartProps } from '@shared-ui/catalog'
 import BarChart from './BarChart'
 import LineChart from './LineChart'
 import TableCard from './TableCard'

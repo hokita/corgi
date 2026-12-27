@@ -17,7 +17,7 @@ import {
   TextFieldApi,
 } from '@a2ui/web_core/v1_0'
 import type { ComponentApi } from '@a2ui/web_core/v1_0'
-import catalogDocument from '../../../ui/a2ui-agent-catalog.json'
+import catalogDocument from '@shared-ui/a2ui-agent-catalog.json'
 import { A2UI_FUNCTIONS } from './functions'
 
 const A2UI_CATALOG_ID = catalogDocument.catalogId

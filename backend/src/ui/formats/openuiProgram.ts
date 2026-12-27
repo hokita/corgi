@@ -1,8 +1,8 @@
 import { createParser } from '@openuidev/lang-core'
 import type { ElementNode, LibraryJSONSchema, ParseResult } from '@openuidev/lang-core'
-import librarySchema from './openui-library.schema.json'
+import librarySchema from '../shared/openui-library.schema.json'
 import { z } from 'zod'
-import { safeHttpsUrl } from '../links'
+import { safeHttpsUrl } from '../shared/links'
 import { linkSafeText } from '../linkSafeText'
 import {
   diagramFallbackText,
@@ -16,11 +16,11 @@ import {
   validateFlashcards,
   validateSequence,
   validateTable,
-} from '../catalog'
-import { corgiFailureNotice, corgiOutline } from '../catalog'
-import type { CorgiBlockName, Validation } from '../catalog'
-import { fillNulls } from './jsonSchema'
-import type { JsonSchema } from './jsonSchema'
+} from '../shared/catalog'
+import { corgiFailureNotice, corgiOutline } from '../shared/catalog'
+import type { CorgiBlockName, Validation } from '../shared/catalog'
+import { fillNulls } from '../shared/jsonSchema'
+import type { JsonSchema } from '../shared/jsonSchema'
 
 export const OPENUI_LIBRARY_ROOT = 'Card'
 export const MAX_OPENUI_SUMMARY_CHARS = 2000

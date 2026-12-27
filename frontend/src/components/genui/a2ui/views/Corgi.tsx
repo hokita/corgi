@@ -1,14 +1,14 @@
 import { Suspense, lazy } from 'react'
-import catalogDocument from '../../../../ui/a2ui-agent-catalog.json'
+import catalogDocument from '@shared-ui/a2ui-agent-catalog.json'
 import {
   UI_COMPONENT_VERSION,
   validateDiagram,
   validateFlashcards,
   validateSequence,
-} from '../../../../ui/catalog'
-import type { CorgiBlockName, Validation } from '../../../../ui/catalog'
-import { fillNulls } from '../../../../ui/jsonSchema'
-import type { JsonSchema } from '../../../../ui/jsonSchema'
+} from '@shared-ui/catalog'
+import type { CorgiBlockName, Validation } from '@shared-ui/catalog'
+import { fillNulls } from '@shared-ui/jsonSchema'
+import type { JsonSchema } from '@shared-ui/jsonSchema'
 import type { UiPart } from '../../../../types'
 import { isCorgiA2uiComponent } from '../catalog'
 import type { CorgiA2uiComponent } from '../catalog'

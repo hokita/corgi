@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import catalog from '../a2ui-agent-catalog.json'
+import catalog from '../../shared/a2ui-agent-catalog.json'
 import { A2UI_ANNOTATION_KEYWORDS, A2UI_SCHEMA_KEYWORDS } from './corgiValidator'
 
 describe('the schema keywords the validator reads', () => {

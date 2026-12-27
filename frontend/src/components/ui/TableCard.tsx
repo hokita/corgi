@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { columnAlign, formatCell } from '../../ui/catalog'
-import type { TableProps } from '../../ui/catalog'
+import { columnAlign, formatCell } from '@shared-ui/catalog'
+import type { TableProps } from '@shared-ui/catalog'
 import './tableCells.css'
 
 const PREVIEW_ROWS = 20

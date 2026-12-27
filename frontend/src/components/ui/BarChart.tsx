@@ -1,4 +1,4 @@
-import type { ChartProps } from '../../ui/catalog'
+import type { ChartProps } from '@shared-ui/catalog'
 import { seriesFill } from './chartStyle'
 import type { Plot } from './chartStyle'
 

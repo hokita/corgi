@@ -8,8 +8,8 @@ import type {
 import type { UiComponent } from '../../providers/AIProvider'
 import { componentGuides } from '../../core/renderTools'
 import { blockGuidance } from './guidance'
-import { nonNull, optionalNullables } from './jsonSchema'
-import type { JsonSchema } from './jsonSchema'
+import { nonNull, optionalNullables } from '../shared/jsonSchema'
+import type { JsonSchema } from '../shared/jsonSchema'
 import { OPENUI_LIBRARY_ROOT } from './openuiProgram'
 
 const OPENUI_CURATED_COMPONENTS: readonly string[] = [

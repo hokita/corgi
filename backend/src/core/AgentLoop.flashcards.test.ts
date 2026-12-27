@@ -4,7 +4,7 @@ import { AgentLoop } from './AgentLoop'
 import type { AgentLoopOptions } from './AgentLoop'
 import { ScriptedAdapter, stepEnd, text, toolCall } from './testing/ScriptedAdapter'
 import type { StepEvent } from './model'
-import type { ChartProps, FlashcardsProps } from '../ui/catalog'
+import type { ChartProps, FlashcardsProps } from '../ui/shared/catalog'
 
 const deck: FlashcardsProps = {
   title: 'Mistakes',

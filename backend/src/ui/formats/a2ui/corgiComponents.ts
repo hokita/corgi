@@ -4,13 +4,13 @@ import {
   validateFlashcards,
   validateSequence,
   validateTable,
-} from '../../catalog'
-import type { Validation } from '../../catalog'
-import catalogDocument from '../a2ui-agent-catalog.json'
+} from '../../shared/catalog'
+import type { Validation } from '../../shared/catalog'
+import catalogDocument from '../../shared/a2ui-agent-catalog.json'
 import { CORGI_A2UI_COMPONENTS } from '../a2uiAgentCatalog'
 import type { CorgiA2uiComponent } from '../a2uiAgentCatalog'
-import { fillNulls } from '../jsonSchema'
-import type { JsonSchema } from '../jsonSchema'
+import { fillNulls } from '../../shared/jsonSchema'
+import type { JsonSchema } from '../../shared/jsonSchema'
 import type { DecodeIssue } from '../types'
 
 type Json = Record<string, unknown>

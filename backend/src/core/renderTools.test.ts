@@ -5,8 +5,8 @@ import { RenderSession, componentGuides, renderToolSpecs } from './renderTools'
 import { MAX_UI_PARTS, MAX_UI_STORAGE_BYTES } from './limits'
 import { portableSchema } from '../ui/portableSchema'
 import { firestoreSize } from './storageSize'
-import { tableFallbackText, tableProps } from '../ui/catalog'
-import type { TableProps } from '../ui/catalog'
+import { tableFallbackText, tableProps } from '../ui/shared/catalog'
+import type { TableProps } from '../ui/shared/catalog'
 
 const table: TableProps = {
   title: 'Rent',

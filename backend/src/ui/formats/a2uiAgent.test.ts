@@ -10,7 +10,7 @@ import {
   a2uiAgentSdkPrompt,
   rawExpressSnippet,
 } from './a2uiAgent'
-import catalogDocument from './a2ui-agent-catalog.json'
+import catalogDocument from '../shared/a2ui-agent-catalog.json'
 import { CORGI_A2UI_COMPONENTS } from './a2uiAgentCatalog'
 import { a2uiSummary } from './a2uiSummary'
 import { a2uiComponentNames } from './a2ui/surfaceMessages'

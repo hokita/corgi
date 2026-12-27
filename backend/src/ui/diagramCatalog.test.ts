@@ -8,8 +8,8 @@ import {
   diagramOutline,
   diagramProps,
   validateDiagram,
-} from './catalog'
-import type { DiagramProps } from './catalog'
+} from './shared/catalog'
+import type { DiagramProps } from './shared/catalog'
 import { portableSchema } from './portableSchema'
 
 const flow: DiagramProps = {

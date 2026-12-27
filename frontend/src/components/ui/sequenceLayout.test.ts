@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { layoutSequence } from './sequenceLayout'
 import { textWidth } from './diagramLayout'
-import type { SequenceProps } from '../../ui/catalog'
+import type { SequenceProps } from '@shared-ui/catalog'
 
 const stream: SequenceProps = {
   title: 'Streaming',

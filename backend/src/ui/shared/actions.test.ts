@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { MAX_ACTION_BYTES, formatActionMessage, parseUiAction } from './actions'
 
@@ -59,13 +57,5 @@ describe('parseUiAction', () => {
 
   it('keeps only the known fields', () => {
     expect(parseUiAction({ ...valid, extra: 1 })).toEqual({ ok: true, action: valid })
-  })
-})
-
-describe('actions copies', () => {
-  it('frontend copy is byte-identical to the backend actions module', () => {
-    const backend = readFileSync(resolve(__dirname, 'actions.ts'))
-    const frontend = readFileSync(resolve(__dirname, '../../../frontend/src/ui/actions.ts'))
-    expect(frontend.equals(backend)).toBe(true)
   })
 })

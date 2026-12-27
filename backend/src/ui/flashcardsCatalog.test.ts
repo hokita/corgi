@@ -5,8 +5,8 @@ import {
   flashcardsFallbackText,
   flashcardsProps,
   validateFlashcards,
-} from './catalog'
-import type { FlashcardsProps } from './catalog'
+} from './shared/catalog'
+import type { FlashcardsProps } from './shared/catalog'
 import { portableSchema } from './portableSchema'
 
 const deck: FlashcardsProps = {

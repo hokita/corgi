@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { a2uiAgentFormat } from './a2uiAgent'
-import catalogDocument from './a2ui-agent-catalog.json'
-import type { JsonSchema } from './jsonSchema'
+import catalogDocument from '../shared/a2ui-agent-catalog.json'
+import type { JsonSchema } from '../shared/jsonSchema'
 
 const components = (catalogDocument as unknown as { components: Record<string, JsonSchema> })
   .components

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { Renderer } from '@openuidev/react-lang'
-import checkedIn from '../../../ui/openui-library.schema.json'
+import checkedIn from '@shared-ui/openui-library.schema.json'
 import { openUiLibrary } from './library'
 
 function show(source: string) {

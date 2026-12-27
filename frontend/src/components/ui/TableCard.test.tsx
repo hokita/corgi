@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import TableCard from './TableCard'
-import type { TableProps } from '../../ui/catalog'
+import type { TableProps } from '@shared-ui/catalog'
 
 const RENTS: TableProps = {
   title: 'Average Monthly Apartment Rent',

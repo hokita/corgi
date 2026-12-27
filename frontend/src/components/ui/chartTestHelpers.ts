@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import { expect } from 'vitest'
 import type { UiPart } from '../../types'
-import type { ChartProps } from '../../ui/catalog'
+import type { ChartProps } from '@shared-ui/catalog'
 
 const CHAR_WIDTH = 5.2
 const VIEW_WIDTH = 320

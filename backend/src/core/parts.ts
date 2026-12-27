@@ -5,7 +5,7 @@ import {
   validateFlashcards,
   validateSequence,
   validateTable,
-} from '../ui/catalog'
+} from '../ui/shared/catalog'
 import type { Attribution, Citation } from './model'
 import type { NoticeKind } from './notices'
 import type { OutputMode } from '../ui/outputMode'

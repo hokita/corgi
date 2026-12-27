@@ -6,8 +6,8 @@ import { MAX_UI_PARTS } from './limits'
 import { PartAssembler } from './parts'
 import { firestoreSize } from './storageSize'
 import { ScriptedAdapter, stepEnd, text, toolCall } from './testing/ScriptedAdapter'
-import { tableFallbackText } from '../ui/catalog'
-import type { TableProps } from '../ui/catalog'
+import { tableFallbackText } from '../ui/shared/catalog'
+import type { TableProps } from '../ui/shared/catalog'
 
 const table: TableProps = {
   title: 'Rent',

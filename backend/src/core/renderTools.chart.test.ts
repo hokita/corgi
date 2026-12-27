@@ -3,8 +3,8 @@ import { z } from 'zod'
 import { RenderSession, renderToolSpecs } from './renderTools'
 import { MAX_UI_PARTS } from './limits'
 import { portableSchema } from '../ui/portableSchema'
-import { chartFallbackText, chartProps } from '../ui/catalog'
-import type { ChartProps, TableProps } from '../ui/catalog'
+import { chartFallbackText, chartProps } from '../ui/shared/catalog'
+import type { ChartProps, TableProps } from '../ui/shared/catalog'
 
 const chart: ChartProps = {
   kind: 'bar',
