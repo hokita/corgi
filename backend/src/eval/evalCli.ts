@@ -53,9 +53,15 @@ export function parseEvalArgs(argv: string[], enabled: OutputMode[], now: Date):
     const arg = argv[i]
     if (['--prompt-sizes', '--allow-unparsed', '--full-grid'].includes(arg)) flags.add(arg)
     else if (
-      ['--modes', '--runs', '--prompts', '--out', '--grid', '--summarize', '--approve-usd'].includes(
-        arg
-      )
+      [
+        '--modes',
+        '--runs',
+        '--prompts',
+        '--out',
+        '--grid',
+        '--summarize',
+        '--approve-usd',
+      ].includes(arg)
     ) {
       values.set(arg, argv[++i] ?? '')
     } else throw new Error(`Unknown argument ${arg}`)

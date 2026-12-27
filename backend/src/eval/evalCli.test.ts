@@ -36,14 +36,14 @@ describe('parseEvalArgs', () => {
     })
   })
 
-  it.each([
-    [['--full-grid', '--prompts', 'P01']],
-    [['--full-grid', '--runs', '2']],
-  ])('refuses --full-grid with a narrower size: %j', (argv) => {
-    expect(() => parseEvalArgs(argv, ['tools'], now)).toThrow(
-      '--full-grid runs all prompts 3 times; drop --prompts and --runs'
-    )
-  })
+  it.each([[['--full-grid', '--prompts', 'P01']], [['--full-grid', '--runs', '2']]])(
+    'refuses --full-grid with a narrower size: %j',
+    (argv) => {
+      expect(() => parseEvalArgs(argv, ['tools'], now)).toThrow(
+        '--full-grid runs all prompts 3 times; drop --prompts and --runs'
+      )
+    }
+  )
 
   it('reads the approved amount', () => {
     expect(

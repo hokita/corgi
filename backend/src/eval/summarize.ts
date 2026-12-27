@@ -39,6 +39,7 @@ export interface EvalRecord {
   message: { content: string; parts: Part[] }
   timing?: TurnTiming
   error?: string
+  errorStatus?: number
   decodeErrors?: string[]
 }
 

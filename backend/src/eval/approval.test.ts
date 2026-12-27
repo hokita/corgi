@@ -18,7 +18,9 @@ describe('refusal', () => {
   const base = { highUsd: 0.3282, month, monthSpentUsd: 0 }
 
   it('refuses without an approved amount and says how to approve this estimate', () => {
-    expect(refusal(base)).toBe('Nothing ran. To approve this estimate, rerun with --approve-usd 0.33')
+    expect(refusal(base)).toBe(
+      'Nothing ran. To approve this estimate, rerun with --approve-usd 0.33'
+    )
   })
 
   it('refuses an approved amount below the high estimate', () => {

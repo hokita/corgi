@@ -52,6 +52,19 @@ function errorClass(err: unknown): string {
   return err instanceof Error ? err.constructor.name : typeof err
 }
 
+function errorStatus(err: unknown): number | undefined {
+  if (typeof err !== 'object' || err === null || !('status' in err)) return undefined
+  return typeof err.status === 'number' ? err.status : undefined
+}
+
+const QUOTA_STATUSES = [402, 429]
+
+export function quotaStop(records: EvalRecord[]): EvalRecord | undefined {
+  return records.find(
+    (record) => record.errorStatus !== undefined && QUOTA_STATUSES.includes(record.errorStatus)
+  )
+}
+
 export function storedMessage(
   items: StreamItem[],
   error?: string,
@@ -80,6 +93,7 @@ export async function evalTurn(
   const arrivedAtMs: number[] = []
   const startedAt = Date.now()
   let error: string | undefined
+  let status: number | undefined
   const decodeErrors: string[] = []
   try {
     for await (const item of loop.chatStream([], prompt.text, evalExecutor, undefined, {
@@ -92,6 +106,7 @@ export async function evalTurn(
     }
   } catch (err) {
     error = errorClass(err)
+    status = errorStatus(err)
   }
   const timing = { arrivedAtMs, endedAtMs: Date.now() - startedAt }
   return {
@@ -103,6 +118,7 @@ export async function evalTurn(
     message: storedMessage(items, error, timing),
     timing,
     ...(error && { error }),
+    ...(status !== undefined && { errorStatus: status }),
     ...(decodeErrors.length > 0 && { decodeErrors }),
   }
 }
