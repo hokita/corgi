@@ -951,33 +951,28 @@ describe('retrying a turn with a client message id', () => {
     expect(mockAI.chatStream).not.toHaveBeenCalled()
   })
 
-  it('reruns an interrupted turn into the same reply without storing the turn again', async () => {
-    const earlier = [
-      { id: 'u0', role: 'user' as const, content: 'Before', createdAt: at, replyId: 'r0' },
-      { id: 'r0', role: 'assistant' as const, content: 'Earlier answer', createdAt: at },
-    ]
-    vi.mocked(firestoreService.getMessages).mockResolvedValue([
-      ...earlier,
-      storedTurn,
-      reply('interrupted'),
-    ])
-    replyStream('Answer')
+  it('answers 409 without running the model when the stored turn was interrupted', async () => {
+    vi.mocked(firestoreService.getMessages).mockResolvedValue([storedTurn, reply('interrupted')])
     const res = await request(appV2)
       .post('/api/conversations/conv123/messages')
       .send({ message: 'Hi', protocol: 2, clientMessageId: 'cid-1' })
-      .buffer(true)
-    expect(res.status).toBe(200)
+    expect(res.status).toBe(409)
+    expect(res.body).toEqual({ error: 'Message already sent', conversationId: 'conv123' })
     expect(firestoreService.addUserMessage).not.toHaveBeenCalled()
-    expect(vi.mocked(mockAI.chatStream).mock.calls[0][0]).toEqual([
-      { role: 'user', content: 'Before' },
-      { role: 'assistant', content: 'Earlier answer' },
-    ])
-    expect(vi.mocked(mockAI.chatStream).mock.calls[0][1]).toBe('Hi')
-    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
-      'conv123',
-      'r1',
-      expect.objectContaining({ status: 'complete' })
-    )
+    expect(mockAI.chatStream).not.toHaveBeenCalled()
+    expect(firestoreService.addAssistantMessage).not.toHaveBeenCalled()
+  })
+
+  it('overlapping retries of an interrupted turn never write into its reply', async () => {
+    vi.mocked(firestoreService.getMessages).mockResolvedValue([storedTurn, reply('interrupted')])
+    const retry = () =>
+      request(appV2)
+        .post('/api/conversations/conv123/messages')
+        .send({ message: 'Hi', protocol: 2, clientMessageId: 'cid-1' })
+    const statuses = (await Promise.all([retry(), retry()])).map((res) => res.status)
+    expect(statuses).toEqual([409, 409])
+    expect(mockAI.chatStream).not.toHaveBeenCalled()
+    expect(firestoreService.addAssistantMessage).not.toHaveBeenCalled()
   })
 
   it('reserves a new conversation for the client message before naming it', async () => {
@@ -1040,30 +1035,20 @@ describe('retrying a turn with a client message id', () => {
     expect(mockAI.chatStream).not.toHaveBeenCalled()
   })
 
-  it('reruns the first turn of a conversation the server created before the drop', async () => {
+  it('answers 409 for the first turn of a created conversation whose reply was interrupted', async () => {
     vi.mocked(firestoreService.reserveConversation).mockResolvedValue({
       id: 'conv123',
       created: false,
       title: 'Hello world',
     })
     vi.mocked(firestoreService.getMessages).mockResolvedValue([storedTurn, reply('interrupted')])
-    replyStream('Answer')
     const res = await request(appV2)
       .post('/api/conversations')
       .send({ message: 'Hi', protocol: 2, clientMessageId: 'cid-1' })
-      .buffer(true)
-    expect(parseSSE(res.text)[0]).toMatchObject({
-      type: 'meta',
-      conversationId: 'conv123',
-      title: 'Hello world',
-    })
-    expect(firestoreService.createConversation).not.toHaveBeenCalled()
+    expect(res.status).toBe(409)
+    expect(res.body).toEqual({ error: 'Message already sent', conversationId: 'conv123' })
     expect(firestoreService.addUserMessage).not.toHaveBeenCalled()
-    expect(firestoreService.addAssistantMessage).toHaveBeenCalledWith(
-      'conv123',
-      'r1',
-      expect.objectContaining({ status: 'complete' })
-    )
+    expect(mockAI.chatStream).not.toHaveBeenCalled()
   })
 })
 

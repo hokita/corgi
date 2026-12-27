@@ -1,61 +1,29 @@
 import { describe, it, expect } from 'vitest'
 import type { FirestoreMessage } from '../services/firestore'
-import { parseClientMessageId, planTurn } from './turnPlan'
+import { isStoredTurn, parseClientMessageId } from './turnPlan'
 
 const at = '2026-12-28T00:00:00.000Z'
 
-function user(id: string, replyId?: string): FirestoreMessage {
-  return { id, role: 'user', content: `asked ${id}`, createdAt: at, ...(replyId && { replyId }) }
+function message(id: string, role: FirestoreMessage['role']): FirestoreMessage {
+  return { id, role, content: id, createdAt: at }
 }
 
-function reply(id: string, status: FirestoreMessage['status']): FirestoreMessage {
-  return { id, role: 'assistant', content: `answer ${id}`, createdAt: at, status }
-}
-
-describe('planTurn', () => {
-  it('stores a turn sent without a client message id', () => {
-    expect(planTurn([user('u1', 'r1'), reply('r1', 'complete')], undefined)).toEqual({
-      kind: 'store',
-    })
+describe('isStoredTurn', () => {
+  it('is false for a turn sent without a client message id', () => {
+    expect(isStoredTurn([message('u1', 'user')], undefined)).toBe(false)
   })
 
-  it('stores a turn whose client message id is not in the conversation', () => {
-    expect(planTurn([user('u1', 'r1'), reply('r1', 'complete')], 'c9')).toEqual({ kind: 'store' })
+  it('is false when the client message id is not in the conversation', () => {
+    expect(isStoredTurn([message('u1', 'user')], 'c9')).toBe(false)
   })
 
-  it('reruns a stored turn that has no reply yet, with the history before it', () => {
-    const earlier = [user('u1', 'r1'), reply('r1', 'complete')]
-    expect(planTurn([...earlier, user('c9', 'r9')], 'c9')).toEqual({
-      kind: 'rerun',
-      replyId: 'r9',
-      message: 'asked c9',
-      earlier,
-    })
+  it('is true for a stored user turn, whatever happened to its reply', () => {
+    expect(isStoredTurn([message('c9', 'user')], 'c9')).toBe(true)
+    expect(isStoredTurn([message('c9', 'user'), message('r9', 'assistant')], 'c9')).toBe(true)
   })
 
-  it('reruns a stored turn whose reply was interrupted or failed', () => {
-    for (const status of ['interrupted', 'error'] as const) {
-      expect(planTurn([user('c9', 'r9'), reply('r9', status)], 'c9')).toMatchObject({
-        kind: 'rerun',
-        replyId: 'r9',
-      })
-    }
-  })
-
-  it('does not rerun a stored turn that was answered in full', () => {
-    expect(planTurn([user('c9', 'r9'), reply('r9', 'complete')], 'c9')).toEqual({
-      kind: 'answered',
-    })
-  })
-
-  it('does not rerun a stored turn that later turns already follow', () => {
-    expect(planTurn([user('c9', 'r9'), user('u2', 'r2'), reply('r2', 'complete')], 'c9')).toEqual({
-      kind: 'answered',
-    })
-  })
-
-  it('does not rerun a stored turn that has no reply id', () => {
-    expect(planTurn([user('c9')], 'c9')).toEqual({ kind: 'answered' })
+  it('ignores an assistant message with that id', () => {
+    expect(isStoredTurn([message('c9', 'assistant')], 'c9')).toBe(false)
   })
 })
 

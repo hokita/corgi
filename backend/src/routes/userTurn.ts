@@ -6,7 +6,7 @@ import * as db from '../services/firestore'
 import { isAlreadyExists } from '../services/firestoreErrors'
 import { historyText } from '../core/parts'
 import { formatActionMessage, parseUiAction } from '../ui/shared/actions'
-import { planTurn } from './turnPlan'
+import { isStoredTurn } from './turnPlan'
 
 export interface PendingReplyWait {
   timeoutMs: number
@@ -85,11 +85,7 @@ export async function startUserTurn(
   v2: boolean,
   clientMessageId: string | undefined
 ): Promise<StartedTurn | undefined> {
-  const plan = planTurn(history, clientMessageId)
-  if (plan.kind === 'answered') return alreadySent(res, conversationId)
-  if (plan.kind === 'rerun') {
-    return { message: plan.message, replyId: plan.replyId, history: toModelHistory(plan.earlier) }
-  }
+  if (isStoredTurn(history, clientMessageId)) return alreadySent(res, conversationId)
   try {
     const replyId = await addUserTurn(conversationId, message, v2, clientMessageId)
     return { message, replyId, history: toModelHistory(history) }
