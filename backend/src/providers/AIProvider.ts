@@ -73,6 +73,7 @@ export interface TurnOptions {
   outputMode: OutputMode
   requestedMode?: OutputMode
   onDecodeErrors?: (errors: string[]) => void
+  onSuggestionError?: (err: unknown) => void
 }
 
 export type FunctionExecutor = (name: string, args: unknown) => Promise<Record<string, unknown>>

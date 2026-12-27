@@ -226,6 +226,19 @@ describe('evalTurn', () => {
     expect(quotaStop([{ ...record, id: 'P00', errorStatus: 500 }, record])).toBe(record)
   })
 
+  it('stops on a 429 from the suggestion call even though the answer finished', async () => {
+    const capture = new TurnLineCapture()
+    const limited = Object.assign(new Error('rate limited'), { status: 429 })
+    const loop = new AgentLoop(
+      new ScriptedAdapter([[text('done'), stepEnd()]], async () => Promise.reject(limited)),
+      { webSearch: false }
+    )
+    const record = await withCapture(capture, () => evalTurn(loop, prompt, 'tools', 'r1', capture))
+    expect(record).toMatchObject({ suggestionErrorStatus: 429 })
+    expect(record).not.toHaveProperty('error')
+    expect(quotaStop([record])).toBe(record)
+  })
+
   it('does not stop on other failures', async () => {
     const capture = new TurnLineCapture()
     const failing: AIProvider = {

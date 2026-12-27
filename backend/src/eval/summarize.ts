@@ -41,6 +41,7 @@ export interface EvalRecord {
   timing?: TurnTiming
   error?: string
   errorStatus?: number
+  suggestionErrorStatus?: number
   decodeErrors?: string[]
 }
 

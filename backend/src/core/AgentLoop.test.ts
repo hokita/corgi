@@ -240,6 +240,22 @@ describe('AgentLoop', () => {
 })
 
 describe('AgentLoop suggestions', () => {
+  it('passes a failed suggestion call to onSuggestionError and still ends the reply', async () => {
+    const refused = Object.assign(new Error('payment required'), { status: 402 })
+    const adapter = new ScriptedAdapter([[text('Here are your options.'), stepEnd()]], async () =>
+      Promise.reject(refused)
+    )
+    const onSuggestionError = vi.fn()
+    const items = await collect(
+      loopWith(adapter).chatStream([], 'Options?', noopExecutor, undefined, {
+        outputMode: 'tools',
+        onSuggestionError,
+      })
+    )
+    expect(items).toEqual(['Here are your options.'])
+    expect(onSuggestionError).toHaveBeenCalledWith(refused)
+  })
+
   it('yields suggestions from generateStructured after the reply', async () => {
     const adapter = new ScriptedAdapter(
       [[text('Here are your options.'), stepEnd()]],

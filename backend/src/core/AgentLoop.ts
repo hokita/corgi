@@ -132,7 +132,7 @@ export class AgentLoop implements AIProvider {
     const format = this.textFormat(mode)
     const metrics = new TurnMetrics(turn?.requestedMode ?? mode, format ? mode : 'tools')
     try {
-      yield* this.runTurn(history, newMessage, executeFn, abort, metrics, format)
+      yield* this.runTurn(history, newMessage, executeFn, abort, metrics, format, turn)
     } catch (err) {
       if (!signal?.aborted) throw err
     } finally {
@@ -149,7 +149,8 @@ export class AgentLoop implements AIProvider {
     executeFn: FunctionExecutor,
     abort: AbortController,
     metrics: TurnMetrics,
-    format: OutputFormat | undefined
+    format: OutputFormat | undefined,
+    turn: TurnOptions | undefined
   ): AsyncIterable<StreamItem> {
     const state: TurnState = {
       reply: '',
@@ -192,7 +193,8 @@ export class AgentLoop implements AIProvider {
       history,
       newMessage,
       state.reply,
-      abort.signal
+      abort.signal,
+      turn?.onSuggestionError
     )
     if (suggestions.length > 0) yield { type: 'suggestions', items: suggestions }
   }
@@ -583,7 +585,8 @@ export class AgentLoop implements AIProvider {
     history: Message[],
     newMessage: string,
     reply: string,
-    requestSignal: AbortSignal
+    requestSignal: AbortSignal,
+    onError: TurnOptions['onSuggestionError']
   ): Promise<string[]> {
     const abort = new AbortController()
     const abortSuggestion = () => abort.abort()
@@ -601,6 +604,7 @@ export class AgentLoop implements AIProvider {
       return parseSuggestions(value)
     } catch (err) {
       console.error('[agent] failed to generate suggestions:', err)
+      onError?.(err)
       return []
     } finally {
       clearTimeout(timeout)

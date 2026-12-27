@@ -137,9 +137,10 @@ function promptBatches(
 }
 
 function reportStop(stoppedBy: EvalRecord, done: number, total: number): void {
-  const { id, mode, run, errorStatus } = stoppedBy
+  const { id, mode, run, errorStatus, suggestionErrorStatus } = stoppedBy
+  const status = errorStatus ?? `${suggestionErrorStatus} (suggestion call)`
   console.error(
-    `Stopped: HTTP ${errorStatus} at ${id} ${mode} ${run}, ${done} of ${total} turns done. The key is out of credit or rate-limited.`
+    `Stopped: HTTP ${status} at ${id} ${mode} ${run}, ${done} of ${total} turns done. The key is out of credit or rate-limited.`
   )
   process.exitCode = STOPPED_EXIT
 }

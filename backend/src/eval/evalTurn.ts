@@ -60,8 +60,10 @@ function errorStatus(err: unknown): number | undefined {
 const QUOTA_STATUSES = [402, 429]
 
 export function quotaStop(records: EvalRecord[]): EvalRecord | undefined {
-  return records.find(
-    (record) => record.errorStatus !== undefined && QUOTA_STATUSES.includes(record.errorStatus)
+  return records.find((record) =>
+    [record.errorStatus, record.suggestionErrorStatus].some(
+      (status) => status !== undefined && QUOTA_STATUSES.includes(status)
+    )
   )
 }
 
@@ -94,12 +96,16 @@ export async function evalTurn(
   const startedAt = Date.now()
   let error: string | undefined
   let status: number | undefined
+  let suggestionStatus: number | undefined
   const decodeErrors: string[] = []
   try {
     for await (const item of loop.chatStream([], prompt.text, evalExecutor, undefined, {
       outputMode: mode,
       requestedMode: mode,
       onDecodeErrors: (errors) => decodeErrors.push(...errors),
+      onSuggestionError: (err) => {
+        suggestionStatus = errorStatus(err)
+      },
     })) {
       items.push(item)
       arrivedAtMs.push(Date.now() - startedAt)
@@ -119,6 +125,7 @@ export async function evalTurn(
     timing,
     ...(error && { error }),
     ...(status !== undefined && { errorStatus: status }),
+    ...(suggestionStatus !== undefined && { suggestionErrorStatus: suggestionStatus }),
     ...(decodeErrors.length > 0 && { decodeErrors }),
   }
 }
