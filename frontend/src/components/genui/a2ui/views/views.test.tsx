@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import catalog from '../../../../ui/a2ui-agent-catalog.json'
+import catalog from '@shared-ui/a2ui-agent-catalog.json'
 import A2uiSurfaceView from '../A2uiSurfaceView'
 import { A2UI_ICONS } from './icons'
 

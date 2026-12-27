@@ -6,7 +6,7 @@ import { ScriptedAdapter, stepEnd, text } from './testing/ScriptedAdapter'
 import type { ModelAdapter, StepEvent, StepRequest } from './model'
 import { MAX_UI_PARTS } from './limits'
 import type { Decoded, OutputFormat } from '../ui/formats/types'
-import type { TableProps } from '../ui/catalog'
+import type { TableProps } from '../ui/shared/catalog'
 import { openUILibraryFormat } from '../ui/formats/openuiLibrary'
 import { a2uiAgentFormat } from '../ui/formats/a2uiAgent'
 

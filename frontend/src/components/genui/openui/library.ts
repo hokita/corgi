@@ -3,8 +3,8 @@ import { z } from 'zod'
 import { createLibrary, defineComponent } from '@openuidev/react-lang'
 import type { ComponentRenderer, DefinedComponent, Library } from '@openuidev/react-lang'
 import { openuiChatLibrary } from '@openuidev/react-ui/genui-lib'
-import schema from '../../../ui/openui-library.schema.json'
-import type { JsonSchema } from '../../../ui/jsonSchema'
+import schema from '@shared-ui/openui-library.schema.json'
+import type { JsonSchema } from '@shared-ui/jsonSchema'
 import {
   CalloutView,
   DiagramView,

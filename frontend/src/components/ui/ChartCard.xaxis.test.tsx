@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react'
 import { describe, it, expect } from 'vitest'
 import UiPartView from './UiPartView'
-import type { ChartProps } from '../../ui/catalog'
+import type { ChartProps } from '@shared-ui/catalog'
 import { base, expectReadableXLabels, invalidAttributes, part, xLabels } from './chartTestHelpers'
 
 describe('x axis labels', () => {

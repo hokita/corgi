@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
-import catalog from '../../../../ui/a2ui-agent-catalog.json'
+import catalog from '@shared-ui/a2ui-agent-catalog.json'
 import A2uiSurfaceView from '../A2uiSurfaceView'
 import { MAX_A2UI_EXPANDED_NODES } from '../limits'
 

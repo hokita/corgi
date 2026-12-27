@@ -4,7 +4,7 @@ import { AgentLoop } from './AgentLoop'
 import type { AgentLoopOptions } from './AgentLoop'
 import { ScriptedAdapter, stepEnd, text, toolCall } from './testing/ScriptedAdapter'
 import type { StepEvent } from './model'
-import type { TableProps } from '../ui/catalog'
+import type { TableProps } from '../ui/shared/catalog'
 import { MAX_UI_PARTS } from './limits'
 
 const table: TableProps = {

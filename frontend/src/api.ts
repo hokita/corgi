@@ -2,7 +2,7 @@ import { auth } from './firebase'
 import { BUILD_ID } from './buildId'
 import type { Conversation, Message, MessageEnd, PartEvent } from './types'
 import type { OutputMode } from './outputMode'
-import type { UiAction } from './ui/actions'
+import type { UiAction } from '@shared-ui/actions'
 import { openUiLibraryEnabled } from './components/genui/openuiFlag'
 import { a2uiCatalogEnabled } from './components/genui/a2uiFlag'
 

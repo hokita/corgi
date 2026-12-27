@@ -1,6 +1,6 @@
 import { useId } from 'react'
-import { sequenceMermaid, sequenceOutline } from '../../ui/catalog'
-import type { SequenceProps } from '../../ui/catalog'
+import { sequenceMermaid, sequenceOutline } from '@shared-ui/catalog'
+import type { SequenceProps } from '@shared-ui/catalog'
 import DiagramFrame from './DiagramFrame'
 import { LABEL_LINE_HEIGHT } from './diagramLayout'
 import type { Point } from './diagramLayout'

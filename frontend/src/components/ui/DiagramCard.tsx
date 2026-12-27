@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react'
-import { diagramMermaid, diagramOutline } from '../../ui/catalog'
-import type { DiagramProps } from '../../ui/catalog'
+import { diagramMermaid, diagramOutline } from '@shared-ui/catalog'
+import type { DiagramProps } from '@shared-ui/catalog'
 import DiagramFrame, { MIN_SCALE } from './DiagramFrame'
 import { EDGE_FONT_SIZE, LABEL_LINE_HEIGHT, NODE_FONT_SIZE, layoutDiagram } from './diagramLayout'
 import type { DiagramLayout, LaidOutNode, Point } from './diagramLayout'

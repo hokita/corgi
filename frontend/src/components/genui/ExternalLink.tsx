@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { safeHttpsUrl } from '../../ui/links'
+import { safeHttpsUrl } from '@shared-ui/links'
 
 interface Props {
   href: unknown

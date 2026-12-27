@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { fillNulls, optionalNullables } from './jsonSchema'
-import { tableProps } from '../catalog'
+import { tableProps } from './catalog'
 
 describe('fillNulls', () => {
   const schema = z.toJSONSchema(tableProps) as Record<string, unknown>

@@ -23,7 +23,7 @@ import { inlineText, partEvents } from '../core/streamParts'
 import type { PartFeatures } from '../core/streamParts'
 import { OUTPUT_MODES, resolveOutputMode } from '../ui/outputMode'
 import type { OutputMode } from '../ui/outputMode'
-import { formatActionMessage, parseUiAction } from '../ui/actions'
+import { formatActionMessage, parseUiAction } from '../ui/shared/actions'
 
 interface PendingReplyWait {
   timeoutMs: number

@@ -3,10 +3,10 @@ import type { ElementNode, LibraryJSONSchema, ParseResult } from '@openuidev/lan
 import type { UiComponent } from '../../providers/AIProvider'
 import { componentGuides } from '../../core/renderTools'
 import { MAX_BLOCK_BYTES } from '../../core/blockExtractor'
-import { MAX_REPORTED_ERRORS } from '../catalog'
+import { MAX_REPORTED_ERRORS } from '../shared/catalog'
 import type { Decoded, DecodedItem, OutputFormat } from './types'
-import { fillNulls, nonNull, optionalNullables } from './jsonSchema'
-import type { JsonSchema } from './jsonSchema'
+import { fillNulls, nonNull, optionalNullables } from '../shared/jsonSchema'
+import type { JsonSchema } from '../shared/jsonSchema'
 import { blockGuidance } from './guidance'
 
 const MAX_OPENUI_STATEMENTS = 32

@@ -4,10 +4,11 @@ import { generateOpenUILibrary, serializeOpenUILibrary } from './openuiLibraryGe
 
 async function main(): Promise<void> {
   const files = serializeOpenUILibrary(await generateOpenUILibrary())
-  const dir = join(__dirname, '..', 'ui', 'formats')
-  writeFileSync(join(dir, 'openui-library.schema.json'), files.schema)
-  writeFileSync(join(dir, 'openui-library.prompt.json'), files.prompt)
-  console.log(`wrote ${dir}/openui-library.{schema,prompt}.json`)
+  const schema = join(__dirname, '..', 'ui', 'shared', 'openui-library.schema.json')
+  const prompt = join(__dirname, '..', 'ui', 'formats', 'openui-library.prompt.json')
+  writeFileSync(schema, files.schema)
+  writeFileSync(prompt, files.prompt)
+  console.log(`wrote ${schema} and ${prompt}`)
 }
 
 void main()

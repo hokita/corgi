@@ -1,4 +1,4 @@
-import { safeHttpsUrl } from './links'
+import { safeHttpsUrl } from './shared/links'
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/
 const CODE_SPAN = /(`+)[\s\S]*?[^`]\1(?!`)|(`+)\2(?!`)/g

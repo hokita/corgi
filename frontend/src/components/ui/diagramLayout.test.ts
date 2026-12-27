@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { layoutDiagram, textWidth, wrapLabel } from './diagramLayout'
-import type { DiagramProps } from '../../ui/catalog'
+import type { DiagramProps } from '@shared-ui/catalog'
 
 const flow: DiagramProps = {
   kind: 'flowchart',

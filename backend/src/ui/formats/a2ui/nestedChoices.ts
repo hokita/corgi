@@ -1,4 +1,4 @@
-import type { JsonSchema } from '../jsonSchema'
+import type { JsonSchema } from '../../shared/jsonSchema'
 
 function enumValues(schema: JsonSchema): unknown[] {
   if (Array.isArray(schema.enum)) return schema.enum

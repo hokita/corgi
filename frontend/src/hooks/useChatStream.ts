@@ -4,7 +4,7 @@ import { api } from '../api'
 import type { StreamCallbacks } from '../api'
 import type { Conversation, Message, Part } from '../types'
 import type { OutputMode } from '../outputMode'
-import type { UiAction } from '../ui/actions'
+import type { UiAction } from '@shared-ui/actions'
 import { applyPartEvent, finishOpenParts, textOf } from '../parts'
 
 interface UseChatStreamArgs {

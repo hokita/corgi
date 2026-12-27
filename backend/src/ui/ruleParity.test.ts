@@ -12,8 +12,8 @@ import {
   validateFlashcards,
   validateSequence,
   validateTable,
-} from './catalog'
-import type { RuledComponent, Validation } from './catalog'
+} from './shared/catalog'
+import type { RuledComponent, Validation } from './shared/catalog'
 import { a2uiAgentFormat } from './formats/a2uiAgent'
 import { openUILibraryFormat } from './formats/openuiLibrary'
 
@@ -165,7 +165,7 @@ const COMPONENTS = Object.keys(VALIDATOR_RULES) as RuledComponent[]
 
 describe('the rules each corgi validator enforces', () => {
   it('lists every rule the validators check by hand', () => {
-    const source = readFileSync(resolve(__dirname, 'catalog.ts'), 'utf8')
+    const source = readFileSync(resolve(__dirname, 'shared/catalog.ts'), 'utf8')
     const sites = source.match(/ctx\.addIssue\(/g) ?? []
     expect(COMPONENTS.flatMap(rulesOf)).toHaveLength(sites.length)
   })

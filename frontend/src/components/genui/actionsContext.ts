@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { UiAction } from '../../ui/actions'
+import type { UiAction } from '@shared-ui/actions'
 
 export interface GenuiActions {
   interactive(messageId: string): boolean

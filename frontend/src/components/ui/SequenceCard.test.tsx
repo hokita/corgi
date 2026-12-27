@@ -2,8 +2,8 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import UiPartView from './UiPartView'
 import type { UiPart } from '../../types'
-import { sequenceMermaid } from '../../ui/catalog'
-import type { SequenceProps } from '../../ui/catalog'
+import { sequenceMermaid } from '@shared-ui/catalog'
+import type { SequenceProps } from '@shared-ui/catalog'
 
 const login: SequenceProps = {
   title: 'Sign-in',

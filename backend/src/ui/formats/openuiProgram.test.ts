@@ -9,7 +9,7 @@ import {
   validateDiagram,
   validateFlashcards,
   validateSequence,
-} from '../catalog'
+} from '../shared/catalog'
 
 function fixture(name: string): string {
   return readFileSync(resolve(__dirname, 'fixtures/openui-library', name), 'utf8')

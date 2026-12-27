@@ -10,8 +10,8 @@ import {
   formatCell,
   tableFallbackText,
   validateChart,
-} from './catalog'
-import type { ChartProps } from './catalog'
+} from './shared/catalog'
+import type { ChartProps } from './shared/catalog'
 import { portableSchema } from './portableSchema'
 
 const rents: ChartProps = {

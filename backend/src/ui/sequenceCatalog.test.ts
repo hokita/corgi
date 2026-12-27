@@ -8,8 +8,8 @@ import {
   sequenceOutline,
   sequenceProps,
   validateSequence,
-} from './catalog'
-import type { SequenceProps } from './catalog'
+} from './shared/catalog'
+import type { SequenceProps } from './shared/catalog'
 import { portableSchema } from './portableSchema'
 
 const stream: SequenceProps = {

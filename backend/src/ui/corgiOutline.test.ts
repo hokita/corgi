@@ -8,7 +8,7 @@ import {
   validateDiagram,
   validateFlashcards,
   validateSequence,
-} from './catalog'
+} from './shared/catalog'
 
 const twoStarts = {
   kind: 'state',

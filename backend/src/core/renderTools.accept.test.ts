@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { RenderSession, componentGuides, renderToolSpecs } from './renderTools'
 import { MAX_UI_PARTS } from './limits'
-import { chartProps, tableProps } from '../ui/catalog'
-import type { TableProps } from '../ui/catalog'
+import { chartProps, tableProps } from '../ui/shared/catalog'
+import type { TableProps } from '../ui/shared/catalog'
 import { CORGI_A2UI_AGENT_CATALOG_ID } from '../ui/formats/a2uiAgentCatalog'
 
 const table: TableProps = {

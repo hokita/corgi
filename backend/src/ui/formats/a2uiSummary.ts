@@ -9,10 +9,10 @@ import {
   validateFlashcards,
   validateSequence,
   validateTable,
-} from '../catalog'
-import { corgiFailureNotice, corgiOutline } from '../catalog'
-import type { Validation } from '../catalog'
-import { safeHttpsUrl } from '../links'
+} from '../shared/catalog'
+import { corgiFailureNotice, corgiOutline } from '../shared/catalog'
+import type { Validation } from '../shared/catalog'
+import { safeHttpsUrl } from '../shared/links'
 import type { A2uiBasicComponent, CorgiA2uiComponent } from './a2uiAgentCatalog'
 import { corgiA2uiProps } from './a2ui/corgiComponents'
 import { a2uiDataModel } from './a2ui/dataModel'

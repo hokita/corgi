@@ -1,9 +1,9 @@
 import { MAX_DYNAMIC_CHILD_LIST_SIZE } from '@a2ui/web_core/resolution'
-import { MAX_REPORTED_ERRORS } from '../../catalog'
-import catalogDocument from '../a2ui-agent-catalog.json'
+import { MAX_REPORTED_ERRORS } from '../../shared/catalog'
+import catalogDocument from '../../shared/a2ui-agent-catalog.json'
 import { A2UI_COMMON_TYPES_URL, CORGI_A2UI_AGENT_CATALOG_ID } from '../a2uiAgentCatalog'
 import type { A2uiCommonType } from '../a2uiAgentCatalog'
-import type { JsonSchema } from '../jsonSchema'
+import type { JsonSchema } from '../../shared/jsonSchema'
 import type { DecodeErrorCode, DecodeIssue } from '../types'
 import {
   A2UI_ENVELOPE_KEYS,

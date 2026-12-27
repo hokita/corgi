@@ -3,8 +3,8 @@ import { z } from 'zod'
 import { RenderSession, renderToolSpecs } from './renderTools'
 import { MAX_UI_PARTS } from './limits'
 import { portableSchema } from '../ui/portableSchema'
-import { diagramFallbackText, diagramProps } from '../ui/catalog'
-import type { DiagramProps } from '../ui/catalog'
+import { diagramFallbackText, diagramProps } from '../ui/shared/catalog'
+import type { DiagramProps } from '../ui/shared/catalog'
 
 const flow: DiagramProps = {
   kind: 'flowchart',

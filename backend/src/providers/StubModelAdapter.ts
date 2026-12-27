@@ -6,14 +6,14 @@ import {
   flashcardsFallbackText,
   sequenceFallbackText,
   tableFallbackText,
-} from '../ui/catalog'
+} from '../ui/shared/catalog'
 import type {
   ChartProps,
   DiagramProps,
   FlashcardsProps,
   SequenceProps,
   TableProps,
-} from '../ui/catalog'
+} from '../ui/shared/catalog'
 
 const SLOW_PREFIX = '/slow'
 const SEARCH_PREFIX = '/search'

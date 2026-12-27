@@ -1,4 +1,4 @@
-import type { DiagramProps } from '../../ui/catalog'
+import type { DiagramProps } from '@shared-ui/catalog'
 
 export interface Point {
   x: number

@@ -2,7 +2,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect } from 'vitest'
 import UiPartView from './UiPartView'
 import type { UiPart } from '../../types'
-import type { TableProps } from '../../ui/catalog'
+import type { TableProps } from '@shared-ui/catalog'
 
 const props: TableProps = {
   title: 'Average rent',

@@ -2,8 +2,8 @@ import { cleanup, render, screen, fireEvent, within } from '@testing-library/rea
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import UiPartView from './UiPartView'
 import type { UiPart } from '../../types'
-import { diagramMermaid } from '../../ui/catalog'
-import type { DiagramProps } from '../../ui/catalog'
+import { diagramMermaid } from '@shared-ui/catalog'
+import type { DiagramProps } from '@shared-ui/catalog'
 
 const flow: DiagramProps = {
   kind: 'flowchart',

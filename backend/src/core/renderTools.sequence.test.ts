@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { z } from 'zod'
 import { RenderSession, renderToolSpecs } from './renderTools'
 import { portableSchema } from '../ui/portableSchema'
-import { sequenceFallbackText, sequenceProps } from '../ui/catalog'
-import type { SequenceProps } from '../ui/catalog'
+import { sequenceFallbackText, sequenceProps } from '../ui/shared/catalog'
+import type { SequenceProps } from '../ui/shared/catalog'
 
 const login: SequenceProps = {
   title: 'Sign-in',

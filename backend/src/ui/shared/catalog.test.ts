@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import {
   MAX_TABLE_ROWS,
@@ -190,14 +188,6 @@ describe('tableFallbackText', () => {
       caption: null,
     })
     expect(text).toBe(['| a\\|b |', '| :--- |', '| \\<b\\>\\*x\\*\\</b\\> \\[y\\](z) |'].join('\n'))
-  })
-})
-
-describe('catalog copies', () => {
-  it('frontend copy is byte-identical to the backend catalog', () => {
-    const backend = readFileSync(resolve(__dirname, 'catalog.ts'))
-    const frontend = readFileSync(resolve(__dirname, '../../../frontend/src/ui/catalog.ts'))
-    expect(frontend.equals(backend)).toBe(true)
   })
 })
 

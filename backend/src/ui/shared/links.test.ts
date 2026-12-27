@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { safeHttpsUrl } from './links'
 
@@ -26,13 +24,5 @@ describe('safeHttpsUrl', () => {
     expect(safeHttpsUrl(undefined)).toBeUndefined()
     expect(safeHttpsUrl(42)).toBeUndefined()
     expect(safeHttpsUrl({ href: 'https://example.com' })).toBeUndefined()
-  })
-})
-
-describe('links copies', () => {
-  it('frontend copy is byte-identical to the backend links module', () => {
-    const backend = readFileSync(resolve(__dirname, 'links.ts'))
-    const frontend = readFileSync(resolve(__dirname, '../../../frontend/src/ui/links.ts'))
-    expect(frontend.equals(backend)).toBe(true)
   })
 })

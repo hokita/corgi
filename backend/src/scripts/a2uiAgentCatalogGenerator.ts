@@ -7,7 +7,7 @@ import {
   CORGI_A2UI_AGENT_CATALOG_ID,
   CORGI_A2UI_COMPONENTS,
 } from '../ui/formats/a2uiAgentCatalog'
-import type { JsonSchema } from '../ui/formats/jsonSchema'
+import type { JsonSchema } from '../ui/shared/jsonSchema'
 import { withNestedChoices } from '../ui/formats/a2ui/nestedChoices'
 import { withoutCheckFunctions, withoutCheckable } from '../ui/formats/a2ui/withoutChecks'
 

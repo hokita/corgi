@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import catalog from '../a2ui-agent-catalog.json'
+import catalog from '../../shared/a2ui-agent-catalog.json'
 import { a2uiAgentFormat } from '../a2uiAgent'
 import { A2UI_FUNCTIONS, a2uiText, startA2uiEvaluation } from './dynamicValues'
 import type { A2uiScope } from './dynamicValues'

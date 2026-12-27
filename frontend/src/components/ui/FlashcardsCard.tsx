@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { FlashcardsProps } from '../../ui/catalog'
+import type { FlashcardsProps } from '@shared-ui/catalog'
 
 interface Session {
   deck: string

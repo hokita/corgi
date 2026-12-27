@@ -20,6 +20,8 @@ const WITHOUT_MATH = fileURLToPath(
   new URL('./src/components/genui/openui/rehypeWithoutMath.ts', import.meta.url)
 )
 
+const SHARED_UI = fileURLToPath(new URL('../backend/src/ui/shared', import.meta.url))
+
 const OPENUI_ONLY_MODULES = [
   '/node_modules/@openuidev/',
   '/node_modules/lucide-react/',
@@ -59,7 +61,9 @@ export default defineConfig({
   resolve: {
     alias: {
       'rehype-katex': WITHOUT_MATH,
+      '@shared-ui': SHARED_UI,
     },
+    dedupe: ['zod'],
   },
   build: {
     rollupOptions: {

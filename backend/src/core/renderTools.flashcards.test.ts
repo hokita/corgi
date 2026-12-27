@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { z } from 'zod'
 import { RenderSession, renderToolSpecs } from './renderTools'
 import { portableSchema } from '../ui/portableSchema'
-import { flashcardsFallbackText, flashcardsProps } from '../ui/catalog'
-import type { FlashcardsProps } from '../ui/catalog'
+import { flashcardsFallbackText, flashcardsProps } from '../ui/shared/catalog'
+import type { FlashcardsProps } from '../ui/shared/catalog'
 
 const deck: FlashcardsProps = {
   title: 'Mistakes',

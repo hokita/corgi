@@ -7,7 +7,7 @@ import {
   validateFlashcards,
   validateSequence,
   validateTable,
-} from '../ui/catalog'
+} from '../ui/shared/catalog'
 import { openUIFormat } from '../ui/formats/openui'
 import { a2uiFormat } from '../ui/formats/a2ui'
 import { openUILibraryFormat } from '../ui/formats/openuiLibrary'

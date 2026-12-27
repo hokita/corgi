@@ -8,7 +8,7 @@ import {
   valueRange,
   xPositions,
 } from './chartScale'
-import type { ChartProps } from '../../ui/catalog'
+import type { ChartProps } from '@shared-ui/catalog'
 
 const base: ChartProps = {
   kind: 'bar',

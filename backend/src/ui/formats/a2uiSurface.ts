@@ -1,4 +1,4 @@
-import { MAX_REPORTED_ERRORS, MAX_UI_PROPS_BYTES } from '../catalog'
+import { MAX_REPORTED_ERRORS, MAX_UI_PROPS_BYTES } from '../shared/catalog'
 import { corgiValidateA2uiSurface } from './a2ui/corgiValidator'
 import { a2uiLinkErrors } from './a2ui/linkPolicy'
 import type { A2uiSurfaceResult } from './a2ui/surfaceMessages'
