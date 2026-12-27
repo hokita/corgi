@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import type { User } from 'firebase/auth'
 import { api } from '../api'
-import type { Conversation, Message } from '../types'
+import type { Message } from '../types'
 import MessageList from '../components/MessageList'
 import MessageInput from '../components/MessageInput'
 import HistoryDrawer from '../components/HistoryDrawer'
@@ -15,6 +15,7 @@ import type { UiAction } from '@shared-ui/actions'
 import { availableOutputModes, resolveOutputMode } from '../outputMode'
 import type { OutputMode } from '../outputMode'
 import { useToast } from '../hooks/useToast'
+import { useConversationList } from '../hooks/useConversationList'
 import { useChatStream } from '../hooks/useChatStream'
 import { useAppUpdate } from '../update/useAppUpdate'
 import { serviceWorkerUpdateSource } from '../update/swClient'
@@ -36,7 +37,12 @@ interface Props {
 }
 
 export default function ChatPage({ user }: Props) {
-  const [conversations, setConversations] = useState<Conversation[]>([])
+  const {
+    conversations,
+    setConversations,
+    status: historyStatus,
+    retry: retryHistory,
+  } = useConversationList()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -85,13 +91,6 @@ export default function ChatPage({ user }: Props) {
       saveOpenConversation(activeIdRef.current)
     },
   })
-
-  useEffect(() => {
-    api
-      .listConversations()
-      .then(setConversations)
-      .catch(() => showToast('Failed to load conversations'))
-  }, [showToast])
 
   const historyLoad = useRef(0)
   function invalidateHistoryLoads() {
@@ -229,6 +228,8 @@ export default function ChatPage({ user }: Props) {
         {drawerOpen && (
           <HistoryDrawer
             conversations={conversations}
+            status={historyStatus}
+            onRetry={retryHistory}
             activeId={activeId}
             onSelect={loadConversation}
             onDelete={handleDelete}

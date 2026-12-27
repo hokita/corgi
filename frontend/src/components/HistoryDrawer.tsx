@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Conversation } from '../types'
 import ConfirmDialog from './ConfirmDialog'
+import HistoryListState from './HistoryListState'
+import type { ConversationListStatus } from '../hooks/useConversationList'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faXmark, faTrashCan } from '@fortawesome/free-solid-svg-icons'
 
 interface Props {
   conversations: Conversation[]
+  status: ConversationListStatus
+  onRetry: () => void
   activeId: string | null
   onSelect: (id: string) => void
   onDelete: (id: string) => void
@@ -24,6 +28,8 @@ function relativeTime(iso: string): string {
 
 export default function HistoryDrawer({
   conversations,
+  status,
+  onRetry,
   activeId,
   onSelect,
   onDelete,
@@ -66,9 +72,11 @@ export default function HistoryDrawer({
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          {conversations.length === 0 && (
-            <div className="px-4 py-6 text-gray-400 text-center">No conversations yet</div>
-          )}
+          <HistoryListState
+            status={status}
+            isEmpty={conversations.length === 0}
+            onRetry={onRetry}
+          />
           {conversations.map((c) => (
             <div
               key={c.id}

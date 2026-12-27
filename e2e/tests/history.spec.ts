@@ -72,4 +72,30 @@ test.describe('history', () => {
     await page.getByRole('button', { name: 'Toggle menu' }).click()
     await expect(row).toBeVisible()
   })
+
+  test('says when the list fails to load and retries it', async ({ page }) => {
+    await page.getByPlaceholder('Message...').fill('Saved chat')
+    await page.getByRole('button', { name: 'Send message' }).click()
+    await expect(page.getByTestId('message-balloon-assistant')).toHaveText('This is a stub reply.')
+
+    let listFails = true
+    await page.route(
+      (url) => url.pathname === '/api/conversations',
+      (route) =>
+        listFails && route.request().method() === 'GET'
+          ? route.fulfill({ status: 500, body: '{}' })
+          : route.fallback()
+    )
+    await page.reload()
+    await page.getByRole('button', { name: 'Toggle menu' }).click()
+    await expect(page.getByRole('alert')).toContainText("Couldn't load your conversations.")
+    await expect(page.getByText('No conversations yet')).toHaveCount(0)
+
+    listFails = false
+    await page.getByRole('button', { name: 'Retry' }).click()
+    await expect(
+      page.locator('[data-testid^="conversation-row-"]').filter({ hasText: 'Saved chat' })
+    ).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  })
 })
