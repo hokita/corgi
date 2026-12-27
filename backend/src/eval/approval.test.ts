@@ -12,6 +12,17 @@ describe('estimateLines', () => {
       'Month 2026-12: $20.27 spent; this run could bring it to $20.60 of $30.00',
     ])
   })
+
+  it('says turn for a single turn', () => {
+    const [first] = estimateLines({
+      turns: 1,
+      expectedUsd: 0.0319,
+      highUsd: 0.0558,
+      month,
+      monthSpentUsd: 0,
+    })
+    expect(first).toMatch(/^Estimate: 1 turn, \$0\.04 expected, \$0\.06 high/)
+  })
 })
 
 describe('refusal', () => {
