@@ -136,6 +136,14 @@ function promptBatches(
   )
 }
 
+function reportStop(stoppedBy: EvalRecord, done: number, total: number): void {
+  const { id, mode, run, errorStatus } = stoppedBy
+  console.error(
+    `Stopped: HTTP ${errorStatus} at ${id} ${mode} ${run}, ${done} of ${total} turns done. The key is out of credit or rate-limited.`
+  )
+  process.exitCode = STOPPED_EXIT
+}
+
 async function runEval(command: RunCommand, options: AgentLoopOptions): Promise<void> {
   const prompts = (modePrompts as ModePrompt[]).filter(
     (p) => command.promptIds.length === 0 || command.promptIds.includes(p.id)
@@ -165,12 +173,7 @@ async function runEval(command: RunCommand, options: AgentLoopOptions): Promise<
     writeJson(command.gridFile, gridEntries(outcome.records, prompts))
     report(outcome.records, command.outDir)
     if (outcome.stoppedBy) {
-      const { id, mode, run, errorStatus } = outcome.stoppedBy
-      const total = batches.length * command.modes.length
-      console.error(
-        `Stopped: HTTP ${errorStatus} at ${id} ${mode} ${run}, ${outcome.records.length} of ${total} turns done. The key is out of credit or rate-limited.`
-      )
-      process.exitCode = STOPPED_EXIT
+      reportStop(outcome.stoppedBy, outcome.records.length, batches.length * command.modes.length)
     }
   } finally {
     const spent = done.reduce((sum, r) => sum + turnCostUsd(r.mode, r.metrics), 0)
