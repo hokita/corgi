@@ -47,6 +47,7 @@ export interface StreamCallbacks {
   onChunk: (text: string) => void
   onSuggestions?: (items: string[]) => void
   onProgress?: (message: string) => void
+  onAccepted?: () => void
   onMessageStart?: (messageId: string) => void
   onPart?: (event: PartEvent) => void
   onMessageEnd?: (end: MessageEnd) => void
@@ -135,6 +136,7 @@ async function readStream(
     signal,
   })
   if (!res.ok) throw new Error(`API error: ${res.status}`)
+  callbacks.onAccepted?.()
 
   const reader = res.body!.getReader()
   const decoder = new TextDecoder()

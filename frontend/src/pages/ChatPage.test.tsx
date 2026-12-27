@@ -198,12 +198,52 @@ describe('ChatPage error toasts', () => {
     await waitFor(() => expect(screen.getByText('Title generation failed')).toBeInTheDocument())
   })
 
-  it('shows "Failed to send message" when stream request throws', async () => {
+  it('marks the message as not sent, without a toast, when the request fails', async () => {
     mockApi.createConversation.mockRejectedValue(new Error('Network error'))
     render(<ChatPage user={fakeUser} />)
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
-    await waitFor(() => expect(screen.getByText('Failed to send message')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Not sent'))
+    expect(screen.getByTestId('message-balloon-user')).toHaveTextContent('hello')
+    expect(screen.queryByText('Failed to send message')).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox')).not.toBeDisabled()
+  })
+
+  it('retries a message that was not sent', async () => {
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockImplementationOnce(
+      (_msg: string, _mode: string, callbacks: StreamCallbacks) => {
+        callbacks.onAccepted?.()
+        callbacks.onMeta?.({ conversationId: 'c1', title: 'hello' })
+        callbacks.onChunk('Hi there')
+        callbacks.onDone()
+        return Promise.resolve()
+      }
+    )
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.getByText('Hi there')).toBeInTheDocument())
+    expect(mockApi.createConversation).toHaveBeenCalledTimes(2)
+    expect(mockApi.createConversation.mock.calls[1][0]).toBe('hello')
+    expect(screen.getAllByTestId('message-balloon-user')).toHaveLength(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('keeps the error toast when the server accepted the message but the reply failed', async () => {
+    mockApi.createConversation.mockImplementation(
+      (_msg: string, _mode: string, callbacks: StreamCallbacks) => {
+        callbacks.onAccepted?.()
+        callbacks.onError('Internal server error')
+        return Promise.resolve()
+      }
+    )
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await waitFor(() => expect(screen.getByText('Internal server error')).toBeInTheDocument())
+    expect(screen.queryByText('Not sent')).not.toBeInTheDocument()
   })
 })
 

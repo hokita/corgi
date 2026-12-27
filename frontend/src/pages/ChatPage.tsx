@@ -57,6 +57,7 @@ export default function ChatPage({ user }: Props) {
     currentStep,
     stoppable,
     send: startSend,
+    retry: retrySend,
     abandon: abandonStream,
     stop: stopStream,
   } = useChatStream({
@@ -100,6 +101,11 @@ export default function ChatPage({ user }: Props) {
   function handleSend(text: string) {
     invalidateHistoryLoads()
     void startSend(text, outputMode)
+  }
+
+  function handleRetry(message: Message) {
+    invalidateHistoryLoads()
+    retrySend(message, outputMode)
   }
 
   function handleAction(action: UiAction) {
@@ -205,6 +211,7 @@ export default function ChatPage({ user }: Props) {
             <MessageList
               messages={messages}
               onSuggestionClick={handleSend}
+              onRetry={handleRetry}
               currentStep={currentStep}
               streaming={sending}
               conversationId={activeId}

@@ -215,6 +215,32 @@ describe('api.sendMessage', () => {
     expect(onError).toHaveBeenCalledWith(expect.any(String))
   })
 
+  it('calls onAccepted once the server accepts the stream', async () => {
+    mockStreamResponse([{ type: 'done' }])
+    const onAccepted = vi.fn()
+    await api.sendMessage('c1', 'hi', 'tools', {
+      onAccepted,
+      onChunk: vi.fn(),
+      onDone: vi.fn(),
+      onError: vi.fn(),
+    })
+    expect(onAccepted).toHaveBeenCalledOnce()
+  })
+
+  it('does not call onAccepted when the server rejects the request', async () => {
+    mockResponse({ error: 'Internal server error' }, 500)
+    const onAccepted = vi.fn()
+    await expect(
+      api.sendMessage('c1', 'hi', 'tools', {
+        onAccepted,
+        onChunk: vi.fn(),
+        onDone: vi.fn(),
+        onError: vi.fn(),
+      })
+    ).rejects.toThrow()
+    expect(onAccepted).not.toHaveBeenCalled()
+  })
+
   it('calls onProgress for each progress event', async () => {
     mockStreamResponse([
       { type: 'progress', message: 'Analyzing your message...' },

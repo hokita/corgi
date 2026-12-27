@@ -30,4 +30,26 @@ test.describe('chat', () => {
     await expect(page.getByTestId('message-balloon-user')).toHaveText('Hello from Playwright')
     await expect(page.getByTestId('message-balloon-assistant')).toHaveText('This is a stub reply.')
   })
+
+  test('marks a message as not sent when the request fails and retries it', async ({ page }) => {
+    let sendFails = true
+    await page.route(
+      (url) => url.pathname === '/api/conversations',
+      (route) =>
+        sendFails && route.request().method() === 'POST'
+          ? route.fulfill({ status: 500, body: '{}' })
+          : route.fallback()
+    )
+    await page.getByPlaceholder('Message...').fill('Hello from Playwright')
+    await page.getByRole('button', { name: 'Send message' }).click()
+
+    await expect(page.getByTestId('message-balloon-user')).toHaveText('Hello from Playwright')
+    await expect(page.getByRole('alert')).toContainText('Not sent')
+
+    sendFails = false
+    await page.getByRole('button', { name: 'Retry' }).click()
+    await expect(page.getByTestId('message-balloon-assistant')).toHaveText('This is a stub reply.')
+    await expect(page.getByTestId('message-balloon-user')).toHaveCount(1)
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  })
 })

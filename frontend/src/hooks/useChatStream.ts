@@ -93,12 +93,27 @@ export function useChatStream({
     let messageId: string | undefined
     let accumulated = ''
     let parts: Part[] = []
+    let accepted = false
 
-    const onError = (message: string) => {
-      if (!isCurrent()) return
+    const endTurn = () => {
       stopCurrent.current = null
       setStoppable(false)
       setCurrentStep(null)
+      setSending(false)
+    }
+
+    const markNotSent = () => {
+      if (!isCurrent()) return
+      const unsent = action ? { action } : {}
+      setMessages((prev) =>
+        prev.slice(0, -1).map((m) => (m.id === userMsg.id ? { ...m, unsent } : m))
+      )
+      endTurn()
+    }
+
+    const onError = (message: string) => {
+      if (!isCurrent()) return
+      endTurn()
       if (textOf(parts).trim()) {
         updateLast((msg) => ({
           ...msg,
@@ -108,7 +123,6 @@ export function useChatStream({
       } else {
         setMessages((prev) => prev.slice(0, -1))
       }
-      setSending(false)
       showToast(message)
     }
 
@@ -138,6 +152,9 @@ export function useChatStream({
       setSending(false)
     }
     const callbacks: StreamCallbacks = {
+      onAccepted: () => {
+        accepted = true
+      },
       onMeta: ({ conversationId: newId, title }) => {
         conversationId = newId
         setConversations((prev) => [
@@ -187,10 +204,7 @@ export function useChatStream({
           }
           return
         }
-        stopCurrent.current = null
-        setStoppable(false)
-        setCurrentStep(null)
-        setSending(false)
+        endTurn()
       },
       onError,
     }
@@ -203,9 +217,16 @@ export function useChatStream({
           : api.createConversation(text, outputMode, callbacks, controller.signal))
     } catch (e) {
       console.error(e)
-      onError('Failed to send message')
+      if (accepted) onError('Failed to send message')
+      else markNotSent()
     }
   }
 
-  return { sending, currentStep, stoppable, send, abandon, stop }
+  function retry(message: Message, outputMode: OutputMode) {
+    if (sending) return
+    setMessages((prev) => prev.filter((m) => m.id !== message.id))
+    void send(message.content, outputMode, message.unsent?.action)
+  }
+
+  return { sending, currentStep, stoppable, send, retry, abandon, stop }
 }

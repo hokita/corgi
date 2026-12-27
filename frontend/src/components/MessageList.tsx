@@ -6,6 +6,7 @@ import AssistantParts from './AssistantParts'
 import SuggestionButtons from './SuggestionButtons'
 import ThinkingProgress from './ThinkingProgress'
 import ModeBadge from './ModeBadge'
+import NotSentNotice from './NotSentNotice'
 import { showsModeBadge } from '../outputMode'
 import { useBottomFollow } from './useBottomFollow'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -14,6 +15,7 @@ import { faCheck, faCopy } from '@fortawesome/free-solid-svg-icons'
 interface Props {
   messages: Message[]
   onSuggestionClick?: (text: string) => void
+  onRetry?: (message: Message) => void
   currentStep?: string | null
   streaming?: boolean
   conversationId?: string | null
@@ -35,6 +37,7 @@ function richPartsOf(m: Message): Part[] | undefined {
 export default function MessageList({
   messages,
   onSuggestionClick,
+  onRetry,
   currentStep,
   streaming = false,
   conversationId = null,
@@ -137,6 +140,9 @@ export default function MessageList({
                 </button>
               )}
             </div>
+            {m.unsent && onRetry && (
+              <NotSentNotice onRetry={() => onRetry(m)} disabled={streaming} />
+            )}
             {m.role === 'assistant' && m.suggestions && m.suggestions.length > 0 && (
               <SuggestionButtons
                 items={m.suggestions}
