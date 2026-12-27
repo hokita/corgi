@@ -20,6 +20,7 @@ Triggered automatically when any file under `backend/` changes on `main`.
 # 1. Pre-push checks (mirror what CI will run — catch failures locally first)
 cd backend
 npm run lint        # must pass with no errors
+npm run knip        # no unused files, exports or dependencies
 npm test            # all tests must pass
 npm run build       # tsc — must compile cleanly
 cd ..
@@ -49,6 +50,7 @@ Triggered automatically when files under `frontend/`, `firebase.json`, `.firebas
 # 1. Pre-push checks
 cd frontend
 npm run lint        # must pass with no errors
+npm run knip        # no unused files, exports or dependencies
 npm test            # all tests must pass
 npm run build       # tsc + vite — must compile cleanly
 cd ..
