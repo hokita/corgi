@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faRotateRight } from '@fortawesome/free-solid-svg-icons'
 import { AppUpdateContext } from './AppUpdateContext'
 import type { UiNoun } from './uiNoun'
+import Button from '../components/Button'
 
 interface Props {
   noun: UiNoun
@@ -28,17 +29,18 @@ export default class StaleChunkBoundary extends Component<Props, State> {
     return (
       <div
         data-testid="stale-chunk-card"
-        className="flex flex-col items-start gap-2 rounded-xl border border-gray-300 bg-white px-3.5 py-3 text-sm text-gray-700"
+        className="flex flex-col items-start gap-2 rounded-container border border-gray-300 bg-white px-3.5 py-3 text-sm text-gray-700"
       >
         <span>This {this.props.noun} needs the latest version</span>
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          shape="round"
           onClick={() => this.context()}
-          className="flex cursor-pointer items-center gap-1.5 rounded-full bg-[#0084ff] px-3 py-1 text-sm font-semibold text-white hover:bg-[#0073e0]"
+          className="px-3 py-1 text-sm font-semibold"
         >
           <FontAwesomeIcon icon={faRotateRight} className="h-3 w-3" />
           Reload to show it
-        </button>
+        </Button>
       </div>
     )
   }

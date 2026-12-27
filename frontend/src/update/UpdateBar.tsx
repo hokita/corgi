@@ -6,7 +6,7 @@ export default function UpdateBar({ onReload }: Props) {
   return (
     <div
       role="status"
-      className="mx-3 mb-2 flex items-center justify-between gap-3 rounded-xl bg-gray-900 px-3.5 py-2 text-sm text-white shadow-sm"
+      className="mx-3 mb-2 flex items-center justify-between gap-3 rounded-container bg-gray-900 px-3.5 py-2 text-sm text-white shadow-sm"
     >
       <span>A new version of corgi is ready</span>
       <button

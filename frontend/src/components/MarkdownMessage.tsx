@@ -20,7 +20,7 @@ const components: Components = {
       children: React.ReactNode
     }>
     return (
-      <pre className="bg-gray-900 rounded-lg p-3 overflow-x-auto mb-2">
+      <pre className="bg-gray-900 rounded-control p-3 overflow-x-auto mb-2">
         <code className="text-gray-100 font-mono text-xs">
           {codeEl?.props?.children ?? children}
         </code>
@@ -28,7 +28,9 @@ const components: Components = {
     )
   },
   code: ({ children }) => (
-    <code className="bg-gray-100 text-rose-600 px-1 rounded font-mono text-xs">{children}</code>
+    <code className="bg-gray-100 text-rose-600 px-1 rounded-control font-mono text-xs">
+      {children}
+    </code>
   ),
   blockquote: ({ children }) => (
     <blockquote className="border-l-2 border-gray-400 pl-3 italic text-gray-600 mb-2">
@@ -36,7 +38,7 @@ const components: Components = {
     </blockquote>
   ),
   a: ({ children, href }) => (
-    <a href={href} className="underline text-blue-600" target="_blank" rel="noreferrer">
+    <a href={href} className="underline text-accent" target="_blank" rel="noreferrer">
       {children}
     </a>
   ),

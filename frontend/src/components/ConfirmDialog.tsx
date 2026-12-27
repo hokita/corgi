@@ -58,7 +58,7 @@ export default function ConfirmDialog({
         aria-describedby={messageId}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
-        className="w-full max-w-[340px] rounded-xl bg-white p-5 shadow-lg"
+        className="w-full max-w-[340px] rounded-container bg-white p-5 shadow-lg"
       >
         <h2 id={titleId} className="text-base font-bold text-gray-900">
           {title}
@@ -71,7 +71,7 @@ export default function ConfirmDialog({
             ref={cancelRef}
             type="button"
             onClick={onCancel}
-            className="min-h-11 rounded-lg border border-gray-300 bg-white px-4 text-base text-gray-800 cursor-pointer hover:bg-gray-50"
+            className="min-h-11 rounded-control border border-gray-300 bg-white px-4 text-base text-gray-800 cursor-pointer hover:bg-gray-50"
           >
             Cancel
           </button>
@@ -79,7 +79,7 @@ export default function ConfirmDialog({
             ref={confirmRef}
             type="button"
             onClick={onConfirm}
-            className="min-h-11 rounded-lg border-none bg-red-600 px-4 text-base font-medium text-white cursor-pointer hover:bg-red-700 active:bg-red-800"
+            className="min-h-11 rounded-control border-none bg-red-600 px-4 text-base font-medium text-white cursor-pointer hover:bg-red-700 active:bg-red-800"
           >
             {confirmLabel}
           </button>

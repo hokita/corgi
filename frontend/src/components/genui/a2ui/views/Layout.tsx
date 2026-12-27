@@ -75,7 +75,7 @@ export function CardView({ props, data, ancestors }: A2uiViewProps) {
     <div
       data-a2ui="Card"
       style={weightStyle(props)}
-      className="min-w-0 rounded-xl border border-gray-200 bg-white p-3 shadow-sm"
+      className="min-w-0 rounded-container border border-gray-200 bg-white p-3 shadow-sm"
     >
       <A2uiChildren items={childOf(props.child, data)} ancestors={ancestors} />
     </div>

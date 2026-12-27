@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowUp, faStop } from '@fortawesome/free-solid-svg-icons'
+import Button from './Button'
 
 interface Props {
   onSend: (message: string) => void
@@ -63,25 +64,29 @@ export default function MessageInput({
         disabled={disabled}
         placeholder="Message..."
         rows={1}
-        className="flex-1 resize-none border border-gray-200 rounded-[20px] px-3.5 py-2.5 text-base outline-none font-[inherit] disabled:opacity-50 max-h-40 overflow-y-auto"
+        className="flex-1 resize-none border border-gray-200 rounded-container px-3.5 py-2.5 text-base outline-none font-[inherit] disabled:opacity-50 max-h-40 overflow-y-auto"
       />
       {stoppable ? (
-        <button
+        <Button
+          variant="primary"
+          shape="round"
           onClick={onStop}
-          className="w-10 h-10 rounded-full bg-gray-900 border-none text-white text-base cursor-pointer shrink-0 self-end"
+          className="w-10 h-10 text-base shrink-0 self-end"
           aria-label="Stop response"
         >
           <FontAwesomeIcon icon={faStop} />
-        </button>
+        </Button>
       ) : (
-        <button
+        <Button
+          variant="primary"
+          shape="round"
           onClick={handleSend}
           disabled={disabled || !text.trim()}
-          className="w-10 h-10 rounded-full bg-[#0084ff] border-none text-white text-lg cursor-pointer shrink-0 self-end disabled:opacity-40 disabled:cursor-not-allowed"
+          className="w-10 h-10 text-lg shrink-0 self-end"
           aria-label="Send message"
         >
           <FontAwesomeIcon icon={faArrowUp} />
-        </button>
+        </Button>
       )}
     </div>
   )

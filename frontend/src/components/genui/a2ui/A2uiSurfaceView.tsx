@@ -62,7 +62,7 @@ export default function A2uiSurfaceView({
     <>
       <div
         data-testid="a2ui-surface"
-        className="corgi-a2ui w-full min-w-0 max-w-full rounded-2xl border border-gray-200 bg-white px-3 py-2"
+        className="corgi-a2ui w-full min-w-0 max-w-full rounded-container border border-gray-200 bg-white px-3 py-2"
       >
         <A2uiViewContext.Provider value={environment}>
           <A2uiChildren

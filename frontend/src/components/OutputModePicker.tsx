@@ -48,7 +48,7 @@ export default function OutputModePicker({ value, modes, onChange, disabled = fa
         <div
           role="dialog"
           aria-label="Output mode"
-          className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 w-[260px] bg-white border border-gray-200 rounded-xl shadow-lg p-1.5 z-50 text-left"
+          className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 w-[260px] bg-white border border-gray-200 rounded-container shadow-lg p-1.5 z-50 text-left"
         >
           <div className="text-[11px] text-gray-500 px-2.5 pt-1.5 pb-1">
             Output mode for this chat
@@ -66,11 +66,11 @@ export default function OutputModePicker({ value, modes, onChange, disabled = fa
                     onChange(mode)
                     setOpen(false)
                   }}
-                  className={`w-full flex gap-2 items-start px-2.5 py-2 rounded-lg text-left cursor-pointer ${checked ? 'bg-blue-50' : 'hover:bg-gray-50'}`}
+                  className={`w-full flex gap-2 items-start px-2.5 py-2 rounded-control text-left cursor-pointer ${checked ? 'bg-accent-soft' : 'hover:bg-gray-50'}`}
                 >
                   <span
                     aria-hidden="true"
-                    className={`mt-0.5 w-3.5 h-3.5 shrink-0 rounded-full border-2 shadow-[inset_0_0_0_2px_#fff] ${checked ? 'border-blue-600 bg-blue-600' : 'border-gray-400 bg-white'}`}
+                    className={`mt-0.5 w-3.5 h-3.5 shrink-0 rounded-full border-2 shadow-[inset_0_0_0_2px_#fff] ${checked ? 'border-accent bg-accent' : 'border-gray-400 bg-white'}`}
                   />
                   <span>
                     <span className="block text-[13px] text-gray-900 font-medium">

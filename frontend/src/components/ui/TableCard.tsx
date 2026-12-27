@@ -16,7 +16,7 @@ export default function TableCard({ props }: { props: TableProps }) {
   return (
     <div
       data-testid="table-card"
-      className="w-full max-w-full rounded-2xl border border-gray-200 bg-white overflow-hidden"
+      className="w-full max-w-full rounded-container border border-gray-200 bg-white overflow-hidden"
     >
       {props.title && (
         <div aria-hidden="true" className="px-3 pt-2.5 pb-1.5 text-sm font-semibold text-gray-900">
@@ -59,7 +59,7 @@ export default function TableCard({ props }: { props: TableProps }) {
         <button
           type="button"
           onClick={() => setShowAll(true)}
-          className="w-full px-3 py-2 text-xs font-medium text-blue-600 hover:bg-gray-50"
+          className="w-full px-3 py-2 text-xs font-medium text-accent hover:bg-gray-50"
         >
           {`Show all ${props.rows.length} rows`}
         </button>

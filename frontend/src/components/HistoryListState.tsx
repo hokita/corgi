@@ -1,4 +1,5 @@
 import type { ConversationListStatus } from '../hooks/useConversationList'
+import Button from './Button'
 
 const LOADING_ROW_COUNT = 3
 
@@ -25,8 +26,8 @@ function LoadingRows() {
           aria-hidden="true"
           className="px-4 py-3 border-b border-gray-100 animate-pulse motion-reduce:animate-none"
         >
-          <div className="h-4 my-1 w-3/4 rounded bg-gray-200" />
-          <div className="h-3 mt-1.5 mb-0.5 w-12 rounded bg-gray-100" />
+          <div className="h-4 my-1 w-3/4 rounded-control bg-gray-200" />
+          <div className="h-3 mt-1.5 mb-0.5 w-12 rounded-control bg-gray-100" />
         </div>
       ))}
     </div>
@@ -37,12 +38,9 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
   return (
     <div role="alert" className="px-4 py-6 text-center">
       <p>Couldn&apos;t load your conversations.</p>
-      <button
-        onClick={onRetry}
-        className="mt-3 px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium cursor-pointer hover:bg-gray-50"
-      >
+      <Button variant="secondary" onClick={onRetry} className="mt-3 px-4 py-2 text-sm font-medium">
         Retry
-      </button>
+      </Button>
     </div>
   )
 }

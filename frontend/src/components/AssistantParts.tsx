@@ -21,7 +21,7 @@ import A2uiPartView from './genui/A2uiPartView'
 const UiPartView = lazy(() => import('./ui/UiPartView'))
 
 const BALLOON =
-  'flex flex-col gap-2 min-w-0 px-3.5 py-2.5 text-sm leading-relaxed break-words max-w-full bg-gray-200 text-gray-900 rounded-[18px_18px_18px_4px]'
+  'flex flex-col gap-2 min-w-0 px-3.5 py-2.5 text-sm leading-relaxed break-words max-w-full bg-gray-200 text-gray-900 rounded-container'
 const ROW = 'flex items-center gap-1.5 px-1 py-0.5 text-xs text-gray-500'
 
 function BubbleContent({ part, messageId }: { part: Part; messageId: string }) {

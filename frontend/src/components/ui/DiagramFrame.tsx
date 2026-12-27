@@ -40,7 +40,7 @@ export default function DiagramFrame({
   return (
     <div
       data-testid={testId}
-      className="w-full max-w-full rounded-2xl border border-gray-200 bg-white overflow-hidden"
+      className="w-full max-w-full rounded-container border border-gray-200 bg-white overflow-hidden"
     >
       <div aria-hidden="true" className="px-3 pt-2.5 text-sm font-semibold text-gray-900">
         {title}
@@ -52,7 +52,7 @@ export default function DiagramFrame({
         </div>
       )}
       {caption && <div className="px-3 pt-1 text-xs text-gray-500">{caption}</div>}
-      <div className="flex gap-4 px-3 py-2 text-xs font-medium text-blue-600">
+      <div className="flex gap-4 px-3 py-2 text-xs font-medium text-accent">
         <button
           type="button"
           aria-expanded={showList}

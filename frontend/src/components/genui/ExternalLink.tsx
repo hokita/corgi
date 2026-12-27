@@ -15,7 +15,7 @@ export default function ExternalLink({ href, children }: Props) {
       target="_blank"
       rel="noopener noreferrer"
       referrerPolicy="no-referrer"
-      className="text-blue-600 underline underline-offset-2"
+      className="text-accent underline underline-offset-2"
     >
       {children}
       <span className="ml-1 text-xs text-gray-500 no-underline">({new URL(safe).hostname})</span>

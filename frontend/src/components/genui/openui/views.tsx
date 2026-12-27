@@ -54,7 +54,7 @@ export function CalloutView({ props }: ViewProps) {
   return (
     <div
       role="note"
-      className={`rounded-lg border px-3 py-2 text-sm text-gray-900 ${CALLOUT_TONE[String(props.variant)] ?? CALLOUT_TONE.info}`}
+      className={`rounded-control border px-3 py-2 text-sm text-gray-900 ${CALLOUT_TONE[String(props.variant)] ?? CALLOUT_TONE.info}`}
     >
       <p className="font-semibold">{String(props.title ?? '')}</p>
       <Markdown text={props.description} />

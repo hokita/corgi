@@ -1,4 +1,5 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import Button from './Button'
 import { faNewspaper } from '@fortawesome/free-solid-svg-icons'
 
 interface Props {
@@ -8,12 +9,13 @@ interface Props {
 
 export default function ClaudeCodeNewsButton({ onSend, disabled }: Props) {
   return (
-    <button
+    <Button
+      variant="secondary"
       onClick={() => !disabled && onSend("What's new from Anthropic and Claude Code?")}
       disabled={disabled}
-      className="px-4 py-2 rounded-full text-sm border border-[#0084ff] text-[#0084ff] bg-transparent hover:bg-blue-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+      className="px-4 py-2 text-sm"
     >
-      <FontAwesomeIcon icon={faNewspaper} className="mr-1" /> Claude Code News
-    </button>
+      <FontAwesomeIcon icon={faNewspaper} /> Claude Code News
+    </Button>
   )
 }
