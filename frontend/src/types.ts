@@ -20,6 +20,7 @@ export interface Message {
   outputMode?: OutputMode
   unsent?: { action?: UiAction; conversationId: string | null; outputMode: OutputMode }
   unanswered?: boolean
+  pendingReconcile?: { conversationId: string; loadFailed: boolean }
 }
 
 interface TextPart {

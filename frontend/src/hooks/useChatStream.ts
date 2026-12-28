@@ -122,7 +122,10 @@ export function useChatStream({
 
     const showStoredTurn = (storedIn: string) => {
       if (!isCurrent()) return
-      setMessages((prev) => prev.slice(0, -1))
+      const pendingReconcile = { conversationId: storedIn, loadFailed: false }
+      setMessages((prev) =>
+        prev.slice(0, -1).map((m) => (m.id === userMsg.id ? { ...m, pendingReconcile } : m))
+      )
       endTurn()
       onAlreadySent(storedIn, clientMessageId)
     }

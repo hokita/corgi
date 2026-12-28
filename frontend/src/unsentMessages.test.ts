@@ -1,19 +1,19 @@
 import { describe, it, expect } from 'vitest'
 import type { Message } from './types'
-import { markUnanswered, mergeUnsent } from './unsentMessages'
+import { markUnanswered, mergePending, setLoadFailed } from './unsentMessages'
 
 function message(id: string, role: Message['role'], extra: Partial<Message> = {}): Message {
   return { id, role, content: id, createdAt: '', ...extra }
 }
 
-describe('mergeUnsent', () => {
+describe('mergePending', () => {
   it('shows the stored history followed by local messages that were never sent', () => {
     const stored = [message('b', 'user'), message('r', 'assistant')]
     const local = [
       message('a', 'user', { unsent: { conversationId: null, outputMode: 'tools' } }),
       message('b', 'user'),
     ]
-    expect(mergeUnsent(stored, local).map((m) => m.id)).toEqual(['b', 'r', 'a'])
+    expect(mergePending(stored, local).map((m) => m.id)).toEqual(['b', 'r', 'a'])
   })
 
   it('keeps the action of an unsent message so its Retry resends it', () => {
@@ -21,7 +21,7 @@ describe('mergeUnsent', () => {
     const local = [
       message('a', 'user', { unsent: { action, conversationId: null, outputMode: 'tools' } }),
     ]
-    expect(mergeUnsent([], local)[0].unsent).toEqual({
+    expect(mergePending([], local)[0].unsent).toEqual({
       action,
       conversationId: null,
       outputMode: 'tools',
@@ -31,12 +31,20 @@ describe('mergeUnsent', () => {
   it('drops an unsent message the server already stored', () => {
     const stored = [message('a', 'user')]
     const local = [message('a', 'user', { unsent: { conversationId: null, outputMode: 'tools' } })]
-    expect(mergeUnsent(stored, local)).toEqual(stored)
+    expect(mergePending(stored, local)).toEqual(stored)
+  })
+
+  it('keeps a message waiting for its stored history until that history contains it', () => {
+    const waiting = message('q', 'user', {
+      pendingReconcile: { conversationId: 'c1', loadFailed: false },
+    })
+    expect(mergePending([], [waiting])).toEqual([waiting])
+    expect(mergePending([message('q', 'user')], [waiting])).toEqual([message('q', 'user')])
   })
 
   it('drops local messages that were sent', () => {
     const local = [message('x', 'user'), message('y', 'assistant')]
-    expect(mergeUnsent([], local)).toEqual([])
+    expect(mergePending([], local)).toEqual([])
   })
 })
 
@@ -65,5 +73,20 @@ describe('markUnanswered', () => {
 
   it('flags the message when the next stored message is another question', () => {
     expect(flagged([message('q', 'user'), message('n', 'user')])).toEqual(['q'])
+  })
+})
+
+describe('setLoadFailed', () => {
+  it('marks only the waiting message with that id', () => {
+    const waiting = message('q', 'user', {
+      pendingReconcile: { conversationId: 'c1', loadFailed: false },
+    })
+    const result = setLoadFailed([waiting, message('x', 'user')], 'q', true)
+    expect(result[0].pendingReconcile).toEqual({ conversationId: 'c1', loadFailed: true })
+    expect(result[1]).toEqual(message('x', 'user'))
+  })
+
+  it('leaves a message that is not waiting for its history alone', () => {
+    expect(setLoadFailed([message('q', 'user')], 'q', true)).toEqual([message('q', 'user')])
   })
 })

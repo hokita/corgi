@@ -238,8 +238,13 @@ describe('ChatPage error toasts', () => {
   it('shows the stored conversation when the server already has the retried message', async () => {
     mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
     mockApi.createConversation.mockRejectedValueOnce(new MessageAlreadySentError('c1'))
-    mockApi.getMessages.mockResolvedValue([
-      { id: 'u1', role: 'user', content: 'hello', createdAt: '' },
+    mockApi.getMessages.mockImplementation(async () => [
+      {
+        id: mockApi.createConversation.mock.calls[0][4],
+        role: 'user',
+        content: 'hello',
+        createdAt: '',
+      },
       { id: 'r1', role: 'assistant', content: 'Stored answer', createdAt: '' },
     ])
     render(<ChatPage user={fakeUser} />)
@@ -1566,5 +1571,68 @@ describe('ChatPage output mode', () => {
     render(<ChatPage user={fakeUser} />)
     send('hello')
     expect(chip()).toBeDisabled()
+  })
+})
+
+describe('ChatPage never drops a user message', () => {
+  const question = () => mockApi.createConversation.mock.calls[0][4]
+  const stored = (status: 'complete' | 'interrupted') => [
+    { id: question(), role: 'user', content: 'hello', createdAt: '' },
+    { id: 'r1', role: 'assistant', content: 'Stored answer', createdAt: '', status },
+  ]
+  const offline = () => Promise.reject(new Error('offline'))
+
+  async function sendThenRetry(retry: boolean) {
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    if (retry) mockApi.createConversation.mockRejectedValueOnce(new MessageAlreadySentError('c1'))
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    const retryButton = await screen.findByRole('button', { name: 'Retry' })
+    if (retry) fireEvent.click(retryButton)
+  }
+
+  it.each([
+    { path: 'the send fails before the server accepts it', retry: false, loads: [], then: 'Retry' },
+    {
+      path: 'a retry is already stored and its history loads',
+      retry: true,
+      loads: [() => Promise.resolve(stored('complete'))],
+      then: 'Stored answer',
+    },
+    {
+      path: 'a retry is already stored and its reply was interrupted',
+      retry: true,
+      loads: [() => Promise.resolve(stored('interrupted'))],
+      then: 'Ask again',
+    },
+    {
+      path: 'a retry is already stored and its history fails to load',
+      retry: true,
+      loads: [offline],
+      then: 'Load again',
+    },
+    {
+      path: 'loading again after a failed load shows the stored history',
+      retry: true,
+      loads: [offline, () => Promise.resolve(stored('complete'))],
+      then: 'Stored answer',
+    },
+  ])('keeps the message when $path', async ({ retry, loads, then }) => {
+    for (const load of loads) mockApi.getMessages.mockImplementationOnce(load)
+    await sendThenRetry(retry)
+    if (loads.length > 1) {
+      fireEvent.click(await screen.findByRole('button', { name: 'Load again' }))
+    }
+
+    if (then === 'Stored answer') {
+      await screen.findByText('Stored answer')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    } else {
+      await screen.findByRole('button', { name: then })
+    }
+    expect(screen.getAllByTestId('message-balloon-user').map((b) => b.textContent)).toEqual([
+      'hello',
+    ])
   })
 })

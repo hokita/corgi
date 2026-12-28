@@ -17,6 +17,7 @@ interface Props {
   onSuggestionClick?: (text: string) => void
   onRetry?: (message: Message) => void
   onAskAgain?: (message: Message) => void
+  onLoadAgain?: (message: Message) => void
   currentStep?: string | null
   streaming?: boolean
   conversationId?: string | null
@@ -40,6 +41,7 @@ export default function MessageList({
   onSuggestionClick,
   onRetry,
   onAskAgain,
+  onLoadAgain,
   currentStep,
   streaming = false,
   conversationId = null,
@@ -147,6 +149,14 @@ export default function MessageList({
                 text="Not sent"
                 actionLabel="Retry"
                 onAction={() => onRetry(m)}
+                disabled={streaming}
+              />
+            )}
+            {m.pendingReconcile?.loadFailed && onLoadAgain && (
+              <MessageNotice
+                text="Sent, but the conversation didn't load"
+                actionLabel="Load again"
+                onAction={() => onLoadAgain(m)}
                 disabled={streaming}
               />
             )}

@@ -16,7 +16,7 @@ import { availableOutputModes, resolveOutputMode } from '../outputMode'
 import type { OutputMode } from '../outputMode'
 import { useToast } from '../hooks/useToast'
 import { useConversationList } from '../hooks/useConversationList'
-import { markUnanswered, mergeUnsent } from '../unsentMessages'
+import { markUnanswered, mergePending, setLoadFailed } from '../unsentMessages'
 import { useChatStream } from '../hooks/useChatStream'
 import { useAppUpdate } from '../update/useAppUpdate'
 import { serviceWorkerUpdateSource } from '../update/swClient'
@@ -37,12 +37,14 @@ interface Props {
   user: User
 }
 
+type HistoryLoad = 'loaded' | 'failed' | 'superseded'
+
 function dropAll(): Message[] {
   return []
 }
 
-function keepUnsent(local: Message[]): Message[] {
-  return mergeUnsent([], local)
+function keepPending(local: Message[]): Message[] {
+  return mergePending([], local)
 }
 
 function replaceAll(stored: Message[]): Message[] {
@@ -121,12 +123,18 @@ export default function ChatPage({ user }: Props) {
     invalidateHistoryLoads()
     if (!message.unsent) return
     const destination = message.unsent.conversationId
-    if (destination === null && activeId !== null) clearActiveChat(keepUnsent)
+    if (destination === null && activeId !== null) clearActiveChat(keepPending)
     if (destination !== null && destination !== activeId) {
-      const switched = await loadConversation(destination, mergeUnsent)
-      if (!switched) return
+      const result = await loadConversation(destination, mergePending)
+      if (result !== 'loaded') return
     }
     retrySend(message)
+  }
+
+  function handleLoadAgain(message: Message) {
+    if (!message.pendingReconcile) return
+    setMessages((prev) => setLoadFailed(prev, message.id, false))
+    void showStoredConversation(message.pendingReconcile.conversationId, message.id)
   }
 
   function handleAskAgain(message: Message) {
@@ -144,7 +152,7 @@ export default function ChatPage({ user }: Props) {
     async (
       id: string,
       combine: (stored: Message[], local: Message[]) => Message[] = replaceAll
-    ) => {
+    ): Promise<HistoryLoad> => {
       const ticket = ++historyLoad.current
       abandonStream()
       setActiveId(id)
@@ -152,24 +160,25 @@ export default function ChatPage({ user }: Props) {
       setDrawerOpen(false)
       try {
         const msgs = await api.getMessages(id)
-        if (ticket !== historyLoad.current) return false
+        if (ticket !== historyLoad.current) return 'superseded'
         setMessages((local) => combine(msgs, local))
-        return true
+        return 'loaded'
       } catch {
-        if (ticket !== historyLoad.current) return false
+        if (ticket !== historyLoad.current) return 'superseded'
         setMessages((local) => combine([], local))
         showToast('Failed to load messages')
-        return false
+        return 'failed'
       }
     },
     [showToast, abandonStream]
   )
 
-  function showStoredConversation(conversationId: string, clientMessageId: string) {
+  async function showStoredConversation(conversationId: string, clientMessageId: string) {
     retryHistory()
-    void loadConversation(conversationId, (stored, local) =>
-      markUnanswered(mergeUnsent(stored, local), clientMessageId)
+    const result = await loadConversation(conversationId, (stored, local) =>
+      mergePending(markUnanswered(stored, clientMessageId), local)
     )
+    if (result === 'failed') setMessages((prev) => setLoadFailed(prev, clientMessageId, true))
   }
 
   const reopened = useRef(false)
@@ -255,6 +264,7 @@ export default function ChatPage({ user }: Props) {
               onSuggestionClick={handleSend}
               onRetry={handleRetry}
               onAskAgain={handleAskAgain}
+              onLoadAgain={handleLoadAgain}
               currentStep={currentStep}
               streaming={sending}
               conversationId={activeId}
