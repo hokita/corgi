@@ -39,6 +39,12 @@ interface Props {
 
 type HistoryLoad = 'loaded' | 'failed' | 'superseded'
 
+const OFFER_LOAD_AGAIN: Record<HistoryLoad, boolean> = {
+  loaded: false,
+  failed: true,
+  superseded: true,
+}
+
 function dropAll(): Message[] {
   return []
 }
@@ -178,7 +184,7 @@ export default function ChatPage({ user }: Props) {
     const result = await loadConversation(conversationId, (stored, local) =>
       mergePending(markUnanswered(stored, clientMessageId), local)
     )
-    if (result === 'failed') setMessages((prev) => setLoadFailed(prev, clientMessageId, true))
+    if (OFFER_LOAD_AGAIN[result]) setMessages((prev) => setLoadFailed(prev, clientMessageId, true))
   }
 
   const reopened = useRef(false)

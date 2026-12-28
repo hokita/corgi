@@ -1613,14 +1613,42 @@ describe('ChatPage never drops a user message', () => {
       then: 'Load again',
     },
     {
+      path: 'the user sends another message while the stored history loads',
+      retry: true,
+      loads: [],
+      sendWhileLoading: true,
+      then: 'Load again',
+    },
+    {
       path: 'loading again after a failed load shows the stored history',
       retry: true,
       loads: [offline, () => Promise.resolve(stored('complete'))],
       then: 'Stored answer',
     },
-  ])('keeps the message when $path', async ({ retry, loads, then }) => {
+  ])('keeps the message when $path', async ({ retry, loads, then, sendWhileLoading }) => {
     for (const load of loads) mockApi.getMessages.mockImplementationOnce(load)
+    let finishLoad = () => {}
+    if (sendWhileLoading) {
+      mockApi.getMessages.mockImplementationOnce(
+        () => new Promise((resolve) => (finishLoad = () => resolve(stored('complete'))))
+      )
+      mockApi.sendMessage.mockImplementationOnce(
+        (_id: string, _msg: string, _mode: string, callbacks: StreamCallbacks) => {
+          callbacks.onAccepted?.()
+          callbacks.onChunk('Next answer')
+          callbacks.onDone()
+          return Promise.resolve()
+        }
+      )
+    }
     await sendThenRetry(retry)
+    if (sendWhileLoading) {
+      await waitFor(() => expect(mockApi.getMessages).toHaveBeenCalledWith('c1'))
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'next' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+      await screen.findByText('Next answer')
+      await act(async () => finishLoad())
+    }
     if (loads.length > 1) {
       fireEvent.click(await screen.findByRole('button', { name: 'Load again' }))
     }
@@ -1631,8 +1659,9 @@ describe('ChatPage never drops a user message', () => {
     } else {
       await screen.findByRole('button', { name: then })
     }
-    expect(screen.getAllByTestId('message-balloon-user').map((b) => b.textContent)).toEqual([
-      'hello',
-    ])
+    const questions = screen
+      .getAllByTestId('message-balloon-user')
+      .filter((b) => b.textContent === 'hello')
+    expect(questions).toHaveLength(1)
   })
 })
