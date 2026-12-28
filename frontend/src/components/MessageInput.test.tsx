@@ -26,6 +26,15 @@ describe('MessageInput stop button', () => {
 })
 
 describe('MessageInput draft', () => {
+  it('returns focus to the message box after Send is clicked, even when no reply starts', () => {
+    render(<MessageInput onSend={vi.fn()} disabled={false} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
+    const sendButton = screen.getByRole('button', { name: 'Send message' })
+    sendButton.focus()
+    fireEvent.click(sendButton)
+    expect(screen.getByRole('textbox')).toHaveFocus()
+  })
+
   it('starts with initialText', () => {
     render(<MessageInput onSend={vi.fn()} disabled={false} initialText="restored draft" />)
     expect(screen.getByRole('textbox')).toHaveValue('restored draft')
