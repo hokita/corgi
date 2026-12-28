@@ -122,7 +122,6 @@ test.describe('reasoning inside the thinking bubble', () => {
 
     await expect(async () => {
       await page.reload()
-      await page.getByRole('button', { name: 'Toggle menu' }).click()
       await page.locator('[data-testid^="conversation-row-"]').first().click()
       await expect(page.getByTestId('message-balloon-user')).toHaveText(
         '/muse What changed in rents?'
@@ -290,7 +289,6 @@ test.describe('one balloon per reply', () => {
     expect(live).toHaveLength(2)
 
     await page.getByRole('button', { name: 'New chat', exact: true }).click()
-    await page.getByRole('button', { name: 'Toggle menu' }).click()
     await page.locator('[data-testid^="conversation-row-"]').first().click()
     await expect(page.getByText('Here is my answer after musing.')).toBeVisible()
     await expect(page.getByTestId('diagram-card')).toBeVisible()

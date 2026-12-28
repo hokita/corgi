@@ -23,7 +23,6 @@ test.describe('activity and notices', () => {
     await expect(balloon.getByTestId('activity-row')).toHaveText('Searched the web')
 
     await page.reload()
-    await page.getByRole('button', { name: 'Toggle menu' }).click()
     await page.locator('[data-testid^="conversation-row-"]').first().click()
     await expect(page.getByTestId('activity-row')).toHaveText('Searched the web')
   })

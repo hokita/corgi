@@ -33,7 +33,6 @@ test.describe('sequence diagrams', () => {
     ).toBeVisible()
 
     await page.reload()
-    await page.getByRole('button', { name: 'Toggle menu' }).click()
     await page.locator('[data-testid^="conversation-row-"]').first().click()
     await expect(
       page.getByRole('img', { name: 'Sequence diagram: How a reply is streamed' })

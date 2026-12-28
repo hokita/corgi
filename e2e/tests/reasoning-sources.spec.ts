@@ -20,7 +20,6 @@ test.describe('reasoning and sources', () => {
     await expect(page.getByText('I compare the options')).toBeVisible()
 
     await page.reload()
-    await page.getByRole('button', { name: 'Toggle menu' }).click()
     await page.locator('[data-testid^="conversation-row-"]').first().click()
     await expect(page.getByRole('button', { name: /^Thought for \d+s$/ })).toBeVisible()
   })
@@ -43,7 +42,6 @@ test.describe('reasoning and sources', () => {
     await expect(chip).toHaveAttribute('rel', 'noopener noreferrer')
 
     await page.reload()
-    await page.getByRole('button', { name: 'Toggle menu' }).click()
     await page.locator('[data-testid^="conversation-row-"]').first().click()
     await expect(page.getByTestId('source-chips').getByRole('link')).toHaveCount(2)
     await expect(page.getByRole('region', { name: 'Google Search Suggestions' })).toHaveCount(0)

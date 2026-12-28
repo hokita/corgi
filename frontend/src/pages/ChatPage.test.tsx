@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, act, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from 'firebase/auth'
 import type { StreamCallbacks } from '../api'
@@ -36,6 +36,10 @@ const fakeUser = {
   email: 'test@example.com',
 } as unknown as User
 
+function sidebar() {
+  return within(screen.getByRole('navigation', { name: 'Conversations' }))
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   mockApi.listConversations.mockResolvedValue([])
@@ -65,7 +69,6 @@ describe('ChatPage history list states', () => {
   it('shows loading rows, not the empty message, while the list is loading', async () => {
     mockApi.listConversations.mockReturnValue(new Promise(() => {}))
     render(<ChatPage user={fakeUser} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     expect(screen.getByRole('status', { name: 'Loading conversations' })).toBeInTheDocument()
     expect(screen.queryByText('No conversations yet')).not.toBeInTheDocument()
   })
@@ -76,7 +79,6 @@ describe('ChatPage history list states', () => {
       { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
     ])
     render(<ChatPage user={fakeUser} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() =>
       expect(screen.getByText("Couldn't load your conversations.")).toBeInTheDocument()
     )
@@ -89,7 +91,6 @@ describe('ChatPage history list states', () => {
 
   it('shows the empty message only after an empty list loads', async () => {
     render(<ChatPage user={fakeUser} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => expect(screen.getByText('No conversations yet')).toBeInTheDocument())
     expect(screen.queryByRole('status', { name: 'Loading conversations' })).not.toBeInTheDocument()
   })
@@ -102,7 +103,6 @@ describe('ChatPage error toasts', () => {
     ])
     mockApi.getMessages.mockRejectedValue(new Error('Network error'))
     render(<ChatPage user={fakeUser} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 1'))
     fireEvent.click(screen.getByText('Chat 1'))
     await waitFor(() => expect(screen.getByText('Failed to load messages')).toBeInTheDocument())
@@ -114,7 +114,6 @@ describe('ChatPage error toasts', () => {
     ])
     mockApi.deleteConversation.mockRejectedValue(new Error('Network error'))
     render(<ChatPage user={fakeUser} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 1'))
     fireEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
@@ -128,7 +127,6 @@ describe('ChatPage error toasts', () => {
       { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
     ])
     render(<ChatPage user={fakeUser} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 1'))
     fireEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -142,7 +140,6 @@ describe('ChatPage error toasts', () => {
     ])
     mockApi.deleteConversation.mockResolvedValue(undefined)
     render(<ChatPage user={fakeUser} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 1'))
     fireEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
     expect(mockApi.deleteConversation).not.toHaveBeenCalled()
@@ -169,7 +166,6 @@ describe('ChatPage error toasts', () => {
     await waitFor(() => expect(capturedCallbacks).toBeDefined())
     expect(screen.getByRole('textbox')).toBeDisabled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 1'))
     fireEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
     const dialog = screen.getByRole('alertdialog', { name: 'Delete this chat?' })
@@ -291,7 +287,7 @@ describe('ChatPage error toasts', () => {
   it('retrying into an earlier conversation switches to it, so the next message continues it', async () => {
     const stream = (text: string, conversationId?: string) => (callbacks: StreamCallbacks) => {
       callbacks.onAccepted?.()
-      if (conversationId) callbacks.onMeta?.({ conversationId, title: text })
+      if (conversationId) callbacks.onMeta?.({ conversationId, title: `Title ${conversationId}` })
       callbacks.onChunk(text)
       callbacks.onDone()
       return Promise.resolve()
@@ -343,7 +339,7 @@ describe('ChatPage error toasts', () => {
   it('when the earlier conversation fails to load, the retry waits and the view shows only that conversation', async () => {
     const stream = (text: string, conversationId?: string) => (callbacks: StreamCallbacks) => {
       callbacks.onAccepted?.()
-      if (conversationId) callbacks.onMeta?.({ conversationId, title: text })
+      if (conversationId) callbacks.onMeta?.({ conversationId, title: `Title ${conversationId}` })
       callbacks.onChunk(text)
       callbacks.onDone()
       return Promise.resolve()
@@ -394,7 +390,7 @@ describe('ChatPage error toasts', () => {
       (conversationId: string, text: string) =>
       (_msg: string, _mode: string, callbacks: StreamCallbacks) => {
         callbacks.onAccepted?.()
-        callbacks.onMeta?.({ conversationId, title: text })
+        callbacks.onMeta?.({ conversationId, title: `Title ${conversationId}` })
         callbacks.onChunk(text)
         callbacks.onDone()
         return Promise.resolve()
@@ -430,7 +426,7 @@ describe('ChatPage error toasts', () => {
       (conversationId: string, text: string) =>
       (_msg: string, _mode: string, callbacks: StreamCallbacks) => {
         callbacks.onAccepted?.()
-        callbacks.onMeta?.({ conversationId, title: text })
+        callbacks.onMeta?.({ conversationId, title: `Title ${conversationId}` })
         callbacks.onChunk(text)
         callbacks.onDone()
         return Promise.resolve()
@@ -527,7 +523,6 @@ describe('ChatPage switching conversations while a message is streaming', () => 
     await waitFor(() => expect(capturedCallbacks).toBeDefined())
     expect(screen.getByRole('textbox')).toBeDisabled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 1'))
     fireEvent.click(screen.getByText('Chat 1'))
     await waitFor(() => screen.getByText('existing answer'))
@@ -553,7 +548,6 @@ describe('ChatPage switching conversations while a message is streaming', () => 
 
     render(<ChatPage user={fakeUser} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 1'))
     fireEvent.click(screen.getByText('Chat 1'))
     await waitFor(() => screen.getByText('existing answer'))
@@ -563,7 +557,6 @@ describe('ChatPage switching conversations while a message is streaming', () => 
     await waitFor(() => expect(capturedCallbacks).toBeDefined())
     expect(screen.getByRole('textbox')).toBeDisabled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByRole('button', { name: 'Delete conversation' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
@@ -593,7 +586,6 @@ describe('ChatPage switching conversations while a message is streaming', () => 
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
     await waitFor(() => expect(capturedCallbacks).toBeDefined())
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 1'))
     fireEvent.click(screen.getByText('Chat 1'))
     await waitFor(() => screen.getByText('existing answer'))
@@ -635,7 +627,6 @@ describe('ChatPage switching conversations while a message is streaming', () => 
 
     render(<ChatPage user={fakeUser} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 1'))
     fireEvent.click(screen.getByText('Chat 1'))
     await waitFor(() => screen.getByText('question'))
@@ -644,12 +635,10 @@ describe('ChatPage switching conversations while a message is streaming', () => 
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
     await waitFor(() => expect(capturedCallbacks).toBeDefined())
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 2'))
     fireEvent.click(screen.getByText('Chat 2'))
     await waitFor(() => screen.getByText('chat 2 answer'))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 1'))
     fireEvent.click(screen.getByText('Chat 1'))
     await waitFor(() => screen.getByText('question'))
@@ -698,7 +687,6 @@ describe('ChatPage switching conversations while a message is streaming', () => 
 
     render(<ChatPage user={fakeUser} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 1'))
     fireEvent.click(screen.getByText('Chat 1'))
     await waitFor(() => screen.getByText('question'))
@@ -707,12 +695,10 @@ describe('ChatPage switching conversations while a message is streaming', () => 
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
     await waitFor(() => expect(capturedCallbacks).toBeDefined())
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 2'))
     fireEvent.click(screen.getByText('Chat 2'))
     await waitFor(() => screen.getByText('chat 2 answer'))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 1'))
     fireEvent.click(screen.getByText('Chat 1'))
     await waitFor(() => screen.getByText('question'))
@@ -721,7 +707,6 @@ describe('ChatPage switching conversations while a message is streaming', () => 
       capturedCallbacks!.onDone()
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 3'))
     fireEvent.click(screen.getByText('Chat 3'))
     await waitFor(() => screen.getByText('chat 3 answer'))
@@ -769,7 +754,6 @@ describe('ChatPage switching conversations while a message is streaming', () => 
 
     render(<ChatPage user={fakeUser} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 1'))
     fireEvent.click(screen.getByText('Chat 1'))
     await waitFor(() => screen.getByText('question'))
@@ -778,12 +762,10 @@ describe('ChatPage switching conversations while a message is streaming', () => 
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
     await waitFor(() => expect(capturedCallbacks).toHaveLength(1))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 2'))
     fireEvent.click(screen.getByText('Chat 2'))
     await waitFor(() => screen.getByText('chat 2 answer'))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 1'))
     fireEvent.click(screen.getByText('Chat 1'))
     await waitFor(() => screen.getByText('question'))
@@ -812,11 +794,12 @@ describe('ChatPage switching conversations while a message is streaming', () => 
 })
 
 describe('ChatPage compose button', () => {
-  it('renders the compose button in the header', async () => {
+  it('offers New chat in the sidebar and in the phone header', async () => {
     render(<ChatPage user={fakeUser} />)
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'New chat' })).toBeInTheDocument()
-    )
+    expect(sidebar().getByRole('button', { name: 'New chat' })).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('banner')).getByRole('button', { name: 'New chat' })
+    ).toHaveClass('lg:hidden')
   })
 
   it('clicking compose resets to the empty state', async () => {
@@ -827,12 +810,11 @@ describe('ChatPage compose button', () => {
 
     render(<ChatPage user={fakeUser} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 1'))
     fireEvent.click(screen.getByText('Chat 1'))
     await waitFor(() => screen.getByText('hello'))
 
-    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    fireEvent.click(sidebar().getByRole('button', { name: 'New chat' }))
     await waitFor(() => expect(screen.getByText('Start a conversation')).toBeInTheDocument())
   })
 })
@@ -1126,7 +1108,9 @@ describe('ChatPage thinking indicator', () => {
     render(<ChatPage user={fakeUser} />)
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Explain what cpu is' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
-    expect(screen.getByRole('status')).toHaveTextContent('Thinking…')
+    expect(within(screen.getByTestId('message-list')).getByRole('status')).toHaveTextContent(
+      'Thinking…'
+    )
   })
 
   it('shows Thinking… from the moment the message is sent until the first text', async () => {
@@ -1229,11 +1213,9 @@ describe('ChatPage switching between conversations with diagrams', () => {
 
     render(<ChatPage user={fakeUser} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     fireEvent.click(await screen.findByText('Chat 1'))
     await screen.findByRole('img', { name: 'Flowchart: Release' })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     fireEvent.click(await screen.findByText('Chat 2'))
 
     const image = await screen.findByRole('img', { name: 'State diagram: Lights' })
@@ -1290,13 +1272,11 @@ describe('ChatPage switching between conversations with charts', () => {
 
     render(<ChatPage user={fakeUser} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     fireEvent.click(await screen.findByText('Chat 1'))
     await screen.findByRole('img', { name: 'Rain' })
     fireEvent.click(screen.getByRole('button', { name: 'Show table' }))
     expect(screen.getByRole('button', { name: 'Hide table' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     fireEvent.click(await screen.findByText('Chat 2'))
     await screen.findByRole('img', { name: 'Sun' })
 
@@ -1313,7 +1293,6 @@ describe('ChatPage history loads that arrive late', () => {
   }
 
   async function openConversation(title: string) {
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     fireEvent.click(await screen.findByText(title))
   }
 
@@ -1355,7 +1334,7 @@ describe('ChatPage history loads that arrive late', () => {
     mockApi.getMessages.mockReturnValue(slowA.promise)
     render(<ChatPage user={fakeUser} />)
     await openConversation('Chat A')
-    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    fireEvent.click(sidebar().getByRole('button', { name: 'New chat' }))
 
     await act(async () => {
       slowA.resolve([{ role: 'assistant', content: 'answer in A', createdAt: '' }])
@@ -1410,7 +1389,6 @@ describe('ChatPage output mode', () => {
   }
 
   async function openChat(title: string) {
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText(title))
     fireEvent.click(screen.getByText(title))
   }
@@ -1490,7 +1468,7 @@ describe('ChatPage output mode', () => {
   it('New chat resets the mode to Tools', () => {
     render(<ChatPage user={fakeUser} />)
     pick(/a2ui/i)
-    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    fireEvent.click(sidebar().getByRole('button', { name: 'New chat' }))
     expect(chip()).toHaveTextContent('Tools')
   })
 
@@ -1537,7 +1515,6 @@ describe('ChatPage output mode', () => {
     render(<ChatPage user={fakeUser} />)
     await openChat('Chat 1')
     pick(/a2ui/i)
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(mockApi.deleteConversation).toHaveBeenCalledWith('c1'))
@@ -1559,7 +1536,6 @@ describe('ChatPage output mode', () => {
     mockApi.deleteConversation.mockResolvedValue(undefined)
     render(<ChatPage user={fakeUser} />)
     pick(/a2ui/i)
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     await waitFor(() => screen.getByText('Chat 2'))
     fireEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
@@ -1583,7 +1559,7 @@ describe('ChatPage never drops a user message', () => {
   ]
   const accept = (text: string, conversationId?: string) => (callbacks: StreamCallbacks) => {
     callbacks.onAccepted?.()
-    if (conversationId) callbacks.onMeta?.({ conversationId, title: text })
+    if (conversationId) callbacks.onMeta?.({ conversationId, title: `Title ${conversationId}` })
     callbacks.onChunk(text)
     callbacks.onDone()
     return Promise.resolve()

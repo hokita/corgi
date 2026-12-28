@@ -1,5 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
+import { createRef } from 'react'
 import Button from './Button'
 
 describe('Button', () => {
@@ -64,5 +65,15 @@ describe('Button', () => {
     fireEvent.click(button)
     expect(onClick).toHaveBeenCalledOnce()
     expect(button.className).toContain('w-10')
+  })
+
+  it('passes its ref to the button element', () => {
+    const ref = createRef<HTMLButtonElement>()
+    render(
+      <Button ref={ref} variant="icon">
+        Close
+      </Button>
+    )
+    expect(ref.current).toBe(screen.getByRole('button', { name: 'Close' }))
   })
 })

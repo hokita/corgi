@@ -5,8 +5,8 @@ import type { Message } from '../types'
 import MessageList from '../components/MessageList'
 import MessageInput from '../components/MessageInput'
 import HistoryDrawer from '../components/HistoryDrawer'
-import UserMenu from '../components/UserMenu'
-import Button from '../components/Button'
+import Sidebar from '../components/Sidebar'
+import ChatHeader from '../components/ChatHeader'
 import MorningBriefingButton from '../components/MorningBriefingButton'
 import ClaudeCodeNewsButton from '../components/ClaudeCodeNewsButton'
 import OutputModePicker from '../components/OutputModePicker'
@@ -31,8 +31,6 @@ import {
 } from '../update/reloadState'
 import UpdateBar from '../update/UpdateBar'
 import { AppUpdateContext } from '../update/AppUpdateContext'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faBars, faPenToSquare } from '@fortawesome/free-solid-svg-icons'
 
 interface Props {
   user: User
@@ -224,95 +222,78 @@ export default function ChatPage({ user }: Props) {
     setDrawerOpen(false)
   }
 
+  const activeTitle = conversations.find((c) => c.id === activeId)?.title ?? ''
+  const conversationListProps = {
+    conversations,
+    status: historyStatus,
+    onRetry: retryHistory,
+    activeId,
+    onSelect: loadConversation,
+    onDelete: handleDelete,
+    account: user,
+    onNewChat: handleNewChat,
+    busy: sending,
+  }
+
   return (
     <AppUpdateContext.Provider value={reloadNow}>
-      <div className="flex flex-col h-dvh max-w-[600px] mx-auto relative">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 bg-white">
-          <Button
-            variant="icon"
-            shape="round"
-            onClick={() => setDrawerOpen(true)}
-            className="w-9 h-9 text-xl"
-            aria-label="Toggle menu"
+      <div className="flex h-dvh">
+        <Sidebar {...conversationListProps} />
+        <div className="flex-1 min-w-0 flex flex-col relative">
+          <ChatHeader
+            title={activeTitle}
+            onOpenMenu={() => setDrawerOpen(true)}
+            onNewChat={handleNewChat}
+            busy={sending}
           >
-            <FontAwesomeIcon icon={faBars} />
-          </Button>
-          <div className="flex flex-col items-center">
-            <button
-              onClick={() => window.location.reload()}
-              className="font-bold bg-transparent border-none cursor-pointer p-0 text-base"
-            >
-              corgi
-            </button>
             <OutputModePicker
               value={outputMode}
               modes={outputModes}
               onChange={setChosenMode}
               disabled={sending}
             />
-          </div>
-          <div className="flex items-center gap-1">
-            <Button
-              variant="icon"
-              shape="round"
-              onClick={handleNewChat}
+          </ChatHeader>
+          <div className="flex-1 min-h-0 flex flex-col w-full max-w-[600px] mx-auto">
+            {messages.length === 0 && !sending ? (
+              <div className="flex-1 flex flex-col items-center justify-center gap-4 text-gray-400">
+                Start a conversation
+                <div className="flex gap-2">
+                  <MorningBriefingButton onSend={handleSend} disabled={sending} />
+                  <ClaudeCodeNewsButton onSend={handleSend} disabled={sending} />
+                </div>
+              </div>
+            ) : (
+              <GenuiActionsProvider messages={messages} busy={sending} sendAction={handleAction}>
+                <MessageList
+                  messages={messages}
+                  onSuggestionClick={handleSend}
+                  onRetry={handleRetry}
+                  onAskAgain={handleAskAgain}
+                  onLoadAgain={handleLoadAgain}
+                  currentStep={currentStep}
+                  streaming={sending}
+                  conversationId={activeId}
+                />
+              </GenuiActionsProvider>
+            )}
+
+            {updateReady && <UpdateBar onReload={reloadNow} />}
+
+            <MessageInput
+              initialText={initialDraft}
+              onDraftChange={(text) => {
+                draftRef.current = text
+              }}
+              onSend={handleSend}
               disabled={sending}
-              className="w-9 h-9 text-xl"
-              aria-label="New chat"
-            >
-              <FontAwesomeIcon icon={faPenToSquare} />
-            </Button>
-            <UserMenu user={user} />
+              stoppable={stoppable}
+              onStop={stopStream}
+            />
           </div>
         </div>
 
-        {messages.length === 0 && !sending ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-gray-400">
-            Start a conversation
-            <div className="flex gap-2">
-              <MorningBriefingButton onSend={handleSend} disabled={sending} />
-              <ClaudeCodeNewsButton onSend={handleSend} disabled={sending} />
-            </div>
-          </div>
-        ) : (
-          <GenuiActionsProvider messages={messages} busy={sending} sendAction={handleAction}>
-            <MessageList
-              messages={messages}
-              onSuggestionClick={handleSend}
-              onRetry={handleRetry}
-              onAskAgain={handleAskAgain}
-              onLoadAgain={handleLoadAgain}
-              currentStep={currentStep}
-              streaming={sending}
-              conversationId={activeId}
-            />
-          </GenuiActionsProvider>
-        )}
-
-        {updateReady && <UpdateBar onReload={reloadNow} />}
-
-        <MessageInput
-          initialText={initialDraft}
-          onDraftChange={(text) => {
-            draftRef.current = text
-          }}
-          onSend={handleSend}
-          disabled={sending}
-          stoppable={stoppable}
-          onStop={stopStream}
-        />
-
         {drawerOpen && (
-          <HistoryDrawer
-            conversations={conversations}
-            status={historyStatus}
-            onRetry={retryHistory}
-            activeId={activeId}
-            onSelect={loadConversation}
-            onDelete={handleDelete}
-            onNewChat={handleNewChat}
-            onClose={() => setDrawerOpen(false)}
-          />
+          <HistoryDrawer {...conversationListProps} onClose={() => setDrawerOpen(false)} />
         )}
 
         {toast !== null && (

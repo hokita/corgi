@@ -30,7 +30,6 @@ test.describe('stop', () => {
     await expect(answer).toHaveText(shown ?? '')
 
     await page.reload()
-    await page.getByRole('button', { name: 'Toggle menu' }).click()
     await page.locator('[data-testid^="conversation-row-"]').first().click()
     await expect(page.getByTestId('message-balloon-assistant')).toContainText('Slow reply started.')
     await expect(page.getByTestId('message-balloon-assistant')).not.toContainText(

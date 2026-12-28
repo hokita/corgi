@@ -29,7 +29,6 @@ test.describe('tables', () => {
     expect(cardBox!.y).toBeLessThan((await texts.last().boundingBox())!.y)
 
     await page.reload()
-    await page.getByRole('button', { name: 'Toggle menu' }).click()
     await page.locator('[data-testid^="conversation-row-"]').first().click()
     await expect(page.getByTestId('table-card').getByRole('row')).toHaveCount(7)
   })

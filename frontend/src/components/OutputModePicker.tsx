@@ -48,7 +48,7 @@ export default function OutputModePicker({ value, modes, onChange, disabled = fa
         <div
           role="dialog"
           aria-label="Output mode"
-          className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 w-[260px] bg-white border border-gray-200 rounded-container shadow-lg p-1.5 z-50 text-left"
+          className="absolute top-full mt-1.5 right-0 w-[260px] bg-white border border-gray-200 rounded-container shadow-lg p-1.5 z-50 text-left"
         >
           <div className="text-[11px] text-gray-500 px-2.5 pt-1.5 pb-1">
             Output mode for this chat

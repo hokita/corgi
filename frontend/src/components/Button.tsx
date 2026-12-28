@@ -1,3 +1,4 @@
+import { forwardRef } from 'react'
 import type { ButtonHTMLAttributes } from 'react'
 
 type ButtonVariant = 'primary' | 'secondary' | 'icon'
@@ -24,18 +25,18 @@ const SHAPE: Record<ButtonShape, string> = {
   round: 'rounded-full',
 }
 
-export default function Button({
-  variant,
-  shape = 'control',
-  type = 'button',
-  className = '',
-  ...rest
-}: ButtonProps) {
+const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { variant, shape = 'control', type = 'button', className = '', ...rest },
+  ref
+) {
   return (
     <button
+      ref={ref}
       type={type}
       className={`${BASE} ${VARIANT[variant]} ${SHAPE[shape]} ${className}`}
       {...rest}
     />
   )
-}
+})
+
+export default Button
