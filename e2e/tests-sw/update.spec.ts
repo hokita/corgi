@@ -38,7 +38,7 @@ test.describe('service worker updates', () => {
     await outlastStartupWindow(page)
     const navigations = countNavigations(page)
 
-    await page.getByPlaceholder('Message...').fill('/slow please')
+    await page.getByPlaceholder('Message corgi').fill('/slow please')
     await page.getByRole('button', { name: 'Send message' }).click()
     await expect(page.getByRole('button', { name: 'Stop response' })).toBeVisible()
 
@@ -72,14 +72,14 @@ test.describe('service worker updates', () => {
   test('the draft survives Reload', async ({ page }) => {
     await openControlled(page)
     await outlastStartupWindow(page)
-    await page.getByPlaceholder('Message...').fill('a draft I have not sent')
+    await page.getByPlaceholder('Message corgi').fill('a draft I have not sent')
 
     deploy('b')
     await becomeVisible(page)
     await page.getByRole('button', { name: 'Reload' }).click()
 
     await expect.poll(() => runningBuild(page), { timeout: 15_000 }).toBe('sw-b')
-    await expect(page.getByPlaceholder('Message...')).toHaveValue('a draft I have not sent')
+    await expect(page.getByPlaceholder('Message corgi')).toHaveValue('a draft I have not sent')
   })
 
   test('two tabs: the idle tab follows silently, the busy tab shows the bar', async ({
@@ -92,7 +92,7 @@ test.describe('service worker updates', () => {
     await expect(other.getByText('Start a conversation')).toBeVisible()
     await waitForControlledPage(other)
     await outlastStartupWindow(page)
-    await page.getByPlaceholder('Message...').fill('busy with a draft')
+    await page.getByPlaceholder('Message corgi').fill('busy with a draft')
     const busyNavigations = countNavigations(page)
 
     deploy('b')
@@ -101,7 +101,7 @@ test.describe('service worker updates', () => {
     await expect.poll(() => runningBuild(other), { timeout: 15_000 }).toBe('sw-b')
     await expect(page.getByText(bar)).toBeVisible()
     expect(busyNavigations()).toBe(0)
-    await expect(page.getByPlaceholder('Message...')).toHaveValue('busy with a draft')
+    await expect(page.getByPlaceholder('Message corgi')).toHaveValue('busy with a draft')
   })
 
   test('offline, the app shell still loads from the cache', async ({ context, page }) => {
@@ -120,7 +120,7 @@ test.describe('service worker updates', () => {
   }) => {
     await openControlled(page)
     await outlastStartupWindow(page)
-    await page.getByPlaceholder('Message...').fill('busy, so this tab stays on A')
+    await page.getByPlaceholder('Message corgi').fill('busy, so this tab stays on A')
 
     deploy('b')
     await installUpdate(page)
@@ -141,7 +141,7 @@ test.describe('service worker updates', () => {
   }) => {
     await openControlled(page)
     await outlastStartupWindow(page)
-    await page.getByPlaceholder('Message...').fill('busy, so this tab stays on A')
+    await page.getByPlaceholder('Message corgi').fill('busy, so this tab stays on A')
     deploy('b')
     await installUpdate(page)
     await activateWaitingWorker(page)

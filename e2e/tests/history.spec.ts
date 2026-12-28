@@ -9,14 +9,14 @@ test.describe('history', () => {
   })
 
   test('switches between, deletes, and starts new conversations', async ({ page }) => {
-    await page.getByPlaceholder('Message...').fill('Conversation A')
+    await page.getByPlaceholder('Message corgi').fill('Conversation A')
     await page.getByRole('button', { name: 'Send message' }).click()
     await expect(page.getByTestId('message-balloon-assistant')).toHaveText('This is a stub reply.')
 
     await page.getByRole('button', { name: 'New chat', exact: true }).click()
     await expect(page.getByText('Start a conversation')).toBeVisible()
 
-    await page.getByPlaceholder('Message...').fill('Conversation B')
+    await page.getByPlaceholder('Message corgi').fill('Conversation B')
     await page.getByRole('button', { name: 'Send message' }).click()
     await expect(page.getByTestId('message-balloon-assistant')).toHaveText('This is a stub reply.')
 
@@ -46,7 +46,7 @@ test.describe('history', () => {
   })
 
   test('keeps a conversation when its deletion is cancelled or dismissed', async ({ page }) => {
-    await page.getByPlaceholder('Message...').fill('Keep me')
+    await page.getByPlaceholder('Message corgi').fill('Keep me')
     await page.getByRole('button', { name: 'Send message' }).click()
     await expect(page.getByTestId('message-balloon-assistant')).toHaveText('This is a stub reply.')
 
@@ -73,7 +73,7 @@ test.describe('history', () => {
   })
 
   test('says when the list fails to load and retries it', async ({ page }) => {
-    await page.getByPlaceholder('Message...').fill('Saved chat')
+    await page.getByPlaceholder('Message corgi').fill('Saved chat')
     await page.getByRole('button', { name: 'Send message' }).click()
     await expect(page.getByTestId('message-balloon-assistant')).toHaveText('This is a stub reply.')
 
@@ -101,7 +101,7 @@ test.describe('history', () => {
     test.use({ viewport: { width: 390, height: 844 } })
 
     test('opens the drawer, selects a conversation, and the drawer closes', async ({ page }) => {
-      await page.getByPlaceholder('Message...').fill('Phone chat')
+      await page.getByPlaceholder('Message corgi').fill('Phone chat')
       await page.getByRole('button', { name: 'Send message' }).click()
       await expect(page.getByTestId('message-balloon-assistant')).toHaveText(
         'This is a stub reply.'

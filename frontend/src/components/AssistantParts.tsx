@@ -21,7 +21,7 @@ import A2uiPartView from './genui/A2uiPartView'
 const UiPartView = lazy(() => import('./ui/UiPartView'))
 
 const BALLOON =
-  'flex flex-col gap-2 min-w-0 px-3.5 py-2.5 text-sm leading-relaxed break-words max-w-full bg-gray-200 text-gray-900 rounded-container'
+  'flex flex-col gap-2 min-w-0 w-full text-sm leading-relaxed break-words text-gray-900'
 const ROW = 'flex items-center gap-1.5 px-1 py-0.5 text-xs text-gray-500'
 
 function BubbleContent({ part, messageId }: { part: Part; messageId: string }) {
@@ -118,11 +118,8 @@ function Balloon({
   thinking?: ReactNode
   footer?: ReactNode
 }) {
-  const wide = items.some(
-    (item) => item.kind === 'content' && item.parts.some((p) => p.type === 'ui')
-  )
   return (
-    <div data-testid="message-balloon-assistant" className={`${BALLOON} ${wide ? 'w-full' : ''}`}>
+    <div data-testid="message-balloon-assistant" className={BALLOON}>
       {items.map((item) => {
         if (item.kind === 'activities')
           return <ActivityGroup key={item.parts[0].id} parts={item.parts} />
@@ -149,9 +146,7 @@ export default function AssistantParts({ parts, messageId = '', thinking, footer
   const endsInBalloon = segments[segments.length - 1]?.kind === 'balloon'
   const last = segments.length - 1
   return (
-    <div
-      className={`flex flex-col items-start gap-1 max-w-full ${parts.some((p) => p.type === 'ui') ? 'w-full' : ''}`}
-    >
+    <div className="flex flex-col items-start gap-1 w-full">
       {segments.map((segment, i) =>
         segment.kind === 'sources' ? (
           <SourcesBlock key={segment.part.id} part={segment.part} />

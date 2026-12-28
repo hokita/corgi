@@ -77,7 +77,7 @@ test.describe('legacy service worker takeover', () => {
     await openControlled(page)
     expect(await page.evaluate((name) => caches.has(name), PROMPT_MARKER)).toBe(true)
     await outlastStartupWindow(page)
-    await page.getByPlaceholder('Message...').fill('busy')
+    await page.getByPlaceholder('Message corgi').fill('busy')
 
     deploy('b')
 
@@ -92,7 +92,7 @@ test.describe('legacy service worker takeover', () => {
   test('a new SW takes over at once when the active one predates the marker', async ({ page }) => {
     await openControlled(page)
     await outlastStartupWindow(page)
-    await page.getByPlaceholder('Message...').fill('busy')
+    await page.getByPlaceholder('Message corgi').fill('busy')
     await page.evaluate((name) => caches.delete(name), PROMPT_MARKER)
 
     deploy('b')

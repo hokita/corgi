@@ -39,4 +39,19 @@ describe('MessageInput draft', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
     expect(onDraftChange).toHaveBeenLastCalledWith('')
   })
+
+  it('asks for a message to corgi in the 760px column', () => {
+    const { container } = render(<MessageInput onSend={vi.fn()} disabled={false} />)
+    expect(screen.getByPlaceholderText('Message corgi')).toBeInTheDocument()
+    expect(container.querySelector('.max-w-\\[760px\\]')).toContainElement(
+      screen.getByRole('textbox')
+    )
+  })
+
+  it('shows a focus ring on the textarea instead of removing the outline', () => {
+    render(<MessageInput onSend={vi.fn()} disabled={false} />)
+    const textarea = screen.getByRole('textbox')
+    expect(textarea).not.toHaveClass('outline-none')
+    expect(textarea).toHaveClass('focus-visible:outline-2', 'focus-visible:outline-accent')
+  })
 })

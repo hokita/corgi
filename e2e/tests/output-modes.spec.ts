@@ -34,7 +34,7 @@ test.describe('output modes', () => {
 
   test('a new chat starts on Tools and its answer has no badge', async ({ page }) => {
     await expect(chip(page)).toHaveText(/Tools/)
-    await page.getByPlaceholder('Message...').fill('/table')
+    await page.getByPlaceholder('Message corgi').fill('/table')
     await page.getByRole('button', { name: 'Send message' }).click()
     await expect(page.getByTestId('table-card')).toBeVisible()
     await expect(page.getByTestId('mode-badge')).toHaveCount(0)
@@ -44,7 +44,7 @@ test.describe('output modes', () => {
     await chip(page).click()
     await page.getByRole('radio', { name: /OpenUI Lang/ }).click()
     await expect(chip(page)).toHaveText(/OpenUI Lang/)
-    await page.getByPlaceholder('Message...').fill('/table')
+    await page.getByPlaceholder('Message corgi').fill('/table')
     await page.getByRole('button', { name: 'Send message' }).click()
     const bubble = page.getByTestId('message-balloon-assistant')
     await expect(bubble.getByTestId('table-card')).toBeVisible()
@@ -60,7 +60,7 @@ test.describe('output modes', () => {
   })
 
   async function send(page: import('@playwright/test').Page, message: string) {
-    await page.getByPlaceholder('Message...').fill(message)
+    await page.getByPlaceholder('Message corgi').fill(message)
     await page.getByRole('button', { name: 'Send message' }).click()
   }
 
@@ -118,7 +118,7 @@ test.describe('output modes', () => {
       async function sendInOpenUI(page: import('@playwright/test').Page, message: string) {
         await chip(page).click()
         await page.getByRole('radio', { name: label }).click()
-        await page.getByPlaceholder('Message...').fill(message)
+        await page.getByPlaceholder('Message corgi').fill(message)
         await page.getByRole('button', { name: 'Send message' }).click()
       }
 

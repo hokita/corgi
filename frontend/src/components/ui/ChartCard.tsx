@@ -123,7 +123,7 @@ export default function ChartCard({ props }: { props: ChartProps }) {
           aria-label={data.title}
           width="100%"
           viewBox={`0 0 ${VIEW.width} ${VIEW.height}`}
-          className="block h-auto max-w-full"
+          className="block h-auto max-w-[540px]"
         >
           <defs>
             {PATTERN_ANGLES.map((angle, i) =>

@@ -9,7 +9,7 @@ test.describe('chat', () => {
   })
 
   test('sends a message and shows the streamed reply', async ({ page }) => {
-    await page.getByPlaceholder('Message...').fill('Hello from Playwright')
+    await page.getByPlaceholder('Message corgi').fill('Hello from Playwright')
     await page.getByRole('button', { name: 'Send message' }).click()
 
     await expect(page.getByTestId('message-balloon-user')).toHaveText('Hello from Playwright')
@@ -17,7 +17,7 @@ test.describe('chat', () => {
   })
 
   test('persists the conversation across a reload', async ({ page }) => {
-    await page.getByPlaceholder('Message...').fill('Hello from Playwright')
+    await page.getByPlaceholder('Message corgi').fill('Hello from Playwright')
     await page.getByRole('button', { name: 'Send message' }).click()
     await expect(page.getByTestId('message-balloon-assistant')).toHaveText('This is a stub reply.')
 
@@ -39,7 +39,7 @@ test.describe('chat', () => {
           ? route.fulfill({ status: 500, body: '{}' })
           : route.fallback()
     )
-    await page.getByPlaceholder('Message...').fill('Hello from Playwright')
+    await page.getByPlaceholder('Message corgi').fill('Hello from Playwright')
     await page.getByRole('button', { name: 'Send message' }).click()
 
     await expect(page.getByTestId('message-balloon-user')).toHaveText('Hello from Playwright')
@@ -65,7 +65,7 @@ test.describe('chat', () => {
         await route.abort('connectionreset')
       }
     )
-    await page.getByPlaceholder('Message...').fill('Hello from Playwright')
+    await page.getByPlaceholder('Message corgi').fill('Hello from Playwright')
     await page.getByRole('button', { name: 'Send message' }).click()
     await expect(page.getByRole('alert')).toContainText('Not sent')
 
@@ -75,5 +75,38 @@ test.describe('chat', () => {
     await expect(page.getByRole('alert')).toHaveCount(0)
 
     await expect(page.locator('[data-testid^="conversation-row-"]')).toHaveCount(1)
+  })
+
+  test('composer shows a focus ring on keyboard focus', async ({ page }) => {
+    const composer = page.getByPlaceholder('Message corgi')
+    await composer.focus()
+    await expect(composer).toHaveCSS('outline-style', 'solid')
+  })
+
+  test('Copy is visible without hover', async ({ page }) => {
+    await page.getByPlaceholder('Message corgi').fill('Hello')
+    await page.getByRole('button', { name: 'Send message' }).click()
+    await expect(page.getByTestId('message-balloon-assistant')).toHaveText('This is a stub reply.')
+    await page.mouse.move(0, 0)
+    await expect(page.getByRole('button', { name: 'Copy' })).toHaveCSS('opacity', '1')
+  })
+
+  test('follows a streaming reply in the 760px column', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 480 })
+    await page.getByPlaceholder('Message corgi').fill('/table')
+    await page.getByRole('button', { name: 'Send message' }).click()
+    await expect(page.getByTestId('table-card')).toBeVisible()
+
+    await page.getByPlaceholder('Message corgi').fill('/slow follow me')
+    await page.getByRole('button', { name: 'Send message' }).click()
+    await expect(page.getByRole('button', { name: 'Stop response' })).toBeVisible()
+    const list = page.getByTestId('message-list')
+    await expect
+      .poll(() => list.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight))
+      .toBeLessThanOrEqual(40)
+    const column = await list.locator(':scope > div').first().boundingBox()
+    expect(column?.width).toBeGreaterThan(700)
+    expect(column?.width).toBeLessThanOrEqual(760)
+    await page.getByRole('button', { name: 'Stop response' }).click()
   })
 })

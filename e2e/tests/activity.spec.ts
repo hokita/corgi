@@ -11,7 +11,7 @@ test.describe('activity and notices', () => {
   test('shows a web search activity before the answer and keeps it after a reload', async ({
     page,
   }) => {
-    await page.getByPlaceholder('Message...').fill('/search rent prices')
+    await page.getByPlaceholder('Message corgi').fill('/search rent prices')
     await page.getByRole('button', { name: 'Send message' }).click()
 
     await expect(page.getByTestId('activity-row')).toHaveText('Searching the web…')
@@ -28,7 +28,7 @@ test.describe('activity and notices', () => {
   })
 
   test('shows the truncation notice inside the bubble, after the text', async ({ page }) => {
-    await page.getByPlaceholder('Message...').fill('/truncate please')
+    await page.getByPlaceholder('Message corgi').fill('/truncate please')
     await page.getByRole('button', { name: 'Send message' }).click()
 
     const bubble = page.getByTestId('message-balloon-assistant')
