@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faChevronDown } from '@fortawesome/free-solid-svg-icons'
 import { OUTPUT_MODE_DESCRIPTION, OUTPUT_MODE_LABEL } from '../outputMode'
 import type { OutputMode } from '../outputMode'
 
@@ -40,9 +42,10 @@ export default function OutputModePicker({ value, modes, onChange, disabled = fa
         aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen((prev) => !prev)}
-        className="mt-0.5 text-[11px] leading-none px-2 py-[3px] rounded-full border border-gray-300 bg-gray-50 text-gray-700 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+        className="mt-0.5 inline-flex items-center gap-1 text-xs leading-none px-2 py-1 rounded-full border border-gray-300 bg-gray-50 text-gray-700 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        {OUTPUT_MODE_LABEL[value]} ▾
+        {OUTPUT_MODE_LABEL[value]}
+        <FontAwesomeIcon icon={faChevronDown} aria-hidden="true" />
       </button>
       {open && (
         <div
@@ -50,9 +53,7 @@ export default function OutputModePicker({ value, modes, onChange, disabled = fa
           aria-label="Output mode"
           className="absolute top-full mt-1.5 right-0 w-[260px] bg-white border border-gray-200 rounded-container shadow-lg p-1.5 z-50 text-left"
         >
-          <div className="text-[11px] text-gray-500 px-2.5 pt-1.5 pb-1">
-            Output mode for this chat
-          </div>
+          <div className="text-xs text-gray-500 px-2.5 pt-1.5 pb-1">Output mode for this chat</div>
           <div role="radiogroup">
             {modes.map((mode) => {
               const checked = mode === value
@@ -73,10 +74,10 @@ export default function OutputModePicker({ value, modes, onChange, disabled = fa
                     className={`mt-0.5 w-3.5 h-3.5 shrink-0 rounded-full border-2 shadow-[inset_0_0_0_2px_#fff] ${checked ? 'border-accent bg-accent' : 'border-gray-400 bg-white'}`}
                   />
                   <span>
-                    <span className="block text-[13px] text-gray-900 font-medium">
+                    <span className="block text-sm text-gray-900 font-medium">
                       {OUTPUT_MODE_LABEL[mode]}
                     </span>
-                    <span className="block text-[11px] text-gray-500">
+                    <span className="block text-xs text-gray-500">
                       {OUTPUT_MODE_DESCRIPTION[mode]}
                     </span>
                   </span>
@@ -84,7 +85,7 @@ export default function OutputModePicker({ value, modes, onChange, disabled = fa
               )
             })}
           </div>
-          <div className="text-[11px] text-gray-400 px-2.5 pt-1.5 pb-1 border-t border-gray-100 mt-1">
+          <div className="text-xs text-gray-500 px-2.5 pt-1.5 pb-1 border-t border-gray-100 mt-1">
             Applies to your next message. Earlier answers keep how they were made.
           </div>
         </div>

@@ -6,7 +6,7 @@ export default function ModeBadge({ mode }: { mode: OutputMode | undefined }) {
   return (
     <div
       data-testid="mode-badge"
-      className="w-fit mt-1 self-start text-[10px] leading-none px-1.5 py-[3px] rounded-full bg-white text-gray-500 border border-gray-300"
+      className="w-fit mt-1 self-start text-xs leading-none px-1.5 py-0.5 rounded-full bg-white text-gray-500 border border-gray-300"
     >
       {OUTPUT_MODE_LABEL[mode]}
     </div>

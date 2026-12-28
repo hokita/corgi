@@ -14,7 +14,7 @@ test.describe('history', () => {
     await expect(page.getByTestId('message-balloon-assistant')).toHaveText('This is a stub reply.')
 
     await page.getByRole('button', { name: 'New chat', exact: true }).click()
-    await expect(page.getByText('Start a conversation')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Start a conversation' })).toBeVisible()
 
     await page.getByPlaceholder('Message corgi').fill('Conversation B')
     await page.getByRole('button', { name: 'Send message' }).click()
@@ -42,7 +42,7 @@ test.describe('history', () => {
       .getByRole('navigation', { name: 'Conversations' })
       .getByRole('button', { name: 'New chat' })
       .click()
-    await expect(page.getByText('Start a conversation')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Start a conversation' })).toBeVisible()
   })
 
   test('keeps a conversation when its deletion is cancelled or dismissed', async ({ page }) => {
@@ -107,7 +107,7 @@ test.describe('history', () => {
         'This is a stub reply.'
       )
       await page.getByRole('button', { name: 'New chat' }).click()
-      await expect(page.getByText('Start a conversation')).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Start a conversation' })).toBeVisible()
       await expect(page.getByRole('navigation', { name: 'Conversations' })).toBeHidden()
 
       await page.getByRole('button', { name: 'Open conversations' }).click()

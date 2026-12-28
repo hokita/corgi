@@ -11,13 +11,13 @@ test.describe('login', () => {
     await page.goto('/login')
     await page.getByRole('button', { name: 'Sign in with Google' }).click()
     await expect(page).toHaveURL(/\/$/)
-    await expect(page.getByText('Start a conversation')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Start a conversation' })).toBeVisible()
   })
 
   test('signs out and returns to the login page', async ({ page }) => {
     await page.goto('/login')
     await page.getByRole('button', { name: 'Sign in with Google' }).click()
-    await expect(page.getByText('Start a conversation')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Start a conversation' })).toBeVisible()
 
     await page.getByRole('button', { name: 'Sign out' }).click()
     await expect(page).toHaveURL(/\/login$/)

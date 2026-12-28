@@ -19,6 +19,21 @@ describe('OutputModePicker', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('marks the chip with a chevron icon instead of a text caret', () => {
+    render(<OutputModePicker value="tools" modes={[...ALL]} onChange={vi.fn()} />)
+    const chip = screen.getByRole('button', { name: /output mode/i })
+    expect(chip).not.toHaveTextContent('▾')
+    expect(chip.querySelector('svg[data-icon="chevron-down"]')).not.toBeNull()
+  })
+
+  it('sizes its text from the type scale, not pixel values', () => {
+    const { container } = render(
+      <OutputModePicker value="tools" modes={[...ALL]} onChange={vi.fn()} />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /output mode/i }))
+    expect(container.innerHTML).not.toMatch(/text-\[\d+px\]/)
+  })
+
   it('opens a dialog with one radio per mode and the help text', () => {
     render(<OutputModePicker value="tools" modes={[...ALL]} onChange={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: /output mode/i }))
@@ -76,5 +91,22 @@ describe('ModeBadge', () => {
   it('names a non-default mode', () => {
     render(<ModeBadge mode="a2ui" />)
     expect(screen.getByTestId('mode-badge')).toHaveTextContent('A2UI')
+  })
+})
+
+describe('OutputModePicker contrast', () => {
+  it('draws the footnote in gray-500 so it is readable', () => {
+    render(<OutputModePicker value="tools" modes={[...ALL]} onChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /output mode/i }))
+    expect(screen.getByText(/^Applies to your next message/)).toHaveClass('text-gray-500')
+  })
+})
+
+describe('ModeBadge size', () => {
+  it('uses the smallest step of the type scale', () => {
+    render(<ModeBadge mode="openui" />)
+    const badge = screen.getByTestId('mode-badge')
+    expect(badge).toHaveClass('text-xs')
+    expect(badge.className).not.toMatch(/text-\[\d+px\]/)
   })
 })

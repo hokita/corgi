@@ -22,7 +22,7 @@ test.describe('chat', () => {
     await expect(page.getByTestId('message-balloon-assistant')).toHaveText('This is a stub reply.')
 
     await page.reload()
-    await expect(page.getByText('Start a conversation')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Start a conversation' })).toBeVisible()
 
     await page.locator('[data-testid^="conversation-row-"]').first().click()
 
