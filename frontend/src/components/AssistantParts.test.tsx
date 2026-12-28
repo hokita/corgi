@@ -76,14 +76,48 @@ describe('AssistantParts', () => {
       <AssistantParts
         parts={[
           { id: 'p0', index: 0, type: 'text', text: 'Partial' },
-          { id: 'p1', index: 1, type: 'notice', kind: 'truncated', text: '⚠️ Response truncated' },
+          { id: 'p1', index: 1, type: 'notice', kind: 'truncated', text: 'Response truncated' },
         ]}
       />
     )
     const bubble = screen.getByTestId('message-balloon-assistant')
     const notice = within(bubble).getByTestId('notice')
-    expect(notice).toHaveTextContent('⚠️ Response truncated')
+    expect(notice).toHaveTextContent('Response truncated')
     expect(within(bubble).getByTestId('assistant-text')).toHaveTextContent('Partial')
+  })
+
+  it('marks a notice with the warning icon from the icon set, hidden from screen readers', () => {
+    render(
+      <AssistantParts
+        parts={[
+          { id: 'p0', index: 0, type: 'notice', kind: 'deadline', text: 'Stopped after 90 s.' },
+        ]}
+      />
+    )
+    const notice = screen.getByTestId('notice')
+    const icon = notice.querySelector('svg[data-icon="triangle-exclamation"]')
+    expect(icon).not.toBeNull()
+    expect(icon).toHaveAttribute('aria-hidden', 'true')
+    expect(notice).toHaveTextContent(/^Stopped after 90 s\.$/)
+  })
+
+  it('shows a notice stored with the old emoji prefix with the icon only', () => {
+    render(
+      <AssistantParts
+        parts={[
+          {
+            id: 'p0',
+            index: 0,
+            type: 'notice',
+            kind: 'step_limit',
+            text: '⚠️ Stopped after 5 tool steps.',
+          },
+        ]}
+      />
+    )
+    const notice = screen.getByTestId('notice')
+    expect(notice).toHaveTextContent(/^Stopped after 5 tool steps\.$/)
+    expect(notice.querySelectorAll('svg')).toHaveLength(1)
   })
 
   it('shows a notice text version under the notice, where only https links are clickable', () => {
@@ -139,15 +173,15 @@ describe('AssistantParts limit notices', () => {
             index: 1,
             type: 'notice',
             kind: 'step_limit',
-            text: '⚠️ Stopped after 5 tool steps.',
+            text: 'Stopped after 5 tool steps.',
           },
-          { id: 'p2', index: 2, type: 'notice', kind: 'deadline', text: '⚠️ Stopped after 90 s.' },
+          { id: 'p2', index: 2, type: 'notice', kind: 'deadline', text: 'Stopped after 90 s.' },
         ]}
       />
     )
     expect(screen.getAllByTestId('notice').map((n) => n.textContent)).toEqual([
-      '⚠️ Stopped after 5 tool steps.',
-      '⚠️ Stopped after 90 s.',
+      'Stopped after 5 tool steps.',
+      'Stopped after 90 s.',
     ])
   })
 })

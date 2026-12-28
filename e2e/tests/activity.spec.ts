@@ -34,7 +34,10 @@ test.describe('activity and notices', () => {
     const bubble = page.getByTestId('message-balloon-assistant')
     await expect(bubble.getByTestId('assistant-text')).toHaveText('This reply was cut short')
     await expect(bubble.getByTestId('notice')).toHaveText(
-      '⚠️ Response truncated — output token limit reached.'
+      'Response truncated — output token limit reached.'
     )
+    await expect(
+      bubble.getByTestId('notice').locator('svg[data-icon="triangle-exclamation"]')
+    ).toBeVisible()
   })
 })

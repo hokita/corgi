@@ -50,8 +50,9 @@ function BubbleContent({ part, messageId }: { part: Part; messageId: string }) {
   if (part.type === 'notice') {
     return (
       <>
-        <div data-testid="notice" className="text-xs italic text-gray-500">
-          {part.text}
+        <div data-testid="notice" className="flex items-start gap-1.5 text-xs italic text-gray-500">
+          <FontAwesomeIcon icon={faTriangleExclamation} className="mt-0.5" aria-hidden="true" />
+          <span>{withoutStoredWarningEmoji(part.text)}</span>
         </div>
         {part.fallbackText && (
           <div data-testid="notice-text-version">
@@ -66,6 +67,12 @@ function BubbleContent({ part, messageId }: { part: Part; messageId: string }) {
       <MarkdownMessage content={fallbackTextOf(part) ?? ''} externalLinks explicitLinksOnly />
     </div>
   )
+}
+
+const STORED_WARNING_EMOJI = /^\u26A0\uFE0F?\s*/u
+
+function withoutStoredWarningEmoji(text: string): string {
+  return text.replace(STORED_WARNING_EMOJI, '')
 }
 
 function ActivityRow({ part }: { part: ActivityPart }) {

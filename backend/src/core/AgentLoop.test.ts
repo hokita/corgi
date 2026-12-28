@@ -88,7 +88,7 @@ describe('AgentLoop', () => {
       {
         type: 'notice',
         kind: 'truncated',
-        text: '⚠️ Response truncated — output token limit reached.',
+        text: 'Response truncated — output token limit reached.',
       },
     ])
     expect(warnSpy).toHaveBeenCalled()
@@ -180,7 +180,7 @@ describe('AgentLoop', () => {
       {
         type: 'notice',
         kind: 'truncated',
-        text: '⚠️ Response truncated — output token limit reached.',
+        text: 'Response truncated — output token limit reached.',
       },
     ])
     warnSpy.mockRestore()
@@ -202,7 +202,7 @@ describe('AgentLoop', () => {
     expect(items[items.length - 1]).toEqual({
       type: 'notice',
       kind: 'repetition',
-      text: '⚠️ Response stopped — the model was repeating itself.',
+      text: 'Response stopped — the model was repeating itself.',
     })
     expect(adapter.yielded).toBeLessThan(10)
     expect(adapter.requests[0].signal.aborted).toBe(true)
@@ -232,7 +232,7 @@ describe('AgentLoop', () => {
     expect(items[items.length - 1]).toEqual({
       type: 'notice',
       kind: 'repetition',
-      text: '⚠️ Response stopped — the model was repeating itself.',
+      text: 'Response stopped — the model was repeating itself.',
     })
     expect(adapter.requests[1].signal.aborted).toBe(true)
     warnSpy.mockRestore()
@@ -642,7 +642,7 @@ describe('AgentLoop multi-step loop (maxSteps set)', () => {
     expect(items[items.length - 1]).toEqual({
       type: 'notice',
       kind: 'step_limit',
-      text: '⚠️ Stopped after 3 tool steps.',
+      text: 'Stopped after 3 tool steps.',
     })
   })
 
@@ -703,7 +703,7 @@ describe('AgentLoop multi-step loop (maxSteps set)', () => {
     )
     expect(items).toEqual([
       'Partial',
-      { type: 'notice', kind: 'deadline', text: '⚠️ Stopped after 1 s.' },
+      { type: 'notice', kind: 'deadline', text: 'Stopped after 1 s.' },
     ])
     expect(waitsForAbort.generateStructured).not.toHaveBeenCalled()
   })

@@ -464,7 +464,7 @@ describe('degradedForStorage', () => {
         { id: 'p3', index: 3, type: 'text', text: 'Done.' },
       ],
     })
-    const text = 'Here:\n\n⚠️ A table here was too large to save.\n\nDone.'
+    const text = 'Here:\n\nA table here was too large to save.\n\nDone.'
     expect(degraded).toEqual({
       content: text,
       status: 'complete',
@@ -480,7 +480,7 @@ describe('degradedForStorage', () => {
       parts: [{ id: 'p0', index: 0, type: 'text', text: '語'.repeat(400_000) }],
     })
     expect(Buffer.byteLength(degraded.content, 'utf8')).toBeLessThanOrEqual(MAX_DEGRADED_TEXT_BYTES)
-    expect(degraded.content.endsWith('\n\n⚠️ This answer was too large to save in full.')).toBe(
+    expect(degraded.content.endsWith('\n\nThis answer was too large to save in full.')).toBe(
       true
     )
     expect(degraded.content).not.toContain('\uFFFD')
