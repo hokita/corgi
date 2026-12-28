@@ -1,4 +1,5 @@
 import type { ModelAdapter, StepEvent, StepRequest } from '../core/model'
+import { STUB_WIDE_TABLE, WIDE_TABLE_PREFIX } from './stubWideTable'
 import { CORGI_A2UI_CATALOG_ID } from '../ui/formats/a2ui'
 import {
   chartFallbackText,
@@ -364,6 +365,10 @@ export class StubModelAdapter implements ModelAdapter {
       yield* this.chartReply(req)
       return
     }
+    if (req.userMessage.startsWith(WIDE_TABLE_PREFIX)) {
+      yield* this.wideTableReply(req)
+      return
+    }
     if (req.userMessage.startsWith(TABLE_PREFIX)) {
       yield* this.tableReply(req)
       return
@@ -577,6 +582,20 @@ export class StubModelAdapter implements ModelAdapter {
       return
     }
     yield { type: 'text.delta', text: 'Tokyo is the most expensive.' }
+    yield this.end()
+  }
+
+  private async *wideTableReply(req: StepRequest): AsyncIterable<StepEvent> {
+    if (req.previousSteps.length === 0) {
+      yield { type: 'text.delta', text: 'Here are the rents by year.' }
+      yield {
+        type: 'tool_call',
+        call: { callId: 'stub-wide-table', name: 'render_table', args: STUB_WIDE_TABLE },
+      }
+      yield this.end('tool_calls')
+      return
+    }
+    yield { type: 'text.delta', text: 'Tokyo rose the most.' }
     yield this.end()
   }
 
