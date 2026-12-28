@@ -68,6 +68,7 @@ export default function ChatPage({ user }: Props) {
   const [messages, setMessages] = useState<Message[]>([])
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [chosenMode, setChosenMode] = useState<OutputMode | null>(null)
+  const [historyMissingFor, setHistoryMissingFor] = useState<string | null>(null)
   const outputModes = availableOutputModes()
   const outputMode =
     chosenMode ??
@@ -130,7 +131,9 @@ export default function ChatPage({ user }: Props) {
     if (!message.unsent) return
     const destination = message.unsent.conversationId
     if (destination === null && activeId !== null) clearActiveChat(keepPending)
-    if (destination !== null && destination !== activeId) {
+    const needsHistory =
+      destination !== null && (destination !== activeId || historyMissingFor === destination)
+    if (needsHistory) {
       const result = await loadConversation(destination, mergePending)
       if (result !== 'loaded') return
     }
@@ -162,12 +165,14 @@ export default function ChatPage({ user }: Props) {
       const ticket = ++historyLoad.current
       abandonStream()
       setActiveId(id)
+      setHistoryMissingFor(id)
       setChosenMode(null)
       setDrawerOpen(false)
       try {
         const msgs = await api.getMessages(id)
         if (ticket !== historyLoad.current) return 'superseded'
         setMessages((local) => combine(msgs, local))
+        setHistoryMissingFor(null)
         return 'loaded'
       } catch {
         if (ticket !== historyLoad.current) return 'superseded'
@@ -198,6 +203,7 @@ export default function ChatPage({ user }: Props) {
     invalidateHistoryLoads()
     abandonStream()
     setActiveId(null)
+    setHistoryMissingFor(null)
     setChosenMode(null)
     setMessages(keep)
   }
