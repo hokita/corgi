@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { chartAsTable } from '@shared-ui/catalog'
 import type { ChartProps } from '@shared-ui/catalog'
 import BarChart from './BarChart'
@@ -17,13 +17,16 @@ import {
   COLORS,
   DASHES,
   PATTERN_ANGLES,
+  FALLBACK_WIDTH,
   SHAPES,
-  VIEW,
+  TICK_FONT_PX,
+  chartFrame,
   isOpenShape,
   markerPath,
   seriesFill,
 } from './chartStyle'
 import type { Plot } from './chartStyle'
+import { useElementWidth } from './useElementWidth'
 
 function Swatch({
   props,
@@ -81,20 +84,20 @@ export default function ChartCard({ props }: { props: ChartProps }) {
   const [selected, setSelected] = useState<number[] | null>(null)
   const [showTable, setShowTable] = useState(false)
   const patternId = `chart${useId().replace(/[^a-zA-Z0-9]/g, '')}`
+  const drawingRef = useRef<HTMLDivElement>(null)
+  const width = useElementWidth(drawingRef, FALLBACK_WIDTH)
   const [min, max] = valueRange(data)
   const ticks = niceTicks(min, max)
   const { labels, caption } = tickLabels(ticks)
   const low = ticks[0]
   const high = ticks[ticks.length - 1]
+  const frame = chartFrame(width, labels)
   const plot: Plot = {
-    left: VIEW.left,
-    right: VIEW.width - VIEW.right,
-    top: VIEW.top,
-    bottom: VIEW.height - VIEW.bottom,
-    y: (value) =>
-      VIEW.height -
-      VIEW.bottom -
-      ((value - low) / (high - low)) * (VIEW.height - VIEW.bottom - VIEW.top),
+    left: frame.left,
+    right: frame.right,
+    top: frame.top,
+    bottom: frame.bottom,
+    y: (value) => frame.bottom - ((value - low) / (high - low)) * (frame.bottom - frame.top),
   }
   const xs = xPositions(data, plot.left, plot.right)
   const xCenter = (i: number) => xs[i]
@@ -117,13 +120,14 @@ export default function ChartCard({ props }: { props: ChartProps }) {
       <div aria-hidden="true" className="px-3 pt-2.5 text-sm font-semibold text-gray-900">
         {data.title}
       </div>
-      <div className="px-1 pt-1">
+      <div ref={drawingRef} className="px-1 pt-1">
         <svg
           role="img"
           aria-label={data.title}
-          width="100%"
-          viewBox={`0 0 ${VIEW.width} ${VIEW.height}`}
-          className="block h-auto max-w-[540px]"
+          width={frame.width}
+          height={frame.height}
+          viewBox={`0 0 ${frame.width} ${frame.height}`}
+          className="block"
         >
           <defs>
             {PATTERN_ANGLES.map((angle, i) =>
@@ -157,21 +161,21 @@ export default function ChartCard({ props }: { props: ChartProps }) {
                 y={plot.y(tick)}
                 textAnchor="end"
                 dominantBaseline="middle"
-                fontSize="9"
+                fontSize={TICK_FONT_PX}
                 fill="#4b5563"
               >
                 {labels[n]}
               </text>
             </g>
           ))}
-          {xLabelPlan(data.x.values, xs, VIEW.width).map((label) => (
+          {xLabelPlan(data.x.values, xs, frame.width).map((label) => (
             <text
               key={label.index}
               data-testid="chart-x-label"
               x={label.x}
-              y={VIEW.height - VIEW.bottom + 12}
+              y={frame.bottom + 18}
               textAnchor="middle"
-              fontSize="9"
+              fontSize={TICK_FONT_PX}
               fill="#4b5563"
             >
               {label.text}

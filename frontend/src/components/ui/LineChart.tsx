@@ -67,7 +67,7 @@ export default function LineChart({ props, plot, xs, onSelect }: Props) {
                       key={i}
                       data-testid="chart-marker"
                       data-shape={shape}
-                      d={markerPath(shape, xAt(i), pointY(i), 3)}
+                      d={markerPath(shape, xAt(i), pointY(i), 4)}
                       fill={isOpenShape(shape) ? 'none' : color}
                       stroke={color}
                       strokeWidth={1.5}

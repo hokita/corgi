@@ -608,6 +608,37 @@ describe('StubModelAdapter muse mode', () => {
   })
 })
 
+describe('StubModelAdapter /wide-table', () => {
+  async function run(step: number): Promise<StepEvent[]> {
+    const events: StepEvent[] = []
+    for await (const e of new StubModelAdapter().streamStep({
+      ...request,
+      userMessage: '/wide-table',
+      previousSteps: Array.from({ length: step }, () => ({
+        providerState: { adapter: 'stub', data: null },
+        results: [],
+      })),
+      tools: [{ name: 'render_table', description: '', inputSchema: {} }],
+    })) {
+      events.push(e)
+    }
+    return events
+  }
+
+  it('calls render_table with a valid table of eight columns, then follows up', async () => {
+    const first = await run(0)
+    const call = first.find((e) => e.type === 'tool_call')
+    expect(call?.type === 'tool_call' && call.call.name).toBe('render_table')
+    const args = call?.type === 'tool_call' ? call.call.args : null
+    expect(validateTable(args).ok).toBe(true)
+    const result = validateTable(args)
+    expect(result.ok && result.props.columns).toHaveLength(8)
+    expect(first[first.length - 1]).toMatchObject({ type: 'step.end', reason: 'tool_calls' })
+    const second = await run(1)
+    expect(second.map((e) => e.type)).toEqual(['text.delta', 'step.end'])
+  })
+})
+
 describe('StubModelAdapter /table in OpenUI mode', () => {
   const system = `Rules\n\`\`\`openui-lang\nroot = Stack([])\n\`\`\``
 

@@ -146,15 +146,15 @@
 ### Task 4: Generative-UI cards
 
 **Files:**
-- Modify: `ui/ChartCard.tsx` (ticks `fontSize="9"` → `"12"` at :160,174, with axis margins adjusted so the existing `ChartCard.*axis.test.tsx` pass; series colours from `ui/chartStyle.ts`: first series accent `#0068d6`, second `#52525b` dashed), `ui/TableCard.tsx`, `ui/DiagramFrame.tsx`, `ui/FlashcardsCard.tsx` (no inner border on the card face, `bg-gray-50` only), `genui/openui/OpenUiProgram.tsx`, `genui/a2ui/A2uiSurfaceView.tsx`, `genui/a2ui/views/Layout.tsx:78` (no border or shadow inside a surface)
+- Modify: `ui/ChartCard.tsx` (draw in screen pixels: the viewBox is the measured card width (ResizeObserver), height `clamp(width × 0.45, 200, 320)`, ticks at a fixed 12px, left margin from the longest value label, and the interim 540px cap from step 3 removed. **Deviation from the design page:** the page and the first version of this plan said ticks `fontSize="9"` → `"12"`, but the chart scaled a 320×200 viewBox to the card, so 12 viewBox units rendered at about 28px in the 760px column; series colours from `ui/chartStyle.ts`: first series accent `#0068d6`, second `#52525b` dashed), `ui/TableCard.tsx`, `ui/DiagramFrame.tsx`, `ui/FlashcardsCard.tsx` (no inner border on the card face, `bg-gray-50` only), `genui/openui/OpenUiProgram.tsx`, `genui/a2ui/A2uiSurfaceView.tsx`, `genui/a2ui/views/Layout.tsx:78` (no border or shadow inside a surface)
 - Test: `ui/*Card.test.tsx`, `e2e/tests/{charts,tables,diagrams,flashcards,sequences}.spec.ts`
 
 **Interfaces:**
 - Consumes: `rounded-container`, `accent` from Task 1. The 760px column comes from Task 3.
 
 - [ ] **Step 1: Write the failing tests:**
-  - Unit `FlashcardsCard has a single border`: `container.querySelectorAll('.border').length === 1`.
-  - `chart ticks use 12px`: every tick `text` has `font-size` 12.
+  - Unit `FlashcardsCard has a single border`: the card face has `bg-gray-50` and no `border` (the Again button keeps its own control border, so a count of `.border` elements cannot be 1).
+  - `chart ticks use 12px`: every tick `text` has `font-size` 12, the viewBox width equals the measured width, and e2e measures 12px rendered text at 1280 and 390.
   - e2e `table scrolls inside its card at 390px`: `document.documentElement.scrollWidth <= 390` and the card's `scrollWidth > clientWidth`.
 
   Run them. Expected: FAIL.

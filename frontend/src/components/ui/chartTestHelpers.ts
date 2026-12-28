@@ -3,8 +3,7 @@ import { expect } from 'vitest'
 import type { UiPart } from '../../types'
 import type { ChartProps } from '@shared-ui/catalog'
 
-const CHAR_WIDTH = 5.2
-const VIEW_WIDTH = 320
+const CHAR_WIDTH = 7
 
 export const base: ChartProps = {
   kind: 'line',
@@ -44,12 +43,17 @@ export function xLabels(): Array<{ x: number; text: string }> {
   }))
 }
 
+function viewWidth(): number {
+  return Number(screen.getByRole('img', { name: 'Edge' }).getAttribute('viewBox')?.split(' ')[2])
+}
+
 export function expectReadableXLabels(): void {
   const labels = xLabels()
+  const width = viewWidth()
   labels.forEach(({ x, text }) => {
     const half = (text.length * CHAR_WIDTH) / 2
     expect(x - half).toBeGreaterThanOrEqual(0)
-    expect(x + half).toBeLessThanOrEqual(VIEW_WIDTH)
+    expect(x + half).toBeLessThanOrEqual(width)
   })
   labels.slice(1).forEach((label, i) => {
     const previous = labels[i]

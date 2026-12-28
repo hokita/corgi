@@ -67,7 +67,7 @@ export default function FlashcardsCard({ props }: { props: FlashcardsProps }) {
             data-testid="flashcard-face"
             aria-pressed={current.flipped}
             onClick={flip}
-            className="mt-2 w-full rounded-container border border-gray-200 bg-gray-50 px-3 py-4 text-center"
+            className="mt-2 w-full rounded-container bg-gray-50 px-3 py-4 text-center"
           >
             {card.tag && <span className="block text-xs text-gray-500">{card.tag}</span>}
             <span data-testid="flashcard-front" className="mt-1 block text-base text-gray-900">
