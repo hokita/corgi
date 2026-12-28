@@ -52,6 +52,7 @@ export default function MessageInput({
     if (!trimmed || disabled) return
     onSend(trimmed)
     updateText('')
+    textareaRef.current?.focus()
   }
 
   return (

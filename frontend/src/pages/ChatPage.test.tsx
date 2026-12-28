@@ -20,7 +20,7 @@ vi.mock('firebase/auth', () => ({ signOut: vi.fn() }))
 import { api } from '../api'
 import { MessageAlreadySentError } from '../messageAlreadySent'
 import ChatPage from './ChatPage'
-import type { Conversation } from '../types'
+import type { Conversation, Message } from '../types'
 
 const mockApi = api as {
   listConversations: ReturnType<typeof vi.fn>
@@ -1460,6 +1460,105 @@ describe('ChatPage history loads that arrive late', () => {
     })
 
     expect(screen.queryByText('Failed to load messages')).not.toBeInTheDocument()
+  })
+})
+
+describe('ChatPage sending after a failed history load', () => {
+  beforeEach(() => {
+    mockApi.getMessages.mockReset()
+    mockApi.sendMessage.mockReset()
+  })
+
+  const stored: Message[] = [
+    { id: 'u0', role: 'user', content: 'Earlier question', createdAt: '' },
+    { id: 'a0', role: 'assistant', content: 'Earlier answer', createdAt: '', status: 'complete' },
+  ]
+  const answers =
+    (text: string) => (_id: string, _msg: string, _mode: string, callbacks: StreamCallbacks) => {
+      callbacks.onAccepted?.()
+      callbacks.onChunk(text)
+      callbacks.onDone()
+      return Promise.resolve()
+    }
+
+  async function openFailedConversation() {
+    mockApi.listConversations.mockResolvedValue([
+      { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
+    ])
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.click(await sidebar().findByText('Chat 1'))
+    await waitFor(() => expect(mockApi.getMessages).toHaveBeenCalledTimes(1))
+    await screen.findByText('Failed to load messages')
+  }
+
+  function send(text: string) {
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: text } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+  }
+
+  it('loads the conversation before a plain Send, so the reply lands under its history', async () => {
+    mockApi.getMessages.mockRejectedValueOnce(new Error('offline'))
+    mockApi.getMessages.mockResolvedValueOnce(stored)
+    mockApi.sendMessage.mockImplementationOnce(answers('Next answer'))
+    await openFailedConversation()
+
+    send('Next question')
+
+    await screen.findByText('Next answer')
+    expect(screen.getByText('Earlier answer')).toBeInTheDocument()
+    expect(mockApi.sendMessage.mock.calls[0].slice(0, 2)).toEqual(['c1', 'Next question'])
+    expect(mockApi.getMessages.mock.invocationCallOrder[1]).toBeLessThan(
+      mockApi.sendMessage.mock.invocationCallOrder[0]
+    )
+    expect(mockApi.createConversation).not.toHaveBeenCalled()
+  })
+
+  it('does not put the message into another chat opened while it waits for its history', async () => {
+    let resolveFirst: (msgs: Message[]) => void = () => {}
+    mockApi.listConversations.mockResolvedValue([
+      { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: '' },
+      { id: 'c2', title: 'Chat 2', lastMessage: '', updatedAt: '' },
+    ])
+    mockApi.getMessages.mockRejectedValueOnce(new Error('offline'))
+    mockApi.getMessages.mockReturnValueOnce(
+      new Promise<Message[]>((resolve) => (resolveFirst = resolve))
+    )
+    mockApi.getMessages.mockResolvedValueOnce([
+      { id: 'u2', role: 'user', content: 'Chat 2 question', createdAt: '' },
+    ])
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.click(await sidebar().findByText('Chat 1'))
+    await screen.findByText('Failed to load messages')
+
+    send('Next question')
+    fireEvent.click(sidebar().getByText('Chat 2'))
+    await screen.findByText('Chat 2 question')
+    await act(async () => resolveFirst(stored))
+
+    expect(screen.queryByText('Next question')).not.toBeInTheDocument()
+    expect(mockApi.sendMessage).not.toHaveBeenCalled()
+  })
+
+  it('keeps the message unsent with Retry when the conversation still does not load', async () => {
+    mockApi.getMessages.mockRejectedValueOnce(new Error('offline'))
+    mockApi.getMessages.mockRejectedValueOnce(new Error('offline'))
+    await openFailedConversation()
+
+    send('Next question')
+
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument()
+    expect(screen.getByText('Next question')).toBeInTheDocument()
+    expect(mockApi.sendMessage).not.toHaveBeenCalled()
+    expect(mockApi.createConversation).not.toHaveBeenCalled()
+
+    mockApi.getMessages.mockResolvedValueOnce(stored)
+    mockApi.sendMessage.mockImplementationOnce(answers('Next answer'))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    await screen.findByText('Next answer')
+    expect(screen.getByText('Earlier answer')).toBeInTheDocument()
+    expect(mockApi.sendMessage.mock.calls[0].slice(0, 2)).toEqual(['c1', 'Next question'])
+    expect(screen.getAllByText('Next question')).toHaveLength(1)
   })
 })
 

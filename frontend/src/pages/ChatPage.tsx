@@ -16,7 +16,13 @@ import { availableOutputModes, resolveOutputMode } from '../outputMode'
 import type { OutputMode } from '../outputMode'
 import { useToast } from '../hooks/useToast'
 import { useConversationList } from '../hooks/useConversationList'
-import { markUnanswered, mergePending, setLoadFailed } from '../unsentMessages'
+import {
+  hasPendingMessage,
+  markUnanswered,
+  mergePending,
+  setLoadFailed,
+  unsentTurn,
+} from '../unsentMessages'
 import { useChatStream } from '../hooks/useChatStream'
 import { useAppUpdate } from '../update/useAppUpdate'
 import { serviceWorkerUpdateSource } from '../update/swClient'
@@ -104,10 +110,17 @@ export default function ChatPage({ user }: Props) {
   useEffect(() => {
     sendingRef.current = sending
   }, [sending])
+  const messagesRef = useRef(messages)
+  useEffect(() => {
+    messagesRef.current = messages
+  }, [messages])
   const [updateSource] = useState(serviceWorkerUpdateSource)
   const { updateReady, reloadNow } = useAppUpdate({
     source: updateSource,
-    isBusy: () => sendingRef.current || draftRef.current.trim() !== '',
+    isBusy: () =>
+      sendingRef.current ||
+      draftRef.current.trim() !== '' ||
+      hasPendingMessage(messagesRef.current),
     beforeReload: () => {
       saveDraft(draftRef.current)
       saveOpenConversation(activeIdRef.current)
@@ -120,6 +133,12 @@ export default function ChatPage({ user }: Props) {
   }
 
   function handleSend(text: string) {
+    if (activeId !== null && historyMissingFor === activeId) {
+      const turn = unsentTurn(text, activeId, outputMode)
+      setMessages((prev) => [...prev, turn])
+      void handleRetry(turn)
+      return
+    }
     invalidateHistoryLoads()
     void startSend(text, outputMode)
   }
