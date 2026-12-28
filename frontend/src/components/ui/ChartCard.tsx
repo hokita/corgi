@@ -112,7 +112,7 @@ export default function ChartCard({ props }: { props: ChartProps }) {
   return (
     <div
       data-testid="chart-card"
-      className="w-full max-w-full rounded-2xl border border-gray-200 bg-white overflow-hidden"
+      className="w-full max-w-full rounded-container border border-gray-200 bg-white overflow-hidden"
     >
       <div aria-hidden="true" className="px-3 pt-2.5 text-sm font-semibold text-gray-900">
         {data.title}
@@ -222,7 +222,7 @@ export default function ChartCard({ props }: { props: ChartProps }) {
         type="button"
         aria-expanded={showTable}
         onClick={() => setShowTable((v) => !v)}
-        className="w-full px-3 py-2 text-xs font-medium text-blue-600 hover:bg-gray-50 text-left"
+        className="w-full px-3 py-2 text-xs font-medium text-accent hover:bg-gray-50 text-left"
       >
         {showTable ? 'Hide table' : 'Show table'}
       </button>

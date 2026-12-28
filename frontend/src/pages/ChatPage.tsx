@@ -6,6 +6,7 @@ import MessageList from '../components/MessageList'
 import MessageInput from '../components/MessageInput'
 import HistoryDrawer from '../components/HistoryDrawer'
 import UserMenu from '../components/UserMenu'
+import Button from '../components/Button'
 import MorningBriefingButton from '../components/MorningBriefingButton'
 import ClaudeCodeNewsButton from '../components/ClaudeCodeNewsButton'
 import OutputModePicker from '../components/OutputModePicker'
@@ -227,13 +228,15 @@ export default function ChatPage({ user }: Props) {
     <AppUpdateContext.Provider value={reloadNow}>
       <div className="flex flex-col h-dvh max-w-[600px] mx-auto relative">
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 bg-white">
-          <button
+          <Button
+            variant="icon"
+            shape="round"
             onClick={() => setDrawerOpen(true)}
-            className="bg-transparent border-none text-xl cursor-pointer p-1 leading-none"
+            className="w-9 h-9 text-xl"
             aria-label="Toggle menu"
           >
             <FontAwesomeIcon icon={faBars} />
-          </button>
+          </Button>
           <div className="flex flex-col items-center">
             <button
               onClick={() => window.location.reload()}
@@ -249,14 +252,16 @@ export default function ChatPage({ user }: Props) {
             />
           </div>
           <div className="flex items-center gap-1">
-            <button
+            <Button
+              variant="icon"
+              shape="round"
               onClick={handleNewChat}
               disabled={sending}
-              className="bg-transparent border-none text-xl cursor-pointer p-1 leading-none disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-9 h-9 text-xl"
               aria-label="New chat"
             >
               <FontAwesomeIcon icon={faPenToSquare} />
-            </button>
+            </Button>
             <UserMenu user={user} />
           </div>
         </div>
@@ -311,7 +316,7 @@ export default function ChatPage({ user }: Props) {
         )}
 
         {toast !== null && (
-          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-red-600 text-white px-4 py-2 rounded-lg shadow-lg z-50 text-sm whitespace-nowrap">
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-red-600 text-white px-4 py-2 rounded-control shadow-lg z-50 text-sm whitespace-nowrap">
             {toast}
           </div>
         )}

@@ -22,7 +22,7 @@ export default function TabsView({ props, data, ancestors }: A2uiViewProps) {
             aria-selected={index === active}
             aria-controls={`${base}-panel-${index}`}
             onClick={() => setSelected(index)}
-            className={`shrink-0 px-3 py-1.5 text-sm ${index === active ? 'border-b-2 border-blue-600 font-semibold text-blue-700' : 'text-gray-600'}`}
+            className={`shrink-0 px-3 py-1.5 text-sm ${index === active ? 'border-b-2 border-accent font-semibold text-accent' : 'text-gray-600'}`}
           >
             {resolvedText(tab.title, data)}
           </button>

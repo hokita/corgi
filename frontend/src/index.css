@@ -1,5 +1,13 @@
 @import 'tailwindcss';
 
+@theme {
+  --color-accent: #0068d6;
+  --color-accent-hover: #0056b3;
+  --color-accent-soft: #eff6ff;
+  --radius-container: 1rem;
+  --radius-control: 0.5rem;
+}
+
 *,
 *::before,
 *::after {

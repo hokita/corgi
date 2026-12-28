@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Conversation } from '../types'
 import ConfirmDialog from './ConfirmDialog'
 import HistoryListState from './HistoryListState'
+import Button from './Button'
 import type { ConversationListStatus } from '../hooks/useConversationList'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faXmark, faTrashCan } from '@fortawesome/free-solid-svg-icons'
@@ -62,13 +63,15 @@ export default function HistoryDrawer({
       <div className="fixed top-0 left-0 bottom-0 w-[280px] bg-white z-[11] flex flex-col shadow-[2px_0_8px_rgba(0,0,0,0.15)]">
         <div className="flex items-center justify-between p-4 border-b border-gray-200">
           <span className="font-bold">Conversations</span>
-          <button
+          <Button
+            variant="icon"
+            shape="round"
             onClick={onClose}
             aria-label="Close menu"
-            className="bg-transparent border-none text-xl cursor-pointer leading-none"
+            className="w-9 h-9 text-xl"
           >
             <FontAwesomeIcon icon={faXmark} />
-          </button>
+          </Button>
         </div>
 
         <div className="flex-1 overflow-y-auto">
@@ -82,7 +85,7 @@ export default function HistoryDrawer({
               key={c.id}
               data-testid={`conversation-row-${c.id}`}
               onClick={() => onSelect(c.id)}
-              className={`flex items-center px-4 py-3 border-b border-gray-100 cursor-pointer ${c.id === activeId ? 'bg-blue-50' : 'hover:bg-gray-50'}`}
+              className={`flex items-center px-4 py-3 border-b border-gray-100 cursor-pointer ${c.id === activeId ? 'bg-accent-soft' : 'hover:bg-gray-50'}`}
             >
               <div className="flex-1 min-w-0">
                 <div className="font-medium overflow-hidden text-ellipsis whitespace-nowrap">
@@ -106,12 +109,13 @@ export default function HistoryDrawer({
         </div>
 
         <div className="p-4 border-t border-gray-200">
-          <button
+          <Button
+            variant="primary"
             onClick={onNewChat}
-            className="w-full py-3 bg-[#0084ff] text-white border-none rounded-lg text-base cursor-pointer font-medium hover:bg-[#0073e6] active:bg-[#0062cc]"
+            className="w-full py-3 text-base font-medium"
           >
             + New chat
-          </button>
+          </Button>
         </div>
       </div>
       {pendingDelete && (

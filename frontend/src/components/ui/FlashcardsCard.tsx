@@ -29,7 +29,7 @@ function shuffled(queue: number[]): number[] {
 }
 
 const ACTION =
-  'flex-1 rounded-xl px-3 py-2 text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed'
+  'flex-1 rounded-control px-3 py-2 text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed'
 
 export default function FlashcardsCard({ props }: { props: FlashcardsProps }) {
   const [session, setSession] = useState<Session>(() => fresh(props))
@@ -52,7 +52,7 @@ export default function FlashcardsCard({ props }: { props: FlashcardsProps }) {
     <section
       data-testid="flashcards-card"
       aria-label={`Flashcards: ${props.title}`}
-      className="w-full max-w-full rounded-2xl border border-gray-200 bg-white p-3"
+      className="w-full max-w-full rounded-container border border-gray-200 bg-white p-3"
     >
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="text-sm font-semibold text-gray-900">{props.title}</h3>
@@ -67,7 +67,7 @@ export default function FlashcardsCard({ props }: { props: FlashcardsProps }) {
             data-testid="flashcard-face"
             aria-pressed={current.flipped}
             onClick={flip}
-            className="mt-2 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-4 text-center"
+            className="mt-2 w-full rounded-container border border-gray-200 bg-gray-50 px-3 py-4 text-center"
           >
             {card.tag && <span className="block text-xs text-gray-500">{card.tag}</span>}
             <span data-testid="flashcard-front" className="mt-1 block text-base text-gray-900">
@@ -79,7 +79,7 @@ export default function FlashcardsCard({ props }: { props: FlashcardsProps }) {
                 {card.note && <span className="mt-1 block text-xs text-gray-600">{card.note}</span>}
               </span>
             ) : (
-              <span className="mt-3 block text-xs text-blue-600">Tap to show the answer</span>
+              <span className="mt-3 block text-xs text-accent">Tap to show the answer</span>
             )}
           </button>
           <div className="mt-2 flex gap-2">
@@ -103,18 +103,18 @@ export default function FlashcardsCard({ props }: { props: FlashcardsProps }) {
           <button
             type="button"
             onClick={shuffle}
-            className="mt-2 text-xs font-medium text-blue-600 hover:underline"
+            className="mt-2 text-xs font-medium text-accent hover:underline"
           >
             Shuffle
           </button>
         </>
       ) : (
-        <div className="mt-2 rounded-xl bg-emerald-50 px-3 py-4 text-center">
+        <div className="mt-2 rounded-container bg-emerald-50 px-3 py-4 text-center">
           <p className="text-sm font-semibold text-emerald-800">{`All ${total} known`}</p>
           <button
             type="button"
             onClick={() => setSession(fresh(props))}
-            className="mt-2 text-sm font-medium text-blue-600 hover:underline"
+            className="mt-2 text-sm font-medium text-accent hover:underline"
           >
             Start again
           </button>

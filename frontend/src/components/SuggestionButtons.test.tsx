@@ -23,7 +23,7 @@ describe('SuggestionButtons', () => {
     expect(onSelect).not.toHaveBeenCalled()
   })
 
-  it('applies filled blue style to selectedItem', () => {
+  it('marks the selected item as pressed and fills it with the accent', () => {
     render(
       <SuggestionButtons
         items={['Yes', 'No']}
@@ -32,10 +32,12 @@ describe('SuggestionButtons', () => {
         onSelect={() => {}}
       />
     )
-    expect(screen.getByText('Yes').closest('button')!.className).toContain('bg-[#0084ff]')
+    const selected = screen.getByRole('button', { name: 'Yes' })
+    expect(selected).toHaveAttribute('aria-pressed', 'true')
+    expect(selected.className).toContain('bg-accent')
   })
 
-  it('applies gray style to non-selected items when disabled', () => {
+  it('keeps non-selected items readable when disabled', () => {
     render(
       <SuggestionButtons
         items={['Yes', 'No']}
@@ -44,13 +46,18 @@ describe('SuggestionButtons', () => {
         onSelect={() => {}}
       />
     )
-    expect(screen.getByText('No').closest('button')!.className).toContain('text-gray-400')
+    const other = screen.getByRole('button', { name: 'No' })
+    expect(other).toHaveAttribute('aria-pressed', 'false')
+    expect(other.className).toContain('disabled:text-gray-500')
   })
 
-  it('applies blue outline style to all items when not disabled', () => {
+  it('shows every item as an outlined button when not disabled', () => {
     render(<SuggestionButtons items={['Yes', 'No']} disabled={false} onSelect={() => {}} />)
-    expect(screen.getByText('Yes').closest('button')!.className).toContain('text-[#0084ff]')
-    expect(screen.getByText('No').closest('button')!.className).toContain('text-[#0084ff]')
+    for (const name of ['Yes', 'No']) {
+      const button = screen.getByRole('button', { name })
+      expect(button).toHaveAttribute('aria-pressed', 'false')
+      expect(button.className).toContain('border-gray-300')
+    }
   })
 
   it('identifies each chip with a data-testid keyed by its label', () => {

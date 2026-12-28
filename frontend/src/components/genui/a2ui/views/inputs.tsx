@@ -5,7 +5,7 @@ import { weightStyle } from './weight'
 import { isRecord, resolved, resolvedText, useBinding } from './values'
 
 const FIELD =
-  'w-full min-w-0 rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-sm text-gray-900 disabled:bg-gray-50 disabled:text-gray-500'
+  'w-full min-w-0 rounded-control border border-gray-300 bg-white px-2.5 py-1.5 text-sm text-gray-900 disabled:bg-gray-50 disabled:text-gray-500'
 const LABEL = 'block text-xs font-medium text-gray-700'
 
 const asText = (value: unknown): string =>
@@ -61,7 +61,7 @@ export function CheckBoxView({ props, data }: A2uiViewProps) {
         checked={checked}
         disabled={!interactive}
         onChange={(event) => setChecked(event.target.checked)}
-        className="h-4 w-4 accent-blue-600"
+        className="h-4 w-4 accent-accent"
       />
       <span>{resolvedText(props.label, data)}</span>
     </label>
@@ -127,7 +127,7 @@ export function ChoicePickerView({ props, data }: A2uiViewProps) {
               key={option.value}
               className={
                 chips
-                  ? `inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${on ? 'border-blue-600 bg-blue-50 text-blue-800' : 'border-gray-300 text-gray-800'}`
+                  ? `inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${on ? 'border-accent bg-accent-soft text-accent' : 'border-gray-300 text-gray-800'}`
                   : 'flex items-center gap-2 text-sm text-gray-900'
               }
             >
@@ -138,7 +138,7 @@ export function ChoicePickerView({ props, data }: A2uiViewProps) {
                 checked={on}
                 disabled={!interactive}
                 onChange={(event) => toggle(option.value, event.target.checked)}
-                className={chips ? 'sr-only' : 'h-4 w-4 accent-blue-600'}
+                className={chips ? 'sr-only' : 'h-4 w-4 accent-accent'}
               />
               <span>{option.label}</span>
             </label>
@@ -182,7 +182,7 @@ export function SliderView({ props, data }: A2uiViewProps) {
         value={value}
         disabled={!interactive}
         onChange={(event) => setValue(snap(Number(event.target.value)))}
-        className="w-full accent-blue-600"
+        className="w-full accent-accent"
       />
     </div>
   )

@@ -59,8 +59,9 @@ describe('MessageList', () => {
         onSuggestionClick={() => {}}
       />
     )
-    expect(screen.getByRole('button', { name: 'Yes' }).className).toContain('bg-[#0084ff]')
-    expect(screen.getByText('No').closest('button')!.className).toContain('text-gray-400')
+    expect(screen.getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'No' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'No' })).toBeDisabled()
   })
 
   it('grays out all buttons when next user message does not match any suggestion', () => {
@@ -73,8 +74,10 @@ describe('MessageList', () => {
         onSuggestionClick={() => {}}
       />
     )
-    expect(screen.getByText('Yes').closest('button')!.className).toContain('text-gray-400')
-    expect(screen.getByText('No').closest('button')!.className).toContain('text-gray-400')
+    for (const name of ['Yes', 'No']) {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false')
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+    }
   })
 
   it('distinguishes user and assistant balloons via data-testid', () => {

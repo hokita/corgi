@@ -1,3 +1,5 @@
+import Button from './Button'
+
 interface Props {
   items: string[]
   selectedItem?: string
@@ -10,23 +12,18 @@ export default function SuggestionButtons({ items, selectedItem, disabled, onSel
     <div className="flex flex-wrap gap-2 mt-1.5 max-w-[80%]">
       {items.map((item) => {
         const isSelected = item === selectedItem
-        const isGrayed = disabled && !isSelected
         return (
-          <button
+          <Button
             key={item}
+            variant={isSelected ? 'primary' : 'secondary'}
             data-testid={`suggestion-chip-${item}`}
+            aria-pressed={isSelected}
             onClick={() => !disabled && onSelect(item)}
             disabled={disabled}
-            className={`px-3 py-1 rounded-full text-sm border transition-colors ${
-              isSelected
-                ? 'bg-[#0084ff] text-white border-[#0084ff] cursor-default'
-                : isGrayed
-                  ? 'bg-transparent text-gray-400 border-gray-300 cursor-not-allowed'
-                  : 'bg-transparent text-[#0084ff] border-[#0084ff] hover:bg-blue-50 cursor-pointer'
-            }`}
+            className="px-3 py-1 text-sm"
           >
             {item}
-          </button>
+          </Button>
         )
       })}
     </div>
