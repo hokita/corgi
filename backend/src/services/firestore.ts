@@ -155,20 +155,21 @@ export interface ReservedConversation {
 export async function reserveConversation(
   uid: string,
   clientMessageId: string,
-  outputMode: OutputMode
+  outputMode: OutputMode,
+  provisionalTitle: string
 ): Promise<ReservedConversation> {
   const id = `${uid}_${clientMessageId}`
   const ref = getFirestore().collection('conversations').doc(id)
   try {
     await ref.create({
       uid,
-      title: '',
+      title: provisionalTitle,
       outputMode,
       lastMessage: '',
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
     })
-    return { id, created: true, title: '' }
+    return { id, created: true, title: provisionalTitle }
   } catch (err) {
     if (!isAlreadyExists(err)) throw err
     const title = (await ref.get()).get('title')

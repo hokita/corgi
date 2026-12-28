@@ -9,7 +9,7 @@ import { localServers } from '../testing/serveLocally'
 
 vi.mock('../services/firestore', () => ({
   createConversation: vi.fn().mockResolvedValue('conv123'),
-  reserveConversation: vi.fn().mockResolvedValue({ id: 'conv123', created: true, title: '' }),
+  reserveConversation: vi.fn().mockResolvedValue({ id: 'conv123', created: true, title: 'Hi' }),
   setConversationTitle: vi.fn().mockResolvedValue(undefined),
   getConversation: vi.fn().mockResolvedValue({
     id: 'conv123',
@@ -159,7 +159,7 @@ beforeEach(() => {
   vi.mocked(firestoreService.reserveConversation).mockResolvedValue({
     id: 'conv123',
     created: true,
-    title: '',
+    title: 'Hi',
   })
   capturedExecuteFn = undefined
   vi.mocked(mockAI.chatStream).mockImplementation((_history, _msg, executeFn: FunctionExecutor) => {
@@ -975,19 +975,25 @@ describe('retrying a turn with a client message id', () => {
     expect(firestoreService.addAssistantMessage).not.toHaveBeenCalled()
   })
 
-  it('reserves a new conversation for the client message before naming it', async () => {
+  it('reserves a new conversation under a provisional title from the message, then names it', async () => {
     replyStream('Hello')
+    const message = 'How did rents in Tokyo and Osaka change since 2022?'
     await request(appV2)
       .post('/api/conversations')
-      .send({ message: 'Hi', protocol: 2, clientMessageId: 'cid-1' })
+      .send({ message, protocol: 2, clientMessageId: 'cid-1' })
       .buffer(true)
-    expect(firestoreService.reserveConversation).toHaveBeenCalledWith('u1', 'cid-1', 'tools')
+    expect(firestoreService.reserveConversation).toHaveBeenCalledWith(
+      'u1',
+      'cid-1',
+      'tools',
+      message.slice(0, 40)
+    )
     const reserved = vi.mocked(firestoreService.reserveConversation).mock.invocationCallOrder[0]
     const named = vi.mocked(mockTitleGen.generateTitle).mock.invocationCallOrder[0]
     expect(reserved).toBeLessThan(named)
     expect(firestoreService.setConversationTitle).toHaveBeenCalledWith('conv123', 'Mock Title')
     expect(firestoreService.createConversation).not.toHaveBeenCalled()
-    expect(firestoreService.addUserMessage).toHaveBeenCalledWith('conv123', 'Hi', 'm1', 'cid-1')
+    expect(firestoreService.addUserMessage).toHaveBeenCalledWith('conv123', message, 'm1', 'cid-1')
   })
 
   it('an overlapping request joins the conversation the first one reserved', async () => {

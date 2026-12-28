@@ -1,4 +1,5 @@
 import type { Response } from 'express'
+import { fallbackTitle } from '../core/fallbackTitle'
 import type { Message, TitleGenerator } from '../providers/AIProvider'
 import type { AlreadySentResponse, SendMessageRequest } from '../models/api'
 import type { OutputMode } from '../ui/outputMode'
@@ -121,9 +122,15 @@ export async function openNewConversation(opts: {
     const conversationId = await db.createConversation(uid, title, outputMode)
     return { conversationId, title, history: [] }
   }
-  const reserved = await db.reserveConversation(uid, clientMessageId, outputMode)
-  const title = reserved.title || (await titleGen.generateTitle(message))
-  if (!reserved.title) await db.setConversationTitle(reserved.id, title)
+  const reserved = await db.reserveConversation(
+    uid,
+    clientMessageId,
+    outputMode,
+    fallbackTitle(message)
+  )
+  const needsName = reserved.created || !reserved.title
+  const title = needsName ? await titleGen.generateTitle(message) : reserved.title
+  if (needsName) await db.setConversationTitle(reserved.id, title)
   const history = reserved.created ? [] : await settledHistory(reserved.id, pendingReply)
   return { conversationId: reserved.id, title, history }
 }

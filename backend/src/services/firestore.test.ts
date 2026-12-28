@@ -282,16 +282,20 @@ describe('reserveConversation', () => {
     return doc
   }
 
-  it('creates the conversation under an id derived from the user and the client message', async () => {
+  it('creates the conversation under an id derived from the user and the client message, already titled', async () => {
     const create = vi.fn().mockResolvedValue(undefined)
     const doc = conversationRef({ create })
-    expect(await reserveConversation('u1', 'cid-1', 'tools')).toEqual({
+    expect(await reserveConversation('u1', 'cid-1', 'tools', 'Rents in Tokyo')).toEqual({
       id: 'u1_cid-1',
       created: true,
-      title: '',
+      title: 'Rents in Tokyo',
     })
     expect(doc).toHaveBeenCalledWith('u1_cid-1')
-    expect(create.mock.calls[0][0]).toMatchObject({ uid: 'u1', title: '', outputMode: 'tools' })
+    expect(create.mock.calls[0][0]).toMatchObject({
+      uid: 'u1',
+      title: 'Rents in Tokyo',
+      outputMode: 'tools',
+    })
   })
 
   it('returns the existing conversation when another request reserved it first', async () => {
@@ -300,7 +304,7 @@ describe('reserveConversation', () => {
       .fn()
       .mockResolvedValue({ get: (field: string) => (field === 'title' ? 'Hi' : undefined) })
     conversationRef({ create, get })
-    expect(await reserveConversation('u1', 'cid-1', 'tools')).toEqual({
+    expect(await reserveConversation('u1', 'cid-1', 'tools', 'Provisional')).toEqual({
       id: 'u1_cid-1',
       created: false,
       title: 'Hi',
@@ -309,7 +313,7 @@ describe('reserveConversation', () => {
 
   it('passes on other errors', async () => {
     conversationRef({ create: vi.fn().mockRejectedValue(new Error('unavailable')) })
-    await expect(reserveConversation('u1', 'cid-1', 'tools')).rejects.toThrow('unavailable')
+    await expect(reserveConversation('u1', 'cid-1', 'tools', 'Hi')).rejects.toThrow('unavailable')
   })
 })
 
