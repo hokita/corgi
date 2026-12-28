@@ -37,6 +37,14 @@ interface Props {
   user: User
 }
 
+function dropAll(): Message[] {
+  return []
+}
+
+function keepUnsent(local: Message[]): Message[] {
+  return mergeUnsent([], local)
+}
+
 function replaceAll(stored: Message[]): Message[] {
   return stored
 }
@@ -111,7 +119,7 @@ export default function ChatPage({ user }: Props) {
 
   function handleRetry(message: Message) {
     invalidateHistoryLoads()
-    if (message.unsent && message.unsent.conversationId !== activeId) clearActiveChat()
+    if (message.unsent && message.unsent.conversationId !== activeId) clearActiveChat(keepUnsent)
     retrySend(message, outputMode)
   }
 
@@ -160,12 +168,12 @@ export default function ChatPage({ user }: Props) {
     void loadConversation(conversationToReopen)
   }, [conversationToReopen, loadConversation])
 
-  function clearActiveChat() {
+  function clearActiveChat(keep: (local: Message[]) => Message[] = dropAll) {
     invalidateHistoryLoads()
     abandonStream()
     setActiveId(null)
     setChosenMode(null)
-    setMessages([])
+    setMessages(keep)
   }
 
   async function handleDelete(id: string) {
