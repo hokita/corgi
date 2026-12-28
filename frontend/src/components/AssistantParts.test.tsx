@@ -467,7 +467,7 @@ describe('AssistantParts bubbles', () => {
     expect(await within(bubble).findByTestId('table-card')).toBeInTheDocument()
   })
 
-  it('gives a balloon with a ui part the full width, and leaves text-only balloons narrow', () => {
+  it('gives every balloon the full width, with or without a ui part', () => {
     render(
       <AssistantParts
         parts={[
@@ -484,7 +484,7 @@ describe('AssistantParts bubbles', () => {
       />
     )
     const [plain, wide] = screen.getAllByTestId('message-balloon-assistant')
-    expect(plain).not.toHaveClass('w-full')
+    expect(plain).toHaveClass('w-full')
     expect(wide).toHaveClass('w-full')
   })
 
@@ -569,11 +569,11 @@ describe('AssistantParts later-step reasoning', () => {
 })
 
 describe('AssistantParts width', () => {
-  it('fills the message width when it holds a table or chart, so the card can use it', () => {
+  it('fills the message width for text and for a table or chart', () => {
     const { container, rerender } = render(
       <AssistantParts parts={[{ id: 'p0', index: 0, type: 'text', text: 'Hi' }]} />
     )
-    expect(container.firstChild).not.toHaveClass('w-full')
+    expect(container.firstChild).toHaveClass('w-full')
     rerender(
       <AssistantParts
         parts={[

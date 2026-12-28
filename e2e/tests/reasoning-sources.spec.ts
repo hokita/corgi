@@ -9,7 +9,7 @@ test.describe('reasoning and sources', () => {
   })
 
   test('shows a collapsed thinking row that expands to the summary', async ({ page }) => {
-    await page.getByPlaceholder('Message...').fill('/think')
+    await page.getByPlaceholder('Message corgi').fill('/think')
     await page.getByRole('button', { name: 'Send message' }).click()
 
     const balloon = page.getByTestId('message-balloon-assistant')
@@ -27,7 +27,7 @@ test.describe('reasoning and sources', () => {
   test('shows source chips and Search Suggestions live, and chips without the widget after a reload', async ({
     page,
   }) => {
-    await page.getByPlaceholder('Message...').fill('/grounded')
+    await page.getByPlaceholder('Message corgi').fill('/grounded')
     await page.getByRole('button', { name: 'Send message' }).click()
 
     const chips = page.getByTestId('source-chips')

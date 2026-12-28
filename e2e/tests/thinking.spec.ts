@@ -11,7 +11,7 @@ test.describe('thinking indicator', () => {
   test('shows Thinking… while the reply is empty, across a silent tool step, until the text arrives', async ({
     page,
   }) => {
-    await page.getByPlaceholder('Message...').fill('/ponder Explain what cpu is')
+    await page.getByPlaceholder('Message corgi').fill('/ponder Explain what cpu is')
     await page.getByRole('button', { name: 'Send message' }).click()
 
     const thinking = page.getByRole('status').filter({ hasText: 'Thinking…' })
@@ -29,7 +29,7 @@ test.describe('thinking indicator', () => {
   })
 
   test('disappears when the user stops before any content', async ({ page }) => {
-    await page.getByPlaceholder('Message...').fill('/ponder Explain what cpu is')
+    await page.getByPlaceholder('Message corgi').fill('/ponder Explain what cpu is')
     await page.getByRole('button', { name: 'Send message' }).click()
 
     const thinking = page.getByRole('status').filter({ hasText: 'Thinking…' })
@@ -42,7 +42,7 @@ test.describe('thinking indicator', () => {
 
   test('does not spin when the user prefers reduced motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.getByPlaceholder('Message...').fill('/ponder Explain what cpu is')
+    await page.getByPlaceholder('Message corgi').fill('/ponder Explain what cpu is')
     await page.getByRole('button', { name: 'Send message' }).click()
 
     const spinner = page.getByRole('status').filter({ hasText: 'Thinking…' }).locator('svg')
@@ -53,7 +53,7 @@ test.describe('thinking indicator', () => {
   })
 
   test('shows only the bubble before any reasoning', async ({ page }) => {
-    await page.getByPlaceholder('Message...').fill('/ponder Explain what cpu is')
+    await page.getByPlaceholder('Message corgi').fill('/ponder Explain what cpu is')
     await page.getByRole('button', { name: 'Send message' }).click()
 
     await expect(page.getByTestId('thinking-indicator')).toBeVisible()
@@ -69,7 +69,7 @@ test.describe('reasoning inside the thinking bubble', () => {
   })
 
   async function muse(page: Page) {
-    await page.getByPlaceholder('Message...').fill('/muse What changed in rents?')
+    await page.getByPlaceholder('Message corgi').fill('/muse What changed in rents?')
     await page.getByRole('button', { name: 'Send message' }).click()
   }
 
@@ -159,7 +159,7 @@ test.describe('one balloon per reply', () => {
   })
 
   async function send(page: Page, text: string) {
-    await page.getByPlaceholder('Message...').fill(text)
+    await page.getByPlaceholder('Message corgi').fill(text)
     await page.getByRole('button', { name: 'Send message' }).click()
   }
 
@@ -185,7 +185,7 @@ test.describe('one balloon per reply', () => {
 
   function afterFollowUp(page: Page) {
     return page.locator(
-      '[data-testid="message-list"] > :last-child [data-testid="message-balloon-assistant"]'
+      '[data-testid="message-list"] > div > :last-child [data-testid="message-balloon-assistant"]'
     )
   }
 

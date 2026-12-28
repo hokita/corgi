@@ -11,7 +11,7 @@ test.describe('charts', () => {
   test('shows a line chart inside the answer bubble between its texts, with a table view, and keeps it after a reload', async ({
     page,
   }) => {
-    await page.getByPlaceholder('Message...').fill('/chart rents 2022-2026')
+    await page.getByPlaceholder('Message corgi').fill('/chart rents 2022-2026')
     await page.getByRole('button', { name: 'Send message' }).click()
 
     const chart = page.getByRole('img', { name: 'Average monthly rent, one-bedroom' })
@@ -43,7 +43,7 @@ test.describe('charts', () => {
   })
 
   test('refuses a chart without fetched data or numbers from the user (Q4)', async ({ page }) => {
-    await page.getByPlaceholder('Message...').fill('/chart')
+    await page.getByPlaceholder('Message corgi').fill('/chart')
     await page.getByRole('button', { name: 'Send message' }).click()
     await expect(page.getByTestId('message-balloon-assistant').last()).toContainText(
       'I can only chart numbers from a search, a tool or your message.'

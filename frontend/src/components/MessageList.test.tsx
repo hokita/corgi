@@ -178,6 +178,53 @@ describe('MessageList with activity parts', () => {
     expect(card.closest('.group')).toHaveClass('w-full')
     expect(card.closest('.group')).not.toHaveClass('max-w-[80%]')
   })
+
+  it('assistant replies have no bubble background', async () => {
+    render(
+      <MessageList
+        messages={[
+          { id: 'a1', role: 'assistant', content: 'Plain answer', createdAt: '' },
+          {
+            id: 'a2',
+            role: 'assistant',
+            content: 'Part answer',
+            createdAt: '',
+            parts: [{ id: 'p0', index: 0, type: 'text', text: 'Part answer' }],
+          },
+        ]}
+      />
+    )
+    const balloons = screen.getAllByTestId('message-balloon-assistant')
+    expect(balloons).toHaveLength(2)
+    for (const balloon of balloons) {
+      expect(balloon.className).not.toMatch(/\bbg-/)
+      expect(balloon.className).not.toMatch(/\brounded-/)
+    }
+  })
+
+  it('a text reply spans the column like a reply with a card', () => {
+    render(
+      <MessageList messages={[{ id: 'a1', role: 'assistant', content: 'Short', createdAt: '' }]} />
+    )
+    expect(screen.getByTestId('message-balloon-assistant').closest('.group')).toHaveClass('w-full')
+  })
+
+  it('shows the user turn as a soft grey bubble with dark text', () => {
+    render(<MessageList messages={[{ id: 'u1', role: 'user', content: 'Hi', createdAt: '' }]} />)
+    expect(screen.getByTestId('message-balloon-user')).toHaveClass(
+      'bg-gray-100',
+      'text-gray-900',
+      'rounded-container'
+    )
+  })
+
+  it('keeps the thread in a 760px column inside the full-width scroll area', () => {
+    render(<MessageList messages={[{ id: 'u1', role: 'user', content: 'Hi', createdAt: '' }]} />)
+    const list = screen.getByTestId('message-list')
+    const column = list.firstElementChild
+    expect(column).toHaveClass('max-w-[760px]', 'mx-auto')
+    expect(list).not.toHaveClass('max-w-[760px]')
+  })
 })
 
 describe('MessageList forward compatibility', () => {

@@ -11,7 +11,7 @@ test.describe('tables', () => {
   test('shows the table card inside the answer bubble between its texts, and keeps it after a reload', async ({
     page,
   }) => {
-    await page.getByPlaceholder('Message...').fill('/table')
+    await page.getByPlaceholder('Message corgi').fill('/table')
     await page.getByRole('button', { name: 'Send message' }).click()
 
     const table = page.getByRole('table', { name: /^Average monthly rent, one-bedroom\./ })

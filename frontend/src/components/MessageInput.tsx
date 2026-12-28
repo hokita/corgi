@@ -55,39 +55,41 @@ export default function MessageInput({
   }
 
   return (
-    <div className="flex gap-2 p-3 pb-[max(12px,env(safe-area-inset-bottom))] border-t border-gray-200 bg-white">
-      <textarea
-        ref={textareaRef}
-        value={text}
-        onChange={(e) => updateText(e.target.value)}
-        onKeyDown={handleKeyDown}
-        disabled={disabled}
-        placeholder="Message..."
-        rows={1}
-        className="flex-1 resize-none border border-gray-200 rounded-container px-3.5 py-2.5 text-base outline-none font-[inherit] disabled:opacity-50 max-h-40 overflow-y-auto"
-      />
-      {stoppable ? (
-        <Button
-          variant="primary"
-          shape="round"
-          onClick={onStop}
-          className="w-10 h-10 text-base shrink-0 self-end"
-          aria-label="Stop response"
-        >
-          <FontAwesomeIcon icon={faStop} />
-        </Button>
-      ) : (
-        <Button
-          variant="primary"
-          shape="round"
-          onClick={handleSend}
-          disabled={disabled || !text.trim()}
-          className="w-10 h-10 text-lg shrink-0 self-end"
-          aria-label="Send message"
-        >
-          <FontAwesomeIcon icon={faArrowUp} />
-        </Button>
-      )}
+    <div className="p-3 pb-[max(12px,env(safe-area-inset-bottom))] bg-white">
+      <div className="mx-auto w-full max-w-[760px] flex gap-2">
+        <textarea
+          ref={textareaRef}
+          value={text}
+          onChange={(e) => updateText(e.target.value)}
+          onKeyDown={handleKeyDown}
+          disabled={disabled}
+          placeholder="Message corgi"
+          rows={1}
+          className="flex-1 resize-none border border-gray-300 rounded-container px-3.5 py-2.5 text-base font-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 max-h-40 overflow-y-auto"
+        />
+        {stoppable ? (
+          <Button
+            variant="primary"
+            shape="round"
+            onClick={onStop}
+            className="w-10 h-10 text-base shrink-0 self-end"
+            aria-label="Stop response"
+          >
+            <FontAwesomeIcon icon={faStop} />
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            shape="round"
+            onClick={handleSend}
+            disabled={disabled || !text.trim()}
+            className="w-10 h-10 text-lg shrink-0 self-end"
+            aria-label="Send message"
+          >
+            <FontAwesomeIcon icon={faArrowUp} />
+          </Button>
+        )}
+      </div>
     </div>
   )
 }

@@ -3,7 +3,7 @@ import { signIn } from '../fixtures/auth'
 import { clearFirestore } from '../fixtures/firestore'
 
 async function send(page: Page, message: string) {
-  await page.getByPlaceholder('Message...').fill(message)
+  await page.getByPlaceholder('Message corgi').fill(message)
   await page.getByRole('button', { name: 'Send message' }).click()
 }
 

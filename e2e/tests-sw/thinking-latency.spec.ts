@@ -53,7 +53,7 @@ test('the Thinking bubble is in view within 100 ms on the first load after a dep
   expect(await runningBuild(page)).toBe('sw-b')
   await throttleCpu(page)
 
-  await page.getByPlaceholder('Message...').fill('/ponder Explain what cpu is')
+  await page.getByPlaceholder('Message corgi').fill('/ponder Explain what cpu is')
   const ms = await msUntilThinkingInView(page)
   test.info().annotations.push({ type: 'thinking-in-view-ms', description: ms.toFixed(1) })
   expect(ms).toBeLessThan(BUDGET_MS)
@@ -64,16 +64,16 @@ test('the Thinking bubble is in view within 100 ms for a follow-up in a long con
 }) => {
   await openControlled(page)
   for (let i = 0; i < 12; i++) {
-    await page.getByPlaceholder('Message...').fill(`Tell me fact number ${i} about corgis`)
+    await page.getByPlaceholder('Message corgi').fill(`Tell me fact number ${i} about corgis`)
     await page.getByRole('button', { name: 'Send message' }).click()
     await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible()
-    await expect(page.getByPlaceholder('Message...')).toBeEnabled()
+    await expect(page.getByPlaceholder('Message corgi')).toBeEnabled()
   }
   const list = page.getByTestId('message-list')
   expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(667)
   await throttleCpu(page)
 
-  await page.getByPlaceholder('Message...').fill('/ponder Explain what cpu is')
+  await page.getByPlaceholder('Message corgi').fill('/ponder Explain what cpu is')
   const ms = await msUntilThinkingInView(page)
   test.info().annotations.push({ type: 'thinking-in-view-ms', description: ms.toFixed(1) })
   expect(ms).toBeLessThan(BUDGET_MS)

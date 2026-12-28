@@ -9,7 +9,7 @@ test.describe('multi-step loop', () => {
   })
 
   test('keeps the answer written after a tool call that followed text', async ({ page }) => {
-    await page.getByPlaceholder('Message...').fill('/multi')
+    await page.getByPlaceholder('Message corgi').fill('/multi')
     await page.getByRole('button', { name: 'Send message' }).click()
 
     const balloon = page.getByTestId('message-balloon-assistant')
@@ -22,7 +22,7 @@ test.describe('multi-step loop', () => {
   })
 
   test('stops after the step limit with a notice', async ({ page }) => {
-    await page.getByPlaceholder('Message...').fill('/loop')
+    await page.getByPlaceholder('Message corgi').fill('/loop')
     await page.getByRole('button', { name: 'Send message' }).click()
 
     await expect(page.getByTestId('notice')).toHaveText('⚠️ Stopped after 5 tool steps.')
@@ -30,13 +30,13 @@ test.describe('multi-step loop', () => {
   })
 
   test('stops at the turn deadline with a notice and keeps the text', async ({ page }) => {
-    await page.getByPlaceholder('Message...').fill('/stall')
+    await page.getByPlaceholder('Message corgi').fill('/stall')
     await page.getByRole('button', { name: 'Send message' }).click()
 
     await expect(page.getByTestId('message-balloon-assistant')).toHaveText('Working on it')
     await expect(page.getByTestId('notice')).toHaveText('⚠️ Stopped after 4 s.', {
       timeout: 10_000,
     })
-    await expect(page.getByPlaceholder('Message...')).toBeEnabled()
+    await expect(page.getByPlaceholder('Message corgi')).toBeEnabled()
   })
 })

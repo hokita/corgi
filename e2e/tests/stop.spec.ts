@@ -9,7 +9,7 @@ test.describe('stop', () => {
   })
 
   test('stops a streaming reply and keeps the partial answer after a reload', async ({ page }) => {
-    await page.getByPlaceholder('Message...').fill('/slow please')
+    await page.getByPlaceholder('Message corgi').fill('/slow please')
     await page.getByRole('button', { name: 'Send message' }).click()
 
     const answer = page.getByTestId('message-balloon-assistant')
@@ -24,7 +24,7 @@ test.describe('stop', () => {
     expect(stored.content).not.toContain('More. More. More. More. More. More. More. More.')
 
     await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible()
-    await expect(page.getByPlaceholder('Message...')).toBeEnabled()
+    await expect(page.getByPlaceholder('Message corgi')).toBeEnabled()
     const shown = await answer.textContent()
     await page.waitForTimeout(600)
     await expect(answer).toHaveText(shown ?? '')

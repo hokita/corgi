@@ -253,7 +253,7 @@ export default function ChatPage({ user }: Props) {
               disabled={sending}
             />
           </ChatHeader>
-          <div className="flex-1 min-h-0 flex flex-col w-full max-w-[600px] mx-auto">
+          <div className="flex-1 min-h-0 flex flex-col">
             {messages.length === 0 && !sending ? (
               <div className="flex-1 flex flex-col items-center justify-center gap-4 text-gray-400">
                 Start a conversation
