@@ -13,10 +13,17 @@ export function unsentTurn(text: string, conversationId: string, outputMode: Out
   }
 }
 
+function isPending(m: Message): boolean {
+  return m.unsent !== undefined || m.pendingReconcile !== undefined
+}
+
+export function hasPendingMessage(messages: Message[]): boolean {
+  return messages.some(isPending)
+}
+
 export function mergePending(stored: Message[], local: Message[]): Message[] {
   const storedIds = new Set(stored.map((m) => m.id))
-  const pending = (m: Message) => m.unsent !== undefined || m.pendingReconcile !== undefined
-  return [...stored, ...local.filter((m) => pending(m) && !storedIds.has(m.id))]
+  return [...stored, ...local.filter((m) => isPending(m) && !storedIds.has(m.id))]
 }
 
 export function markUnanswered(messages: Message[], questionId: string): Message[] {

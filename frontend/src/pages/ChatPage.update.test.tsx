@@ -206,6 +206,34 @@ describe('ChatPage app updates', () => {
     expect(screen.getByText('A new version of corgi is ready')).toBeInTheDocument()
   })
 
+  it('a message waiting for its conversation to load keeps the page from a silent reload', async () => {
+    sessionStorage.setItem('corgi:open-conversation', 'c7')
+    sessionStorage.setItem('corgi:draft', 'sent before history')
+    vi.mocked(api.getMessages).mockReturnValue(new Promise<Message[]>(() => {}))
+    render(<ChatPage user={fakeUser} />)
+    await waitFor(() => expect(api.getMessages).toHaveBeenCalledWith('c7'))
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await screen.findByText('sent before history')
+
+    updateReady()
+
+    expect(source.activate).not.toHaveBeenCalled()
+    expect(screen.getByText('A new version of corgi is ready')).toBeInTheDocument()
+  })
+
+  it('a Not sent message keeps the page from a silent reload', async () => {
+    vi.mocked(api.createConversation).mockRejectedValueOnce(new Error('Network error'))
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await screen.findByRole('button', { name: 'Retry' })
+
+    updateReady()
+
+    expect(source.activate).not.toHaveBeenCalled()
+    expect(screen.getByText('A new version of corgi is ready')).toBeInTheDocument()
+  })
+
   it('an explicit Reload saves the latest text just before reloading', () => {
     render(<ChatPage user={fakeUser} />)
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'first' } })
