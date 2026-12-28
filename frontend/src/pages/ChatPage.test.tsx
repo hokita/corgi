@@ -20,6 +20,7 @@ vi.mock('firebase/auth', () => ({ signOut: vi.fn() }))
 import { api } from '../api'
 import { MessageAlreadySentError } from '../messageAlreadySent'
 import ChatPage from './ChatPage'
+import type { Conversation } from '../types'
 
 const mockApi = api as {
   listConversations: ReturnType<typeof vi.fn>
@@ -88,6 +89,74 @@ describe('ChatPage empty chat', () => {
     await waitFor(() => expect(screen.getByRole('textbox')).toBeDisabled())
     expect(screen.queryByRole('heading', { name: 'Start a conversation' })).not.toBeInTheDocument()
     expect(screen.getByRole('textbox')).toBe(composer)
+  })
+})
+
+describe('ChatPage first message and the conversation list', () => {
+  const rowsOf = (id: string) => sidebar().queryAllByTestId(`conversation-row-${id}`)
+
+  it('keeps one titled row for the new chat when the list arrives after the stream named it', async () => {
+    let resolveList: ((list: Conversation[]) => void) | undefined
+    mockApi.listConversations.mockReturnValue(
+      new Promise((resolve) => {
+        resolveList = resolve
+      })
+    )
+    mockApi.createConversation.mockImplementation(
+      (_msg: string, _mode: string, callbacks: StreamCallbacks) => {
+        callbacks.onAccepted?.()
+        callbacks.onMeta?.({ conversationId: 'c1', title: 'Rents in Tokyo' })
+        callbacks.onChunk('Answer')
+        callbacks.onDone()
+        return Promise.resolve()
+      }
+    )
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Rents in Tokyo?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await screen.findByText('Answer')
+
+    await act(async () => {
+      resolveList!([
+        { id: 'c1', title: '', lastMessage: '', updatedAt: '' },
+        { id: 'old', title: 'Older chat', lastMessage: '', updatedAt: '' },
+      ])
+    })
+
+    expect(rowsOf('c1')).toHaveLength(1)
+    expect(rowsOf('c1')[0]).toHaveTextContent('Rents in Tokyo')
+    expect(rowsOf('old')).toHaveLength(1)
+  })
+
+  it('does not add a second row when the stream names a chat the list already holds', async () => {
+    let callbacks: StreamCallbacks | undefined
+    let resolveList: ((list: Conversation[]) => void) | undefined
+    mockApi.listConversations.mockReturnValue(
+      new Promise((resolve) => {
+        resolveList = resolve
+      })
+    )
+    mockApi.createConversation.mockImplementation(
+      (_msg: string, _mode: string, cb: StreamCallbacks) => {
+        callbacks = cb
+        return new Promise(() => {})
+      }
+    )
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Rents in Tokyo?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await waitFor(() => expect(callbacks).toBeDefined())
+
+    await act(async () => {
+      resolveList!([{ id: 'c1', title: 'Rents in Tokyo?', lastMessage: '', updatedAt: '' }])
+    })
+    act(() => {
+      callbacks!.onAccepted?.()
+      callbacks!.onMeta?.({ conversationId: 'c1', title: 'Tokyo rents' })
+    })
+
+    expect(rowsOf('c1')).toHaveLength(1)
+    expect(rowsOf('c1')[0]).toHaveTextContent('Tokyo rents')
   })
 })
 

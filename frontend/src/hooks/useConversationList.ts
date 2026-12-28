@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api'
 import type { Conversation } from '../types'
+import { withLoadedList } from '../conversationRows'
 
 export type ConversationListStatus = 'loading' | 'error' | 'ready'
 
@@ -12,7 +13,7 @@ export function useConversationList() {
     api
       .listConversations()
       .then((list) => {
-        setConversations(list)
+        setConversations((current) => withLoadedList(list, current))
         setStatus('ready')
       })
       .catch(() => setStatus('error'))
