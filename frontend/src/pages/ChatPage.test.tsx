@@ -65,6 +65,32 @@ describe('ChatPage title click', () => {
   })
 })
 
+describe('ChatPage empty chat', () => {
+  it('puts the composer between the heading and the starters', async () => {
+    render(<ChatPage user={fakeUser} />)
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Start a conversation' })
+    const composer = screen.getByRole('textbox')
+    const starter = screen.getByRole('button', { name: /Morning Briefing/ })
+    expect(
+      heading.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(
+      composer.compareDocumentPosition(starter) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
+  it('keeps the same composer when the first message is sent', async () => {
+    mockApi.createConversation.mockImplementation(() => new Promise(() => {}))
+    render(<ChatPage user={fakeUser} />)
+    const composer = await screen.findByRole('textbox')
+    fireEvent.change(composer, { target: { value: 'question' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await waitFor(() => expect(screen.getByRole('textbox')).toBeDisabled())
+    expect(screen.queryByRole('heading', { name: 'Start a conversation' })).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox')).toBe(composer)
+  })
+})
+
 describe('ChatPage history list states', () => {
   it('shows loading rows, not the empty message, while the list is loading', async () => {
     mockApi.listConversations.mockReturnValue(new Promise(() => {}))

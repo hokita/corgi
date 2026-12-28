@@ -7,8 +7,7 @@ import MessageInput from '../components/MessageInput'
 import HistoryDrawer from '../components/HistoryDrawer'
 import Sidebar from '../components/Sidebar'
 import ChatHeader from '../components/ChatHeader'
-import MorningBriefingButton from '../components/MorningBriefingButton'
-import ClaudeCodeNewsButton from '../components/ClaudeCodeNewsButton'
+import { EmptyChatHeading, EmptyChatStarters } from '../components/EmptyChat'
 import OutputModePicker from '../components/OutputModePicker'
 import GenuiActionsProvider from '../components/genui/GenuiActionsProvider'
 import { formatActionMessage } from '@shared-ui/actions'
@@ -235,6 +234,7 @@ export default function ChatPage({ user }: Props) {
     busy: sending,
   }
 
+  const emptyChat = messages.length === 0 && !sending
   return (
     <AppUpdateContext.Provider value={reloadNow}>
       <div className="flex h-dvh">
@@ -254,14 +254,8 @@ export default function ChatPage({ user }: Props) {
             />
           </ChatHeader>
           <div className="flex-1 min-h-0 flex flex-col">
-            {messages.length === 0 && !sending ? (
-              <div className="flex-1 flex flex-col items-center justify-center gap-4 text-gray-400">
-                Start a conversation
-                <div className="flex gap-2">
-                  <MorningBriefingButton onSend={handleSend} disabled={sending} />
-                  <ClaudeCodeNewsButton onSend={handleSend} disabled={sending} />
-                </div>
-              </div>
+            {emptyChat ? (
+              <EmptyChatHeading />
             ) : (
               <GenuiActionsProvider messages={messages} busy={sending} sendAction={handleAction}>
                 <MessageList
@@ -289,6 +283,7 @@ export default function ChatPage({ user }: Props) {
               stoppable={stoppable}
               onStop={stopStream}
             />
+            {emptyChat && <EmptyChatStarters onStarter={handleSend} disabled={sending} />}
           </div>
         </div>
 
