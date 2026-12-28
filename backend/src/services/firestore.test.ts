@@ -31,6 +31,8 @@ import {
   watchTurnCancel,
   createConversation,
   setConversationOutputMode,
+  reserveConversation,
+  setConversationTitle,
 } from './firestore'
 
 function makeDoc(id: string, category: string) {
@@ -261,6 +263,64 @@ describe('addUserMessage', () => {
     messagesCollection({ add })
     await addUserMessage('conv1', 'Hi', 'm7')
     expect(add.mock.calls[0][0]).toMatchObject({ role: 'user', content: 'Hi', replyId: 'm7' })
+  })
+
+  it('creates the user message under its client message id so a repeat cannot store it twice', async () => {
+    const create = vi.fn().mockResolvedValue(undefined)
+    const doc = vi.fn(() => ({ create }))
+    messagesCollection({ doc })
+    await addUserMessage('conv1', 'Hi', 'm7', 'cid-1')
+    expect(doc).toHaveBeenCalledWith('cid-1')
+    expect(create.mock.calls[0][0]).toMatchObject({ role: 'user', content: 'Hi', replyId: 'm7' })
+  })
+})
+
+describe('reserveConversation', () => {
+  function conversationRef(ref: Record<string, unknown>) {
+    const doc = vi.fn(() => ref)
+    mockDb.collection.mockReturnValueOnce({ doc })
+    return doc
+  }
+
+  it('creates the conversation under an id derived from the user and the client message', async () => {
+    const create = vi.fn().mockResolvedValue(undefined)
+    const doc = conversationRef({ create })
+    expect(await reserveConversation('u1', 'cid-1', 'tools')).toEqual({
+      id: 'u1_cid-1',
+      created: true,
+      title: '',
+    })
+    expect(doc).toHaveBeenCalledWith('u1_cid-1')
+    expect(create.mock.calls[0][0]).toMatchObject({ uid: 'u1', title: '', outputMode: 'tools' })
+  })
+
+  it('returns the existing conversation when another request reserved it first', async () => {
+    const create = vi.fn().mockRejectedValue(Object.assign(new Error('exists'), { code: 6 }))
+    const get = vi
+      .fn()
+      .mockResolvedValue({ get: (field: string) => (field === 'title' ? 'Hi' : undefined) })
+    conversationRef({ create, get })
+    expect(await reserveConversation('u1', 'cid-1', 'tools')).toEqual({
+      id: 'u1_cid-1',
+      created: false,
+      title: 'Hi',
+    })
+  })
+
+  it('passes on other errors', async () => {
+    conversationRef({ create: vi.fn().mockRejectedValue(new Error('unavailable')) })
+    await expect(reserveConversation('u1', 'cid-1', 'tools')).rejects.toThrow('unavailable')
+  })
+})
+
+describe('setConversationTitle', () => {
+  it('updates only the title', async () => {
+    const update = vi.fn().mockResolvedValue(undefined)
+    const doc = vi.fn(() => ({ update }))
+    mockDb.collection.mockReturnValueOnce({ doc })
+    await setConversationTitle('c9', 'Hello')
+    expect(doc).toHaveBeenCalledWith('c9')
+    expect(update).toHaveBeenCalledWith({ title: 'Hello' })
   })
 })
 

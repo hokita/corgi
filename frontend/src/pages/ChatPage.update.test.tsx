@@ -242,7 +242,8 @@ describe('ChatPage app updates', () => {
       'sent before history',
       'tools',
       expect.anything(),
-      expect.anything()
+      expect.anything(),
+      expect.any(String)
     )
     await act(async () => {
       resolveHistory([

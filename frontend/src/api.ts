@@ -5,6 +5,7 @@ import type { OutputMode } from './outputMode'
 import type { UiAction } from '@shared-ui/actions'
 import { openUiLibraryEnabled } from './components/genui/openuiFlag'
 import { a2uiCatalogEnabled } from './components/genui/a2uiFlag'
+import { MessageAlreadySentError, alreadySentConversation } from './messageAlreadySent'
 
 const RENDERABLE_COMPONENTS = [
   'table',
@@ -47,6 +48,7 @@ export interface StreamCallbacks {
   onChunk: (text: string) => void
   onSuggestions?: (items: string[]) => void
   onProgress?: (message: string) => void
+  onAccepted?: () => void
   onMessageStart?: (messageId: string) => void
   onPart?: (event: PartEvent) => void
   onMessageEnd?: (end: MessageEnd) => void
@@ -134,7 +136,12 @@ async function readStream(
     body: JSON.stringify(body),
     signal,
   })
+  if (res.status === 409) {
+    const conversationId = await alreadySentConversation(res)
+    if (conversationId) throw new MessageAlreadySentError(conversationId)
+  }
   if (!res.ok) throw new Error(`API error: ${res.status}`)
+  callbacks.onAccepted?.()
 
   const reader = res.body!.getReader()
   const decoder = new TextDecoder()
@@ -169,11 +176,12 @@ export const api = {
     message: string,
     outputMode: OutputMode,
     callbacks: StreamCallbacks,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    clientMessageId?: string
   ) =>
     streamRequest(
       '/api/conversations',
-      { message, protocol: 2, outputMode, components: renderableComponents() },
+      { message, protocol: 2, outputMode, components: renderableComponents(), clientMessageId },
       callbacks,
       signal
     ),
@@ -183,11 +191,12 @@ export const api = {
     message: string,
     outputMode: OutputMode,
     callbacks: StreamCallbacks,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    clientMessageId?: string
   ) =>
     streamRequest(
       `/api/conversations/${conversationId}/messages`,
-      { message, protocol: 2, outputMode, components: renderableComponents() },
+      { message, protocol: 2, outputMode, components: renderableComponents(), clientMessageId },
       callbacks,
       signal
     ),
@@ -197,11 +206,12 @@ export const api = {
     action: UiAction,
     outputMode: OutputMode,
     callbacks: StreamCallbacks,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    clientMessageId?: string
   ) =>
     streamRequest(
       `/api/conversations/${conversationId}/messages`,
-      { action, protocol: 2, outputMode, components: renderableComponents() },
+      { action, protocol: 2, outputMode, components: renderableComponents(), clientMessageId },
       callbacks,
       signal
     ),

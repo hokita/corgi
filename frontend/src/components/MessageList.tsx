@@ -6,6 +6,7 @@ import AssistantParts from './AssistantParts'
 import SuggestionButtons from './SuggestionButtons'
 import ThinkingProgress from './ThinkingProgress'
 import ModeBadge from './ModeBadge'
+import MessageNotice from './MessageNotice'
 import { showsModeBadge } from '../outputMode'
 import { useBottomFollow } from './useBottomFollow'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -14,6 +15,9 @@ import { faCheck, faCopy } from '@fortawesome/free-solid-svg-icons'
 interface Props {
   messages: Message[]
   onSuggestionClick?: (text: string) => void
+  onRetry?: (message: Message) => void
+  onAskAgain?: (message: Message) => void
+  onLoadAgain?: (message: Message) => void
   currentStep?: string | null
   streaming?: boolean
   conversationId?: string | null
@@ -35,6 +39,9 @@ function richPartsOf(m: Message): Part[] | undefined {
 export default function MessageList({
   messages,
   onSuggestionClick,
+  onRetry,
+  onAskAgain,
+  onLoadAgain,
   currentStep,
   streaming = false,
   conversationId = null,
@@ -137,6 +144,30 @@ export default function MessageList({
                 </button>
               )}
             </div>
+            {m.unsent && onRetry && (
+              <MessageNotice
+                text="Not sent"
+                actionLabel="Retry"
+                onAction={() => onRetry(m)}
+                disabled={streaming}
+              />
+            )}
+            {m.pendingReconcile?.loadFailed && onLoadAgain && (
+              <MessageNotice
+                text="Sent, but the conversation didn't load"
+                actionLabel="Load again"
+                onAction={() => onLoadAgain(m)}
+                disabled={streaming}
+              />
+            )}
+            {m.unanswered && onAskAgain && (
+              <MessageNotice
+                text="The reply was interrupted"
+                actionLabel="Ask again"
+                onAction={() => onAskAgain(m)}
+                disabled={streaming}
+              />
+            )}
             {m.role === 'assistant' && m.suggestions && m.suggestions.length > 0 && (
               <SuggestionButtons
                 items={m.suggestions}

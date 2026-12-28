@@ -1,0 +1,26 @@
+import type { Message } from './types'
+
+const UNFINISHED_REPLY = new Set(['interrupted', 'error'])
+
+export function mergePending(stored: Message[], local: Message[]): Message[] {
+  const storedIds = new Set(stored.map((m) => m.id))
+  const pending = (m: Message) => m.unsent !== undefined || m.pendingReconcile !== undefined
+  return [...stored, ...local.filter((m) => pending(m) && !storedIds.has(m.id))]
+}
+
+export function markUnanswered(messages: Message[], questionId: string): Message[] {
+  const index = messages.findIndex((m) => m.role === 'user' && m.id === questionId)
+  if (index === -1) return messages
+  const next = messages[index + 1]
+  const answered = next?.role === 'assistant' && !UNFINISHED_REPLY.has(next.status ?? '')
+  if (answered) return messages
+  return messages.map((m, i) => (i === index ? { ...m, unanswered: true } : m))
+}
+
+export function setLoadFailed(messages: Message[], id: string, loadFailed: boolean): Message[] {
+  return messages.map((m) =>
+    m.id === id && m.pendingReconcile
+      ? { ...m, pendingReconcile: { ...m.pendingReconcile, loadFailed } }
+      : m
+  )
+}

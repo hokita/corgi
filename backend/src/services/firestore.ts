@@ -2,6 +2,7 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import type { EnglishMistakeData, EnglishMistakeDoc, GetMistakesParams } from '../models/api'
 import type { AssistantMessageData, MessageStatus, Part } from '../core/parts'
 import { OUTPUT_MODES } from '../ui/outputMode'
+import { isAlreadyExists } from './firestoreErrors'
 import type { OutputMode } from '../ui/outputMode'
 
 export interface ConversationDoc {
@@ -145,6 +146,40 @@ export async function createConversation(
   return ref.id
 }
 
+export interface ReservedConversation {
+  id: string
+  created: boolean
+  title: string
+}
+
+export async function reserveConversation(
+  uid: string,
+  clientMessageId: string,
+  outputMode: OutputMode
+): Promise<ReservedConversation> {
+  const id = `${uid}_${clientMessageId}`
+  const ref = getFirestore().collection('conversations').doc(id)
+  try {
+    await ref.create({
+      uid,
+      title: '',
+      outputMode,
+      lastMessage: '',
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    })
+    return { id, created: true, title: '' }
+  } catch (err) {
+    if (!isAlreadyExists(err)) throw err
+    const title = (await ref.get()).get('title')
+    return { id, created: false, title: typeof title === 'string' ? title : '' }
+  }
+}
+
+export async function setConversationTitle(conversationId: string, title: string): Promise<void> {
+  await getFirestore().collection('conversations').doc(conversationId).update({ title })
+}
+
 export async function setConversationOutputMode(
   conversationId: string,
   outputMode: OutputMode
@@ -191,14 +226,12 @@ export function newMessageId(conversationId: string): string {
 export async function addUserMessage(
   conversationId: string,
   content: string,
-  replyId: string
+  replyId: string,
+  clientMessageId?: string
 ): Promise<void> {
-  await messagesRef(conversationId).add({
-    role: 'user',
-    content,
-    replyId,
-    createdAt: Timestamp.now(),
-  })
+  const data = { role: 'user', content, replyId, createdAt: Timestamp.now() }
+  const messages = messagesRef(conversationId)
+  await (clientMessageId ? messages.doc(clientMessageId).create(data) : messages.add(data))
 }
 
 export async function addAssistantMessage(

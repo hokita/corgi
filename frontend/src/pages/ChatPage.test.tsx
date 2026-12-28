@@ -18,6 +18,7 @@ vi.mock('../firebase', () => ({ auth: {} }))
 vi.mock('firebase/auth', () => ({ signOut: vi.fn() }))
 
 import { api } from '../api'
+import { MessageAlreadySentError } from '../messageAlreadySent'
 import ChatPage from './ChatPage'
 
 const mockApi = api as {
@@ -198,12 +199,308 @@ describe('ChatPage error toasts', () => {
     await waitFor(() => expect(screen.getByText('Title generation failed')).toBeInTheDocument())
   })
 
-  it('shows "Failed to send message" when stream request throws', async () => {
+  it('marks the message as not sent, without a toast, when the request fails', async () => {
     mockApi.createConversation.mockRejectedValue(new Error('Network error'))
     render(<ChatPage user={fakeUser} />)
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
-    await waitFor(() => expect(screen.getByText('Failed to send message')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Not sent'))
+    expect(screen.getByTestId('message-balloon-user')).toHaveTextContent('hello')
+    expect(screen.queryByText('Failed to send message')).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox')).not.toBeDisabled()
+  })
+
+  it('retries a message that was not sent', async () => {
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockImplementationOnce(
+      (_msg: string, _mode: string, callbacks: StreamCallbacks) => {
+        callbacks.onAccepted?.()
+        callbacks.onMeta?.({ conversationId: 'c1', title: 'hello' })
+        callbacks.onChunk('Hi there')
+        callbacks.onDone()
+        return Promise.resolve()
+      }
+    )
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.getByText('Hi there')).toBeInTheDocument())
+    expect(mockApi.createConversation).toHaveBeenCalledTimes(2)
+    expect(mockApi.createConversation.mock.calls[1][0]).toBe('hello')
+    const [first, second] = mockApi.createConversation.mock.calls.map((call) => call[4])
+    expect(first).toEqual(expect.any(String))
+    expect(second).toBe(first)
+    expect(screen.getAllByTestId('message-balloon-user')).toHaveLength(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows the stored conversation when the server already has the retried message', async () => {
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockRejectedValueOnce(new MessageAlreadySentError('c1'))
+    mockApi.getMessages.mockImplementation(async () => [
+      {
+        id: mockApi.createConversation.mock.calls[0][4],
+        role: 'user',
+        content: 'hello',
+        createdAt: '',
+      },
+      { id: 'r1', role: 'assistant', content: 'Stored answer', createdAt: '' },
+    ])
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.getByText('Stored answer')).toBeInTheDocument())
+    expect(mockApi.getMessages).toHaveBeenCalledWith('c1')
+    expect(screen.getAllByTestId('message-balloon-user')).toHaveLength(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText('Failed to send message')).not.toBeInTheDocument()
+  })
+
+  it('keeps another unsent message and its Retry when a retry turns out to be stored', async () => {
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockRejectedValueOnce(new MessageAlreadySentError('c1'))
+    mockApi.getMessages.mockImplementation(async () => [
+      {
+        id: mockApi.createConversation.mock.calls[1][4],
+        role: 'user',
+        content: 'second',
+        createdAt: '',
+      },
+      { id: 'r1', role: 'assistant', content: 'Stored answer', createdAt: '' },
+    ])
+    render(<ChatPage user={fakeUser} />)
+    for (const text of ['first', 'second']) {
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: text } })
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+      await waitFor(() => expect(screen.getByRole('textbox')).not.toBeDisabled())
+    }
+    expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(2)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[1])
+    await waitFor(() => expect(screen.getByText('Stored answer')).toBeInTheDocument())
+    expect(screen.getByText('first')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1)
+    expect(screen.getAllByTestId('message-balloon-user').map((b) => b.textContent)).toEqual([
+      'second',
+      'first',
+    ])
+  })
+
+  it('retrying into an earlier conversation switches to it, so the next message continues it', async () => {
+    const stream = (text: string, conversationId?: string) => (callbacks: StreamCallbacks) => {
+      callbacks.onAccepted?.()
+      if (conversationId) callbacks.onMeta?.({ conversationId, title: text })
+      callbacks.onChunk(text)
+      callbacks.onDone()
+      return Promise.resolve()
+    }
+    const created =
+      (conversationId: string, text: string) =>
+      (_msg: string, _mode: string, callbacks: StreamCallbacks) =>
+        stream(text, conversationId)(callbacks)
+    const replied =
+      (text: string) => (_id: string, _msg: string, _mode: string, callbacks: StreamCallbacks) =>
+        stream(text)(callbacks)
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockImplementationOnce(created('c1', 'Answer to B'))
+    mockApi.createConversation.mockImplementationOnce(created('c2', 'Answer to A'))
+    mockApi.sendMessage.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.sendMessage.mockImplementationOnce(replied('Answer to F'))
+    mockApi.sendMessage.mockImplementationOnce(replied('Answer to G'))
+    mockApi.getMessages.mockResolvedValue([
+      { id: 'b', role: 'user', content: 'B', createdAt: '' },
+      { id: 'rb', role: 'assistant', content: 'Answer to B', createdAt: '', status: 'complete' },
+    ])
+    const send = async (text: string) => {
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: text } })
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    }
+    render(<ChatPage user={fakeUser} />)
+    await send('A')
+    await screen.findByRole('button', { name: 'Retry' })
+    await send('B')
+    await screen.findByText('Answer to B')
+    await send('F')
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(2))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0])
+    await screen.findByText('Answer to A')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByText('Answer to F')
+    expect(mockApi.sendMessage.mock.calls[1].slice(0, 2)).toEqual(['c1', 'F'])
+    expect(screen.getAllByTestId('message-balloon-user').map((b) => b.textContent)).toEqual([
+      'B',
+      'F',
+    ])
+    await send('G')
+    await screen.findByText('Answer to G')
+    expect(mockApi.sendMessage.mock.calls[2].slice(0, 2)).toEqual(['c1', 'G'])
+    expect(mockApi.createConversation).toHaveBeenCalledTimes(3)
+  })
+
+  it('when the earlier conversation fails to load, the retry waits and the view shows only that conversation', async () => {
+    const stream = (text: string, conversationId?: string) => (callbacks: StreamCallbacks) => {
+      callbacks.onAccepted?.()
+      if (conversationId) callbacks.onMeta?.({ conversationId, title: text })
+      callbacks.onChunk(text)
+      callbacks.onDone()
+      return Promise.resolve()
+    }
+    const created =
+      (conversationId: string, text: string) =>
+      (_msg: string, _mode: string, callbacks: StreamCallbacks) =>
+        stream(text, conversationId)(callbacks)
+    const replied =
+      (text: string) => (_id: string, _msg: string, _mode: string, callbacks: StreamCallbacks) =>
+        stream(text)(callbacks)
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockImplementationOnce(created('c1', 'Answer to B'))
+    mockApi.createConversation.mockImplementationOnce(created('c2', 'Answer to A'))
+    mockApi.sendMessage.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.sendMessage.mockImplementationOnce(replied('Answer to F'))
+    mockApi.getMessages.mockResolvedValue([
+      { id: 'b', role: 'user', content: 'B', createdAt: '' },
+      { id: 'rb', role: 'assistant', content: 'Answer to B', createdAt: '', status: 'complete' },
+    ])
+    const send = async (text: string) => {
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: text } })
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    }
+    render(<ChatPage user={fakeUser} />)
+    await send('A')
+    await screen.findByRole('button', { name: 'Retry' })
+    await send('B')
+    await screen.findByText('Answer to B')
+    await send('F')
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(2))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0])
+    await screen.findByText('Answer to A')
+
+    mockApi.getMessages.mockRejectedValueOnce(new Error('offline'))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByText('Failed to load messages')
+    expect(screen.queryByText('Answer to A')).not.toBeInTheDocument()
+    expect(mockApi.sendMessage).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByText('Answer to F')
+    expect(mockApi.sendMessage.mock.calls[1].slice(0, 2)).toEqual(['c1', 'F'])
+  })
+
+  it('keeps another unsent message and its Retry when retrying into a new conversation', async () => {
+    const reply =
+      (conversationId: string, text: string) =>
+      (_msg: string, _mode: string, callbacks: StreamCallbacks) => {
+        callbacks.onAccepted?.()
+        callbacks.onMeta?.({ conversationId, title: text })
+        callbacks.onChunk(text)
+        callbacks.onDone()
+        return Promise.resolve()
+      }
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockImplementationOnce(reply('c1', 'Answer to C'))
+    mockApi.createConversation.mockImplementationOnce(reply('c2', 'Answer to A'))
+    render(<ChatPage user={fakeUser} />)
+    for (const text of ['A', 'B']) {
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: text } })
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+      await waitFor(() =>
+        expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(text === 'A' ? 1 : 2)
+      )
+    }
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'C' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await screen.findByText('Answer to C')
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0])
+    await screen.findByText('Answer to A')
+    expect(mockApi.createConversation.mock.calls[3][0]).toBe('A')
+    expect(screen.getAllByTestId('message-balloon-user').map((b) => b.textContent)).toEqual([
+      'B',
+      'A',
+    ])
+    expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1)
+  })
+
+  it('retries an unsent first message as a new conversation after another message created one', async () => {
+    const reply =
+      (conversationId: string, text: string) =>
+      (_msg: string, _mode: string, callbacks: StreamCallbacks) => {
+        callbacks.onAccepted?.()
+        callbacks.onMeta?.({ conversationId, title: text })
+        callbacks.onChunk(text)
+        callbacks.onDone()
+        return Promise.resolve()
+      }
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockImplementationOnce(reply('c1', 'Answer to second'))
+    mockApi.createConversation.mockImplementationOnce(reply('c2', 'Answer to first'))
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'first' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await screen.findByRole('button', { name: 'Retry' })
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'second' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await screen.findByText('Answer to second')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByText('Answer to first')
+    expect(mockApi.sendMessage).not.toHaveBeenCalled()
+    expect(mockApi.createConversation).toHaveBeenCalledTimes(3)
+    expect(mockApi.createConversation.mock.calls[2][0]).toBe('first')
+    expect(screen.getAllByTestId('message-balloon-user').map((b) => b.textContent)).toEqual([
+      'first',
+    ])
+  })
+
+  it('offers to ask again when the stored message never got a complete reply', async () => {
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockRejectedValueOnce(new MessageAlreadySentError('c1'))
+    mockApi.getMessages.mockImplementation(async () => [
+      {
+        id: mockApi.createConversation.mock.calls[0][4],
+        role: 'user',
+        content: 'hello',
+        createdAt: '',
+      },
+      { id: 'r1', role: 'assistant', content: '', createdAt: '', status: 'interrupted' },
+    ])
+    mockApi.sendMessage.mockImplementation(
+      (_id: string, _msg: string, _mode: string, callbacks: StreamCallbacks) => {
+        callbacks.onAccepted?.()
+        callbacks.onChunk('Fresh answer')
+        callbacks.onDone()
+        return Promise.resolve()
+      }
+    )
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The reply was interrupted')
+    fireEvent.click(screen.getByRole('button', { name: 'Ask again' }))
+    await screen.findByText('Fresh answer')
+    expect(mockApi.sendMessage.mock.calls[0].slice(0, 2)).toEqual(['c1', 'hello'])
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('keeps the error toast when the server accepted the message but the reply failed', async () => {
+    mockApi.createConversation.mockImplementation(
+      (_msg: string, _mode: string, callbacks: StreamCallbacks) => {
+        callbacks.onAccepted?.()
+        callbacks.onError('Internal server error')
+        return Promise.resolve()
+      }
+    )
+    render(<ChatPage user={fakeUser} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await waitFor(() => expect(screen.getByText('Internal server error')).toBeInTheDocument())
+    expect(screen.queryByText('Not sent')).not.toBeInTheDocument()
   })
 })
 
@@ -1143,8 +1440,21 @@ describe('ChatPage output mode', () => {
       'hello',
       'openui',
       expect.anything(),
-      expect.anything()
+      expect.anything(),
+      expect.any(String)
     )
+  })
+
+  it('retries an unsent message with the mode it was sent in', async () => {
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    render(<ChatPage user={fakeUser} />)
+    pick(/openui lang/i)
+    send('hello')
+    await screen.findByRole('button', { name: 'Retry' })
+    pick(/a2ui/i)
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(mockApi.createConversation).toHaveBeenCalledTimes(2))
+    expect(mockApi.createConversation.mock.calls[1].slice(0, 2)).toEqual(['hello', 'openui'])
   })
 
   it('shows the stored mode of a loaded conversation and sends with it', async () => {
@@ -1161,7 +1471,8 @@ describe('ChatPage output mode', () => {
       'again',
       'a2ui',
       expect.anything(),
-      expect.anything()
+      expect.anything(),
+      expect.any(String)
     )
   })
 
@@ -1236,7 +1547,8 @@ describe('ChatPage output mode', () => {
       'fresh',
       'tools',
       expect.anything(),
-      expect.anything()
+      expect.anything(),
+      expect.any(String)
     )
   })
 
@@ -1259,5 +1571,145 @@ describe('ChatPage output mode', () => {
     render(<ChatPage user={fakeUser} />)
     send('hello')
     expect(chip()).toBeDisabled()
+  })
+})
+
+describe('ChatPage never drops a user message', () => {
+  const offline = () => Promise.reject(new Error('offline'))
+  const firstId = () => mockApi.createConversation.mock.calls[0][4]
+  const stored = (status: 'complete' | 'interrupted') => [
+    { id: firstId(), role: 'user', content: 'hello', createdAt: '' },
+    { id: 'r1', role: 'assistant', content: 'Stored answer', createdAt: '', status },
+  ]
+  const accept = (text: string, conversationId?: string) => (callbacks: StreamCallbacks) => {
+    callbacks.onAccepted?.()
+    if (conversationId) callbacks.onMeta?.({ conversationId, title: text })
+    callbacks.onChunk(text)
+    callbacks.onDone()
+    return Promise.resolve()
+  }
+  const created =
+    (conversationId: string, text: string) =>
+    (_msg: string, _mode: string, callbacks: StreamCallbacks) =>
+      accept(text, conversationId)(callbacks)
+  const replied =
+    (text: string) => (_id: string, _msg: string, _mode: string, callbacks: StreamCallbacks) =>
+      accept(text)(callbacks)
+
+  function type(text: string) {
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: text } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+  }
+
+  async function failHello() {
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    render(<ChatPage user={fakeUser} />)
+    type('hello')
+    await screen.findByRole('button', { name: 'Retry' })
+  }
+
+  async function retryStoredHello(...loads: (() => Promise<unknown>)[]) {
+    for (const load of loads) mockApi.getMessages.mockImplementationOnce(load)
+    await failHello()
+    mockApi.createConversation.mockRejectedValueOnce(new MessageAlreadySentError('c1'))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  }
+
+  async function sendWhileStoredHistoryLoads() {
+    let finishLoad = () => {}
+    mockApi.getMessages.mockImplementationOnce(
+      () => new Promise((resolve) => (finishLoad = () => resolve(stored('complete'))))
+    )
+    mockApi.sendMessage.mockImplementationOnce(replied('Next answer'))
+    await retryStoredHello()
+    await waitFor(() => expect(mockApi.getMessages).toHaveBeenCalledWith('c1'))
+    type('next')
+    await screen.findByText('Next answer')
+    await act(async () => finishLoad())
+  }
+
+  async function loadAgainAfterFailure() {
+    await retryStoredHello(offline, () => Promise.resolve(stored('complete')))
+    fireEvent.click(await screen.findByRole('button', { name: 'Load again' }))
+  }
+
+  async function retryAfterFailedSwitch() {
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockImplementationOnce(created('c1', 'Answer to B'))
+    mockApi.createConversation.mockImplementationOnce(created('c2', 'Answer to A'))
+    mockApi.sendMessage.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.sendMessage.mockImplementationOnce(replied('Answer to F'))
+    mockApi.getMessages.mockImplementationOnce(offline)
+    mockApi.getMessages.mockImplementationOnce(async () => [
+      { id: 'b', role: 'user', content: 'B', createdAt: '' },
+      { id: 'rb', role: 'assistant', content: 'Answer to B', createdAt: '', status: 'complete' },
+    ])
+    render(<ChatPage user={fakeUser} />)
+    type('A')
+    await screen.findByRole('button', { name: 'Retry' })
+    type('B')
+    await screen.findByText('Answer to B')
+    type('F')
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(2))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0])
+    await screen.findByText('Answer to A')
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByText('Failed to load messages')
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  }
+
+  it.each([
+    {
+      path: 'the send fails before the server accepts it',
+      run: failHello,
+      question: 'hello',
+      shows: 'Retry',
+    },
+    {
+      path: 'a retry is already stored and its history loads',
+      run: () => retryStoredHello(() => Promise.resolve(stored('complete'))),
+      question: 'hello',
+      shows: 'Stored answer',
+    },
+    {
+      path: 'a retry is already stored and its reply was interrupted',
+      run: () => retryStoredHello(() => Promise.resolve(stored('interrupted'))),
+      question: 'hello',
+      shows: 'Ask again',
+    },
+    {
+      path: 'a retry is already stored and its history fails to load',
+      run: () => retryStoredHello(offline),
+      question: 'hello',
+      shows: 'Load again',
+    },
+    {
+      path: 'the user sends another message while the stored history loads',
+      run: sendWhileStoredHistoryLoads,
+      question: 'hello',
+      shows: 'Load again',
+    },
+    {
+      path: 'loading again after a failed load shows the stored history',
+      run: loadAgainAfterFailure,
+      question: 'hello',
+      shows: 'Stored answer',
+    },
+    {
+      path: 'a retry follows a failed switch to its conversation',
+      run: retryAfterFailedSwitch,
+      question: 'F',
+      shows: 'Answer to F',
+      history: ['B', 'F'],
+    },
+  ])('keeps the message when $path', async ({ run, question, shows, history }) => {
+    await run()
+
+    const button = ['Retry', 'Ask again', 'Load again'].includes(shows)
+    if (button) await screen.findByRole('button', { name: shows })
+    else await screen.findByText(shows)
+    const userTexts = screen.getAllByTestId('message-balloon-user').map((b) => b.textContent)
+    expect(userTexts.filter((text) => text === question)).toHaveLength(1)
+    if (history) expect(userTexts).toEqual(history)
   })
 })

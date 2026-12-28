@@ -6,6 +6,7 @@ import type { Conversation, Message, Part } from '../types'
 import type { OutputMode } from '../outputMode'
 import type { UiAction } from '@shared-ui/actions'
 import { applyPartEvent, finishOpenParts, textOf } from '../parts'
+import { MessageAlreadySentError } from '../messageAlreadySent'
 
 interface UseChatStreamArgs {
   activeId: string | null
@@ -13,6 +14,7 @@ interface UseChatStreamArgs {
   setMessages: Dispatch<SetStateAction<Message[]>>
   setConversations: Dispatch<SetStateAction<Conversation[]>>
   showToast: (msg: string) => void
+  onAlreadySent: (conversationId: string, clientMessageId: string) => void
 }
 
 export function useChatStream({
@@ -21,6 +23,7 @@ export function useChatStream({
   setMessages,
   setConversations,
   showToast,
+  onAlreadySent,
 }: UseChatStreamArgs) {
   const [sending, setSending] = useState(false)
   const [currentStep, setCurrentStep] = useState<string | null>(null)
@@ -44,7 +47,13 @@ export function useChatStream({
     stopCurrent.current?.()
   }
 
-  async function send(text: string, outputMode: OutputMode, action?: UiAction) {
+  async function send(
+    text: string,
+    outputMode: OutputMode,
+    action?: UiAction,
+    clientMessageId: string = crypto.randomUUID(),
+    destination: string | null = activeId
+  ) {
     if (sending) return
     const myGeneration = ++generation.current
     const isCurrent = () => generation.current === myGeneration
@@ -52,7 +61,7 @@ export function useChatStream({
     setCurrentStep(null)
     setSending(true)
     const userMsg: Message = {
-      id: crypto.randomUUID(),
+      id: clientMessageId,
       role: 'user',
       content: text,
       createdAt: new Date().toISOString(),
@@ -65,8 +74,8 @@ export function useChatStream({
       outputMode,
     }
     setMessages((prev) => [...prev, userMsg, placeholder])
-    if (activeId) {
-      setConversations((prev) => prev.map((c) => (c.id === activeId ? { ...c, outputMode } : c)))
+    if (destination) {
+      setConversations((prev) => prev.map((c) => (c.id === destination ? { ...c, outputMode } : c)))
     }
 
     const appendChunk = (chunk: string) => {
@@ -89,16 +98,41 @@ export function useChatStream({
       })
     }
 
-    let conversationId = activeId ?? ''
+    let conversationId = destination ?? ''
     let messageId: string | undefined
     let accumulated = ''
     let parts: Part[] = []
+    let accepted = false
 
-    const onError = (message: string) => {
-      if (!isCurrent()) return
+    const endTurn = () => {
       stopCurrent.current = null
       setStoppable(false)
       setCurrentStep(null)
+      setSending(false)
+    }
+
+    const markNotSent = () => {
+      if (!isCurrent()) return
+      const unsent = { ...(action && { action }), conversationId: destination, outputMode }
+      setMessages((prev) =>
+        prev.slice(0, -1).map((m) => (m.id === userMsg.id ? { ...m, unsent } : m))
+      )
+      endTurn()
+    }
+
+    const showStoredTurn = (storedIn: string) => {
+      if (!isCurrent()) return
+      const pendingReconcile = { conversationId: storedIn, loadFailed: false }
+      setMessages((prev) =>
+        prev.slice(0, -1).map((m) => (m.id === userMsg.id ? { ...m, pendingReconcile } : m))
+      )
+      endTurn()
+      onAlreadySent(storedIn, clientMessageId)
+    }
+
+    const onError = (message: string) => {
+      if (!isCurrent()) return
+      endTurn()
       if (textOf(parts).trim()) {
         updateLast((msg) => ({
           ...msg,
@@ -108,7 +142,6 @@ export function useChatStream({
       } else {
         setMessages((prev) => prev.slice(0, -1))
       }
-      setSending(false)
       showToast(message)
     }
 
@@ -138,6 +171,9 @@ export function useChatStream({
       setSending(false)
     }
     const callbacks: StreamCallbacks = {
+      onAccepted: () => {
+        accepted = true
+      },
       onMeta: ({ conversationId: newId, title }) => {
         conversationId = newId
         setConversations((prev) => [
@@ -187,25 +223,48 @@ export function useChatStream({
           }
           return
         }
-        stopCurrent.current = null
-        setStoppable(false)
-        setCurrentStep(null)
-        setSending(false)
+        endTurn()
       },
       onError,
     }
 
     try {
-      await (activeId && action
-        ? api.sendAction(activeId, action, outputMode, callbacks, controller.signal)
-        : activeId
-          ? api.sendMessage(activeId, text, outputMode, callbacks, controller.signal)
-          : api.createConversation(text, outputMode, callbacks, controller.signal))
+      await (destination && action
+        ? api.sendAction(
+            destination,
+            action,
+            outputMode,
+            callbacks,
+            controller.signal,
+            clientMessageId
+          )
+        : destination
+          ? api.sendMessage(
+              destination,
+              text,
+              outputMode,
+              callbacks,
+              controller.signal,
+              clientMessageId
+            )
+          : api.createConversation(text, outputMode, callbacks, controller.signal, clientMessageId))
     } catch (e) {
+      if (e instanceof MessageAlreadySentError) {
+        showStoredTurn(e.conversationId)
+        return
+      }
       console.error(e)
-      onError('Failed to send message')
+      if (accepted) onError('Failed to send message')
+      else markNotSent()
     }
   }
 
-  return { sending, currentStep, stoppable, send, abandon, stop }
+  function retry(message: Message) {
+    if (sending || !message.unsent) return
+    const { action, conversationId, outputMode } = message.unsent
+    setMessages((prev) => prev.filter((m) => m.id !== message.id))
+    void send(message.content, outputMode, action, message.id, conversationId)
+  }
+
+  return { sending, currentStep, stoppable, send, retry, abandon, stop }
 }

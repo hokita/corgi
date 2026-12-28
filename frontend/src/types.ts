@@ -1,4 +1,5 @@
 import type { OutputMode } from './outputMode'
+import type { UiAction } from '@shared-ui/actions'
 
 export interface Conversation {
   id: string
@@ -17,6 +18,9 @@ export interface Message {
   parts?: Part[]
   status?: MessageStatus
   outputMode?: OutputMode
+  unsent?: { action?: UiAction; conversationId: string | null; outputMode: OutputMode }
+  unanswered?: boolean
+  pendingReconcile?: { conversationId: string; loadFailed: boolean }
 }
 
 interface TextPart {
