@@ -1159,7 +1159,7 @@ describe('model history', () => {
 })
 
 describe('notice and activity items without GENUI_ACTIVITY', () => {
-  const truncated = '\n\n*⚠️ Response truncated — output token limit reached.*'
+  const truncated = '\n\n*Response truncated — output token limit reached.*'
   const activityStart: StreamItem = {
     type: 'activity',
     phase: 'start',
@@ -1172,7 +1172,7 @@ describe('notice and activity items without GENUI_ACTIVITY', () => {
     replyStream(activityStart, 'Text', {
       type: 'notice',
       kind: 'truncated',
-      text: '⚠️ Response truncated — output token limit reached.',
+      text: 'Response truncated — output token limit reached.',
     })
     const res = await request(app).post('/api/conversations').send({ message: 'Hi' }).buffer(true)
     const events = parseSSE(res.text).filter((e) => e.type !== 'progress')
@@ -1194,7 +1194,7 @@ describe('notice and activity items without GENUI_ACTIVITY', () => {
     replyStream(activityStart, 'Text', {
       type: 'notice',
       kind: 'truncated',
-      text: '⚠️ Response truncated — output token limit reached.',
+      text: 'Response truncated — output token limit reached.',
     })
     const res = await request(appV2)
       .post('/api/conversations')
@@ -1297,14 +1297,14 @@ describe('activity and notice parts (GENUI_ACTIVITY)', () => {
     index: 2,
     type: 'notice',
     kind: 'truncated',
-    text: '⚠️ Response truncated — output token limit reached.',
+    text: 'Response truncated — output token limit reached.',
   }
 
   it('streams activity, text and notice parts in order', async () => {
     replyStream(start, end, 'Answer', {
       type: 'notice',
       kind: 'truncated',
-      text: '⚠️ Response truncated — output token limit reached.',
+      text: 'Response truncated — output token limit reached.',
     })
     const res = await request(appActivity)
       .post('/api/conversations')
@@ -1335,7 +1335,7 @@ describe('activity and notice parts (GENUI_ACTIVITY)', () => {
     replyStream(start, end, 'Answer', {
       type: 'notice',
       kind: 'truncated',
-      text: '⚠️ Response truncated — output token limit reached.',
+      text: 'Response truncated — output token limit reached.',
     })
     await request(appActivity)
       .post('/api/conversations')
@@ -1384,7 +1384,7 @@ describe('activity and notice parts (GENUI_ACTIVITY)', () => {
     replyStream(start, end, 'Answer', {
       type: 'notice',
       kind: 'truncated',
-      text: '⚠️ Response truncated — output token limit reached.',
+      text: 'Response truncated — output token limit reached.',
     })
     const res = await request(appActivity)
       .post('/api/conversations')
@@ -1394,7 +1394,7 @@ describe('activity and notice parts (GENUI_ACTIVITY)', () => {
     expect(types).not.toContain('part.start')
     expect(parseSSE(res.text)).toContainEqual({
       type: 'chunk',
-      text: '\n\n*⚠️ Response truncated — output token limit reached.*',
+      text: '\n\n*Response truncated — output token limit reached.*',
     })
   })
 })
@@ -1470,9 +1470,9 @@ describe('activities of an unfinished turn', () => {
 
 describe('message.end reason from notices', () => {
   it.each([
-    ['truncated', '⚠️ Response truncated — output token limit reached.', 'max_tokens'],
-    ['step_limit', '⚠️ Stopped after 5 tool steps.', 'step_limit'],
-    ['deadline', '⚠️ Stopped after 90 s.', 'deadline'],
+    ['truncated', 'Response truncated — output token limit reached.', 'max_tokens'],
+    ['step_limit', 'Stopped after 5 tool steps.', 'step_limit'],
+    ['deadline', 'Stopped after 90 s.', 'deadline'],
   ] as const)('ends a v2 stream with a %s notice with its reason', async (kind, text, reason) => {
     replyStream('Text', { type: 'notice', kind, text })
     const res = await request(appV2)
@@ -1487,12 +1487,12 @@ describe('message.end reason from notices', () => {
     replyStream('Text', {
       type: 'notice',
       kind: 'step_limit',
-      text: '⚠️ Stopped after 5 tool steps.',
+      text: 'Stopped after 5 tool steps.',
     })
     const res = await request(app).post('/api/conversations').send({ message: 'Hi' }).buffer(true)
     expect(parseSSE(res.text)).toContainEqual({
       type: 'chunk',
-      text: '\n\n*⚠️ Stopped after 5 tool steps.*',
+      text: '\n\n*Stopped after 5 tool steps.*',
     })
   })
 
@@ -1500,7 +1500,7 @@ describe('message.end reason from notices', () => {
     replyStream('Text', {
       type: 'notice',
       kind: 'step_limit',
-      text: '⚠️ Stopped after 5 tool steps.',
+      text: 'Stopped after 5 tool steps.',
     })
     const res = await request(appActivity)
       .post('/api/conversations')
@@ -1514,7 +1514,7 @@ describe('message.end reason from notices', () => {
         index: 1,
         type: 'notice',
         kind: 'step_limit',
-        text: '⚠️ Stopped after 5 tool steps.',
+        text: 'Stopped after 5 tool steps.',
       },
     })
   })
@@ -1530,7 +1530,7 @@ describe('activities left running when a turn hits the deadline', () => {
         tool: 'web_search',
         label: 'Searching the web',
       },
-      { type: 'notice', kind: 'deadline', text: '⚠️ Stopped after 90 s.' }
+      { type: 'notice', kind: 'deadline', text: 'Stopped after 90 s.' }
     )
     await request(appActivity)
       .post('/api/conversations')
@@ -1872,13 +1872,13 @@ describe('assistant message that cannot be stored', () => {
       .buffer(true)
     expect(firestoreService.addAssistantMessage).toHaveBeenCalledTimes(2)
     expect(vi.mocked(firestoreService.addAssistantMessage).mock.calls[1][2]).toEqual({
-      content: 'Here:\n\n⚠️ A table here was too large to save.\n\n',
+      content: 'Here:\n\nA table here was too large to save.\n\n',
       parts: [
         {
           id: 'p0',
           index: 0,
           type: 'text',
-          text: 'Here:\n\n⚠️ A table here was too large to save.\n\n',
+          text: 'Here:\n\nA table here was too large to save.\n\n',
         },
       ],
       status: 'complete',

@@ -25,7 +25,7 @@ test.describe('multi-step loop', () => {
     await page.getByPlaceholder('Message corgi').fill('/loop')
     await page.getByRole('button', { name: 'Send message' }).click()
 
-    await expect(page.getByTestId('notice')).toHaveText('⚠️ Stopped after 5 tool steps.')
+    await expect(page.getByTestId('notice')).toHaveText('Stopped after 5 tool steps.')
     await expect(page.getByRole('button', { name: 'Used 5 tools' })).toBeVisible()
   })
 
@@ -34,7 +34,7 @@ test.describe('multi-step loop', () => {
     await page.getByRole('button', { name: 'Send message' }).click()
 
     await expect(page.getByTestId('message-balloon-assistant')).toHaveText('Working on it')
-    await expect(page.getByTestId('notice')).toHaveText('⚠️ Stopped after 4 s.', {
+    await expect(page.getByTestId('notice')).toHaveText('Stopped after 4 s.', {
       timeout: 10_000,
     })
     await expect(page.getByPlaceholder('Message corgi')).toBeEnabled()

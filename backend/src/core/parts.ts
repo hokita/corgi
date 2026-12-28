@@ -126,8 +126,8 @@ export interface AssistantMessageData {
   outputMode?: OutputMode
 }
 
-const UI_NOT_SAVED = '⚠️ A table here was too large to save.'
-const SHORTENED = '\n\n⚠️ This answer was too large to save in full.'
+const UI_NOT_SAVED = 'A table here was too large to save.'
+const SHORTENED = '\n\nThis answer was too large to save in full.'
 
 function capUtf8(text: string, maxBytes: number): string {
   if (Buffer.byteLength(text, 'utf8') <= maxBytes) return text
