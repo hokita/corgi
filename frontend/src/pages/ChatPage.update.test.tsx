@@ -218,7 +218,7 @@ describe('ChatPage app updates', () => {
     expect(sessionStorage.getItem('corgi:draft')).toBe('first and more')
   })
 
-  it('a send before the restored history arrives keeps the new message and reply', async () => {
+  it('a send before the restored history arrives waits for it, then shows history, message and reply', async () => {
     sessionStorage.setItem('corgi:open-conversation', 'c7')
     sessionStorage.setItem('corgi:draft', 'sent before history')
     let resolveHistory: (msgs: Message[]) => void = () => {}
@@ -234,6 +234,13 @@ describe('ChatPage app updates', () => {
     await waitFor(() => expect(api.getMessages).toHaveBeenCalledWith('c7'))
 
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    expect(api.sendMessage).not.toHaveBeenCalled()
+    await act(async () => {
+      resolveHistory([
+        { role: 'user', content: 'older question', createdAt: '' },
+        { role: 'assistant', content: 'older answer', createdAt: '' },
+      ])
+    })
     await waitFor(() => expect(captured.callbacks).toBeDefined())
     expect(api.sendMessage).toHaveBeenCalledWith(
       'c7',
@@ -243,16 +250,10 @@ describe('ChatPage app updates', () => {
       expect.anything(),
       expect.any(String)
     )
-    await act(async () => {
-      resolveHistory([
-        { role: 'user', content: 'older question', createdAt: '' },
-        { role: 'assistant', content: 'older answer', createdAt: '' },
-      ])
-    })
     act(() => captured.callbacks!.onChunk('the new reply'))
 
+    expect(screen.getByText('older answer')).toBeInTheDocument()
     expect(screen.getByText('sent before history')).toBeInTheDocument()
     expect(screen.getByText('the new reply')).toBeInTheDocument()
-    expect(screen.queryByText('older answer')).not.toBeInTheDocument()
   })
 })

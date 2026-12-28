@@ -16,7 +16,7 @@ import { availableOutputModes, resolveOutputMode } from '../outputMode'
 import type { OutputMode } from '../outputMode'
 import { useToast } from '../hooks/useToast'
 import { useConversationList } from '../hooks/useConversationList'
-import { markUnanswered, mergePending, setLoadFailed } from '../unsentMessages'
+import { markUnanswered, mergePending, setLoadFailed, unsentTurn } from '../unsentMessages'
 import { useChatStream } from '../hooks/useChatStream'
 import { useAppUpdate } from '../update/useAppUpdate'
 import { serviceWorkerUpdateSource } from '../update/swClient'
@@ -120,6 +120,12 @@ export default function ChatPage({ user }: Props) {
   }
 
   function handleSend(text: string) {
+    if (activeId !== null && historyMissingFor === activeId) {
+      const turn = unsentTurn(text, activeId, outputMode)
+      setMessages((prev) => [...prev, turn])
+      void handleRetry(turn)
+      return
+    }
     invalidateHistoryLoads()
     void startSend(text, outputMode)
   }

@@ -1,6 +1,17 @@
+import type { OutputMode } from './outputMode'
 import type { Message } from './types'
 
 const UNFINISHED_REPLY = new Set(['interrupted', 'error'])
+
+export function unsentTurn(text: string, conversationId: string, outputMode: OutputMode): Message {
+  return {
+    id: crypto.randomUUID(),
+    role: 'user',
+    content: text,
+    createdAt: new Date().toISOString(),
+    unsent: { conversationId, outputMode },
+  }
+}
 
 export function mergePending(stored: Message[], local: Message[]): Message[] {
   const storedIds = new Set(stored.map((m) => m.id))
