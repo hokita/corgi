@@ -163,6 +163,8 @@
 
 ### Task 5: Empty state and modes
 
+**Changed 2026-12-28 (user decision, option C):** no new flag and no `devFlags.ts`. Production enables output modes (`VITE_GENUI_OUTPUT_MODES=openui,a2ui` in `.github/workflows/frontend.yml`), so a picker flag set only in the e2e env would have removed the picker from the deployed app. The picker keeps showing whenever `VITE_GENUI_OUTPUT_MODES` lists more than one mode, as before. Step 5 does the empty state and the picker/badge type and icon fixes only. `EmptyChat.tsx` exports `EmptyChatHeading` and `EmptyChatStarters` instead of taking the composer as a prop, so the composer keeps its place in ChatPage and is not remounted when the first message is sent.
+
 **Files:**
 - Create: `frontend/src/components/EmptyChat.tsx` + test, `frontend/src/devFlags.ts` + test
 - Modify: `pages/ChatPage.tsx` (empty state renders `EmptyChat` with the composer centred under an `h1` "Start a conversation" and the starters below; the picker renders only when `outputModePickerEnabled()`), `OutputModePicker.tsx` (text sizes `text-xs`/`text-sm` replace 10/11/13px; `faChevronDown` replaces "▾"), `ModeBadge.tsx:9` (`text-xs`)
