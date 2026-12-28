@@ -55,6 +55,12 @@ describe('FlashcardsCard', () => {
     expect(button('Got it')).toBeDisabled()
   })
 
+  it('draws the card face as a grey panel without a second border inside the card', () => {
+    render(<UiPartView part={part(deck)} />)
+    expect(face()).toHaveClass('bg-gray-50')
+    expect(face().className).not.toMatch(/(^|\s)border(\s|$)/)
+  })
+
   it('flips to the answer and note, and announces the answer', () => {
     render(<UiPartView part={part(deck)} />)
     fireEvent.click(face())

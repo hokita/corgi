@@ -14,7 +14,7 @@ const TONES: Record<Tone, { fill: string; stroke: string }> = {
   warn: { fill: '#fffbeb', stroke: '#d97706' },
   bad: { fill: '#fef2f2', stroke: '#dc2626' },
 }
-const STEP = { fill: '#eff6ff', stroke: '#2563eb' }
+const STEP = { fill: '#eff6ff', stroke: '#0068d6' }
 const LINE_HEIGHT = 16
 
 function colors(node: Node) {

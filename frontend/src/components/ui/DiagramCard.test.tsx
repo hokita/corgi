@@ -58,6 +58,20 @@ describe('DiagramCard', () => {
     expect(image.style.minWidth).toBe(`${width * 0.75}px`)
   })
 
+  it('outlines a plain step in the accent colour', async () => {
+    render(
+      <UiPartView
+        part={part({
+          ...flow,
+          nodes: [...flow.nodes, { id: 'step', label: 'Review', shape: 'step', tone: null }],
+          edges: [...flow.edges, { from: 'ok', to: 'step', label: null }],
+        })}
+      />
+    )
+    const image = await screen.findByRole('img', { name: 'Flowchart: Deploy' })
+    expect(image.querySelector('[data-node="step"] rect')).toHaveAttribute('stroke', '#0068d6')
+  })
+
   it('names a state diagram as such', async () => {
     const states = {
       ...flow,

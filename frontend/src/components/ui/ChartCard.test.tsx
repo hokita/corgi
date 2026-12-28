@@ -35,18 +35,12 @@ describe('ChartCard', () => {
   it.each([
     ['line', line],
     ['bar', bar],
-  ])('renders a %s chart as an image named by its title, scaled to the card width', (_, props) => {
+  ])('renders a %s chart as an image named by its title', (_, props) => {
     render(<UiPartView part={part(props)} />)
     const image = screen.getByRole('img', { name: 'Average rent' })
     expect(image.tagName.toLowerCase()).toBe('svg')
-    expect(image).toHaveAttribute('width', '100%')
     expect(image).toHaveAttribute('viewBox', '0 0 320 200')
     expect(screen.getByTestId('chart-card')).toHaveClass('w-full', 'max-w-full')
-  })
-
-  it('caps the drawing at 540px so its scaled text stays the size it had in the old column', () => {
-    render(<UiPartView part={part(line)} />)
-    expect(screen.getByRole('img', { name: 'Average rent' })).toHaveClass('max-w-[540px]')
   })
 
   it('lists the series in a legend', () => {

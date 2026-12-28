@@ -252,6 +252,25 @@ describe('A2UI corgi components that break a rule', () => {
   })
 })
 
+describe('A2UI Card', () => {
+  it('groups its content on a grey panel without a border or shadow inside the surface', async () => {
+    render(
+      <A2uiSurfaceView
+        messages={messages(SAMPLES.Card)}
+        version={1}
+        interactive
+        answered={false}
+        onAction={vi.fn()}
+        fallback={<p data-testid="ui-fallback">Fallback</p>}
+      />
+    )
+    await screen.findByText('Inside a card')
+    const card = document.querySelector('[data-a2ui="Card"]')
+    expect(card).toHaveClass('bg-gray-50')
+    expect(card?.className).not.toMatch(/(^|\s)(border|shadow[\w-]*)(\s|$)/)
+  })
+})
+
 describe('A2UI icons', () => {
   it('has an icon for every icon name in the catalog', () => {
     const [names] = (catalog.components.Icon.properties.name as { oneOf: { enum?: string[] }[] })

@@ -1,4 +1,5 @@
 import type { ChartProps } from '@shared-ui/catalog'
+import { TICK_CHAR_PX } from './chartStyle'
 
 const STEPS = [1, 2, 5, 10]
 
@@ -163,7 +164,6 @@ export function positionGroups(xs: number[]): number[][] {
   return [...groups.entries()].sort(([a], [b]) => a - b).map(([, indexes]) => indexes)
 }
 
-const X_LABEL_CHAR_WIDTH = 5.2
 const X_LABEL_GAP = 6
 const MAX_X_LABEL = 16
 
@@ -186,11 +186,11 @@ export function xLabelPlan(
   const kept: XLabel[] = []
   for (const index of labelIndexes(values.length)) {
     const text = shortLabel(values[index])
-    const half = (text.length * X_LABEL_CHAR_WIDTH) / 2
+    const half = (text.length * TICK_CHAR_PX) / 2
     const x = Math.min(Math.max(positions[index], half), viewWidth - half)
     const previous = kept[kept.length - 1]
     const previousRight = previous
-      ? previous.x + (previous.text.length * X_LABEL_CHAR_WIDTH) / 2
+      ? previous.x + (previous.text.length * TICK_CHAR_PX) / 2
       : -Infinity
     if (x - half >= previousRight + X_LABEL_GAP) kept.push({ index, x, text })
   }

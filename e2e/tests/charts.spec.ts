@@ -50,4 +50,43 @@ test.describe('charts', () => {
     )
     await expect(page.getByTestId('chart-card')).toHaveCount(0)
   })
+
+  async function drawnScale(page: import('@playwright/test').Page) {
+    const chart = page.getByRole('img', { name: 'Average monthly rent, one-bedroom' })
+    await expect(chart).toBeVisible()
+    return chart.evaluate((svg) => {
+      const viewWidth = Number(svg.getAttribute('viewBox')?.split(' ')[2])
+      const tick = svg.querySelector('[data-testid="chart-y-label"]')
+      return {
+        ratio: svg.getBoundingClientRect().width / viewWidth,
+        tickPx: tick
+          ? parseFloat(getComputedStyle(tick).fontSize) *
+            (svg.getBoundingClientRect().width / viewWidth)
+          : 0,
+      }
+    })
+  }
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`draws chart text at 12px in a ${viewport.width}px window`, async ({ page }) => {
+      await page.setViewportSize(viewport)
+      await page.getByPlaceholder('Message corgi').fill('/chart rents 2022-2026')
+      await page.getByRole('button', { name: 'Send message' }).click()
+      const { ratio, tickPx } = await drawnScale(page)
+      expect(ratio).toBeCloseTo(1, 2)
+      expect(tickPx).toBeCloseTo(12, 1)
+    })
+  }
+
+  test('redraws the chart at 12px when the window narrows', async ({ page }) => {
+    await page.getByPlaceholder('Message corgi').fill('/chart rents 2022-2026')
+    await page.getByRole('button', { name: 'Send message' }).click()
+    await drawnScale(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect.poll(async () => (await drawnScale(page)).ratio).toBeCloseTo(1, 2)
+    expect((await drawnScale(page)).tickPx).toBeCloseTo(12, 1)
+  })
 })
