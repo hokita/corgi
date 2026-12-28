@@ -2,6 +2,7 @@ import { startActiveObservation } from '@langfuse/tracing'
 import type { TitleGenerator } from '../providers/AIProvider'
 import { errorMessage, toTraceValue } from '../config/langfuse'
 import type { JsonSchema, ModelAdapter } from './model'
+import { fallbackTitle } from './fallbackTitle'
 
 const TITLE_SCHEMA: JsonSchema = {
   type: 'object',
@@ -34,12 +35,12 @@ export class ModelTitleGenerator implements TitleGenerator {
           prompt: titlePrompt(message),
           schema: TITLE_SCHEMA,
         })
-        const title = titleOf(value).trim().slice(0, 50) || message.slice(0, 40)
+        const title = titleOf(value).trim().slice(0, 50) || fallbackTitle(message)
         span.update({ output: toTraceValue(title) })
         return title
       } catch (err) {
         console.error('[ModelTitleGenerator] failed to generate title:', err)
-        const fallback = message.slice(0, 40)
+        const fallback = fallbackTitle(message)
         span.update({
           output: toTraceValue(fallback),
           level: 'ERROR',

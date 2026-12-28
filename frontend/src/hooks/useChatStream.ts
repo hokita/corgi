@@ -7,6 +7,7 @@ import type { OutputMode } from '../outputMode'
 import type { UiAction } from '@shared-ui/actions'
 import { applyPartEvent, finishOpenParts, textOf } from '../parts'
 import { MessageAlreadySentError } from '../messageAlreadySent'
+import { withNamedConversation } from '../conversationRows'
 
 interface UseChatStreamArgs {
   activeId: string | null
@@ -176,10 +177,12 @@ export function useChatStream({
       },
       onMeta: ({ conversationId: newId, title }) => {
         conversationId = newId
-        setConversations((prev) => [
-          { id: newId, title, lastMessage: '', updatedAt: new Date().toISOString(), outputMode },
-          ...prev,
-        ])
+        setConversations((prev) =>
+          withNamedConversation(
+            { id: newId, title, lastMessage: '', updatedAt: new Date().toISOString(), outputMode },
+            prev
+          )
+        )
         if (isCurrent()) setActiveId(newId)
       },
       onChunk: (chunk) => {
