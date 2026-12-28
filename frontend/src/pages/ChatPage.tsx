@@ -117,10 +117,16 @@ export default function ChatPage({ user }: Props) {
     void startSend(text, outputMode)
   }
 
-  function handleRetry(message: Message) {
+  async function handleRetry(message: Message) {
     invalidateHistoryLoads()
-    if (message.unsent && message.unsent.conversationId !== activeId) clearActiveChat(keepUnsent)
-    retrySend(message, outputMode)
+    if (!message.unsent) return
+    const destination = message.unsent.conversationId
+    if (destination === null && activeId !== null) clearActiveChat(keepUnsent)
+    if (destination !== null && destination !== activeId) {
+      const switched = await loadConversation(destination, mergeUnsent)
+      if (!switched) return
+    }
+    retrySend(message)
   }
 
   function handleAskAgain(message: Message) {
@@ -146,9 +152,14 @@ export default function ChatPage({ user }: Props) {
       setDrawerOpen(false)
       try {
         const msgs = await api.getMessages(id)
-        if (ticket === historyLoad.current) setMessages((local) => combine(msgs, local))
+        if (ticket !== historyLoad.current) return false
+        setMessages((local) => combine(msgs, local))
+        return true
       } catch {
-        if (ticket === historyLoad.current) showToast('Failed to load messages')
+        if (ticket !== historyLoad.current) return false
+        setMessages((local) => combine([], local))
+        showToast('Failed to load messages')
+        return false
       }
     },
     [showToast, abandonStream]

@@ -18,7 +18,7 @@ export interface Message {
   parts?: Part[]
   status?: MessageStatus
   outputMode?: OutputMode
-  unsent?: { action?: UiAction; conversationId: string | null }
+  unsent?: { action?: UiAction; conversationId: string | null; outputMode: OutputMode }
   unanswered?: boolean
 }
 

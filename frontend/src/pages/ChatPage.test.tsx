@@ -283,6 +283,107 @@ describe('ChatPage error toasts', () => {
     ])
   })
 
+  it('retrying into an earlier conversation switches to it, so the next message continues it', async () => {
+    const stream = (text: string, conversationId?: string) => (callbacks: StreamCallbacks) => {
+      callbacks.onAccepted?.()
+      if (conversationId) callbacks.onMeta?.({ conversationId, title: text })
+      callbacks.onChunk(text)
+      callbacks.onDone()
+      return Promise.resolve()
+    }
+    const created =
+      (conversationId: string, text: string) =>
+      (_msg: string, _mode: string, callbacks: StreamCallbacks) =>
+        stream(text, conversationId)(callbacks)
+    const replied =
+      (text: string) => (_id: string, _msg: string, _mode: string, callbacks: StreamCallbacks) =>
+        stream(text)(callbacks)
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockImplementationOnce(created('c1', 'Answer to B'))
+    mockApi.createConversation.mockImplementationOnce(created('c2', 'Answer to A'))
+    mockApi.sendMessage.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.sendMessage.mockImplementationOnce(replied('Answer to F'))
+    mockApi.sendMessage.mockImplementationOnce(replied('Answer to G'))
+    mockApi.getMessages.mockResolvedValue([
+      { id: 'b', role: 'user', content: 'B', createdAt: '' },
+      { id: 'rb', role: 'assistant', content: 'Answer to B', createdAt: '', status: 'complete' },
+    ])
+    const send = async (text: string) => {
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: text } })
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    }
+    render(<ChatPage user={fakeUser} />)
+    await send('A')
+    await screen.findByRole('button', { name: 'Retry' })
+    await send('B')
+    await screen.findByText('Answer to B')
+    await send('F')
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(2))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0])
+    await screen.findByText('Answer to A')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByText('Answer to F')
+    expect(mockApi.sendMessage.mock.calls[1].slice(0, 2)).toEqual(['c1', 'F'])
+    expect(screen.getAllByTestId('message-balloon-user').map((b) => b.textContent)).toEqual([
+      'B',
+      'F',
+    ])
+    await send('G')
+    await screen.findByText('Answer to G')
+    expect(mockApi.sendMessage.mock.calls[2].slice(0, 2)).toEqual(['c1', 'G'])
+    expect(mockApi.createConversation).toHaveBeenCalledTimes(3)
+  })
+
+  it('when the earlier conversation fails to load, the retry waits and the view shows only that conversation', async () => {
+    const stream = (text: string, conversationId?: string) => (callbacks: StreamCallbacks) => {
+      callbacks.onAccepted?.()
+      if (conversationId) callbacks.onMeta?.({ conversationId, title: text })
+      callbacks.onChunk(text)
+      callbacks.onDone()
+      return Promise.resolve()
+    }
+    const created =
+      (conversationId: string, text: string) =>
+      (_msg: string, _mode: string, callbacks: StreamCallbacks) =>
+        stream(text, conversationId)(callbacks)
+    const replied =
+      (text: string) => (_id: string, _msg: string, _mode: string, callbacks: StreamCallbacks) =>
+        stream(text)(callbacks)
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.createConversation.mockImplementationOnce(created('c1', 'Answer to B'))
+    mockApi.createConversation.mockImplementationOnce(created('c2', 'Answer to A'))
+    mockApi.sendMessage.mockRejectedValueOnce(new Error('Network error'))
+    mockApi.sendMessage.mockImplementationOnce(replied('Answer to F'))
+    mockApi.getMessages.mockResolvedValue([
+      { id: 'b', role: 'user', content: 'B', createdAt: '' },
+      { id: 'rb', role: 'assistant', content: 'Answer to B', createdAt: '', status: 'complete' },
+    ])
+    const send = async (text: string) => {
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: text } })
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    }
+    render(<ChatPage user={fakeUser} />)
+    await send('A')
+    await screen.findByRole('button', { name: 'Retry' })
+    await send('B')
+    await screen.findByText('Answer to B')
+    await send('F')
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(2))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0])
+    await screen.findByText('Answer to A')
+
+    mockApi.getMessages.mockRejectedValueOnce(new Error('offline'))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByText('Failed to load messages')
+    expect(screen.queryByText('Answer to A')).not.toBeInTheDocument()
+    expect(mockApi.sendMessage).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByText('Answer to F')
+    expect(mockApi.sendMessage.mock.calls[1].slice(0, 2)).toEqual(['c1', 'F'])
+  })
+
   it('keeps another unsent message and its Retry when retrying into a new conversation', async () => {
     const reply =
       (conversationId: string, text: string) =>
@@ -1337,6 +1438,18 @@ describe('ChatPage output mode', () => {
       expect.anything(),
       expect.any(String)
     )
+  })
+
+  it('retries an unsent message with the mode it was sent in', async () => {
+    mockApi.createConversation.mockRejectedValueOnce(new Error('Network error'))
+    render(<ChatPage user={fakeUser} />)
+    pick(/openui lang/i)
+    send('hello')
+    await screen.findByRole('button', { name: 'Retry' })
+    pick(/a2ui/i)
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(mockApi.createConversation).toHaveBeenCalledTimes(2))
+    expect(mockApi.createConversation.mock.calls[1].slice(0, 2)).toEqual(['hello', 'openui'])
   })
 
   it('shows the stored mode of a loaded conversation and sends with it', async () => {

@@ -113,7 +113,7 @@ export function useChatStream({
 
     const markNotSent = () => {
       if (!isCurrent()) return
-      const unsent = { ...(action && { action }), conversationId: destination }
+      const unsent = { ...(action && { action }), conversationId: destination, outputMode }
       setMessages((prev) =>
         prev.slice(0, -1).map((m) => (m.id === userMsg.id ? { ...m, unsent } : m))
       )
@@ -256,16 +256,11 @@ export function useChatStream({
     }
   }
 
-  function retry(message: Message, outputMode: OutputMode) {
-    if (sending) return
+  function retry(message: Message) {
+    if (sending || !message.unsent) return
+    const { action, conversationId, outputMode } = message.unsent
     setMessages((prev) => prev.filter((m) => m.id !== message.id))
-    void send(
-      message.content,
-      outputMode,
-      message.unsent?.action,
-      message.id,
-      message.unsent ? message.unsent.conversationId : activeId
-    )
+    void send(message.content, outputMode, action, message.id, conversationId)
   }
 
   return { sending, currentStep, stoppable, send, retry, abandon, stop }
