@@ -44,6 +44,11 @@ describe('ChartCard', () => {
     expect(screen.getByTestId('chart-card')).toHaveClass('w-full', 'max-w-full')
   })
 
+  it('caps the drawing at 540px so its scaled text stays the size it had in the old column', () => {
+    render(<UiPartView part={part(line)} />)
+    expect(screen.getByRole('img', { name: 'Average rent' })).toHaveClass('max-w-[540px]')
+  })
+
   it('lists the series in a legend', () => {
     render(<UiPartView part={part(line)} />)
     const legend = screen.getByRole('list', { name: 'Legend' })
