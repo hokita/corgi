@@ -34,7 +34,6 @@ test.describe('flashcards', () => {
     await expect(face).toContainText('She is ___ honest person.')
 
     await page.reload()
-    await page.getByRole('button', { name: 'Toggle menu' }).click()
     await page.locator('[data-testid^="conversation-row-"]').first().click()
     await expect(page.getByTestId('flashcards-progress')).toHaveText('Card 1 of 3')
   })

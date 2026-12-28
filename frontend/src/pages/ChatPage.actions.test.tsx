@@ -75,7 +75,6 @@ beforeEach(() => {
 
 async function openConversation() {
   render(<ChatPage user={fakeUser} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
   await waitFor(() => screen.getByText('Kyoto'))
   fireEvent.click(screen.getByText('Kyoto'))
   await waitFor(() => screen.getByRole('button', { name: 'submit a2' }))

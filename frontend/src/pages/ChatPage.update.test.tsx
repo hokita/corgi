@@ -119,7 +119,6 @@ describe('ChatPage app updates', () => {
       },
     ])
     render(<ChatPage user={fakeUser} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     fireEvent.click(await screen.findByText('Rents'))
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'follow-up draft' } })
     fireEvent.click(await screen.findByRole('button', { name: 'Reload to show it' }))
@@ -148,7 +147,6 @@ describe('ChatPage app updates', () => {
       { role: 'assistant', content: 'hello', createdAt: '' },
     ])
     render(<ChatPage user={fakeUser} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
     fireEvent.click(await screen.findByText('Rents'))
     await screen.findByText('hello')
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'keep me' } })

@@ -1,152 +1,74 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
+
+vi.mock('../firebase', () => ({ auth: {} }))
+vi.mock('firebase/auth', () => ({ signOut: vi.fn() }))
+
 import HistoryDrawer from './HistoryDrawer'
 import type { Conversation } from '../types'
 
-function conv(id: string, title: string): Conversation {
-  return { id, title, lastMessage: '', updatedAt: new Date().toISOString() }
+const account = { displayName: 'Jane Doe', photoURL: null, email: 'jane@example.com' }
+
+function renderDrawer() {
+  const props = { onSelect: vi.fn(), onClose: vi.fn(), onNewChat: vi.fn() }
+  const conversations: Conversation[] = [
+    { id: 'c1', title: 'Chat 1', lastMessage: '', updatedAt: new Date().toISOString() },
+  ]
+  render(
+    <HistoryDrawer
+      conversations={conversations}
+      status="ready"
+      onRetry={() => {}}
+      activeId={null}
+      onSelect={props.onSelect}
+      onDelete={() => {}}
+      account={account}
+      onNewChat={props.onNewChat}
+      busy={false}
+      onClose={props.onClose}
+    />
+  )
+  return props
 }
 
 describe('HistoryDrawer', () => {
-  it('identifies each conversation row with a data-testid keyed by id', () => {
-    render(
-      <HistoryDrawer
-        conversations={[conv('c1', 'Chat 1'), conv('c2', 'Chat 2')]}
-        status="ready"
-        onRetry={() => {}}
-        activeId={null}
-        onSelect={() => {}}
-        onDelete={() => {}}
-        onNewChat={() => {}}
-        onClose={() => {}}
-      />
-    )
-    expect(screen.getByTestId('conversation-row-c1')).toHaveTextContent('Chat 1')
-    expect(screen.getByTestId('conversation-row-c2')).toHaveTextContent('Chat 2')
-  })
-
-  it('scopes the delete button to its own row', () => {
-    const onDelete = vi.fn()
-    render(
-      <HistoryDrawer
-        conversations={[conv('c1', 'Chat 1'), conv('c2', 'Chat 2')]}
-        status="ready"
-        onRetry={() => {}}
-        activeId={null}
-        onSelect={() => {}}
-        onDelete={onDelete}
-        onNewChat={() => {}}
-        onClose={() => {}}
-      />
-    )
-    const row = screen.getByTestId('conversation-row-c2')
-    fireEvent.click(row.querySelector('button')!)
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
-    expect(onDelete).toHaveBeenCalledWith('c2')
-  })
-
-  function renderDrawer(
-    overrides: { onDelete?: () => void; onSelect?: () => void; onClose?: () => void } = {}
-  ) {
-    const props = { onDelete: vi.fn(), onSelect: vi.fn(), onClose: vi.fn(), ...overrides }
-    render(
-      <HistoryDrawer
-        conversations={[conv('c1', 'Chat 1'), conv('c2', 'Chat 2')]}
-        status="ready"
-        onRetry={() => {}}
-        activeId={null}
-        onSelect={props.onSelect}
-        onDelete={props.onDelete}
-        onNewChat={() => {}}
-        onClose={props.onClose}
-      />
-    )
-    return props
-  }
-
-  function tapDelete(id: string) {
-    fireEvent.click(
-      within(screen.getByTestId(`conversation-row-${id}`)).getByRole('button', {
-        name: 'Delete conversation',
-      })
-    )
-  }
-
-  it('asks for confirmation instead of deleting on the first tap', () => {
-    const { onDelete, onSelect } = renderDrawer()
-    tapDelete('c1')
-    expect(onDelete).not.toHaveBeenCalled()
-    expect(onSelect).not.toHaveBeenCalled()
-    const dialog = screen.getByRole('alertdialog', { name: 'Delete this chat?' })
+  it('is a Conversations dialog shown below 1024px', () => {
+    renderDrawer()
+    const dialog = screen.getByRole('dialog', { name: 'Conversations' })
     expect(dialog).toHaveAttribute('aria-modal', 'true')
-    expect(dialog).toHaveAccessibleDescription(/"Chat 1" will be deleted\. This cannot be undone\./)
+    expect(dialog).toHaveClass('lg:hidden')
+    expect(screen.getByTestId('drawer-scrim')).toHaveClass('lg:hidden')
   })
 
-  it('focuses Cancel when the confirmation opens', () => {
+  it('holds the same list, New chat and Sign out as the sidebar', () => {
+    const { onSelect, onNewChat } = renderDrawer()
+    const dialog = screen.getByRole('dialog', { name: 'Conversations' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Chat 1' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'New chat' }))
+    expect(onSelect).toHaveBeenCalledWith('c1')
+    expect(onNewChat).toHaveBeenCalledTimes(1)
+    expect(within(dialog).getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+  })
+
+  it('closes with the close button, Escape or a tap on the scrim', () => {
+    const { onClose } = renderDrawer()
+    fireEvent.click(screen.getByRole('button', { name: 'Close conversations' }))
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    fireEvent.click(screen.getByTestId('drawer-scrim'))
+    expect(onClose).toHaveBeenCalledTimes(3)
+  })
+
+  it('moves focus into the drawer when it opens', () => {
     renderDrawer()
-    tapDelete('c1')
-    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Close conversations' })).toHaveFocus()
   })
 
-  it('deletes the chat once the user confirms', () => {
-    const { onDelete, onClose } = renderDrawer()
-    tapDelete('c2')
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
-    expect(onDelete).toHaveBeenCalledTimes(1)
-    expect(onDelete).toHaveBeenCalledWith('c2')
-    expect(onClose).not.toHaveBeenCalled()
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-  })
-
-  it('keeps the chat when the user cancels', () => {
-    const { onDelete, onSelect, onClose } = renderDrawer()
-    tapDelete('c1')
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(onDelete).not.toHaveBeenCalled()
-    expect(onSelect).not.toHaveBeenCalled()
-    expect(onClose).not.toHaveBeenCalled()
-  })
-
-  it('keeps the chat when the user presses Escape', () => {
-    const { onDelete, onClose } = renderDrawer()
-    tapDelete('c1')
-    fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' })
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(onDelete).not.toHaveBeenCalled()
-    expect(onClose).not.toHaveBeenCalled()
-  })
-
-  it('keeps the chat and the drawer when the user taps outside the confirmation', () => {
-    const { onDelete, onSelect, onClose } = renderDrawer()
-    tapDelete('c1')
-    fireEvent.click(screen.getByTestId('confirm-dialog-backdrop'))
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(onDelete).not.toHaveBeenCalled()
-    expect(onSelect).not.toHaveBeenCalled()
-    expect(onClose).not.toHaveBeenCalled()
-  })
-
-  it('returns focus to the delete button after cancelling', () => {
+  it('brings focus back when it leaves the open drawer', () => {
     renderDrawer()
-    tapDelete('c1')
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(
-      within(screen.getByTestId('conversation-row-c1')).getByRole('button', {
-        name: 'Delete conversation',
-      })
-    ).toHaveFocus()
-  })
-
-  it('keeps Tab focus inside the confirmation', () => {
-    renderDrawer()
-    tapDelete('c1')
-    const cancel = screen.getByRole('button', { name: 'Cancel' })
-    const del = screen.getByRole('button', { name: 'Delete' })
-    del.focus()
-    fireEvent.keyDown(del, { key: 'Tab' })
-    expect(cancel).toHaveFocus()
-    fireEvent.keyDown(cancel, { key: 'Tab', shiftKey: true })
-    expect(del).toHaveFocus()
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
+    outside.focus()
+    expect(screen.getByRole('button', { name: 'Close conversations' })).toHaveFocus()
+    outside.remove()
   })
 })

@@ -32,7 +32,6 @@ test.describe('diagrams', () => {
     ).toBeVisible()
 
     await page.reload()
-    await page.getByRole('button', { name: 'Toggle menu' }).click()
     await page.locator('[data-testid^="conversation-row-"]').first().click()
     await expect(
       page.getByRole('img', { name: 'Flowchart: When corgi may draw a chart' })
@@ -67,7 +66,6 @@ test.describe('diagrams', () => {
       [0, states, flowchart],
       [1, flowchart, states],
     ] as const) {
-      await page.getByRole('button', { name: 'Toggle menu' }).click()
       await rows.nth(row).click()
       await expect(shown).toBeVisible()
       await expect(hidden).toHaveCount(0)

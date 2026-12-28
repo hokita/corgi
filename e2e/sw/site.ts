@@ -11,11 +11,8 @@ export function deploy(build: 'a' | 'b') {
 }
 
 export async function runningBuild(page: Page): Promise<string> {
-  const avatar = page.getByRole('img', { name: 'user' })
-  await avatar.click()
-  const text = await page.getByText(/^Build /).textContent()
-  await avatar.click()
-  return text!.replace('Build ', '')
+  const build = page.locator('nav[aria-label="Conversations"]').getByText(/^Build /)
+  return (await build.innerText()).replace('Build ', '')
 }
 
 export async function waitForControlledPage(page: Page) {

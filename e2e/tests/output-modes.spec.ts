@@ -38,7 +38,6 @@ test.describe('output modes', () => {
     await expect(chip(page)).toHaveText(/Tools/)
 
     await page.reload()
-    await page.getByRole('button', { name: 'Toggle menu' }).click()
     await page.locator('[data-testid^="conversation-row-"]').first().click()
     await expect(chip(page)).toHaveText(/OpenUI Lang/)
     await expect(page.getByTestId('mode-badge')).toHaveText('OpenUI Lang')
@@ -51,7 +50,6 @@ test.describe('output modes', () => {
 
   async function reopenFirstChat(page: import('@playwright/test').Page) {
     await page.reload()
-    await page.getByRole('button', { name: 'Toggle menu' }).click()
     await page.locator('[data-testid^="conversation-row-"]').first().click()
   }
 
@@ -130,7 +128,6 @@ test.describe('output modes', () => {
         await expect(bubble).not.toContainText('createSurface')
 
         await page.reload()
-        await page.getByRole('button', { name: 'Toggle menu' }).click()
         await page.locator('[data-testid^="conversation-row-"]').first().click()
         await expect(page.getByTestId('table-card').getByRole('row')).toHaveCount(7)
         await expect(page.getByTestId('mode-badge')).toHaveText(label)

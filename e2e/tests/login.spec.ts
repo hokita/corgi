@@ -19,8 +19,7 @@ test.describe('login', () => {
     await page.getByRole('button', { name: 'Sign in with Google' }).click()
     await expect(page.getByText('Start a conversation')).toBeVisible()
 
-    await page.getByAltText('user').click()
-    await page.getByRole('menuitem', { name: 'Sign out' }).click()
+    await page.getByRole('button', { name: 'Sign out' }).click()
     await expect(page).toHaveURL(/\/login$/)
   })
 })

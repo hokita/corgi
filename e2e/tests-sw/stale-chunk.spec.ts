@@ -44,7 +44,6 @@ async function oldTabAfterAnotherTabUpdated(context: BrowserContext, page: Page)
 }
 
 async function openTheTableConversation(page: Page) {
-  await page.getByRole('button', { name: 'Toggle menu' }).click()
   await page.locator('[data-testid^="conversation-row-"]').first().click()
 }
 
@@ -58,7 +57,7 @@ test('a stale table chunk shows the reload card, not a blank page', async ({ con
   const card = page.getByTestId('stale-chunk-card')
   await expect(card).toContainText('This table needs the latest version')
   await expect(page.getByTestId('message-balloon-assistant')).toContainText('Here are the rents.')
-  await expect(page.getByText('/table', { exact: true })).toBeVisible()
+  await expect(page.getByTestId('message-balloon-user')).toHaveText('/table')
   expect(navigations()).toBe(0)
 
   await card.getByRole('button', { name: 'Reload to show it' }).click()

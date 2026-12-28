@@ -9,7 +9,6 @@ async function send(page: Page, message: string) {
 
 async function reopenFirstConversation(page: Page) {
   await page.reload()
-  await page.getByRole('button', { name: 'Toggle menu' }).click()
   await page.locator('[data-testid^="conversation-row-"]').first().click()
 }
 

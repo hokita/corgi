@@ -38,7 +38,6 @@ test.describe('charts', () => {
     await expect(page.getByRole('table').getByRole('row')).toHaveCount(6)
 
     await page.reload()
-    await page.getByRole('button', { name: 'Toggle menu' }).click()
     await page.locator('[data-testid^="conversation-row-"]').first().click()
     await expect(page.getByRole('img', { name: 'Average monthly rent, one-bedroom' })).toBeVisible()
   })

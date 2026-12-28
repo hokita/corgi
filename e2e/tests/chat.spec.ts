@@ -24,7 +24,6 @@ test.describe('chat', () => {
     await page.reload()
     await expect(page.getByText('Start a conversation')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Toggle menu' }).click()
     await page.locator('[data-testid^="conversation-row-"]').first().click()
 
     await expect(page.getByTestId('message-balloon-user')).toHaveText('Hello from Playwright')
@@ -75,7 +74,6 @@ test.describe('chat', () => {
     await expect(page.getByTestId('message-balloon-user')).toHaveCount(1)
     await expect(page.getByRole('alert')).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Toggle menu' }).click()
     await expect(page.locator('[data-testid^="conversation-row-"]')).toHaveCount(1)
   })
 })
