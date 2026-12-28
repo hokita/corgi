@@ -16,6 +16,22 @@ test.describe('output modes', () => {
   const chip = (page: import('@playwright/test').Page) =>
     page.getByRole('button', { name: /^Output mode:/ })
 
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`the mode popover stays inside a ${viewport.width}px window`, async ({ page }) => {
+      await page.setViewportSize(viewport)
+      await chip(page).click()
+      const popover = page.getByRole('dialog', { name: 'Output mode' })
+      await expect(popover).toBeVisible()
+      const box = await popover.boundingBox()
+      expect(box).not.toBeNull()
+      expect(box?.x).toBeGreaterThanOrEqual(0)
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(viewport.width)
+    })
+  }
+
   test('a new chat starts on Tools and its answer has no badge', async ({ page }) => {
     await expect(chip(page)).toHaveText(/Tools/)
     await page.getByPlaceholder('Message...').fill('/table')
