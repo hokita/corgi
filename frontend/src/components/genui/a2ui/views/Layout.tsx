@@ -24,28 +24,30 @@ function choice(map: Record<string, string>, value: unknown, fallback: string): 
   return typeof value === 'string' && value in map ? map[value] : fallback
 }
 
-export function RowView({ props, data, ancestors }: A2uiViewProps) {
+function FlexView({
+  name,
+  direction,
+  props,
+  data,
+  ancestors,
+}: A2uiViewProps & { name: 'Row' | 'Column'; direction: string }) {
   return (
     <div
-      data-a2ui="Row"
+      data-a2ui={name}
       style={weightStyle(props)}
-      className={`flex min-w-0 flex-row flex-wrap gap-2 ${choice(JUSTIFY, props.justify, 'justify-start')} ${choice(ALIGN, props.align, 'items-stretch')}`}
+      className={`flex min-w-0 ${direction} gap-2 ${choice(JUSTIFY, props.justify, 'justify-start')} ${choice(ALIGN, props.align, 'items-stretch')}`}
     >
       <A2uiChildren items={childrenOf(props.children, data)} ancestors={ancestors} />
     </div>
   )
 }
 
-export function ColumnView({ props, data, ancestors }: A2uiViewProps) {
-  return (
-    <div
-      data-a2ui="Column"
-      style={weightStyle(props)}
-      className={`flex min-w-0 flex-col gap-2 ${choice(JUSTIFY, props.justify, 'justify-start')} ${choice(ALIGN, props.align, 'items-stretch')}`}
-    >
-      <A2uiChildren items={childrenOf(props.children, data)} ancestors={ancestors} />
-    </div>
-  )
+export function RowView(view: A2uiViewProps) {
+  return <FlexView {...view} name="Row" direction="flex-row flex-wrap" />
+}
+
+export function ColumnView(view: A2uiViewProps) {
+  return <FlexView {...view} name="Column" direction="flex-col" />
 }
 
 export function ListView({ props, data, ancestors }: A2uiViewProps) {
