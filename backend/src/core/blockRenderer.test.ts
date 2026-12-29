@@ -11,7 +11,7 @@ import { RenderSession } from './renderTools'
 import { MAX_UI_PARTS } from './limits'
 import type { Decoded, OutputFormat } from '../ui/formats/types'
 import type { StreamItem } from '../providers/AIProvider'
-import type { TableProps } from '../ui/shared/catalog'
+import type { ChartProps, TableProps } from '../ui/shared/catalog'
 import { openUILibraryFormat } from '../ui/formats/openuiLibrary'
 import { a2uiAgentFormat } from '../ui/formats/a2uiAgent'
 
@@ -25,7 +25,7 @@ const table: TableProps = {
   caption: null,
 }
 
-const chart = {
+const chart: ChartProps = {
   kind: 'bar',
   title: 'Rent',
   x: { label: 'City', type: 'category', values: ['Tokyo', 'Osaka'] },
@@ -434,7 +434,7 @@ describe('renderBlock when the decoder or validator throws', () => {
       throw new TypeError('bad SECRET-CONTENT')
     })
     const result = renderHeld(
-      { source: secret, items: [{ component: 'chart', args: chart }] },
+      { source: secret, items: [{ component: 'chart', args: chart }], componentFailures: [] },
       format({ ok: true, items: [] }),
       session,
       noData

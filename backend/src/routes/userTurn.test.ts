@@ -12,12 +12,14 @@ import { settledHistory } from './userTurn'
 const NOW = new Date('2026-12-29T12:00:00Z')
 
 const pendingUser: FirestoreMessage = {
+  id: 'u0',
   role: 'user',
   content: 'First',
   createdAt: NOW.toISOString(),
   replyId: 'm0',
 }
 const reply: FirestoreMessage = {
+  id: 'm0',
   role: 'assistant',
   content: 'Answer',
   createdAt: NOW.toISOString(),

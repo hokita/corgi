@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import type { UiItem } from '../../providers/AIProvider'
 import { answerContent } from '../../eval/contentKinds'
 import {
@@ -279,12 +280,15 @@ describe('a2uiAgentFormat.decode: a quoted $name in a template', () => {
       'items = List(_template($/rows, row))',
       `row = ${body}`,
     ].join('\n')
+  const createdSurface = z.object({
+    createSurface: z.object({ components: z.array(z.looseObject({ id: z.string() })) }),
+  })
   const rowOf = (decoded: ReturnType<typeof a2uiAgentFormat.decode>) => {
     if (!decoded.ok) throw new Error(decoded.errors.join('; '))
-    const messages = decoded.items[0].args.messages as {
-      createSurface?: { components: { id: string; text?: unknown }[] }
-    }[]
-    return messages[0].createSurface!.components.find((c) => c.id === 'row')
+    const item = decoded.items[0]
+    if (item?.component !== 'a2ui') throw new Error('expected one A2UI item')
+    const { components } = createdSurface.parse(item.args.messages[0]).createSurface
+    return components.find((c) => c.id === 'row')
   }
 
   it('binds Text("$summary") when the items have summary, the same as Text($summary)', () => {

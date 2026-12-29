@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import type { StepEvent } from '../core/model'
+import type { ModelAdapter, StepEvent } from '../core/model'
 import { StubModelAdapter } from './StubModelAdapter'
 import {
   validateChart,
@@ -63,7 +63,8 @@ describe('StubModelAdapter', () => {
   })
 
   it('returns no suggestions', async () => {
-    const value = await new StubModelAdapter().generateStructured({
+    const adapter: ModelAdapter = new StubModelAdapter()
+    const value = await adapter.generateStructured({
       purpose: 'suggestions',
       prompt: 'P',
       schema: { type: 'object' },

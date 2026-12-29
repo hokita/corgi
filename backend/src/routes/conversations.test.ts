@@ -58,6 +58,7 @@ vi.mock('../services/hnCache', () => ({
 
 import { createConversationsRouter } from './conversations'
 import * as firestoreService from '../services/firestore'
+import type { EnglishMistakeDoc } from '../models/api'
 import * as hnCacheService from '../services/hnCache'
 
 async function* defaultStream() {
@@ -318,7 +319,7 @@ describe('POST /api/conversations', () => {
   })
 
   it('executor fetches mistakes from Firestore when called with get_english_mistakes', async () => {
-    const mockMistakes = [
+    const mockMistakes: EnglishMistakeDoc[] = [
       {
         id: 'm1',
         originalText: 'I go',
@@ -326,6 +327,7 @@ describe('POST /api/conversations', () => {
         category: 'grammar',
         severity: 'medium',
         patternKey: 'past_tense',
+        type: 'mistake',
         uid: 'u1',
         conversationId: 'conv123',
         createdAt: '2026-06-27T00:00:00.000Z',
@@ -625,8 +627,8 @@ describe('GET /api/conversations', () => {
 describe('GET /api/conversations/:id/messages', () => {
   it('returns messages array', async () => {
     vi.mocked(firestoreService.getMessages).mockResolvedValueOnce([
-      { role: 'user', content: 'Hello', createdAt: '2024-01-01T00:00:00.000Z' },
-      { role: 'assistant', content: 'Hi there', createdAt: '2024-01-01T00:00:01.000Z' },
+      { id: 'm1', role: 'user', content: 'Hello', createdAt: '2024-01-01T00:00:00.000Z' },
+      { id: 'm2', role: 'assistant', content: 'Hi there', createdAt: '2024-01-01T00:00:01.000Z' },
     ])
     const res = await request(app).get('/api/conversations/conv123/messages')
     expect(res.status).toBe(200)
@@ -831,8 +833,14 @@ describe('protocol v2 turn ordering', () => {
   })
 
   it('waits for a pending reply to be stored before reading history and writing the follow-up', async () => {
-    const pendingUser = { role: 'user' as const, content: 'First', createdAt: now(), replyId: 'm0' }
-    const stored = { role: 'assistant' as const, content: 'Partial', createdAt: now() }
+    const pendingUser = {
+      id: 'u0',
+      role: 'user' as const,
+      content: 'First',
+      createdAt: now(),
+      replyId: 'm0',
+    }
+    const stored = { id: 'm0', role: 'assistant' as const, content: 'Partial', createdAt: now() }
     vi.mocked(firestoreService.getMessages)
       .mockResolvedValueOnce([pendingUser])
       .mockResolvedValueOnce([pendingUser, stored])
@@ -856,7 +864,13 @@ describe('protocol v2 turn ordering', () => {
   })
 
   it('stops waiting for a pending reply after the timeout', async () => {
-    const pendingUser = { role: 'user' as const, content: 'First', createdAt: now(), replyId: 'm0' }
+    const pendingUser = {
+      id: 'u0',
+      role: 'user' as const,
+      content: 'First',
+      createdAt: now(),
+      replyId: 'm0',
+    }
     vi.mocked(firestoreService.getMessages).mockResolvedValue([pendingUser])
     const stopWatching = vi.fn()
     vi.mocked(firestoreService.watchLastMessage).mockReturnValueOnce(stopWatching)
@@ -874,7 +888,7 @@ describe('protocol v2 turn ordering', () => {
   it('does not wait for a pending reply older than two minutes', async () => {
     const old = new Date(Date.now() - 3 * 60_000).toISOString()
     vi.mocked(firestoreService.getMessages).mockResolvedValue([
-      { role: 'user', content: 'First', createdAt: old, replyId: 'm0' },
+      { id: 'u0', role: 'user', content: 'First', createdAt: old, replyId: 'm0' },
     ])
     replyStream('Answer')
     await request(appV2Fast)
@@ -886,7 +900,7 @@ describe('protocol v2 turn ordering', () => {
 
   it('does not wait after a user message without a reply id', async () => {
     vi.mocked(firestoreService.getMessages).mockResolvedValue([
-      { role: 'user', content: 'First', createdAt: now() },
+      { id: 'u0', role: 'user', content: 'First', createdAt: now() },
     ])
     replyStream('Answer')
     await request(appV2Fast)
@@ -1180,12 +1194,12 @@ describe('model history', () => {
   it('leaves empty assistant messages out of the history sent to the model', async () => {
     const at = new Date(Date.now() - 5 * 60_000).toISOString()
     vi.mocked(firestoreService.getMessages).mockResolvedValue([
-      { role: 'user', content: 'First', createdAt: at },
-      { role: 'assistant', content: '', createdAt: at, status: 'interrupted', parts: [] },
-      { role: 'user', content: 'Second', createdAt: at },
-      { role: 'assistant', content: '  \n', createdAt: at, status: 'error', parts: [] },
-      { role: 'user', content: 'Third', createdAt: at },
-      { role: 'assistant', content: 'Real answer', createdAt: at },
+      { id: 'm1', role: 'user', content: 'First', createdAt: at },
+      { id: 'm2', role: 'assistant', content: '', createdAt: at, status: 'interrupted', parts: [] },
+      { id: 'm3', role: 'user', content: 'Second', createdAt: at },
+      { id: 'm4', role: 'assistant', content: '  \n', createdAt: at, status: 'error', parts: [] },
+      { id: 'm5', role: 'user', content: 'Third', createdAt: at },
+      { id: 'm6', role: 'assistant', content: 'Real answer', createdAt: at },
     ])
     replyStream('Answer')
     await request(appV2)
@@ -1808,8 +1822,9 @@ describe('ui parts (GENUI_UI_COMPONENTS)', () => {
   it('replays earlier ui parts to the model as a stand-in plus the fallback table', async () => {
     const at = new Date(Date.now() - 5 * 60_000).toISOString()
     vi.mocked(firestoreService.getMessages).mockResolvedValue([
-      { role: 'user', content: 'Rents?', createdAt: at },
+      { id: 'm1', role: 'user', content: 'Rents?', createdAt: at },
       {
+        id: 'm2',
         role: 'assistant',
         content: 'Here:\n\n| City | Yen |\n\n',
         createdAt: at,
@@ -1856,6 +1871,7 @@ describe('GET /api/conversations/:id/messages with ui parts', () => {
   const chartPart = { ...uiPart, id: 'p2', index: 2, component: 'bar_chart', fallbackText: '| x |' }
   const stored = () => [
     {
+      id: 'm2',
       role: 'assistant' as const,
       content: 'Here:\n\n| City | Yen |\n\n',
       createdAt: '2026-12-15T00:00:00.000Z',

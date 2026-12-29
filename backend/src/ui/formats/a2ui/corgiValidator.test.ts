@@ -26,7 +26,7 @@ describe('the schema keywords the validator reads', () => {
     }
     keywords(catalog.functions, used)
     keywords(catalog.$defs, used)
-    const known = new Set([...A2UI_SCHEMA_KEYWORDS, ...A2UI_ANNOTATION_KEYWORDS])
+    const known = new Set<string>([...A2UI_SCHEMA_KEYWORDS, ...A2UI_ANNOTATION_KEYWORDS])
     const definitions = new Set(['Weight', ...Object.keys(catalog.functions)])
     expect([...used].filter((key) => !known.has(key) && !definitions.has(key))).toEqual([])
   })
