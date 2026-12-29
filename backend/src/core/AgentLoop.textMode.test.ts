@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { log } from '../log'
 import type { StreamItem, TurnOptions } from '../providers/AIProvider'
 import { AgentLoop } from './AgentLoop'
 import type { AgentLoopOptions } from './AgentLoop'
@@ -103,7 +104,7 @@ class ThrowingOnAbortAdapter implements ModelAdapter {
 
 function logged(event: string): Record<string, unknown>[] {
   return vi
-    .mocked(console.info)
+    .mocked(console.log)
     .mock.calls.map(([arg]) => (typeof arg === 'string' ? arg : ''))
     .filter((line) => line.includes(`"${event}"`))
     .map((line) => JSON.parse(line))
@@ -114,7 +115,7 @@ function reply(...steps: StepEvent[][]): ScriptedAdapter {
 }
 
 beforeEach(() => {
-  vi.spyOn(console, 'info').mockImplementation(() => {})
+  vi.spyOn(console, 'log').mockImplementation(() => {})
 })
 
 afterEach(() => {
@@ -347,7 +348,7 @@ describe('AgentLoop text output mode', () => {
   it('logs blocks, rendered components and failure codes', async () => {
     await run(reply([text('```fake-ui\nTABLE\n```\n```fake-ui\nnope\n```\n'), stepEnd()]))
     const line = vi
-      .mocked(console.info)
+      .mocked(console.log)
       .mock.calls.map(([arg]) => String(arg))
       .find((l) => l.includes('"genui.turn"'))
     expect(JSON.parse(line!)).toMatchObject({
@@ -409,12 +410,11 @@ describe('AgentLoop text output mode', () => {
 
     it('logs a surface that fails validation as an invalid block, not an exception', async () => {
       const block = '<a2ui>\nroot = Column([a])\na = Slider("Pace", max="ten", value=3)\n</a2ui>\n'
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
       const items = await run(reply([text(block), stepEnd()]), a2ui, sdk)
       expect(kinds(items)).toContain('notice:ui_fallback')
       expect(logged('genui.turn')[0]).toMatchObject({ fallbacks: 1, failureCodes: ['invalid'] })
-      const warnings = warn.mock.calls.map(([arg]) => String(arg))
-      expect(warnings.some((line) => line.includes('genui.block_exception'))).toBe(false)
+      expect(warn).not.toHaveBeenCalledWith('genui.block_exception', expect.anything())
     })
   })
 
@@ -462,7 +462,7 @@ describe('AgentLoop text output mode', () => {
   it('logs one genui.block_failure line per failure', async () => {
     await run(reply([text('```fake-ui\nnope\n```\n'), stepEnd()]))
     expect(logged('genui.block_failure')).toEqual([
-      { event: 'genui.block_failure', mode: 'openui', code: 'syntax' },
+      { severity: 'INFO', event: 'genui.block_failure', mode: 'openui', code: 'syntax' },
     ])
   })
 

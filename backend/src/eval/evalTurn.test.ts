@@ -6,6 +6,9 @@ import { TurnLineCapture, evalExecutor, evalTurn, quotaStop, storedMessage } fro
 import type { ModePrompt } from './evalTurn'
 import type { AIProvider, StreamItem, UiItem } from '../providers/AIProvider'
 import { openUILibraryFormat } from '../ui/formats/openuiLibrary'
+import { TurnMetrics } from '../core/turnMetrics'
+import type { TurnSummary } from '../core/metrics'
+import type { OutputMode } from '../ui/outputMode'
 
 const prompt: ModePrompt = { id: 'P01', category: 'table', text: 'show rents', uiSuited: true }
 
@@ -20,6 +23,7 @@ const table = {
 }
 
 function loopFor(
+  capture: TurnLineCapture,
   script: ConstructorParameters<typeof ScriptedAdapter>[0],
   formats?: AgentLoopOptions['formats']
 ): AgentLoop {
@@ -27,23 +31,22 @@ function loopFor(
     webSearch: false,
     maxSteps: 3,
     uiComponents: ['table'],
+    metrics: capture.sink,
     ...(formats && { formats }),
   })
 }
 
-function withCapture<T>(capture: TurnLineCapture, work: () => Promise<T>): Promise<T> {
-  const original = console.info
-  console.info = (...args: unknown[]) => capture.hook(String(args[0]))
-  return work().finally(() => {
-    console.info = original
-  })
+function reportedSummary(mode: OutputMode, steps: number): TurnSummary {
+  return { ...new TurnMetrics(mode, mode).summary(), steps }
 }
 
 describe('evalTurn', () => {
   it('records the items, the genui.turn line and the stored message of one turn', async () => {
     const capture = new TurnLineCapture()
-    const loop = loopFor([[{ type: 'reasoning.delta', text: 'thinking' }, text('Hi'), stepEnd()]])
-    const record = await withCapture(capture, () => evalTurn(loop, prompt, 'tools', 'r1', capture))
+    const loop = loopFor(capture, [
+      [{ type: 'reasoning.delta', text: 'thinking' }, text('Hi'), stepEnd()],
+    ])
+    const record = await evalTurn(loop, prompt, 'tools', 'r1', capture)
     expect(record).toMatchObject({
       id: 'P01',
       mode: 'tools',
@@ -62,10 +65,8 @@ describe('evalTurn', () => {
   it('stamps the models the turn ran on, so --summarize can report them later', async () => {
     const capture = new TurnLineCapture()
     const models = { chat: 'gemini-helium', suggestions: 'gemini-3.5-flash-lite' }
-    const loop = loopFor([[text('Hi'), stepEnd()]])
-    const record = await withCapture(capture, () =>
-      evalTurn(loop, prompt, 'tools', 'r1', capture, models)
-    )
+    const loop = loopFor(capture, [[text('Hi'), stepEnd()]])
+    const record = await evalTurn(loop, prompt, 'tools', 'r1', capture, models)
     expect(record.models).toEqual(models)
   })
 
@@ -84,35 +85,40 @@ describe('evalTurn', () => {
       maxSteps: 3,
       uiComponents: ['diagram'],
       formats: { openui: openUILibraryFormat },
+      metrics: capture.sink,
     })
-    const record = await withCapture(capture, () => evalTurn(loop, prompt, 'openui', 'r1', capture))
+    const record = await evalTurn(loop, prompt, 'openui', 'r1', capture)
     expect(record.decodeErrors).toBeUndefined()
     expect(record.metrics).toMatchObject({ rendered: 1, fallbacks: 0, partialFailures: 1 })
-    const broken = await withCapture(capture, () =>
-      evalTurn(
-        loopFor([[text('Here.\n```openui-lang\nroot = Card([[[ ))) = =\n```\n'), stepEnd()]], {
-          openui: openUILibraryFormat,
-        }),
-        prompt,
-        'openui',
-        'r1',
-        capture
-      )
+    const broken = await evalTurn(
+      loopFor(
+        capture,
+        [[text('Here.\n```openui-lang\nroot = Card([[[ ))) = =\n```\n'), stepEnd()]],
+        { openui: openUILibraryFormat }
+      ),
+      prompt,
+      'openui',
+      'r1',
+      capture
     )
     expect(broken.decodeErrors?.length).toBeGreaterThan(0)
-    const clean = await withCapture(capture, () =>
-      evalTurn(loopFor([[text('Hi'), stepEnd()]]), prompt, 'tools', 'r1', capture)
+    const clean = await evalTurn(
+      loopFor(capture, [[text('Hi'), stepEnd()]]),
+      prompt,
+      'tools',
+      'r1',
+      capture
     )
     expect(clean.decodeErrors).toBeUndefined()
   })
 
   it('stores a rendered table as a ui part', async () => {
     const capture = new TurnLineCapture()
-    const loop = loopFor([
+    const loop = loopFor(capture, [
       [text('Rents 2026:'), toolCall('render_table', table, 't1'), stepEnd('tool_calls')],
       [text('Done.'), stepEnd()],
     ])
-    const record = await withCapture(capture, () => evalTurn(loop, prompt, 'tools', 'r1', capture))
+    const record = await evalTurn(loop, prompt, 'tools', 'r1', capture)
     expect(record.message.parts.map((p) => p.type)).toContain('ui')
   })
 
@@ -137,11 +143,11 @@ describe('evalTurn', () => {
 
   it('rebuilds the same stored message from the recorded items', async () => {
     const capture = new TurnLineCapture()
-    const loop = loopFor([
+    const loop = loopFor(capture, [
       [text('Rents 2026:'), toolCall('render_table', table, 't1'), stepEnd('tool_calls')],
       [text('Done.'), stepEnd()],
     ])
-    const record = await withCapture(capture, () => evalTurn(loop, prompt, 'tools', 'r1', capture))
+    const record = await evalTurn(loop, prompt, 'tools', 'r1', capture)
     expect(storedMessage(record.items as StreamItem[], record.error, record.timing)).toEqual(
       record.message
     )
@@ -178,28 +184,22 @@ describe('evalTurn', () => {
       effectiveMode: (mode) => mode,
       async *chatStream(_h, _m, _e, _s, turn) {
         await afterFast
-        console.info(
-          JSON.stringify({ event: 'genui.turn', requestedMode: turn?.outputMode, steps: 7 })
-        )
+        capture.sink(reportedSummary(turn?.outputMode ?? 'tools', 7), [])
         yield 'slow'
       },
     }
     const fast: AIProvider = {
       effectiveMode: (mode) => mode,
       async *chatStream(_h, _m, _e, _s, turn) {
-        console.info(
-          JSON.stringify({ event: 'genui.turn', requestedMode: turn?.outputMode, steps: 1 })
-        )
+        capture.sink(reportedSummary(turn?.outputMode ?? 'tools', 1), [])
         fastLogged()
         yield 'fast'
       },
     }
-    const [a, b] = await withCapture(capture, () =>
-      Promise.all([
-        evalTurn(slow, prompt, 'openui', 'r1', capture),
-        evalTurn(fast, prompt, 'a2ui', 'r1', capture),
-      ])
-    )
+    const [a, b] = await Promise.all([
+      evalTurn(slow, prompt, 'openui', 'r1', capture),
+      evalTurn(fast, prompt, 'a2ui', 'r1', capture),
+    ])
     expect(a.metrics?.steps).toBe(7)
     expect(b.metrics?.steps).toBe(1)
   })
@@ -213,19 +213,15 @@ describe('evalTurn', () => {
         throw new TypeError('boom')
       },
     }
-    const record = await withCapture(capture, () =>
-      evalTurn(failing, prompt, 'tools', 'r1', capture)
-    )
+    const record = await evalTurn(failing, prompt, 'tools', 'r1', capture)
     expect(record).toMatchObject({ items: ['partial'], error: 'TypeError', metrics: null })
     expect(record).not.toHaveProperty('errorStatus')
   })
 
   it('marks a step cut off before it reported usage as unpriced', async () => {
     const capture = new TurnLineCapture()
-    const cutOff = loopFor([[text('half an answer')]])
-    const record = await withCapture(capture, () =>
-      evalTurn(cutOff, prompt, 'tools', 'r1', capture)
-    )
+    const cutOff = loopFor(capture, [[text('half an answer')]])
+    const record = await evalTurn(cutOff, prompt, 'tools', 'r1', capture)
     expect(record.metrics).toMatchObject({ steps: 0, unpricedSteps: 1, inputTokens: 0 })
   })
 
@@ -238,9 +234,7 @@ describe('evalTurn', () => {
         throw Object.assign(new Error('refused'), { status })
       },
     }
-    const record = await withCapture(capture, () =>
-      evalTurn(refused, prompt, 'openui', 'r1', capture)
-    )
+    const record = await evalTurn(refused, prompt, 'openui', 'r1', capture)
     expect(record).toMatchObject({ error: 'Error', errorStatus: status })
     expect(quotaStop([{ ...record, id: 'P00', errorStatus: 500 }, record])).toBe(record)
   })
@@ -250,9 +244,9 @@ describe('evalTurn', () => {
     const limited = Object.assign(new Error('rate limited'), { status: 429 })
     const loop = new AgentLoop(
       new ScriptedAdapter([[text('done'), stepEnd()]], async () => Promise.reject(limited)),
-      { webSearch: false }
+      { webSearch: false, metrics: capture.sink }
     )
-    const record = await withCapture(capture, () => evalTurn(loop, prompt, 'tools', 'r1', capture))
+    const record = await evalTurn(loop, prompt, 'tools', 'r1', capture)
     expect(record).toMatchObject({ suggestionErrorStatus: 429 })
     expect(record).not.toHaveProperty('error')
     expect(quotaStop([record])).toBe(record)
@@ -271,9 +265,9 @@ describe('evalTurn', () => {
         req.onUsage?.(usage)
         return { suggestions: [] }
       }),
-      { webSearch: false }
+      { webSearch: false, metrics: capture.sink }
     )
-    const record = await withCapture(capture, () => evalTurn(loop, prompt, 'tools', 'r1', capture))
+    const record = await evalTurn(loop, prompt, 'tools', 'r1', capture)
     expect(record.suggestionUsage).toEqual(recorded)
   })
 
@@ -286,18 +280,9 @@ describe('evalTurn', () => {
         throw Object.assign(new Error('down'), { status: 503 })
       },
     }
-    const record = await withCapture(capture, () =>
-      evalTurn(failing, prompt, 'tools', 'r1', capture)
-    )
+    const record = await evalTurn(failing, prompt, 'tools', 'r1', capture)
     expect(record.errorStatus).toBe(503)
     expect(quotaStop([record])).toBeUndefined()
-  })
-
-  it('ignores log lines that are not genui.turn', () => {
-    const capture = new TurnLineCapture()
-    capture.hook('plain text')
-    capture.hook(JSON.stringify({ event: 'genui.block_failure', mode: 'tools', code: 'syntax' }))
-    expect(capture.take('tools')).toBeNull()
   })
 })
 

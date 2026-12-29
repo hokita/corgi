@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest'
+import { log } from '../log'
 import request from 'supertest'
 import express from 'express'
 import type { Request, Response, NextFunction } from 'express'
@@ -376,11 +377,15 @@ describe('POST /api/conversations', () => {
     vi.mocked(hnCacheService.getHNStories).mockRejectedValueOnce(
       new Error('Algolia HN API responded with 503')
     )
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const logError = vi.spyOn(log, 'error').mockImplementation(() => {})
     await request(app).post('/api/conversations').send({ message: 'Hi' }).buffer(true)
     const result = await capturedExecuteFn!('get_hacker_news_briefing', {})
     expect(result).toEqual({ error: 'Algolia HN API responded with 503' })
-    consoleError.mockRestore()
+    expect(logError).toHaveBeenCalledWith('tools.failed', {
+      tool: 'get_hacker_news_briefing',
+      error: expect.any(Error),
+    })
+    logError.mockRestore()
   })
 
   it('executor emits progress SSE when fetching HN briefing', async () => {
@@ -892,7 +897,7 @@ describe('protocol v2 turn ordering', () => {
   })
 
   it('stores the shown text with status error when a v2 turn fails', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const error = vi.spyOn(log, 'error').mockImplementation(() => {})
     vi.mocked(mockAI.chatStream).mockImplementation(() =>
       (async function* () {
         yield 'Partial'
@@ -910,6 +915,7 @@ describe('protocol v2 turn ordering', () => {
       outputMode: 'tools',
     })
     expect(parseSSE(res.text)).toContainEqual({ type: 'error', message: 'Internal server error' })
+    expect(error).toHaveBeenCalledWith('conversations.turn_failed', { error: expect.any(Error) })
   })
 })
 
@@ -1446,7 +1452,7 @@ describe('activities of an unfinished turn', () => {
   }
 
   it('stores a running activity as error when the turn fails', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(log, 'error').mockImplementation(() => {})
     vi.mocked(mockAI.chatStream).mockImplementation(() =>
       (async function* () {
         yield searching
@@ -1679,7 +1685,7 @@ describe('reasoning and sources parts (GENUI_REASONING, GENUI_SOURCES)', () => {
   })
 
   it('does not store the attribution when the turn fails either', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(log, 'error').mockImplementation(() => {})
     vi.mocked(mockAI.chatStream).mockImplementation(() =>
       (async function* () {
         yield 'Grounded'
@@ -2051,7 +2057,7 @@ describe('explicit turn cancel', () => {
         throw new Error('model failed')
       })()
     )
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(log, 'error').mockImplementation(() => {})
     await request(appV2)
       .post('/api/conversations/conv123/messages')
       .send({ message: 'Hi', protocol: 2 })

@@ -1,4 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest'
+import { log } from '../log'
 import type { StreamItem, FunctionExecutor } from '../providers/AIProvider'
 import { AgentLoop } from './AgentLoop'
 import { ScriptedAdapter, text, toolCall, stepEnd } from './testing/ScriptedAdapter'
@@ -80,7 +81,7 @@ describe('AgentLoop', () => {
   })
 
   it('appends the truncation notice when a step with text hits max_tokens', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const warnSpy = vi.spyOn(log, 'warn').mockImplementation(() => {})
     const adapter = new ScriptedAdapter([[text('First story'), stepEnd('max_tokens')]])
     const items = await collect(loopWith(adapter).chatStream([], 'Brief me', noopExecutor))
     expect(items).toEqual([
@@ -91,7 +92,7 @@ describe('AgentLoop', () => {
         text: 'Response truncated — output token limit reached.',
       },
     ])
-    expect(warnSpy).toHaveBeenCalled()
+    expect(warnSpy).toHaveBeenCalledWith('agent.truncated')
     warnSpy.mockRestore()
   })
 
@@ -157,7 +158,7 @@ describe('AgentLoop', () => {
   })
 
   it('still runs the follow-up when the tool step hit max_tokens', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const warnSpy = vi.spyOn(log, 'warn').mockImplementation(() => {})
     const adapter = new ScriptedAdapter([
       [toolCall('get_hacker_news_briefing'), stepEnd('max_tokens')],
       [text('# Briefing'), stepEnd()],
@@ -169,7 +170,7 @@ describe('AgentLoop', () => {
   })
 
   it('appends the truncation notice when the follow-up hits max_tokens', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const warnSpy = vi.spyOn(log, 'warn').mockImplementation(() => {})
     const adapter = new ScriptedAdapter([
       [toolCall('get_hacker_news_briefing'), stepEnd('tool_calls')],
       [text('Partial briefing'), stepEnd('max_tokens')],
@@ -187,7 +188,7 @@ describe('AgentLoop', () => {
   })
 
   it('stops, aborts the request and yields the repetition notice when text loops', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const warnSpy = vi.spyOn(log, 'warn').mockImplementation(() => {})
     const loopSentence =
       "Let me know if you'd like to review your English mistakes from this conversation. "
     const adapter = new ScriptedAdapter([
@@ -207,6 +208,7 @@ describe('AgentLoop', () => {
     expect(adapter.yielded).toBeLessThan(10)
     expect(adapter.requests[0].signal.aborted).toBe(true)
     expect(adapter.structuredRequests).toHaveLength(0)
+    expect(warnSpy).toHaveBeenCalledWith('agent.repetition_loop')
     warnSpy.mockRestore()
   })
 
@@ -217,7 +219,7 @@ describe('AgentLoop', () => {
   })
 
   it('stops the follow-up step when the model loops after a tool call', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const warnSpy = vi.spyOn(log, 'warn').mockImplementation(() => {})
     const loopSentence = 'Let me know where you would like to go next! '
     const adapter = new ScriptedAdapter([
       [toolCall('get_hacker_news_briefing'), stepEnd('tool_calls')],
@@ -323,7 +325,7 @@ describe('AgentLoop suggestions', () => {
 
   it('aborts a stalled suggestion request after 5 seconds and keeps the reply', async () => {
     vi.useFakeTimers()
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const errorSpy = vi.spyOn(log, 'error').mockImplementation(() => {})
     const adapter = new ScriptedAdapter(
       [[text('A reply.'), stepEnd()]],
       (req) =>
@@ -342,12 +344,13 @@ describe('AgentLoop suggestions', () => {
   })
 
   it('does not fail the reply when suggestion generation throws', async () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const errorSpy = vi.spyOn(log, 'error').mockImplementation(() => {})
     const adapter = new ScriptedAdapter([[text('A reply.'), stepEnd()]], async () => {
       throw new Error('model down')
     })
     const items = await collect(loopWith(adapter).chatStream([], 'Hi', noopExecutor))
     expect(items).toEqual(['A reply.'])
+    expect(errorSpy).toHaveBeenCalledWith('agent.suggestions_failed', { error: expect.any(Error) })
     errorSpy.mockRestore()
   })
 
@@ -722,7 +725,7 @@ describe('AgentLoop multi-step loop (maxSteps set)', () => {
   })
 
   it('continues after max_tokens when the step had tool calls', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const warnSpy = vi.spyOn(log, 'warn').mockImplementation(() => {})
     const adapter = new ScriptedAdapter([
       [toolCall('get_english_mistakes', {}, 'c1'), stepEnd('max_tokens')],
       [text('Answer'), stepEnd()],
@@ -733,7 +736,7 @@ describe('AgentLoop multi-step loop (maxSteps set)', () => {
   })
 
   it('ends with the truncation notice when a step without tool calls hits max_tokens', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const warnSpy = vi.spyOn(log, 'warn').mockImplementation(() => {})
     const adapter = new ScriptedAdapter([[text('Long'), stepEnd('max_tokens')]])
     const items = await collect(multi(adapter).chatStream([], 'Hi', noopExecutor))
     expect(items[items.length - 1]).toMatchObject({ type: 'notice', kind: 'truncated' })

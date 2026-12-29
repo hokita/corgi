@@ -3,6 +3,7 @@ import type { Usage } from './model'
 import type { DecodeIssue } from '../ui/formats/types'
 import { failureDetails } from './blockRenderer'
 import type { BlockFailure, BlockResult } from './blockRenderer'
+import type { BlockFailureSummary, TurnSummary } from './metrics'
 
 export type BlockTally = Pick<
   BlockResult,
@@ -88,25 +89,22 @@ export class TurnMetrics {
     this.nearMissFences += count
   }
 
-  failureLines(): string[] {
-    const line = (code: string, { component, rule, path }: DecodeIssue) =>
-      JSON.stringify({
-        event: 'genui.block_failure',
-        mode: this.effectiveMode,
-        code,
-        component,
-        rule,
-        path,
-      })
+  failures(): BlockFailureSummary[] {
+    const failure = (code: string, { component, rule, path }: DecodeIssue) => ({
+      mode: this.effectiveMode,
+      code,
+      component,
+      rule,
+      path,
+    })
     return [
-      ...this.failureCodes.map((code, i) => line(code, this.failureDetails[i])),
-      ...this.componentFailures.map((issue) => line('component_invalid', issue)),
+      ...this.failureCodes.map((code, i) => failure(code, this.failureDetails[i])),
+      ...this.componentFailures.map((issue) => failure('component_invalid', issue)),
     ]
   }
 
-  line(): string {
-    return JSON.stringify({
-      event: 'genui.turn',
+  summary(): TurnSummary {
+    return {
       mode: this.effectiveMode,
       requestedMode: this.requestedMode,
       effectiveMode: this.effectiveMode,
@@ -127,7 +125,7 @@ export class TurnMetrics {
       partialFailures: this.componentFailures.length,
       overflow: this.overflowed,
       nearMissFences: this.nearMissFences,
-    })
+    }
   }
 
   private elapsed(): number {

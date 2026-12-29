@@ -36,7 +36,7 @@ When a backend change drops or renames an SSE event, or changes its shape:
 
 1. **Release N:** send the new event and keep sending the old one, unchanged, alongside it. The current frontend ignores events it does not use (`dispatch` in `frontend/src/api.ts`).
 2. **Release N+1, at the earliest:** remove the old event. Do this only after the frontend that no longer needs it has been deployed, and after a release has passed.
-3. Before removing it, check the Cloud Run logs for old clients. Every `/api` request logs a JSON line `{"message":"api request","clientBuild":"<sha>"}` from the `X-Corgi-Build` header. Query by `jsonPayload.clientBuild` for builds older than the one that stopped using the event.
+3. Before removing it, check the Cloud Run logs for old clients. Every `/api` request logs a JSON line `{"severity":"INFO","event":"api request","clientBuild":"<sha>"}` from the `X-Corgi-Build` header. Query by `jsonPayload.clientBuild` for builds older than the one that stopped using the event.
 
 The same rule applies to request fields the backend starts requiring, and to response fields the frontend reads.
 

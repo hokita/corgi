@@ -1,3 +1,4 @@
+import { log } from '../log'
 export interface UpdateHandlers {
   onUpdateReady(): void
   onControllerChange(): void
@@ -34,7 +35,7 @@ export function serviceWorkerUpdateSource(url = '/sw.js'): UpdateSource | null {
           watchInstalling(reg.installing, onUpdateReady)
           reg.addEventListener('updatefound', () => watchInstalling(reg.installing, onUpdateReady))
         })
-        .catch((error: unknown) => console.error('Service worker registration failed', error))
+        .catch((error: unknown) => log.error('sw.registration_failed', { error }))
       return () => {
         stopped = true
         container.removeEventListener('controllerchange', onControllerChange)

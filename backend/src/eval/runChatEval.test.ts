@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,7 +12,6 @@ const options = { webSearch: false, maxSteps: 1 }
 let root: string
 let logPath: string
 let adaptersBuilt: number
-const originalInfo = console.info
 
 function answering(): () => ScriptedAdapter {
   return () => {
@@ -54,7 +53,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
-  console.info = originalInfo
   process.exitCode = undefined
 })
 
@@ -88,8 +86,12 @@ describe('runEval', () => {
     expect(lines[0].split('\t')[1]).toBe('0.0159')
   })
 
-  it('gives console.info back after the run', async () => {
+  it('records the turn metrics without going through console.info', async () => {
+    const info = vi.spyOn(console, 'info')
     await runEval(command({ approveUsd: 1 }), options, { logPath, adapter: answering() })
-    expect(console.info).toBe(originalInfo)
+    expect(info).not.toHaveBeenCalled()
+    const [file] = readdirSync(join(root, 'out')).filter((name) => name.startsWith('P01.'))
+    const record = JSON.parse(readFileSync(join(root, 'out', file), 'utf8'))
+    expect(record.metrics).toMatchObject({ event: 'genui.turn', steps: 1, requestedMode: 'tools' })
   })
 })

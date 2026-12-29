@@ -276,7 +276,7 @@ describe('renderBlock with the OpenUI library format', () => {
 
 describe('a text-version format whose decode throws', () => {
   it('shows the notice alone, never the source as code', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const throwing: OutputFormat = {
       ...format({ ok: true, items: [] }),
       textVersions: true,
@@ -386,13 +386,13 @@ describe('renderBlock when the decoder or validator throws', () => {
 
   function logged(): string {
     return vi
-      .mocked(console.warn)
+      .mocked(console.error)
       .mock.calls.map((call) => call.map((arg) => JSON.stringify(arg)).join(' '))
       .join('\n')
   }
 
   it('turns a decoder exception into the syntax fallback', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const result = renderBlock(
       secret,
       throwingFormat(new RangeError('Maximum call stack size exceeded in SECRET-CONTENT')),
@@ -412,7 +412,7 @@ describe('renderBlock when the decoder or validator throws', () => {
   })
 
   it('turns a validator exception into the syntax fallback', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const session = new RenderSession(['table'])
     vi.spyOn(session, 'accept').mockImplementation(() => {
       throw new TypeError('bad SECRET-CONTENT')
@@ -428,7 +428,7 @@ describe('renderBlock when the decoder or validator throws', () => {
   })
 
   it('turns an exception while re-checking a held component into the syntax fallback', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const session = new RenderSession(['chart'])
     vi.spyOn(session, 'accept').mockImplementation(() => {
       throw new TypeError('bad SECRET-CONTENT')
@@ -444,7 +444,7 @@ describe('renderBlock when the decoder or validator throws', () => {
   })
 
   it('logs only the exception class, never its message or the block content', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     renderBlock(
       secret,
       throwingFormat(new RangeError('Maximum call stack size exceeded in SECRET-CONTENT')),

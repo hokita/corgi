@@ -35,7 +35,7 @@ async function run(adapter: ScriptedAdapter, turn?: TurnOptions, opts = options)
 
 function turnLines(): Record<string, unknown>[] {
   return vi
-    .mocked(console.info)
+    .mocked(console.log)
     .mock.calls.map(([arg]) => (typeof arg === 'string' ? arg : ''))
     .filter((line) => line.includes('"genui.turn"'))
     .map((line) => JSON.parse(line))
@@ -54,12 +54,47 @@ function script(): StepEvent[][] {
 }
 
 beforeEach(() => {
-  vi.spyOn(console, 'info').mockImplementation(() => {})
+  vi.spyOn(console, 'log').mockImplementation(() => {})
 })
 
 afterEach(() => {
   vi.restoreAllMocks()
   vi.useRealTimers()
+})
+
+describe('AgentLoop metrics sink', () => {
+  it('passes the turn summary and its block failures to the sink instead of logging them', async () => {
+    const sink = vi.fn()
+    const out = vi.spyOn(console, 'log').mockImplementation(() => {})
+    await run(new ScriptedAdapter([[text('Hi'), stepEnd()]]), undefined, {
+      ...options,
+      metrics: sink,
+    })
+    expect(sink).toHaveBeenCalledTimes(1)
+    expect(sink).toHaveBeenCalledWith(
+      expect.objectContaining({ steps: 1, requestedMode: 'tools' }),
+      []
+    )
+    expect(out).not.toHaveBeenCalled()
+  })
+
+  it('logs the summary by default with every field the log-based metrics read at the top level', async () => {
+    const out = vi.spyOn(console, 'log').mockImplementation(() => {})
+    await run(new ScriptedAdapter([[text('Hi'), stepEnd()]]))
+    const lines = out.mock.calls.map(([line]) => JSON.parse(String(line)))
+    expect(lines).toEqual([
+      expect.objectContaining({
+        severity: 'INFO',
+        event: 'genui.turn',
+        mode: 'tools',
+        requestedMode: 'tools',
+        effectiveMode: 'tools',
+        steps: 1,
+        blocks: 0,
+        fallbacks: 0,
+      }),
+    ])
+  })
 })
 
 describe('AgentLoop turn metrics', () => {
@@ -134,7 +169,7 @@ describe('AgentLoop turn metrics', () => {
   it('logs no message text', async () => {
     await run(new ScriptedAdapter(script()))
     const raw = vi
-      .mocked(console.info)
+      .mocked(console.log)
       .mock.calls.map(([arg]) => String(arg))
       .join('\n')
     expect(raw).not.toContain('Tokyo')

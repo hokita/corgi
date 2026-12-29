@@ -1,3 +1,4 @@
+import { log } from '../log'
 import { Router } from 'express'
 import type { Request, Response } from 'express'
 import type { AIProvider, TitleGenerator, FunctionExecutor, Message } from '../providers/AIProvider'
@@ -167,7 +168,7 @@ async function storeAssistantMessage(
     await db.addAssistantMessage(conversationId, messageId, message)
     return message
   } catch (err) {
-    console.error('[conversations] storing the reply failed; storing a plain-text copy', err)
+    log.error('conversations.store_reply_failed', { conversationId, messageId, error: err })
     const degraded = degradedForStorage(message)
     await db.addAssistantMessage(conversationId, messageId, degraded)
     return degraded
@@ -316,7 +317,7 @@ async function withSSEErrorHandling(
   try {
     await work()
   } catch (err) {
-    console.error(err)
+    log.error('conversations.turn_failed', { error: err })
     if (!res.headersSent) {
       res.status(500).json({ error: 'Internal server error' } as ErrorResponse)
     } else {
@@ -326,7 +327,7 @@ async function withSSEErrorHandling(
     try {
       await flushLangfuse()
     } catch (err) {
-      console.error('[langfuse] flush failed:', err)
+      log.error('langfuse.flush_failed', { error: err })
     }
     if (!res.writableEnded) res.end()
   }
@@ -355,7 +356,7 @@ function jsonHandler<P>(
     try {
       await fn(req, res)
     } catch (err) {
-      console.error(err)
+      log.error('conversations.request_failed', { error: err })
       res.status(500).json({ error: 'Internal server error' })
     }
   }

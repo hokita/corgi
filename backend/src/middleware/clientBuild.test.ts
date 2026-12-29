@@ -31,7 +31,7 @@ describe('clientBuildLogger', () => {
     const res = await request(app).get('/x').set('X-Corgi-Build', 'abc1234')
     expect(res.status).toBe(200)
     expect(loggedLines(log)).toEqual([
-      { message: 'api request', method: 'GET', path: '/x', clientBuild: 'abc1234' },
+      { severity: 'INFO', event: 'api request', method: 'GET', path: '/x', clientBuild: 'abc1234' },
     ])
   })
 
