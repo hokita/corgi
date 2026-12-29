@@ -44,6 +44,7 @@
 | D15 | C5: the two frontend `console.error` calls (`useChatStream.ts`, failed send; `swClient.ts`, failed service worker registration) under the plan's "only log.ts may call console" check (decided 2026-12-30) | Add `frontend/src/log.ts` with the backend's `log.error(event, fields)` shape and use it at both sites; one console file per package | Keeps browser diagnostics, and the registration failure is not swallowed | A second, smaller logger to keep in step with the backend's call shape |
 | D16 | C5: shape of the backend log line (decided 2026-12-30) | `{severity, event, ...fields}`; `genui.turn` and `genui.block_failure` keep `event` and every field at the top level; the client build line moves from `message: "api request"` to `event: "api request"` | The log-based metrics filter on `jsonPayload.event` and extract top-level fields, which still match (pinned by tests); `deploy-compat.md` queries `jsonPayload.clientBuild`, which is unchanged | Old `api request` entries have `message`, new ones `event` |
 | D17 | C11 image scope: the plan counted 32 unreferenced images in 5 folders; main has 102 in 11, and the D7 deletions leave every image under `docs/` unreferenced (122, 9.4 MB) (decided 2026-12-30) | Delete all 122 and the two 2026-12-13 specs about the deleted 2026-12-12 spec; keep the check as a `node --test` in `.github/scripts` run by the existing CI step | Merged PRs embed these images through `raw.githubusercontent.com` URLs pinned to commit SHAs (checked #102, #104, #106, #112), so they keep working; the repo keeps its CI checks in `.github/scripts` | The images and specs are only in git history |
+| D18 | C9 scope: with the production flags in `.env.e2e`, 10 `output-modes.spec.ts` tests failed because the stub answered table commands in OpenUI and A2UI mode only in the flag-off formats (decided 2026-12-30) | The stub picks its table reply by system-prompt mark (`providers/stubTextModeTables.ts`): library `openui-lang` and `<a2ui>` agent variants of `/table`, `/table-broken`, `/table-unclosed`, `/table-html`, legacy variants kept for their unit tests; `output-modes.spec.ts` changes only what the production formats need (the library table's plain numbers, the text-version notice); deleting the legacy formats stays out of scope | e2e now covers the formats production runs | About +150 lines instead of ~30; the flag-off formats lose e2e coverage |
 
 ## Review Focus
 
@@ -247,8 +248,9 @@ Size: M (net negative, ~−150 lines).
 Closes K-e2e-env, K-stub-radio.
 
 **Files:**
-- Modify: `backend/.env.e2e` (add `GENUI_OPENUI_LIBRARY=chat`, `GENUI_A2UI_CATALOG=basic`, `GENUI_OUTPUT_MODES=openui,a2ui`), `frontend/.env.e2e` (matching `VITE_` vars), `backend/src/core/StubModelAdapter.ts:~77-78` (`RadioItem(label, value, description)`)
-- Test: `backend/src/core/StubModelAdapter.test.ts`, `e2e/tests/genui.spec.ts`
+- Modify: `backend/.env.e2e` (add `GENUI_OPENUI_LIBRARY=chat`, `GENUI_A2UI_CATALOG=basic`; `GENUI_OUTPUT_MODES=openui,a2ui` was already set), `frontend/.env.e2e` (matching `VITE_` vars), `backend/src/providers/StubModelAdapter.ts:~77-78` (`RadioItem(label, value, description)`)
+- Create: `backend/src/providers/stubTextModeTables.ts`, table replies chosen by system-prompt mark (D18)
+- Test: `backend/src/providers/StubModelAdapter.test.ts`, `e2e/tests/output-modes.spec.ts` (no `genui.spec.ts` exists)
 
 - [ ] **Step 1:** Test: the `/openui-form` stub output parses against the `chat` library schema with no errors; e2e: the OpenUI form shows each option's description under its label.
 - [ ] **Step 2–4:** Fail, fix, pass.
