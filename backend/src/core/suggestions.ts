@@ -11,6 +11,23 @@ export const SUGGESTION_SCHEMA: JsonSchema = {
 const SUGGESTION_MAX_OUTPUT_TOKENS = 128
 export const SUGGESTION_TIMEOUT_MS = 5_000
 
+export function suggestionDeadline(requestSignal?: AbortSignal): {
+  signal: AbortSignal
+  release: () => void
+} {
+  const abort = new AbortController()
+  const abortSuggestion = () => abort.abort()
+  requestSignal?.addEventListener('abort', abortSuggestion, { once: true })
+  const timeout = setTimeout(abortSuggestion, SUGGESTION_TIMEOUT_MS)
+  return {
+    signal: abort.signal,
+    release: () => {
+      clearTimeout(timeout)
+      requestSignal?.removeEventListener('abort', abortSuggestion)
+    },
+  }
+}
+
 const MAX_SUGGESTIONS = 4
 const MAX_SUGGESTION_CHARACTERS = 80
 const MAX_SUGGESTION_WORDS = 6

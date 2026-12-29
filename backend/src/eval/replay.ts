@@ -1,6 +1,6 @@
 import type { ModelAdapter, StructuredRequest, Usage } from '../core/model'
 import { titleOf, titleRequest } from '../core/ModelTitleGenerator'
-import { parseSuggestions, suggestionRequest } from '../core/suggestions'
+import { parseSuggestions, suggestionDeadline, suggestionRequest } from '../core/suggestions'
 import type { GeminiModels } from '../providers/gemini/config'
 import type { OutputMode } from '../ui/outputMode'
 import { tokensUsd } from './cost'
@@ -12,6 +12,7 @@ type Purpose = StructuredRequest['purpose']
 type ReplayModels = Pick<GeminiModels, 'title' | 'suggestions'>
 
 const MAX_TITLE_CHARACTERS = 50
+const SUGGESTION_TIMEOUT_ERROR = 'SuggestionTimeout'
 const EXPECTED_CALL = { input: 1500, output: 100 }
 const HIGH_CALL = { input: 2000, output: 1000 }
 
@@ -93,9 +94,11 @@ async function replayOne(
   const head = { id: call.id, mode: call.mode, run: call.run, purpose: call.purpose, model }
   let usage: Usage | undefined
   const withUsage = (): { usage?: Usage } => (usage ? { usage } : {})
+  const deadline = call.purpose === 'suggestions' ? suggestionDeadline() : undefined
   try {
     const value = await adapter.generateStructured({
       ...call.request,
+      ...(deadline && { signal: deadline.signal }),
       onUsage: (reported) => {
         usage = reported
       },
@@ -109,9 +112,11 @@ async function replayOne(
       valid: false,
       output: null,
       ...withUsage(),
-      error: errorClass(err),
+      error: deadline?.signal.aborted ? SUGGESTION_TIMEOUT_ERROR : errorClass(err),
       ...(status !== undefined && { errorStatus: status }),
     }
+  } finally {
+    deadline?.release()
   }
 }
 

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ScriptedAdapter } from '../core/testing/ScriptedAdapter'
+import { SUGGESTION_TIMEOUT_MS } from '../core/suggestions'
 import type { StructuredRequest } from '../core/model'
 import type { OutputMode } from '../ui/outputMode'
 import type { ModePrompt } from './evalTurn'
@@ -105,6 +106,33 @@ describe('replayAll', () => {
       [false, '', undefined],
       [false, null, 'SyntaxError'],
     ])
+  })
+
+  it('aborts a suggestion call at the production timeout and records it as an error', async () => {
+    vi.useFakeTimers()
+    try {
+      const adapter = adapterAnswering((req) =>
+        req.purpose === 'title'
+          ? Promise.resolve({ title: 'T' })
+          : new Promise((_resolve, reject) => {
+              req.signal?.addEventListener('abort', () => reject(new Error('aborted')), {
+                once: true,
+              })
+            })
+      )
+      const replay = replayAll(adapter, calls, models)
+      await vi.advanceTimersByTimeAsync(SUGGESTION_TIMEOUT_MS)
+      const { results } = await replay
+      expect(results[1]).toMatchObject({
+        purpose: 'suggestions',
+        valid: false,
+        output: null,
+        error: 'SuggestionTimeout',
+      })
+      expect(adapter.structuredRequests[0].signal).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('stops at a 402 or 429, when the key is out of credit or rate-limited', async () => {

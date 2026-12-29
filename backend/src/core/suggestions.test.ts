@@ -1,5 +1,11 @@
-import { describe, it, expect } from 'vitest'
-import { SUGGESTION_SCHEMA, parseSuggestions, suggestionRequest } from './suggestions'
+import { describe, it, expect, vi } from 'vitest'
+import {
+  SUGGESTION_SCHEMA,
+  SUGGESTION_TIMEOUT_MS,
+  parseSuggestions,
+  suggestionDeadline,
+  suggestionRequest,
+} from './suggestions'
 import { SUGGESTION_SYSTEM_PROMPT } from '../prompts/suggestions'
 
 describe('parseSuggestions', () => {
@@ -47,5 +53,28 @@ describe('suggestionRequest', () => {
       schema: SUGGESTION_SCHEMA,
       maxOutputTokens: 128,
     })
+  })
+})
+
+describe('suggestionDeadline', () => {
+  it('aborts its signal after SUGGESTION_TIMEOUT_MS unless released first', () => {
+    vi.useFakeTimers()
+    try {
+      const late = suggestionDeadline()
+      const released = suggestionDeadline()
+      released.release()
+      vi.advanceTimersByTime(SUGGESTION_TIMEOUT_MS)
+      expect(late.signal.aborted).toBe(true)
+      expect(released.signal.aborted).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('aborts with the request it belongs to', () => {
+    const request = new AbortController()
+    const deadline = suggestionDeadline(request.signal)
+    request.abort()
+    expect(deadline.signal.aborted).toBe(true)
   })
 })

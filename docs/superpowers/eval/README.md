@@ -46,6 +46,7 @@ npm run mode-eval -- --replay eval-out/<stamp> --modes tools \
 | Defaults | the production title and suggestion models in `config.ts` (`gemini-2.5-flash-lite`). `--chat-model` is refused. |
 | Gate | the same $6 run cap, $30 month cap, `--approve-usd` and spend log as a run. The estimate is 1,500 / 100 tokens per call expected and 2,000 / 1,000 high, at $1.50 / $7.50 per 1M tokens, which overstates Flash-Lite. Spend is logged from the usage each call reports, at the same rate, and a call with no usage at the high rate. |
 | Stops | at the first 402 or 429 (exit 3). |
+| Timeout | a suggestion call is aborted at production's `SUGGESTION_TIMEOUT_MS` (5 s), through the same `suggestionDeadline`, and recorded as invalid with error `SuggestionTimeout`; production shows no suggestions then. Title calls have no timeout, as in production. |
 | Writes | `eval-out/replay-<stamp>/replay.json`: every call, with `valid`, the title or suggestions as the UI would show them, usage and error class. `replay-summary.json`: `calls`, `valid` and `errors` per purpose and model. `--out DIR` overrides the folder. |
 | Valid | a title is a non-empty `title` string; suggestions are a `suggestions` array of strings (an empty list is valid, as the prompt allows it). |
 
