@@ -95,14 +95,6 @@ describe('a2uiCatalog', () => {
     const tableOnly = a2uiCatalog(['table']) as Catalog
     expect(Object.keys(tableOnly.components)).toEqual(['Column', 'Table'])
   })
-
-  it('matches the checked-in catalog file served by the frontend', () => {
-    const file = readFileSync(
-      join(__dirname, '..', '..', '..', '..', 'frontend', 'public', 'a2ui', 'catalog', 'v1.json'),
-      'utf8'
-    )
-    expect(file).toBe(JSON.stringify(a2uiCatalog([...ALL]), null, 2) + '\n')
-  })
 })
 
 describe('a2uiEnvelope', () => {

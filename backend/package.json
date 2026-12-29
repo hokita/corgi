@@ -56,7 +56,7 @@
     "zustand": "4.5.7"
   },
   "volta": {
-    "node": "26.15.0"
+    "node": "26.15.1"
   },
   "overrides": {
     "katex": "0.19.1",

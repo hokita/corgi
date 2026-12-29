@@ -23,7 +23,7 @@ const EXCLUDED = [
 
 describe('generateOpenUILibrary', () => {
   it('checked-in schema equals generator output', async () => {
-    const files = serializeOpenUILibrary(await generateOpenUILibrary())
+    const files = await serializeOpenUILibrary(await generateOpenUILibrary())
     expect(readFileSync(resolve(ui, 'shared/openui-library.schema.json'), 'utf8')).toBe(
       files.schema
     )

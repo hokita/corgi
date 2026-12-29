@@ -27,7 +27,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: '26.15.0'
+          node-version: '26.15.1'
 
       - name: Audit production dependencies
         working-directory: ${{ matrix.dir }}
@@ -46,7 +46,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: '26.15.0'
+          node-version: '26.15.1'
 
       - name: Audit all dependencies
         working-directory: ${{ matrix.dir }}
@@ -61,7 +61,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: '26.15.0'
+          node-version: '26.15.1'
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77
@@ -131,7 +131,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: '26.15.0'
+          node-version: '26.15.1'
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77
@@ -170,7 +170,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: '26.15.0'
+          node-version: '26.15.1'
 
       - name: Test Node scripts
         run: node --test '.github/scripts/*.test.mjs'

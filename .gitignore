@@ -13,3 +13,4 @@ backend/eval-out/
 frontend/eval-data/
 .firebase/
 *.tsbuildinfo
+.DS_Store

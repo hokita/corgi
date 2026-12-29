@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { A2UI_CHECK_FUNCTIONS } from '../ui/formats/a2ui/withoutChecks'
 import { describe, expect, it } from 'vitest'
-import checkedIn from '../ui/shared/a2ui-agent-catalog.json'
 import {
   A2UI_BASIC_COMPONENTS,
   A2UI_COMMON_TYPES,
@@ -8,6 +9,8 @@ import {
   CORGI_A2UI_COMPONENTS,
 } from '../ui/formats/a2uiAgentCatalog'
 import { generateA2uiAgentCatalog, serializeA2uiAgentCatalog } from './a2uiAgentCatalogGenerator'
+
+const CHECKED_IN_PATH = resolve(__dirname, '../ui/shared/a2ui-agent-catalog.json')
 
 function refs(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(refs)
@@ -20,8 +23,8 @@ function refs(value: unknown): string[] {
 describe('generateA2uiAgentCatalog', () => {
   const catalog = generateA2uiAgentCatalog()
 
-  it('matches the checked-in catalog', () => {
-    expect(JSON.parse(serializeA2uiAgentCatalog(catalog))).toEqual(checkedIn)
+  it('checked-in catalog equals generator output byte for byte', async () => {
+    expect(readFileSync(CHECKED_IN_PATH, 'utf8')).toBe(await serializeA2uiAgentCatalog(catalog))
   })
 
   it('is one corgi catalog with the 14 basic components and the 5 corgi components', () => {
@@ -40,8 +43,8 @@ describe('generateA2uiAgentCatalog', () => {
     }
   })
 
-  it('has no form checks: no Checkable mixin, no checks property and no check functions', () => {
-    const text = serializeA2uiAgentCatalog(catalog)
+  it('has no form checks: no Checkable mixin, no checks property and no check functions', async () => {
+    const text = await serializeA2uiAgentCatalog(catalog)
     expect(text).not.toMatch(/Checkable|"@?checks"|CheckRule/)
     const functions = Object.keys(catalog.functions as object)
     for (const name of A2UI_CHECK_FUNCTIONS) expect(functions).not.toContain(name)

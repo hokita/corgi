@@ -10,10 +10,10 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.48.0",
-    "firebase-tools": "^16.0.1"
+    "firebase-tools": "15.22.1"
   },
   "volta": {
-    "node": "26.15.0"
+    "node": "26.15.1"
   },
   "overrides": {
     "tar": "^8.0.2"

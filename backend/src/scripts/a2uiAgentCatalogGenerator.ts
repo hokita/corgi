@@ -10,6 +10,7 @@ import {
 import type { JsonSchema } from '../ui/shared/jsonSchema'
 import { withNestedChoices } from '../ui/formats/a2ui/nestedChoices'
 import { withoutCheckFunctions, withoutCheckable } from '../ui/formats/a2ui/withoutChecks'
+import { formatJson } from './formatJson'
 
 const INSTRUCTIONS = [
   'For layout, use the Row and Column components to organize other components.',
@@ -57,6 +58,14 @@ export function generateA2uiAgentCatalog(): JsonSchema {
   })
 }
 
-export function serializeA2uiAgentCatalog(catalog: JsonSchema): string {
-  return JSON.stringify(catalog, null, 2) + '\n'
+export const A2UI_AGENT_CATALOG_PATH = join(
+  __dirname,
+  '..',
+  'ui',
+  'shared',
+  'a2ui-agent-catalog.json'
+)
+
+export function serializeA2uiAgentCatalog(catalog: JsonSchema): Promise<string> {
+  return formatJson(catalog, A2UI_AGENT_CATALOG_PATH)
 }
