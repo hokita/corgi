@@ -23,7 +23,11 @@ vi.mock('../tools/anthropicNews', () => ({
 import { getCachedPosts, setCachedPosts, getAnthropicNews } from './anthropicNewsCache'
 
 const samplePosts = [
-  { title: 'Introducing Claude Opus 5', url: 'https://www.anthropic.com/news/claude-opus-5', publishedAt: '2026-07-24T04:00:00.000Z' },
+  {
+    title: 'Introducing Claude Opus 5',
+    url: 'https://www.anthropic.com/news/claude-opus-5',
+    publishedAt: '2026-07-24T04:00:00.000Z',
+  },
 ]
 
 beforeEach(() => {

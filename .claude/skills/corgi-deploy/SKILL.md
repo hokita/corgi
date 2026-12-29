@@ -76,5 +76,4 @@ After the run succeeds, the frontend is live at: `https://corgi-8732c.web.app`
 | `GEMINI_API_KEY` | Secret Manager (`GEMINI_API_KEY:latest`) |
 | `FIREBASE_PROJECT_ID` | Hardcoded in workflow (`corgi-8732c`) |
 | `FRONTEND_URL` | Hardcoded in workflow (`https://corgi-8732c.web.app`) |
-| `GOOGLE_SEARCH_ENABLED` | Hardcoded in workflow (`true`) |
 | `VITE_API_URL` | Hardcoded in frontend workflow |

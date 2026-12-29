@@ -1,9 +1,11 @@
+import { join } from 'node:path'
 import type { Library, LibraryJSONSchema } from '@openuidev/lang-core'
 import {
   OPENUI_LIBRARY_PROMPT_OPTIONS,
   curateOpenUILibrary,
 } from '../ui/formats/openuiLibraryDefinition'
 import type { OpenUILibraryUse } from '../ui/formats/openuiLibraryDefinition'
+import { formatJson } from './formatJson'
 
 export interface GeneratedOpenUILibrary {
   components: string[]
@@ -41,9 +43,26 @@ export async function generateOpenUILibrary(): Promise<GeneratedOpenUILibrary> {
   }
 }
 
-export function serializeOpenUILibrary(library: GeneratedOpenUILibrary): OpenUILibraryFiles {
+export const OPENUI_LIBRARY_SCHEMA_PATH = join(
+  __dirname,
+  '..',
+  'ui',
+  'shared',
+  'openui-library.schema.json'
+)
+export const OPENUI_LIBRARY_PROMPT_PATH = join(
+  __dirname,
+  '..',
+  'ui',
+  'formats',
+  'openui-library.prompt.json'
+)
+
+export async function serializeOpenUILibrary(
+  library: GeneratedOpenUILibrary
+): Promise<OpenUILibraryFiles> {
   return {
-    schema: JSON.stringify(library.schema, null, 2) + '\n',
-    prompt: JSON.stringify(library.prompt) + '\n',
+    schema: await formatJson(library.schema, OPENUI_LIBRARY_SCHEMA_PATH),
+    prompt: await formatJson(library.prompt, OPENUI_LIBRARY_PROMPT_PATH),
   }
 }

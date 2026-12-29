@@ -62,7 +62,7 @@
     "workbox-routing": "^7.4.1"
   },
   "volta": {
-    "node": "26.15.0"
+    "node": "26.15.1"
   },
   "overrides": {
     "@grpc/grpc-js": "^1.14.7",

@@ -480,9 +480,7 @@ describe('degradedForStorage', () => {
       parts: [{ id: 'p0', index: 0, type: 'text', text: '語'.repeat(400_000) }],
     })
     expect(Buffer.byteLength(degraded.content, 'utf8')).toBeLessThanOrEqual(MAX_DEGRADED_TEXT_BYTES)
-    expect(degraded.content.endsWith('\n\nThis answer was too large to save in full.')).toBe(
-      true
-    )
+    expect(degraded.content.endsWith('\n\nThis answer was too large to save in full.')).toBe(true)
     expect(degraded.content).not.toContain('\uFFFD')
     expect(degraded.parts).toEqual([{ id: 'p0', index: 0, type: 'text', text: degraded.content }])
   })

@@ -24,9 +24,13 @@ describe('firebase emulator wiring', () => {
   it('connects to the Auth emulator when VITE_E2E is true', async () => {
     vi.stubEnv('VITE_E2E', 'true')
     await import('./firebase')
-    expect(mockConnectAuthEmulator).toHaveBeenCalledWith(expect.anything(), 'http://localhost:9099', {
-      disableWarnings: true,
-    })
+    expect(mockConnectAuthEmulator).toHaveBeenCalledWith(
+      expect.anything(),
+      'http://localhost:9099',
+      {
+        disableWarnings: true,
+      }
+    )
   })
 
   it('does not connect to the Auth emulator otherwise', async () => {

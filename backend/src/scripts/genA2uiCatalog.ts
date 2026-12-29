@@ -1,12 +1,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { a2uiCatalog } from '../ui/formats/a2ui'
+import { dirname } from 'node:path'
+import { A2UI_CATALOG_PATH, serializeA2uiCatalog } from './a2uiCatalogGenerator'
 
-const target = join(__dirname, '..', '..', '..', 'frontend', 'public', 'a2ui', 'catalog', 'v1.json')
-mkdirSync(dirname(target), { recursive: true })
-writeFileSync(
-  target,
-  JSON.stringify(a2uiCatalog(['table', 'chart', 'diagram', 'sequence', 'flashcards']), null, 2) +
-    '\n'
-)
-console.log(`wrote ${target}`)
+async function main(): Promise<void> {
+  mkdirSync(dirname(A2UI_CATALOG_PATH), { recursive: true })
+  writeFileSync(A2UI_CATALOG_PATH, await serializeA2uiCatalog())
+  console.log(`wrote ${A2UI_CATALOG_PATH}`)
+}
+
+void main()
