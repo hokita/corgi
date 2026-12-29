@@ -5,7 +5,7 @@ import { AgentLoop } from '../core/AgentLoop'
 import type { AgentLoopOptions } from '../core/AgentLoop'
 import { GeminiAdapter } from '../providers/gemini/GeminiAdapter'
 import { createGeminiClient } from '../providers/gemini/client'
-import { GEMINI_CHAT_MODEL } from '../providers/gemini/config'
+import { DEFAULT_GEMINI_MODELS } from '../providers/gemini/config'
 import { agentLoopOptions } from '../app'
 import { enabledOutputModes } from '../ui/outputMode'
 import { gridEntries, parseEvalArgs, promptTexts, unrunnableModes } from './evalCli'
@@ -81,7 +81,10 @@ async function main(): Promise<void> {
       options.uiComponents ?? [],
       options.formats ?? {}
     )) {
-      const counted = await ai.models.countTokens({ model: GEMINI_CHAT_MODEL, contents: text })
+      const counted = await ai.models.countTokens({
+        model: DEFAULT_GEMINI_MODELS.chat,
+        contents: text,
+      })
       console.log(JSON.stringify({ mode, chars: text.length, tokens: counted.totalTokens }))
     }
     return

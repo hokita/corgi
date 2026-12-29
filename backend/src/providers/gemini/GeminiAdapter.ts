@@ -20,7 +20,8 @@ import type {
   Usage,
 } from '../../core/model'
 import { errorMessage, toTraceValue, toUsageDetails } from '../../config/langfuse'
-import { GEMINI_CHAT_MODEL, GEMINI_SUGGESTION_MODEL, GEMINI_TITLE_MODEL } from './config'
+import { DEFAULT_GEMINI_MODELS } from './config'
+import type { GeminiModels } from './config'
 import { createGeminiClient } from './client'
 import { isBlockedFinishReason, mapFinishReason, mapUsage } from './mapping'
 
@@ -153,15 +154,14 @@ function groundedSearch(chunk: GenerateContentResponse): boolean {
   return (chunk.candidates?.[0]?.groundingMetadata?.webSearchQueries?.length ?? 0) > 0
 }
 
-function structuredModel(purpose: StructuredRequest['purpose']): string {
-  return purpose === 'title' ? GEMINI_TITLE_MODEL : GEMINI_SUGGESTION_MODEL
-}
-
 export class GeminiAdapter implements ModelAdapter {
   readonly name = ADAPTER_NAME
   private readonly client: GoogleGenAI
 
-  constructor(apiKey: string) {
+  constructor(
+    apiKey: string,
+    private readonly models: GeminiModels = DEFAULT_GEMINI_MODELS
+  ) {
     this.client = createGeminiClient(apiKey)
   }
 
@@ -172,7 +172,7 @@ export class GeminiAdapter implements ModelAdapter {
     const generation = startObservation(
       'model-step',
       {
-        model: GEMINI_CHAT_MODEL,
+        model: this.models.chat,
         input: toTraceValue(contents),
         metadata: { provider: ADAPTER_NAME },
       },
@@ -206,7 +206,7 @@ export class GeminiAdapter implements ModelAdapter {
 
     try {
       const stream = await this.client.models.generateContentStream({
-        model: GEMINI_CHAT_MODEL,
+        model: this.models.chat,
         contents,
         config: {
           systemInstruction: req.system,
@@ -277,7 +277,7 @@ export class GeminiAdapter implements ModelAdapter {
   }
 
   async generateStructured(req: StructuredRequest): Promise<unknown> {
-    const model = structuredModel(req.purpose)
+    const model = req.purpose === 'title' ? this.models.title : this.models.suggestions
     const generation = startObservation(
       req.purpose,
       { model, input: toTraceValue(req.prompt), metadata: { provider: ADAPTER_NAME } },
