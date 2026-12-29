@@ -40,6 +40,7 @@
 | D11 | Test casts for a component outside `UiItem` (`summarize.test.ts`, `contentKinds.test.ts`), found in C4 (decided 2026-12-29) | Parse `EvalRecord` with zod where it is read (`eval/evalIo.ts:26`) and widen the eval item types, in its own PR C4b right after C4 | Root cause over reported exceptions: records on disk can name a component the type does not allow | C4 ships with those 2 casts; C4b is larger than ~60 lines |
 | D12 | Backend tests are not typechecked (`backend/tsconfig.json` excludes `**/*.test.ts`; 33 errors on `d33d48e`), found in C4 (decided 2026-12-29) | Extra core PR C12 at the end: typecheck backend tests in CI, fix the errors, failing CI check first | Casts and wrong fakes in tests otherwise go unseen | One more CI step |
 | D13 | C8 scope: the plan's clone list against main `783680c` (decided 2026-12-29) | The 6 rows below plus 3 clones not listed before (`parts.ts:308` and `:332` ≈ `:255`, `a2ui/views/Layout.tsx:44` ≈ `:32`); the check counts source only, without tests and fixtures | jscpd as first written counts 99 clones, mostly tests and JSON fixtures; source has 9 | Duplication inside tests stays |
+| D14 | C7: `legacy-takeover.spec.ts:54` proves a prompt-mode service worker does not take over by itself, an absence with no event to wait on (decided 2026-12-30) | Keep that one bounded wait, named `NO_SELF_TAKEOVER_WINDOW_MS` for what it proves; replace every other sleep with a condition | A condition would need test-only code in the service worker | The spec still spends 1 s, and a takeover later than that window would go unseen |
 | D17 | C11 image scope: the plan counted 32 unreferenced images in 5 folders; main has 102 in 11, and the D7 deletions leave every image under `docs/` unreferenced (122, 9.4 MB) (decided 2026-12-30) | Delete all 122 and the two 2026-12-13 specs about the deleted 2026-12-12 spec; keep the check as a `node --test` in `.github/scripts` run by the existing CI step | Merged PRs embed these images through `raw.githubusercontent.com` URLs pinned to commit SHAs (checked #102, #104, #106, #112), so they keep working; the repo keeps its CI checks in `.github/scripts` | The images and specs are only in git history |
 
 ## Review Focus
@@ -211,7 +212,7 @@ Closes K-sleeps (`conversations.test.ts:1087,1132,1135`, `evalTurn.test.ts:156,1
 **Files:** the 11 sites above.
 
 - [ ] **Step 1:** For each site, find what the sleep waits for. Replace with `vi.waitFor`/fake timers (unit) or a Playwright web-first assertion (`expect(locator).toBeVisible()`, `page.waitForResponse`) (e2e). If a sleep hides a real race, fix it in the product code and add a test for the race.
-- [ ] **Step 2:** Verify: `rg -n 'setTimeout\(r|waitForTimeout|sleep\(' backend/src frontend/src e2e -g '*test*' -g '*spec*'` prints nothing; e2e passes 3 runs in a row (`npx playwright test --repeat-each=3`).
+- [ ] **Step 2:** Verify: `rg -n 'setTimeout\(r|waitForTimeout|sleep\(' backend/src frontend/src e2e -g '*test*' -g '*spec*'` prints only `legacy-takeover.spec.ts:54` (D14); e2e passes 3 runs in a row (`npx playwright test --repeat-each=3`).
 - [ ] **Step 3:** Commit `test: wait on conditions instead of fixed sleeps`.
 
 Size: S–M (~150 lines).
