@@ -44,4 +44,4 @@ The backend does not reject old clients. The build id is for observing skew, not
 
 ## Checking which build a device runs
 
-The user menu (the avatar at the top right) shows `Build <short sha>` under the name. Compare it with the commit of the latest frontend deploy.
+The sidebar footer shows `Build <short sha>` under the name: bottom left from 1024px wide, and in the conversations drawer (the "Open conversations" button) below that. Compare it with the commit of the latest frontend deploy.
