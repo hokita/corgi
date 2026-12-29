@@ -338,6 +338,22 @@ export function watchTurnCancel(
     )
 }
 
+export function watchLastMessage(
+  conversationId: string,
+  onChange: (last: FirestoreMessage | undefined) => void
+): () => void {
+  return messagesRef(conversationId)
+    .orderBy('createdAt', 'desc')
+    .limit(1)
+    .onSnapshot(
+      (snap) => {
+        const [last] = snap.docs
+        onChange(last && parseMessage(conversationId, last.id, last.data()))
+      },
+      (err) => console.error('[conversations] watching for a pending reply failed', err)
+    )
+}
+
 export async function deleteConversation(conversationId: string): Promise<void> {
   const db = getFirestore()
   const messagesSnap = await db

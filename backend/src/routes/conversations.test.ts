@@ -42,6 +42,7 @@ vi.mock('../services/firestore', () => ({
   requestTurnCancel: vi.fn().mockResolvedValue(undefined),
   setConversationOutputMode: vi.fn().mockResolvedValue(undefined),
   watchTurnCancel: vi.fn().mockReturnValue(() => {}),
+  watchLastMessage: vi.fn().mockReturnValue(() => {}),
   saveEnglishMistake: vi.fn().mockResolvedValue(undefined),
   listEnglishMistakes: vi.fn().mockResolvedValue([]),
 }))
@@ -100,7 +101,7 @@ appV2FastHandler.use(
   mockAuth,
   createConversationsRouter(mockAI, mockTitleGen, {
     protocolV2: true,
-    pendingReply: { timeoutMs: 60, pollMs: 10 },
+    pendingReply: { timeoutMs: 60 },
   })
 )
 
@@ -829,19 +830,22 @@ describe('protocol v2 turn ordering', () => {
     const stored = { role: 'assistant' as const, content: 'Partial', createdAt: now() }
     vi.mocked(firestoreService.getMessages)
       .mockResolvedValueOnce([pendingUser])
-      .mockResolvedValueOnce([pendingUser])
       .mockResolvedValueOnce([pendingUser, stored])
+    vi.mocked(firestoreService.watchLastMessage).mockImplementationOnce((_id, onChange) => {
+      setImmediate(() => onChange(stored))
+      return () => {}
+    })
     replyStream('Answer')
     await request(appV2Fast)
       .post('/api/conversations/conv123/messages')
       .send({ message: 'Second', protocol: 2 })
       .buffer(true)
-    expect(firestoreService.getMessages).toHaveBeenCalledTimes(3)
+    expect(firestoreService.getMessages).toHaveBeenCalledTimes(2)
     expect(vi.mocked(mockAI.chatStream).mock.calls[0][0]).toEqual([
       { role: 'user', content: 'First' },
       { role: 'assistant', content: 'Partial' },
     ])
-    const lastRead = vi.mocked(firestoreService.getMessages).mock.invocationCallOrder[2]
+    const lastRead = vi.mocked(firestoreService.getMessages).mock.invocationCallOrder[1]
     const userWrite = vi.mocked(firestoreService.addUserMessage).mock.invocationCallOrder[0]
     expect(userWrite).toBeGreaterThan(lastRead)
   })
@@ -849,13 +853,16 @@ describe('protocol v2 turn ordering', () => {
   it('stops waiting for a pending reply after the timeout', async () => {
     const pendingUser = { role: 'user' as const, content: 'First', createdAt: now(), replyId: 'm0' }
     vi.mocked(firestoreService.getMessages).mockResolvedValue([pendingUser])
+    const stopWatching = vi.fn()
+    vi.mocked(firestoreService.watchLastMessage).mockReturnValueOnce(stopWatching)
     replyStream('Answer')
     const res = await request(appV2Fast)
       .post('/api/conversations/conv123/messages')
       .send({ message: 'Second', protocol: 2 })
       .buffer(true)
     expect(res.status).toBe(200)
-    expect(vi.mocked(firestoreService.getMessages).mock.calls.length).toBeGreaterThan(1)
+    expect(stopWatching).toHaveBeenCalled()
+    expect(firestoreService.getMessages).toHaveBeenCalledTimes(2)
     expect(mockAI.chatStream).toHaveBeenCalled()
   })
 

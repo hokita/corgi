@@ -11,31 +11,40 @@ import { isStoredTurn } from './turnPlan'
 
 export interface PendingReplyWait {
   timeoutMs: number
-  pollMs: number
 }
 
-export const DEFAULT_PENDING_REPLY_WAIT: PendingReplyWait = { timeoutMs: 10_000, pollMs: 250 }
+export const DEFAULT_PENDING_REPLY_WAIT: PendingReplyWait = { timeoutMs: 10_000 }
 const PENDING_REPLY_MAX_AGE_MS = 2 * 60_000
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
 
 function awaitsReply(last: db.FirestoreMessage | undefined): boolean {
   if (last?.role !== 'user' || !last.replyId) return false
   return Date.now() - Date.parse(last.createdAt) < PENDING_REPLY_MAX_AGE_MS
 }
 
+async function replyStored(conversationId: string, timeoutMs: number): Promise<void> {
+  let stopWatching = () => {}
+  let timer: NodeJS.Timeout | undefined
+  const stored = new Promise<void>((resolve) => {
+    stopWatching = db.watchLastMessage(conversationId, (last) => {
+      if (!awaitsReply(last)) resolve()
+    })
+  })
+  const timedOut = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, timeoutMs)
+  })
+  await Promise.race([stored, timedOut])
+  clearTimeout(timer)
+  stopWatching()
+}
+
 export async function settledHistory(
   conversationId: string,
   wait: PendingReplyWait
 ): Promise<db.FirestoreMessage[]> {
-  const deadline = Date.now() + wait.timeoutMs
-  for (;;) {
-    const history = await db.getMessages(conversationId)
-    if (!awaitsReply(history[history.length - 1]) || Date.now() >= deadline) return history
-    await sleep(wait.pollMs)
-  }
+  const history = await db.getMessages(conversationId)
+  if (!awaitsReply(history[history.length - 1])) return history
+  await replyStored(conversationId, wait.timeoutMs)
+  return db.getMessages(conversationId)
 }
 
 export function userTurnMessage(body: SendMessageRequest): { message: string } | { error: string } {

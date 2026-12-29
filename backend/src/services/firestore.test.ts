@@ -31,6 +31,7 @@ import {
   getMessages,
   requestTurnCancel,
   watchTurnCancel,
+  watchLastMessage,
   createConversation,
   setConversationOutputMode,
   reserveConversation,
@@ -752,6 +753,70 @@ describe('watchTurnCancel', () => {
     emit('r1')
     emit('r1')
     expect(onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns a function that stops watching', () => {
+    const { stop, unsubscribe } = watch()
+    stop()
+    expect(unsubscribe).toHaveBeenCalled()
+  })
+})
+
+describe('watchLastMessage', () => {
+  type Snapshot = { docs: { id: string; data: () => Record<string, unknown> }[] }
+
+  function watch() {
+    let next: (snap: Snapshot) => void = () => {}
+    const unsubscribe = vi.fn()
+    const query = {
+      orderBy: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(),
+      onSnapshot: vi.fn((onNext: typeof next) => {
+        next = onNext
+        return unsubscribe
+      }),
+    }
+    const collection = vi.fn(() => query)
+    conversationDoc({ collection })
+    const onChange = vi.fn()
+    const stop = watchLastMessage('c1', onChange)
+    return { stop, emit: (snap: Snapshot) => next(snap), onChange, unsubscribe, query, collection }
+  }
+
+  it('watches the newest message of the conversation', () => {
+    const { query, collection } = watch()
+    expect(collection).toHaveBeenCalledWith('messages')
+    expect(query.orderBy).toHaveBeenCalledWith('createdAt', 'desc')
+    expect(query.limit).toHaveBeenCalledWith(1)
+  })
+
+  it('passes the parsed newest message, or undefined when there is none', () => {
+    const { emit, onChange } = watch()
+    emit({
+      docs: [
+        {
+          id: 'm2',
+          data: () => ({
+            role: 'assistant',
+            content: 'Done',
+            createdAt: { toDate: () => new Date('2026-12-29T00:00:00Z') },
+          }),
+        },
+      ],
+    })
+    emit({ docs: [] })
+    expect(onChange.mock.calls).toEqual([
+      [
+        {
+          id: 'm2',
+          role: 'assistant',
+          content: 'Done',
+          createdAt: '2026-12-29T00:00:00.000Z',
+          parts: [{ id: 'p0', index: 0, type: 'text', text: 'Done' }],
+        },
+      ],
+      [undefined],
+    ])
   })
 
   it('returns a function that stops watching', () => {
