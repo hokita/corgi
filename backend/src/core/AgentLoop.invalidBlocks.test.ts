@@ -203,6 +203,7 @@ describe('one corgi component breaks a rule: the rest of the block still shows (
       await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })
       expect(logged('genui.block_failure')).toEqual([
         {
+          severity: 'INFO',
           event: 'genui.block_failure',
           mode: fixture.mode,
           code: 'component_invalid',

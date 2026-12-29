@@ -9,8 +9,7 @@ function clock(...times: number[]): () => number {
 describe('TurnMetrics', () => {
   it('reports a turn with no steps', () => {
     const metrics = new TurnMetrics('tools', 'tools', clock(1000, 1250))
-    expect(JSON.parse(metrics.line())).toEqual({
-      event: 'genui.turn',
+    expect(metrics.summary()).toEqual({
       mode: 'tools',
       requestedMode: 'tools',
       effectiveMode: 'tools',
@@ -39,8 +38,8 @@ describe('TurnMetrics', () => {
     metrics.step({ input: 100, output: 20, reasoning: 5 })
     metrics.step({ input: 150 })
     metrics.step()
-    const line = JSON.parse(metrics.line())
-    expect(line).toMatchObject({
+    const summary = metrics.summary()
+    expect(summary).toMatchObject({
       mode: 'openui',
       steps: 3,
       inputTokens: 250,
@@ -56,7 +55,7 @@ describe('TurnMetrics', () => {
     metrics.stepStarted()
     metrics.step()
     metrics.stepStarted()
-    expect(JSON.parse(metrics.line())).toMatchObject({ steps: 2, unpricedSteps: 2 })
+    expect(metrics.summary()).toMatchObject({ steps: 2, unpricedSteps: 2 })
   })
 
   it('keeps only the first text and first ui times', () => {
@@ -65,7 +64,7 @@ describe('TurnMetrics', () => {
     metrics.firstUi()
     metrics.firstText()
     metrics.firstUi()
-    expect(JSON.parse(metrics.line())).toMatchObject({
+    expect(metrics.summary()).toMatchObject({
       firstTextMs: 100,
       firstUiMs: 200,
       totalMs: 500,
@@ -77,7 +76,7 @@ describe('TurnMetrics', () => {
     metrics.toolRender(true)
     metrics.toolRender(false)
     metrics.toolRender(false)
-    expect(JSON.parse(metrics.line())).toMatchObject({ toolRenderCalls: 3, toolInvalidCalls: 2 })
+    expect(metrics.summary()).toMatchObject({ toolRenderCalls: 3, toolInvalidCalls: 2 })
   })
 
   it('counts blocks, rendered components, fallbacks and their failure codes', () => {
@@ -85,7 +84,7 @@ describe('TurnMetrics', () => {
     metrics.block({ rendered: 2, failures: [], overflow: 0, componentFailures: [] })
     metrics.block({ rendered: 0, failures: ['syntax'], overflow: 0, componentFailures: [] })
     metrics.block({ rendered: 1, failures: ['refused'], overflow: 0, componentFailures: [] })
-    expect(JSON.parse(metrics.line())).toMatchObject({
+    expect(metrics.summary()).toMatchObject({
       blocks: 3,
       rendered: 3,
       fallbacks: 2,
@@ -95,7 +94,7 @@ describe('TurnMetrics', () => {
 
   it('line has requestedMode and effectiveMode, and mode is the effective one', () => {
     const metrics = new TurnMetrics('openui', 'tools', clock(0))
-    expect(JSON.parse(metrics.line())).toMatchObject({
+    expect(metrics.summary()).toMatchObject({
       mode: 'tools',
       requestedMode: 'openui',
       effectiveMode: 'tools',
@@ -110,7 +109,7 @@ describe('TurnMetrics', () => {
       overflow: 0,
       componentFailures: [],
     })
-    expect(JSON.parse(metrics.line())).toMatchObject({
+    expect(metrics.summary()).toMatchObject({
       blocks: 1,
       fallbacks: 1,
       failureCodes: ['invalid', 'invalid'],
@@ -121,7 +120,7 @@ describe('TurnMetrics', () => {
     const metrics = new TurnMetrics('openui', 'openui', clock(0))
     metrics.block({ rendered: 4, failures: [], overflow: 2, componentFailures: [] })
     metrics.overflow()
-    expect(JSON.parse(metrics.line())).toMatchObject({ rendered: 4, overflow: 3, fallbacks: 0 })
+    expect(metrics.summary()).toMatchObject({ rendered: 4, overflow: 3, fallbacks: 0 })
   })
 
   it('counts near-miss fences', () => {
@@ -129,7 +128,7 @@ describe('TurnMetrics', () => {
     metrics.nearMiss(2)
     metrics.nearMiss(0)
     metrics.nearMiss(1)
-    expect(JSON.parse(metrics.line())).toMatchObject({ nearMissFences: 3 })
+    expect(metrics.summary()).toMatchObject({ nearMissFences: 3 })
   })
 
   it('emits one genui.block_failure line per failure with the effective mode', () => {
@@ -141,10 +140,10 @@ describe('TurnMetrics', () => {
       overflow: 0,
       componentFailures: [],
     })
-    expect(metrics.failureLines().map((line) => JSON.parse(line))).toEqual([
-      { event: 'genui.block_failure', mode: 'openui', code: 'syntax' },
-      { event: 'genui.block_failure', mode: 'openui', code: 'invalid' },
-      { event: 'genui.block_failure', mode: 'openui', code: 'refused' },
+    expect(metrics.failures()).toEqual([
+      { mode: 'openui', code: 'syntax' },
+      { mode: 'openui', code: 'invalid' },
+      { mode: 'openui', code: 'refused' },
     ])
   })
 
@@ -159,16 +158,15 @@ describe('TurnMetrics', () => {
         { component: 'Flashcards', rule: 'flashcards.front_length' },
       ],
     })
-    expect(JSON.parse(metrics.line())).toMatchObject({
+    expect(metrics.summary()).toMatchObject({
       blocks: 1,
       rendered: 1,
       fallbacks: 0,
       failureCodes: [],
       partialFailures: 2,
     })
-    expect(metrics.failureLines().map((line) => JSON.parse(line))).toEqual([
+    expect(metrics.failures()).toEqual([
       {
-        event: 'genui.block_failure',
         mode: 'a2ui',
         code: 'component_invalid',
         component: 'Diagram',
@@ -176,7 +174,6 @@ describe('TurnMetrics', () => {
         path: 'nodes.1.id',
       },
       {
-        event: 'genui.block_failure',
         mode: 'a2ui',
         code: 'component_invalid',
         component: 'Flashcards',
@@ -186,6 +183,6 @@ describe('TurnMetrics', () => {
   })
 
   it('emits no failure lines for a clean turn', () => {
-    expect(new TurnMetrics('tools', 'tools', clock(0)).failureLines()).toEqual([])
+    expect(new TurnMetrics('tools', 'tools', clock(0)).failures()).toEqual([])
   })
 })

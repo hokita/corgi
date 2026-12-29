@@ -103,7 +103,7 @@ class ThrowingOnAbortAdapter implements ModelAdapter {
 
 function logged(event: string): Record<string, unknown>[] {
   return vi
-    .mocked(console.info)
+    .mocked(console.log)
     .mock.calls.map(([arg]) => (typeof arg === 'string' ? arg : ''))
     .filter((line) => line.includes(`"${event}"`))
     .map((line) => JSON.parse(line))
@@ -114,7 +114,7 @@ function reply(...steps: StepEvent[][]): ScriptedAdapter {
 }
 
 beforeEach(() => {
-  vi.spyOn(console, 'info').mockImplementation(() => {})
+  vi.spyOn(console, 'log').mockImplementation(() => {})
 })
 
 afterEach(() => {
@@ -347,7 +347,7 @@ describe('AgentLoop text output mode', () => {
   it('logs blocks, rendered components and failure codes', async () => {
     await run(reply([text('```fake-ui\nTABLE\n```\n```fake-ui\nnope\n```\n'), stepEnd()]))
     const line = vi
-      .mocked(console.info)
+      .mocked(console.log)
       .mock.calls.map(([arg]) => String(arg))
       .find((l) => l.includes('"genui.turn"'))
     expect(JSON.parse(line!)).toMatchObject({
@@ -462,7 +462,7 @@ describe('AgentLoop text output mode', () => {
   it('logs one genui.block_failure line per failure', async () => {
     await run(reply([text('```fake-ui\nnope\n```\n'), stepEnd()]))
     expect(logged('genui.block_failure')).toEqual([
-      { event: 'genui.block_failure', mode: 'openui', code: 'syntax' },
+      { severity: 'INFO', event: 'genui.block_failure', mode: 'openui', code: 'syntax' },
     ])
   })
 

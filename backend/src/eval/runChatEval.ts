@@ -41,10 +41,10 @@ function approved(command: RunCommand, prompts: ModePrompt[], logPath: string): 
   )
 }
 
-function writeTurn(outDir: string, record: EvalRecord, log: typeof console.log): void {
+function writeTurn(outDir: string, record: EvalRecord): void {
   writeJson(join(outDir, `${record.id}.${record.mode}.${record.run}.json`), record)
   const ui = record.message.parts.filter((p) => p.type === 'ui').length
-  log(
+  console.log(
     `${record.id} ${record.mode} ${record.run} ui=${ui} fallbacks=${record.metrics?.fallbacks ?? '?'}${record.error ? ` error=${record.error}` : ''}`
   )
 }
@@ -87,23 +87,20 @@ export async function runEval(
     process.exitCode = REFUSED_EXIT
     return
   }
-  const loop = new AgentLoop(adapter(), options)
+  const capture = new TurnLineCapture()
+  const loop = new AgentLoop(adapter(), { ...options, metrics: capture.sink })
   const unrunnable = unrunnableModes(command.modes, loop)
   if (unrunnable.length > 0) {
     throw new Error(
       `Mode ${unrunnable.join(',')} would run as tools: set AGENT_MAX_STEPS and GENUI_UI_COMPONENTS`
     )
   }
-  const capture = new TurnLineCapture()
-  const log = console.log
-  const info = console.info
-  console.info = (...args: unknown[]) => capture.hook(String(args[0]))
   const batches = promptBatches(command, prompts, loop, capture)
   const done: EvalRecord[] = []
   try {
     const outcome = await runBatches(batches, (turns) => {
       done.push(...turns)
-      for (const record of turns) writeTurn(command.outDir, record, log)
+      for (const record of turns) writeTurn(command.outDir, record)
     })
     writeJson(command.gridFile, gridEntries(outcome.records, prompts))
     report(outcome.records, command.outDir)
@@ -111,12 +108,11 @@ export async function runEval(
       reportStop(outcome.stoppedBy, outcome.records.length, batches.length * command.modes.length)
     }
   } finally {
-    console.info = info
     const spent = done.reduce(
       (sum, r) => sum + turnCostUsd(command.models, r.mode, r.metrics, r.suggestionUsage),
       0
     )
     appendSpend(logPath, new Date(), spent, command.outDir)
-    log(`Spent about $${spent.toFixed(2)} (logged to ${logPath})`)
+    console.log(`Spent about $${spent.toFixed(2)} (logged to ${logPath})`)
   }
 }

@@ -3,6 +3,7 @@ import { PartAssembler } from '../core/parts'
 import { partEvents } from '../core/streamParts'
 import type { PartFeatures } from '../core/streamParts'
 import type { OutputMode } from '../ui/outputMode'
+import type { MetricsSink } from '../core/metrics'
 import type { EvalItem, EvalRecord, GenuiTurnLine, TurnTiming } from './summarize'
 import type { EvalModels } from './runModels'
 
@@ -30,10 +31,8 @@ const UI_PART_COMPONENTS = [
 export class TurnLineCapture {
   private readonly lines = new Map<OutputMode, GenuiTurnLine>()
 
-  hook(raw: string): void {
-    if (!raw.includes('"genui.turn"')) return
-    const line = JSON.parse(raw) as GenuiTurnLine
-    this.lines.set(line.requestedMode, line)
+  readonly sink: MetricsSink = (summary) => {
+    this.lines.set(summary.requestedMode, { event: 'genui.turn', ...summary })
   }
 
   take(mode: OutputMode): GenuiTurnLine | null {

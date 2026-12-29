@@ -30,6 +30,8 @@ import { inlineText } from './streamParts'
 import { NOTICE_TEXT, deadlineNotice, inlineNotice, stepLimitNotice } from './notices'
 import type { NoticeKind } from './notices'
 import { parseSuggestions, suggestionDeadline, suggestionRequest } from './suggestions'
+import { logMetrics } from './metrics'
+import type { MetricsSink } from './metrics'
 
 const MAX_OUTPUT_TOKENS = 15000
 
@@ -41,6 +43,7 @@ export interface AgentLoopOptions {
   toolTimeoutMs?: number
   uiComponents?: UiComponent[]
   formats?: Partial<Record<Exclude<OutputMode, 'tools'>, OutputFormat>>
+  metrics?: MetricsSink
 }
 
 const UI_BLOCK_ACTIVITY = 'ui_block'
@@ -131,8 +134,8 @@ export class AgentLoop implements AIProvider {
       if (!signal?.aborted) throw err
     } finally {
       signal?.removeEventListener('abort', cancel)
-      console.info(metrics.line())
-      for (const line of metrics.failureLines()) console.info(line)
+      const report = this.options.metrics ?? logMetrics
+      report(metrics.summary(), metrics.failures())
       if (metrics.decodeErrors.length > 0) turn?.onDecodeErrors?.(metrics.decodeErrors)
     }
   }
