@@ -1,4 +1,6 @@
-import type { JsonSchema } from './model'
+import type { JsonSchema, StructuredRequest } from './model'
+import type { Message } from '../providers/AIProvider'
+import { SUGGESTION_SYSTEM_PROMPT, buildSuggestionPrompt } from '../prompts/suggestions'
 
 export const SUGGESTION_SCHEMA: JsonSchema = {
   type: 'object',
@@ -36,4 +38,18 @@ export function parseSuggestions(value: unknown): string[] {
       return true
     })
     .slice(0, MAX_SUGGESTIONS)
+}
+
+export function suggestionRequest(
+  history: Message[],
+  newMessage: string,
+  reply: string
+): StructuredRequest {
+  return {
+    purpose: 'suggestions',
+    system: SUGGESTION_SYSTEM_PROMPT,
+    prompt: buildSuggestionPrompt(history, newMessage, reply),
+    schema: SUGGESTION_SCHEMA,
+    maxOutputTokens: SUGGESTION_MAX_OUTPUT_TOKENS,
+  }
 }

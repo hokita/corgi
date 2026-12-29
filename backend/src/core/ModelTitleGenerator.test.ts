@@ -5,7 +5,7 @@ import {
   InMemorySpanExporter,
 } from '@opentelemetry/sdk-trace-node'
 import { startObservation } from '@langfuse/tracing'
-import { ModelTitleGenerator } from './ModelTitleGenerator'
+import { ModelTitleGenerator, titleRequest } from './ModelTitleGenerator'
 import { ScriptedAdapter } from './testing/ScriptedAdapter'
 
 const exporter = new InMemorySpanExporter()
@@ -92,5 +92,19 @@ describe('ModelTitleGenerator', () => {
     const root = finishedSpan('generate-title')!
     expect(root.attributes['langfuse.observation.level']).toBe('ERROR')
     expect(JSON.parse(String(root.attributes['langfuse.observation.output']))).toBe('Hello there')
+  })
+})
+
+describe('titleRequest', () => {
+  it('asks the title model for a JSON title built from the first message', () => {
+    expect(titleRequest('Plan a trip')).toEqual({
+      purpose: 'title',
+      prompt: expect.stringContaining('"Plan a trip"'),
+      schema: {
+        type: 'object',
+        properties: { title: { type: 'string' } },
+        required: ['title'],
+      },
+    })
   })
 })

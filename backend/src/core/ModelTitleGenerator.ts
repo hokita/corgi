@@ -1,7 +1,7 @@
 import { startActiveObservation } from '@langfuse/tracing'
 import type { TitleGenerator } from '../providers/AIProvider'
 import { errorMessage, toTraceValue } from '../config/langfuse'
-import type { JsonSchema, ModelAdapter } from './model'
+import type { JsonSchema, ModelAdapter, StructuredRequest } from './model'
 import { fallbackTitle } from './fallbackTitle'
 
 const TITLE_SCHEMA: JsonSchema = {
@@ -18,7 +18,11 @@ function titlePrompt(message: string): string {
   )
 }
 
-function titleOf(value: unknown): string {
+export function titleRequest(message: string): StructuredRequest {
+  return { purpose: 'title', prompt: titlePrompt(message), schema: TITLE_SCHEMA }
+}
+
+export function titleOf(value: unknown): string {
   if (typeof value !== 'object' || value === null || !('title' in value)) return ''
   return typeof value.title === 'string' ? value.title : ''
 }
@@ -30,11 +34,7 @@ export class ModelTitleGenerator implements TitleGenerator {
     return startActiveObservation('generate-title', async (span) => {
       span.update({ input: toTraceValue(message) })
       try {
-        const value = await this.adapter.generateStructured({
-          purpose: 'title',
-          prompt: titlePrompt(message),
-          schema: TITLE_SCHEMA,
-        })
+        const value = await this.adapter.generateStructured(titleRequest(message))
         const title = titleOf(value).trim().slice(0, 50) || fallbackTitle(message)
         span.update({ output: toTraceValue(title) })
         return title
