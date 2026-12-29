@@ -1,18 +1,21 @@
-import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { DEFAULT_GEMINI_MODELS } from '../providers/gemini/config'
-import { GeminiAdapter } from '../providers/gemini/GeminiAdapter'
 import type { EvalCommand } from './evalCli'
-import { REFUSED_EXIT, STOPPED_EXIT, apiKey, approvedSpend, readRecords, writeJson } from './evalIo'
+import { REFUSED_EXIT, STOPPED_EXIT, approvedSpend, readRecords, writeJson } from './evalIo'
+import type { PaidRun } from './evalIo'
 import type { ModePrompt } from './evalTurn'
-import { replayAll, replayCalls, replayEstimateUsd, replaySpentUsd, replaySummary } from './replay'
+import {
+  replayAll,
+  replayBasis,
+  replayCalls,
+  replayEstimateUsd,
+  replaySpentUsd,
+  replaySummary,
+} from './replay'
 import type { ReplayResult } from './replay'
-import { appendSpend, spendLogPath } from './spendLog'
+import { appendSpend } from './spendLog'
 import modePrompts from './modePrompts.json'
 
 type ReplayCommand = Extract<EvalCommand, { kind: 'replay' }>
-
-const REPLAY_BASIS = '1,500 / 100 tokens per call expected, 2,000 / 1,000 high'
 
 function reportStop(stoppedBy: ReplayResult, done: number, total: number): void {
   const { id, mode, run, purpose, errorStatus } = stoppedBy
@@ -22,16 +25,21 @@ function reportStop(stoppedBy: ReplayResult, done: number, total: number): void 
   process.exitCode = STOPPED_EXIT
 }
 
-export async function runReplay(command: ReplayCommand): Promise<void> {
+export async function runReplay(
+  command: ReplayCommand,
+  { logPath, adapter: buildAdapter }: PaidRun
+): Promise<void> {
   const calls = replayCalls(readRecords(command.inDir), modePrompts as ModePrompt[], command.modes)
-  const estimate = replayEstimateUsd(calls.length)
-  const logPath = spendLogPath(process.env, homedir())
+  if (calls.length === 0) {
+    throw new Error(`No turns to replay in ${command.inDir} for modes ${command.modes.join(',')}`)
+  }
+  const estimate = replayEstimateUsd(calls, command.models)
   const approved = approvedSpend(
     logPath,
     {
       count: calls.length,
       unit: 'call',
-      basis: REPLAY_BASIS,
+      basis: replayBasis(command.models),
       expectedUsd: estimate.expected,
       highUsd: estimate.high,
     },
@@ -41,7 +49,7 @@ export async function runReplay(command: ReplayCommand): Promise<void> {
     process.exitCode = REFUSED_EXIT
     return
   }
-  const adapter = new GeminiAdapter(apiKey(), { ...DEFAULT_GEMINI_MODELS, ...command.models })
+  const adapter = buildAdapter()
   let results: ReplayResult[] = []
   try {
     const outcome = await replayAll(adapter, calls, command.models)

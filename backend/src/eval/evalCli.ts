@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import type { AIProvider, UiComponent } from '../providers/AIProvider'
 import { RenderSession } from '../core/renderTools'
 import type { Part } from '../core/parts'
@@ -9,6 +10,7 @@ import type { EvalRecord } from './summarize'
 import type { EvalModels } from './runModels'
 import { DEFAULT_GEMINI_MODELS } from '../providers/gemini/config'
 import type { GeminiModels } from '../providers/gemini/config'
+import { hasPrice } from './cost'
 
 const DEFAULT_RUNS = 1
 const FULL_GRID_RUNS = 3
@@ -94,7 +96,7 @@ export function parseEvalArgs(argv: string[], enabled: OutputMode[], now: Date):
     }
   }
   const replayDir = values.get('--replay')
-  if (replayDir !== undefined) return replayCommand(replayDir, values, now)
+  if (replayDir !== undefined) return replayCommand(replayDir, values, flags, now)
   const requested = values.has('--modes') ? list(values.get('--modes')) : enabled
   const unknown = requested.filter((mode) => !enabled.includes(mode as OutputMode))
   if (unknown.length > 0) {
@@ -144,12 +146,31 @@ function existingModes(requested: string[]): OutputMode[] {
   return requested.filter(isOutputMode)
 }
 
-function replayCommand(inDir: string, values: Map<string, string>, now: Date): EvalCommand {
+const RUN_SIZE_FLAGS = ['--prompts', '--runs', '--full-grid', '--grid']
+
+function replayCommand(
+  inDir: string,
+  values: Map<string, string>,
+  flags: Set<string>,
+  now: Date
+): EvalCommand {
   if (values.has('--chat-model')) throw new Error('--chat-model does not apply to --replay')
+  const sizeFlag = RUN_SIZE_FLAGS.find((flag) => values.has(flag) || flags.has(flag))
+  if (sizeFlag !== undefined) {
+    throw new Error(
+      `${sizeFlag} does not apply to --replay; it replays every stored turn of --modes`
+    )
+  }
+  const outDir = values.get('--out') ?? `eval-out/replay-${stamp(now)}`
+  if (resolve(outDir) === resolve(inDir)) {
+    throw new Error(
+      '--out is the --replay folder; replay.json there would be read as a turn record. Pick another --out or leave it off'
+    )
+  }
   return {
     kind: 'replay',
     inDir,
-    outDir: values.get('--out') ?? `eval-out/replay-${stamp(now)}`,
+    outDir,
     modes: values.has('--modes') ? existingModes(list(values.get('--modes'))) : [...OUTPUT_MODES],
     models: {
       title: modelFlag(values, '--title-model', DEFAULT_GEMINI_MODELS.title),
@@ -163,6 +184,11 @@ function modelFlag(values: Map<string, string>, flag: string, fallback: string):
   const model = values.get(flag)
   if (model === undefined) return fallback
   if (model.trim() === '') throw new Error(`${flag} needs a model ID`)
+  if (!hasPrice(model)) {
+    throw new Error(
+      `${flag} ${model} has no price in MODEL_PRICES (backend/src/eval/cost.ts); add its USD per 1M input and output tokens first`
+    )
+  }
   return model
 }
 

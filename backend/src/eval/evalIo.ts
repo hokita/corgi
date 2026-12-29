@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import type { ModelAdapter } from '../core/model'
 import { estimateLines, refusal } from './approval'
 import { monthOf, monthSpentUsd, readSpendLog } from './spendLog'
 import type { EvalRecord } from './summarize'
@@ -23,6 +24,11 @@ export function readRecords(outDir: string): EvalRecord[] {
   return readdirSync(outDir)
     .filter((file) => file.endsWith('.json') && file !== SUMMARY_FILE)
     .map((file) => JSON.parse(readFileSync(join(outDir, file), 'utf8')) as EvalRecord)
+}
+
+export interface PaidRun {
+  logPath: string
+  adapter: () => ModelAdapter
 }
 
 type Estimate = Omit<Parameters<typeof estimateLines>[0], 'month' | 'monthSpentUsd'>

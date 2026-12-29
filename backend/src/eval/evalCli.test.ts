@@ -60,6 +60,20 @@ describe('parseEvalArgs', () => {
     )
   })
 
+  it.each([
+    [['--full-grid', '--chat-model', 'gemini-3.1-pro-preview'], '--chat-model'],
+    [['--full-grid', '--suggestion-model', 'gemini-3.1-pro-preview'], '--suggestion-model'],
+    [['--replay', 'eval-out/a', '--title-model', 'gemini-3.1-pro-preview'], '--title-model'],
+    [
+      ['--replay', 'eval-out/a', '--suggestion-model', 'gemini-3.1-pro-preview'],
+      '--suggestion-model',
+    ],
+  ])('refuses a model with no price: %j', (argv, flag) => {
+    expect(() => parseEvalArgs(argv, ['tools'], now)).toThrow(
+      `${flag} gemini-3.1-pro-preview has no price in MODEL_PRICES (backend/src/eval/cost.ts); add its USD per 1M input and output tokens first`
+    )
+  })
+
   it('requires named prompts unless the full grid is asked for', () => {
     expect(() => parseEvalArgs([], ['tools'], now)).toThrow(
       'Pass --prompts P01,P02 for a targeted run, or --full-grid for all prompts × 3 runs'
@@ -215,6 +229,28 @@ describe('parseEvalArgs --replay', () => {
       parseEvalArgs(['--replay', 'eval-out/a', '--modes', 'html'], ['tools'], now)
     ).toThrow('Mode html does not exist')
   })
+
+  it.each([
+    [['--prompts', 'P03'], '--prompts'],
+    [['--runs', '2'], '--runs'],
+    [['--full-grid'], '--full-grid'],
+    [['--grid', 'grid.json'], '--grid'],
+  ])('refuses %j, which would not narrow what a replay sends', (extra, flag) => {
+    expect(() => parseEvalArgs(['--replay', 'eval-out/a', ...extra], ['tools'], now)).toThrow(
+      `${flag} does not apply to --replay; it replays every stored turn of --modes`
+    )
+  })
+
+  it.each(['eval-out/a', 'eval-out/a/', './eval-out/a'])(
+    'refuses --out %s, the run folder it replays',
+    (outDir) => {
+      expect(() =>
+        parseEvalArgs(['--replay', 'eval-out/a', '--out', outDir], ['tools'], now)
+      ).toThrow(
+        '--out is the --replay folder; replay.json there would be read as a turn record. Pick another --out or leave it off'
+      )
+    }
+  )
 
   it('refuses --chat-model, which a replay never calls', () => {
     expect(() =>

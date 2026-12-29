@@ -12,13 +12,24 @@ npm run mode-eval -- --prompts P03,P04 --modes openui
 ```
 
 - Every run prints its estimate (R1d per-turn median and p95) and this month's spend, then refuses (exit 2) until it is rerun with `--approve-usd` at or above the high estimate.
-- Caps: $6 per run and $30 per calendar month (Asia/Tokyo), at $1.50 / $7.50 per 1M tokens. A run above either is refused even when approved.
+- Caps: $6 per run and $30 per calendar month (Asia/Tokyo). A run above either is refused even when approved.
+- Prices: `MODEL_PRICES` in `backend/src/eval/cost.ts`, standard paid-tier USD per 1M input / output tokens from [ai.google.dev pricing](https://ai.google.dev/gemini-api/docs/pricing), checked 2026-12-29:
+
+  | Model | Input | Output |
+  |---|---|---|
+  | `gemini-3.6-flash`, `gemini-3.8-flash`, `gemini-helium` | $1.50 | $7.50 |
+  | `gemini-3.5-flash-lite` | $0.30 | $2.50 |
+  | `gemini-2.5-flash-lite` | $0.10 | $0.40 |
+
+  3.6 and 3.8 Flash have an introductory $0.75 / $3.75 until 2026-12-31; the table keeps the standard rate, so December runs are overstated. A model flag naming a model with no entry is refused: add its line first.
+- Estimate: the R1d per-turn costs were measured on `gemini-3.6-flash`. For other models they are scaled by the larger of the input and output price ratios of the dearer of the chat and suggestion models. When the chat model is not `gemini-3.6-flash` the estimate line says so: that model may use more tokens per turn, so "high" is not an upper bound for it.
+- Spend logged: each turn's answer tokens at the chat model's rate, its suggestion call at the suggestion model's rate, and a step or suggestion call with no usage at the scaled high per-turn rate.
 - `--runs` defaults to 1 and `--prompts` is required. `--full-grid` runs every prompt 3 times (for switch-on decisions).
 - A 402 or 429, from an agent step or the suggestion call, stops the run after that prompt and exits 3.
 - Spend: one line per run (`<ISO time>\t<USD>\t<run folder>`) in `~/.corgi-eval/spend.tsv`, shared by every worktree; `EVAL_SPEND_LOG` overrides the path. Spend from before the log existed goes in as one carry line, for example the $20.27 for December 2026: `2026-12-26T00:00:00.000Z\t20.2700\tcarry: earlier comparison runs`.
 - `.env` needs only `GEMINI_API_KEY`. The runner drops every `LANGFUSE_*` variable before the turns start.
 - `--modes tools,openui`, `--out DIR` and `--grid FILE` narrow a run.
-- `--chat-model ID` and `--suggestion-model ID` run another model than `backend/src/providers/gemini/config.ts` (defaults: `gemini-3.6-flash`, `gemini-2.5-flash-lite`). `--chat-model` also sets the model `--prompt-sizes` counts with. Each record and `summary.json` keep the models. The estimate and caps stay priced at $1.50 / $7.50 per 1M tokens whatever the model.
+- `--chat-model ID` and `--suggestion-model ID` run another model than `backend/src/providers/gemini/config.ts` (defaults: `gemini-3.6-flash`, `gemini-2.5-flash-lite`). `--chat-model` also sets the model `--prompt-sizes` counts with. Each record and `summary.json` keep the models.
 - `--summarize DIR` rebuilds `summary.json` from the records in DIR. It refuses a folder whose records ran on different models.
 - `GENUI_OPENUI_LIBRARY=chat` runs OpenUI with its own component library (one `openui` part per program) instead of corgi's five components.
 - `--prompt-sizes` prints `{mode, chars, tokens}` for each mode's UI prompt (Tools: the render tool specs).
@@ -42,12 +53,12 @@ npm run mode-eval -- --replay eval-out/<stamp> --modes tools \
 
 | | |
 |---|---|
-| Calls | 1 title (from the prompt) + 1 suggestion set (prompt + stored reply) per turn of `--modes` (default: every mode). Turns with an `error` or an empty reply are skipped. A full grid in one mode is 11 prompts × 3 runs = 66 calls. |
-| Defaults | the production title and suggestion models in `config.ts` (`gemini-2.5-flash-lite`). `--chat-model` is refused. |
-| Gate | the same $6 run cap, $30 month cap, `--approve-usd` and spend log as a run. The estimate is 1,500 / 100 tokens per call expected and 2,000 / 1,000 high, at $1.50 / $7.50 per 1M tokens, which overstates Flash-Lite. Spend is logged from the usage each call reports, at the same rate, and a call with no usage at the high rate. |
+| Calls | 1 title (from the prompt) + 1 suggestion set (prompt + stored reply) per turn of `--modes` (default: every mode). Turns with an `error` or an empty reply are skipped. A full grid in one mode is 11 prompts × 3 runs = 66 calls. No matching turn stops with "No turns to replay in DIR for modes X" (exit 1) before the estimate. |
+| Defaults | the production title and suggestion models in `config.ts` (`gemini-2.5-flash-lite`). `--chat-model`, `--prompts`, `--runs`, `--full-grid` and `--grid` are refused: a replay sends every stored turn of `--modes`. |
+| Gate | the same $6 run cap, $30 month cap, `--approve-usd` and spend log as a run. The estimate is 1,500 / 100 tokens per call expected and 2,000 / 1,000 high, each call at its own model's price from `MODEL_PRICES`. Spend is logged from the usage each call reports at that model's price, and a call with no usage at its high rate. |
 | Stops | at the first 402 or 429 (exit 3). |
 | Timeout | a suggestion call is aborted at production's `SUGGESTION_TIMEOUT_MS` (5 s), through the same `suggestionDeadline`, and recorded as invalid with error `SuggestionTimeout`; production shows no suggestions then. Title calls have no timeout, as in production. |
-| Writes | `eval-out/replay-<stamp>/replay.json`: every call, with `valid`, the title or suggestions as the UI would show them, usage and error class. `replay-summary.json`: `calls`, `valid` and `errors` per purpose and model. `--out DIR` overrides the folder. |
+| Writes | `eval-out/replay-<stamp>/replay.json`: every call, with `valid`, the title or suggestions as the UI would show them, usage and error class. `replay-summary.json`: `calls`, `valid` and `errors` per purpose and model. `--out DIR` overrides the folder; the `--replay` folder itself is refused, since `--summarize` would read the two files as turn records. |
 | Valid | a title is a non-empty `title` string; suggestions are a `suggestions` array of strings (an empty list is valid, as the prompt allows it). |
 
 Language and preference are read by hand from `replay.json`, side by side across the two arms.
