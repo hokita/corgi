@@ -16,7 +16,8 @@ vi.mock('firebase-admin/firestore', () => ({
 }))
 
 const { mockFetchTopStories } = vi.hoisted(() => ({ mockFetchTopStories: vi.fn() }))
-vi.mock('../tools/hackernews', () => ({
+vi.mock('../tools/hackernews', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../tools/hackernews')>()),
   fetchTopStories: mockFetchTopStories,
 }))
 
@@ -33,6 +34,22 @@ beforeEach(() => {
 describe('getCachedStories', () => {
   it('returns null when no cache document exists', async () => {
     mockGet.mockResolvedValueOnce({ exists: false })
+    expect(await getCachedStories()).toBeNull()
+  })
+
+  it('treats a cached story with a missing title as a miss', async () => {
+    mockGet.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({
+        stories: [{ id: '1', url: null, points: 1, comments: 0 }],
+        fetchedAt: { toDate: () => new Date() },
+      }),
+    })
+    expect(await getCachedStories()).toBeNull()
+  })
+
+  it('treats a cache document without fetchedAt as a miss', async () => {
+    mockGet.mockResolvedValueOnce({ exists: true, data: () => ({ stories: sampleStories }) })
     expect(await getCachedStories()).toBeNull()
   })
 

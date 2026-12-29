@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type { ToolSpec } from '../core/model'
 import type { FunctionExecutor } from '../providers/AIProvider'
 import type { EnglishMistakeData, GetMistakesParams } from '../models/api'
@@ -13,14 +14,56 @@ export interface ToolContext {
   emitProgress: (message: string) => void
 }
 
+type ToolResult = Record<string, unknown>
+
 interface ToolDefinition {
   spec: ToolSpec
-  execute: (ctx: ToolContext, args: unknown) => Promise<Record<string, unknown>>
+  execute: (ctx: ToolContext, args: unknown) => Promise<ToolResult>
+}
+
+const englishMistakeArgs = z.object({
+  originalText: z.string(),
+  correctedText: z.string(),
+  category: z.string(),
+  severity: z.string(),
+  patternKey: z.string(),
+  type: z.enum(['mistake', 'suggestion']),
+}) satisfies z.ZodType<EnglishMistakeData>
+
+const getMistakesArgs = z.object({
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  category: z.string().optional(),
+}) satisfies z.ZodType<GetMistakesParams>
+
+const noArgs = z.object({})
+
+function describeIssues(error: z.ZodError): string {
+  return error.issues
+    .map((issue) =>
+      issue.path.length ? `${issue.path.join('.')}: ${issue.message}` : issue.message
+    )
+    .join('; ')
+}
+
+function defineTool<T>(
+  spec: ToolSpec,
+  args: z.ZodType<T>,
+  run: (ctx: ToolContext, args: T) => Promise<ToolResult>
+): ToolDefinition {
+  return {
+    spec,
+    execute: async (ctx, raw) => {
+      const parsed = args.safeParse(raw)
+      if (!parsed.success) return { error: `invalid arguments: ${describeIssues(parsed.error)}` }
+      return run(ctx, parsed.data)
+    },
+  }
 }
 
 const toolDefinitions: ToolDefinition[] = [
-  {
-    spec: {
+  defineTool(
+    {
       name: 'save_english_mistake',
       description:
         "Save an English learning point when the user's message contains a grammar mistake, unnatural phrasing, wrong preposition, article error, or word choice issue worth reviewing later — OR when the message is grammatically correct but a native speaker would naturally phrase it differently. Only call for genuinely valuable learning points — skip trivial typos or very minor issues.",
@@ -56,14 +99,15 @@ const toolDefinitions: ToolDefinition[] = [
         required: ['originalText', 'correctedText', 'category', 'severity', 'patternKey', 'type'],
       },
     },
-    execute: async (ctx, args) => {
-      await db.saveEnglishMistake(ctx.uid, ctx.conversationId, args as EnglishMistakeData)
+    englishMistakeArgs,
+    async (ctx, args) => {
+      await db.saveEnglishMistake(ctx.uid, ctx.conversationId, args)
       ctx.emitProgress('Saving learning point...')
       return { result: 'saved' }
-    },
-  },
-  {
-    spec: {
+    }
+  ),
+  defineTool(
+    {
       name: 'get_english_mistakes',
       description:
         'Fetch the user\'s saved English learning points from the database. Call this when the user asks to review their mistakes, e.g. "show me today\'s mistakes" or "review my grammar errors this week".',
@@ -87,14 +131,15 @@ const toolDefinitions: ToolDefinition[] = [
         required: [],
       },
     },
-    execute: async (ctx, args) => {
+    getMistakesArgs,
+    async (ctx, args) => {
       ctx.emitProgress('Fetching your mistakes...')
-      const mistakes = await db.listEnglishMistakes(ctx.uid, args as GetMistakesParams)
+      const mistakes = await db.listEnglishMistakes(ctx.uid, args)
       return { mistakes }
-    },
-  },
-  {
-    spec: {
+    }
+  ),
+  defineTool(
+    {
       name: 'get_hacker_news_briefing',
       description:
         'Fetch the current Hacker News front page and render a "Morning Coffee Briefing". Call when the user asks for HN news, a morning briefing, or a tech news digest.',
@@ -104,14 +149,15 @@ const toolDefinitions: ToolDefinition[] = [
         required: [],
       },
     },
-    execute: async (ctx) => {
+    noArgs,
+    async (ctx) => {
       ctx.emitProgress('Fetching Hacker News front page...')
       const stories = await getHNStories()
       return { stories, format_instructions: HN_BRIEFING_PROMPT }
-    },
-  },
-  {
-    spec: {
+    }
+  ),
+  defineTool(
+    {
       name: 'get_anthropic_news_briefing',
       description:
         "Fetch the latest posts from Anthropic's official news page and render a briefing. Call when the user asks for Claude Code updates, Anthropic news, or what's new from Anthropic/Claude.",
@@ -121,12 +167,13 @@ const toolDefinitions: ToolDefinition[] = [
         required: [],
       },
     },
-    execute: async (ctx) => {
+    noArgs,
+    async (ctx) => {
       ctx.emitProgress('Fetching Anthropic news...')
       const posts = await getAnthropicNews()
       return { posts, format_instructions: ANTHROPIC_NEWS_BRIEFING_PROMPT }
-    },
-  },
+    }
+  ),
 ]
 
 export interface ToolActivityLabels {
