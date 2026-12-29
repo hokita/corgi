@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import type { AIProvider, UiComponent } from '../providers/AIProvider'
 import { RenderSession } from '../core/renderTools'
 import type { Part } from '../core/parts'
@@ -160,10 +161,16 @@ function replayCommand(
       `${sizeFlag} does not apply to --replay; it replays every stored turn of --modes`
     )
   }
+  const outDir = values.get('--out') ?? `eval-out/replay-${stamp(now)}`
+  if (resolve(outDir) === resolve(inDir)) {
+    throw new Error(
+      '--out is the --replay folder; replay.json there would be read as a turn record. Pick another --out or leave it off'
+    )
+  }
   return {
     kind: 'replay',
     inDir,
-    outDir: values.get('--out') ?? `eval-out/replay-${stamp(now)}`,
+    outDir,
     modes: values.has('--modes') ? existingModes(list(values.get('--modes'))) : [...OUTPUT_MODES],
     models: {
       title: modelFlag(values, '--title-model', DEFAULT_GEMINI_MODELS.title),

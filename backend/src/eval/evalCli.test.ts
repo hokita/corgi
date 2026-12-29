@@ -241,6 +241,17 @@ describe('parseEvalArgs --replay', () => {
     )
   })
 
+  it.each(['eval-out/a', 'eval-out/a/', './eval-out/a'])(
+    'refuses --out %s, the run folder it replays',
+    (outDir) => {
+      expect(() =>
+        parseEvalArgs(['--replay', 'eval-out/a', '--out', outDir], ['tools'], now)
+      ).toThrow(
+        '--out is the --replay folder; replay.json there would be read as a turn record. Pick another --out or leave it off'
+      )
+    }
+  )
+
   it('refuses --chat-model, which a replay never calls', () => {
     expect(() =>
       parseEvalArgs(['--replay', 'eval-out/a', '--chat-model', 'gemini-helium'], ['tools'], now)
