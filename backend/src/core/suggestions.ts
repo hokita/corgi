@@ -8,7 +8,7 @@ export const SUGGESTION_SCHEMA: JsonSchema = {
   required: ['suggestions'],
 }
 
-export const SUGGESTION_MAX_OUTPUT_TOKENS = 128
+const SUGGESTION_MAX_OUTPUT_TOKENS = 128
 export const SUGGESTION_TIMEOUT_MS = 5_000
 
 const MAX_SUGGESTIONS = 4

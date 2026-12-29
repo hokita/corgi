@@ -16,7 +16,7 @@ const R1D_TURN_USD: Record<OutputMode, TurnRate> = {
   a2ui: { expected: 0.0336, high: 0.0559 },
 }
 
-function tokensUsd(input: number, output: number): number {
+export function tokensUsd(input: number, output: number): number {
   return input * USD_PER_INPUT_TOKEN + output * USD_PER_OUTPUT_TOKEN
 }
 

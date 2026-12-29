@@ -6,7 +6,7 @@ const month = '2026-12'
 describe('estimateLines', () => {
   it('prints the turns, the expected and high cost, and the month so far', () => {
     expect(
-      estimateLines({ turns: 6, expectedUsd: 0.2028, highUsd: 0.3282, month, monthSpentUsd: 20.27 })
+      estimateLines({ count: 6, expectedUsd: 0.2028, highUsd: 0.3282, month, monthSpentUsd: 20.27 })
     ).toEqual([
       'Estimate: 6 turns, $0.21 expected, $0.33 high (R1d per-turn median and p95 at $1.50 / $7.50 per 1M tokens)',
       'Month 2026-12: $20.27 spent; this run could bring it to $20.60 of $30.00',
@@ -15,13 +15,30 @@ describe('estimateLines', () => {
 
   it('says turn for a single turn', () => {
     const [first] = estimateLines({
-      turns: 1,
+      count: 1,
       expectedUsd: 0.0319,
       highUsd: 0.0558,
       month,
       monthSpentUsd: 0,
     })
     expect(first).toMatch(/^Estimate: 1 turn, \$0\.04 expected, \$0\.06 high/)
+  })
+})
+
+describe('estimateLines for a replay', () => {
+  it('counts calls and names the replay basis', () => {
+    const [first] = estimateLines({
+      count: 66,
+      unit: 'call',
+      basis: '1,500 / 100 tokens per call expected, 2,000 / 1,000 high',
+      expectedUsd: 0.198,
+      highUsd: 0.693,
+      month,
+      monthSpentUsd: 0,
+    })
+    expect(first).toBe(
+      'Estimate: 66 calls, $0.20 expected, $0.70 high (1,500 / 100 tokens per call expected, 2,000 / 1,000 high at $1.50 / $7.50 per 1M tokens)'
+    )
   })
 })
 

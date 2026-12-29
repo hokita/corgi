@@ -165,6 +165,64 @@ describe('parseEvalArgs', () => {
   })
 })
 
+describe('parseEvalArgs --replay', () => {
+  it('replays every mode of a run folder on the production title and suggestion models by default', () => {
+    expect(parseEvalArgs(['--replay', 'eval-out/a'], ['tools'], now)).toEqual({
+      kind: 'replay',
+      inDir: 'eval-out/a',
+      outDir: 'eval-out/replay-20261223-150405',
+      modes: ['tools', 'openui', 'a2ui'],
+      models: { title: 'gemini-2.5-flash-lite', suggestions: 'gemini-2.5-flash-lite' },
+    })
+  })
+
+  it('reads the models, modes, output folder and approved amount', () => {
+    expect(
+      parseEvalArgs(
+        [
+          '--replay',
+          'eval-out/a',
+          '--title-model',
+          'gemini-3.5-flash-lite',
+          '--suggestion-model',
+          'gemini-3.5-flash-lite',
+          '--modes',
+          'tools',
+          '--out',
+          'eval-out/r',
+          '--approve-usd',
+          '0.5',
+        ],
+        ['tools'],
+        now
+      )
+    ).toMatchObject({
+      modes: ['tools'],
+      outDir: 'eval-out/r',
+      approveUsd: 0.5,
+      models: { title: 'gemini-3.5-flash-lite', suggestions: 'gemini-3.5-flash-lite' },
+    })
+  })
+
+  it('replays a mode GENUI_OUTPUT_MODES leaves off, since no chat turn runs', () => {
+    expect(
+      parseEvalArgs(['--replay', 'eval-out/a', '--modes', 'a2ui'], ['tools'], now)
+    ).toMatchObject({ modes: ['a2ui'] })
+  })
+
+  it('refuses a mode that does not exist', () => {
+    expect(() =>
+      parseEvalArgs(['--replay', 'eval-out/a', '--modes', 'html'], ['tools'], now)
+    ).toThrow('Mode html does not exist')
+  })
+
+  it('refuses --chat-model, which a replay never calls', () => {
+    expect(() =>
+      parseEvalArgs(['--replay', 'eval-out/a', '--chat-model', 'gemini-helium'], ['tools'], now)
+    ).toThrow('--chat-model does not apply to --replay')
+  })
+})
+
 describe('promptTexts', () => {
   const fake: OutputFormat = {
     mode: 'openui',

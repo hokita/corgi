@@ -49,16 +49,16 @@ export async function evalExecutor(name: string): Promise<Record<string, unknown
   return { ok: true }
 }
 
-function errorClass(err: unknown): string {
+export function errorClass(err: unknown): string {
   return err instanceof Error ? err.constructor.name : typeof err
 }
 
-function errorStatus(err: unknown): number | undefined {
+export function errorStatus(err: unknown): number | undefined {
   if (typeof err !== 'object' || err === null || !('status' in err)) return undefined
   return typeof err.status === 'number' ? err.status : undefined
 }
 
-const QUOTA_STATUSES = [402, 429]
+export const QUOTA_STATUSES = [402, 429]
 
 export function quotaStop(records: EvalRecord[]): EvalRecord | undefined {
   return records.find((record) =>

@@ -18,13 +18,23 @@ interface MonthSoFar {
   monthSpentUsd: number
 }
 
-export function estimateLines(
-  input: MonthSoFar & { turns: number; expectedUsd: number; highUsd: number }
-): string[] {
+const TURN_BASIS = 'R1d per-turn median and p95'
+
+interface EstimateInput extends MonthSoFar {
+  count: number
+  unit?: 'turn' | 'call'
+  basis?: string
+  expectedUsd: number
+  highUsd: number
+}
+
+export function estimateLines(input: EstimateInput): string[] {
   const high = centsUp(input.highUsd)
   const spent = centsUp(input.monthSpentUsd)
+  const unit = input.unit ?? 'turn'
+  const basis = input.basis ?? TURN_BASIS
   return [
-    `Estimate: ${input.turns} ${input.turns === 1 ? 'turn' : 'turns'}, ${usd(centsUp(input.expectedUsd))} expected, ${usd(high)} high (R1d per-turn median and p95 at $1.50 / $7.50 per 1M tokens)`,
+    `Estimate: ${input.count} ${input.count === 1 ? unit : `${unit}s`}, ${usd(centsUp(input.expectedUsd))} expected, ${usd(high)} high (${basis} at $1.50 / $7.50 per 1M tokens)`,
     `Month ${input.month}: ${usd(spent)} spent; this run could bring it to ${usd(spent + high)} of ${usd(MONTH_CAP_CENTS)}`,
   ]
 }
