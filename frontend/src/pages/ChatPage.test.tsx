@@ -1,6 +1,7 @@
 import { render, screen, waitFor, fireEvent, act, within } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import type { Account } from '../account'
+import { log } from '../log'
 import type { StreamCallbacks } from '../api'
 
 vi.mock('../api', () => ({
@@ -291,7 +292,10 @@ describe('ChatPage error toasts', () => {
   })
 
   it('marks the message as not sent, without a toast, when the request fails', async () => {
-    mockApi.createConversation.mockRejectedValue(new Error('Network error'))
+    const failure = new Error('Network error')
+    mockApi.createConversation.mockRejectedValue(failure)
+    const logError = vi.spyOn(log, 'error').mockImplementation(() => {})
+    onTestFinished(() => logError.mockRestore())
     render(<ChatPage user={fakeUser} />)
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
@@ -299,6 +303,7 @@ describe('ChatPage error toasts', () => {
     expect(screen.getByTestId('message-balloon-user')).toHaveTextContent('hello')
     expect(screen.queryByText('Failed to send message')).not.toBeInTheDocument()
     expect(screen.getByRole('textbox')).not.toBeDisabled()
+    expect(logError).toHaveBeenCalledWith('chat.send_failed', { error: failure })
   })
 
   it('retries a message that was not sent', async () => {

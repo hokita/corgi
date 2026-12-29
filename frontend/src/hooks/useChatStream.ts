@@ -1,3 +1,4 @@
+import { log } from '../log'
 import { useEffect, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { api } from '../api'
@@ -256,7 +257,7 @@ export function useChatStream({
         showStoredTurn(e.conversationId)
         return
       }
-      console.error(e)
+      log.error('chat.send_failed', { error: e })
       if (accepted) onError('Failed to send message')
       else markNotSent()
     }

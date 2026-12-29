@@ -1,6 +1,6 @@
 # genui monitoring
 
-Every chat turn logs one `genui.turn` line, and every UI failure logs one `genui.block_failure` line. Cloud Run sends both to Cloud Logging as `jsonPayload`.
+Every chat turn logs one `genui.turn` line, and every UI failure logs one `genui.block_failure` line. Both come from the default metrics sink (`backend/src/core/metrics.ts`) through `backend/src/log.ts`, which writes `severity`, `event` and every field at the top level. Cloud Run sends them to Cloud Logging as `jsonPayload`.
 
 ## `genui.turn` fields
 

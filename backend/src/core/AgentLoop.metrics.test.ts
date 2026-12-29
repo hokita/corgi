@@ -78,12 +78,21 @@ describe('AgentLoop metrics sink', () => {
     expect(out).not.toHaveBeenCalled()
   })
 
-  it('logs the summary by default as a structured genui.turn line', async () => {
+  it('logs the summary by default with every field the log-based metrics read at the top level', async () => {
     const out = vi.spyOn(console, 'log').mockImplementation(() => {})
     await run(new ScriptedAdapter([[text('Hi'), stepEnd()]]))
     const lines = out.mock.calls.map(([line]) => JSON.parse(String(line)))
     expect(lines).toEqual([
-      expect.objectContaining({ severity: 'INFO', event: 'genui.turn', mode: 'tools', steps: 1 }),
+      expect.objectContaining({
+        severity: 'INFO',
+        event: 'genui.turn',
+        mode: 'tools',
+        requestedMode: 'tools',
+        effectiveMode: 'tools',
+        steps: 1,
+        blocks: 0,
+        fallbacks: 0,
+      }),
     ])
   })
 })
