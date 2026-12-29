@@ -1,4 +1,5 @@
 import type { Message } from '../providers/AIProvider'
+import type { Attribution, Citation } from '../ui/shared/parts'
 
 export type JsonSchemaType =
   | 'object'
@@ -58,16 +59,7 @@ export type StopReason = 'complete' | 'tool_calls' | 'max_tokens' | 'content_fil
 
 type BuiltinTool = 'web_search'
 
-export interface Citation {
-  title: string
-  url: string
-  domain?: string
-}
-
-export interface Attribution {
-  provider: string
-  html: string
-}
+export type { Attribution, Citation } from '../ui/shared/parts'
 
 export type StepEvent =
   | { type: 'reasoning.delta'; text: string }

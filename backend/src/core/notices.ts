@@ -1,4 +1,4 @@
-export type NoticeKind = 'truncated' | 'repetition' | 'step_limit' | 'deadline' | 'ui_fallback'
+export type { NoticeKind } from '../ui/shared/parts'
 
 export const NOTICE_TEXT = {
   truncated: 'Response truncated — output token limit reached.',
