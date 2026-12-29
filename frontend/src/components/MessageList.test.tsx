@@ -11,6 +11,18 @@ function msg(role: 'user' | 'assistant', content: string, suggestions?: string[]
 }
 
 describe('MessageList', () => {
+  it('heads the conversation with its title below 1024px', () => {
+    render(<MessageList title="Rents in Tokyo" messages={[msg('user', 'Rents in Tokyo')]} />)
+    const heading = screen.getByRole('heading', { level: 1, name: 'Rents in Tokyo' })
+    expect(heading).toHaveClass('lg:hidden')
+    expect(heading.parentElement?.firstElementChild).toBe(heading)
+  })
+
+  it('shows no title heading when the conversation has no title yet', () => {
+    render(<MessageList title="" messages={[msg('user', 'Hello')]} />)
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
+  })
+
   it('renders markdown for assistant messages', () => {
     render(<MessageList messages={[msg('assistant', '**bold**')]} />)
     expect(screen.getByText('bold').tagName).toBe('STRONG')
