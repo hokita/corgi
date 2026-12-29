@@ -278,6 +278,7 @@ export default function ChatPage({ user }: Props) {
             ) : (
               <GenuiActionsProvider messages={messages} busy={sending} sendAction={handleAction}>
                 <MessageList
+                  title={activeTitle}
                   messages={messages}
                   onSuggestionClick={handleSend}
                   onRetry={handleRetry}

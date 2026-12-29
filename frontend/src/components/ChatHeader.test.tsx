@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import ChatHeader from './ChatHeader'
 
@@ -16,6 +16,18 @@ describe('ChatHeader', () => {
     const heading = screen.getByRole('heading', { name: LONG })
     expect(heading).toHaveClass('truncate')
     expect(heading).toHaveAttribute('title', LONG)
+  })
+
+  it('names the app in the banner below 1024px', () => {
+    renderHeader()
+    const name = within(screen.getByRole('banner')).getByText('corgi')
+    expect(name.tagName).toBe('P')
+    expect(name).toHaveClass('lg:hidden')
+  })
+
+  it('shows the chat title in the header only from 1024px', () => {
+    renderHeader()
+    expect(screen.getByRole('heading', { level: 1, name: LONG })).toHaveClass('hidden', 'lg:block')
   })
 
   it('shows no heading for a new chat', () => {

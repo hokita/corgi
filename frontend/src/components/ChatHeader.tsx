@@ -24,8 +24,12 @@ export default function ChatHeader({ title, onOpenMenu, onNewChat, busy, childre
         <FontAwesomeIcon icon={faBars} />
       </Button>
       <div className="flex-1 min-w-0">
+        <p className="text-xl font-bold text-gray-900 lg:hidden">corgi</p>
         {title && (
-          <h1 title={title} className="truncate text-base font-semibold text-gray-900">
+          <h1
+            title={title}
+            className="hidden lg:block truncate text-base font-semibold text-gray-900"
+          >
             {title}
           </h1>
         )}

@@ -13,6 +13,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCheck, faCopy } from '@fortawesome/free-solid-svg-icons'
 
 interface Props {
+  title?: string
   messages: Message[]
   onSuggestionClick?: (text: string) => void
   onRetry?: (message: Message) => void
@@ -37,6 +38,7 @@ function richPartsOf(m: Message): Part[] | undefined {
 }
 
 export default function MessageList({
+  title = '',
   messages,
   onSuggestionClick,
   onRetry,
@@ -80,6 +82,7 @@ export default function MessageList({
       className="flex-1 overflow-y-auto p-4"
     >
       <div className="mx-auto w-full max-w-[760px] flex flex-col gap-3">
+        {title && <h1 className="text-base font-semibold text-gray-900 lg:hidden">{title}</h1>}
         {messages.map((m, i) => {
           const nextMsg = messages[i + 1]
           const hasFollowUp = nextMsg?.role === 'user'
