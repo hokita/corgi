@@ -254,6 +254,10 @@ export class PartAssembler {
       sources: input.sources,
       ...(input.attribution && { attribution: input.attribution }),
     }
+    return this.completed(events, part)
+  }
+
+  private completed(events: PartEvent[], part: Part): PartEvent[] {
     this.assembled.push(part)
     events.push({ type: 'part.start', index: part.index, part: { ...part } })
     events.push({ type: 'part.end', index: part.index, part: { ...part } })
@@ -307,10 +311,7 @@ export class PartAssembler {
       props: item.props,
       fallbackText: item.fallbackText,
     }
-    this.assembled.push(part)
-    events.push({ type: 'part.start', index: part.index, part: { ...part } })
-    events.push({ type: 'part.end', index: part.index, part: { ...part } })
-    return events
+    return this.completed(events, part)
   }
 
   private keepSource(source: string): string | undefined {
@@ -331,10 +332,7 @@ export class PartAssembler {
       ...(kept !== undefined && { source: kept }),
       ...(extra.fallbackText && { fallbackText: extra.fallbackText }),
     }
-    this.assembled.push(part)
-    events.push({ type: 'part.start', index: part.index, part: { ...part } })
-    events.push({ type: 'part.end', index: part.index, part: { ...part } })
-    return events
+    return this.completed(events, part)
   }
 
   close(unfinishedActivity: 'done' | 'error' = 'done'): PartEvent[] {
