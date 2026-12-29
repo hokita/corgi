@@ -40,6 +40,7 @@ export interface TextModeTables {
   table: string
   broken: string
   html: string
+  unclosed?: string
 }
 
 const OPENUI_TABLES: TextModeTables = {
@@ -107,22 +108,34 @@ function agentColumn({ label, format }: TableProps['columns'][number]): string {
     : `{label: ${JSON.stringify(label)}}`
 }
 
-function agentTable(table: TableProps): string {
+function agentTableCall(table: TableProps): string {
   const args = [
     `title=${JSON.stringify(table.title)}`,
     `columns=[${table.columns.map(agentColumn).join(', ')}]`,
     `rows=[${table.rows.map((row) => `{cells: ${JSON.stringify(row.cells)}}`).join(', ')}]`,
     ...(table.caption ? [`caption=${JSON.stringify(table.caption)}`] : []),
   ]
-  return `surface("answer")\nroot = Table(${args.join(', ')})`
+  return `Table(${args.join(', ')})`
 }
+
+function agentTable(table: TableProps): string {
+  return `surface("answer")\nroot = ${agentTableCall(table)}`
+}
+
+const AGENT_ANSWER = [
+  'surface("answer")',
+  'root = Column([intro, rents])',
+  'intro = Text("Rents for six cities.")',
+  `rents = ${agentTableCall(STUB_TABLE)}`,
+].join('\n')
 
 const A2UI_AGENT_TABLES: TextModeTables = {
   open: '<a2ui>',
   close: '</a2ui>',
   table: agentTable(STUB_TABLE),
-  broken: agentTable(STUB_TABLE).slice(0, -40),
+  broken: AGENT_ANSWER.slice(0, -40),
   html: agentTable(HTML_TABLE),
+  unclosed: AGENT_ANSWER,
 }
 
 export function textModeTablesFor(system: string): TextModeTables | undefined {

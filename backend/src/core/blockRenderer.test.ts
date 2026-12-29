@@ -226,7 +226,7 @@ describe('renderBlock with the OpenUI library format', () => {
     ])
   })
 
-  it('shows only the notice when the block has no text version', () => {
+  it('shows a notice that promises no text version when the block has none', () => {
     const result = renderBlock(
       'root = Card([[[ ))) = =',
       openUILibraryFormat,
@@ -239,7 +239,7 @@ describe('renderBlock with the OpenUI library format', () => {
       {
         type: 'notice',
         kind: 'ui_fallback',
-        text: "Couldn't show this as UI, so here is a text version.",
+        text: "Couldn't show this as UI.",
         source: 'root = Card([[[ ))) = =',
       },
     ])
@@ -275,7 +275,7 @@ describe('renderBlock with the OpenUI library format', () => {
 })
 
 describe('a text-version format whose decode throws', () => {
-  it('shows the notice alone, never the source as code', () => {
+  it('shows a notice that promises no text, never the source as code', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const throwing: OutputFormat = {
       ...format({ ok: true, items: [] }),
@@ -289,7 +289,7 @@ describe('a text-version format whose decode throws', () => {
       {
         type: 'notice',
         kind: 'ui_fallback',
-        text: "Couldn't show this as UI, so here is a text version.",
+        text: "Couldn't show this as UI.",
         source: 'root = x',
       },
     ])

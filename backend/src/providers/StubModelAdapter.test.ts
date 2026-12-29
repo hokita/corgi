@@ -902,9 +902,11 @@ describe('StubModelAdapter /table with the A2UI agent catalog', () => {
     expect(messages).toContain(STUB_TABLE_FOR_TEST.caption)
   })
 
-  it('writes a block that does not decode for /table-broken', async () => {
+  it('writes a block that does not decode for /table-broken, with an intro the text version keeps', async () => {
     const { text } = await reply('/table-broken')
-    expect(a2uiAgentFormat.decode(block(text)).ok).toBe(false)
+    const decoded = a2uiAgentFormat.decode(block(text))
+    expect(decoded.ok).toBe(false)
+    expect(decoded.textVersion?.()).toBe('Rents for six cities.')
   })
 
   it('puts an HTML payload in a cell for /table-html', async () => {
@@ -916,10 +918,12 @@ describe('StubModelAdapter /table with the A2UI agent catalog', () => {
     )
   })
 
-  it('never closes the block for /table-unclosed', async () => {
+  it('never closes the block for /table-unclosed, after an intro the text version keeps', async () => {
     const { text } = await reply('/table-unclosed')
     expect(text).toContain('<a2ui>\n')
     expect(text).not.toContain('</a2ui>')
+    const source = text.slice(text.indexOf('<a2ui>\n') + '<a2ui>\n'.length)
+    expect(a2uiAgentFormat.decode(source).textVersion?.()).toBe('Rents for six cities.')
   })
 })
 

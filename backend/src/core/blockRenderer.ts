@@ -12,7 +12,6 @@ import { uiFallbackText } from './parts'
 
 export const MAX_FALLBACK_SOURCE_CHARS = 2000
 const MAX_HIDDEN_SOURCE_BYTES = 16 * 1024
-const TEXT_VERSION_NOTICE = "Couldn't show this as UI, so here is a text version."
 
 export type BlockFailure = DecodeErrorCode | RenderFailure
 
@@ -106,14 +105,15 @@ function fallbackItems(
 ): StreamItem[] {
   if (format.textVersions) {
     const summary = textOf(version)
+    const failed = component
+      ? `Couldn't show this as ${NOUN[component]} (${reasonText(failure, format, component)})`
+      : "Couldn't show this as UI"
     return [
       {
         type: 'notice',
         kind: 'ui_fallback',
         ...(summary && { fallbackText: summary }),
-        text: component
-          ? `Couldn't show this as ${NOUN[component]} (${reasonText(failure, format, component)}), so here is a text version.`
-          : TEXT_VERSION_NOTICE,
+        text: summary ? `${failed}, so here is a text version.` : `${failed}.`,
         source: hiddenSource(source),
       },
     ]
