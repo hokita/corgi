@@ -5,6 +5,8 @@ import type { OutputFormat } from '../ui/formats/types'
 import type { OutputMode } from '../ui/outputMode'
 import type { ModePrompt } from './evalTurn'
 import type { EvalRecord } from './summarize'
+import type { EvalModels } from './runModels'
+import { DEFAULT_GEMINI_MODELS } from '../providers/gemini/config'
 
 const DEFAULT_RUNS = 1
 const FULL_GRID_RUNS = 3
@@ -17,9 +19,10 @@ export type EvalCommand =
       promptIds: string[]
       outDir: string
       gridFile: string
+      models: EvalModels
       approveUsd?: number
     }
-  | { kind: 'prompt-sizes'; modes: OutputMode[] }
+  | { kind: 'prompt-sizes'; modes: OutputMode[]; models: EvalModels }
   | { kind: 'summarize'; outDir: string; gridFile?: string; allowUnparsed?: boolean }
 
 export interface PromptText {
@@ -61,6 +64,9 @@ export function parseEvalArgs(argv: string[], enabled: OutputMode[], now: Date):
         '--grid',
         '--summarize',
         '--approve-usd',
+        '--chat-model',
+        '--suggestion-model',
+        '--title-model',
       ].includes(arg)
     ) {
       values.set(arg, argv[++i] ?? '')
@@ -82,7 +88,9 @@ export function parseEvalArgs(argv: string[], enabled: OutputMode[], now: Date):
     throw new Error(`Mode ${unknown.join(',')} is not enabled (GENUI_OUTPUT_MODES)`)
   }
   const modes = requested as OutputMode[]
-  if (flags.has('--prompt-sizes')) return { kind: 'prompt-sizes', modes }
+  if (values.has('--title-model')) throw new Error('--title-model applies to --replay only')
+  const models = evalModels(values)
+  if (flags.has('--prompt-sizes')) return { kind: 'prompt-sizes', modes, models }
   const fullGrid = flags.has('--full-grid')
   if (fullGrid && (values.has('--prompts') || values.has('--runs'))) {
     throw new Error('--full-grid runs all prompts 3 times; drop --prompts and --runs')
@@ -104,7 +112,22 @@ export function parseEvalArgs(argv: string[], enabled: OutputMode[], now: Date):
     promptIds,
     outDir: values.get('--out') ?? `eval-out/${tag}`,
     gridFile: values.get('--grid') ?? `../frontend/eval-data/${tag}.json`,
+    models,
     ...(approved !== undefined && { approveUsd: positiveUsd(approved) }),
+  }
+}
+
+function modelFlag(values: Map<string, string>, flag: string, fallback: string): string {
+  const model = values.get(flag)
+  if (model === undefined) return fallback
+  if (model.trim() === '') throw new Error(`${flag} needs a model ID`)
+  return model
+}
+
+function evalModels(values: Map<string, string>): EvalModels {
+  return {
+    chat: modelFlag(values, '--chat-model', DEFAULT_GEMINI_MODELS.chat),
+    suggestions: modelFlag(values, '--suggestion-model', DEFAULT_GEMINI_MODELS.suggestions),
   }
 }
 

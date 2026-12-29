@@ -4,6 +4,7 @@ import { partEvents } from '../core/streamParts'
 import type { PartFeatures } from '../core/streamParts'
 import type { OutputMode } from '../ui/outputMode'
 import type { EvalRecord, GenuiTurnLine, TurnTiming } from './summarize'
+import type { EvalModels } from './runModels'
 
 export interface ModePrompt {
   id: string
@@ -89,7 +90,8 @@ export async function evalTurn(
   prompt: ModePrompt,
   mode: OutputMode,
   run: string,
-  capture: TurnLineCapture
+  capture: TurnLineCapture,
+  models?: EvalModels
 ): Promise<EvalRecord> {
   const items: StreamItem[] = []
   const arrivedAtMs: number[] = []
@@ -123,6 +125,7 @@ export async function evalTurn(
     id: prompt.id,
     mode,
     run,
+    ...(models && { models }),
     metrics: capture.take(mode),
     items,
     message: storedMessage(items, error, timing),

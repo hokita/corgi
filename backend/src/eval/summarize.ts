@@ -7,6 +7,7 @@ import { isOpenUIBlockComponent } from '../ui/formats/openuiProgram'
 import { a2uiComponentNames } from '../ui/formats/a2ui/surfaceMessages'
 import { UnparsedBlockError, answerContent, itemContent } from './contentKinds'
 import type { AnswerContent } from './contentKinds'
+import type { EvalModels } from './runModels'
 
 export interface GenuiTurnLine {
   event: 'genui.turn'
@@ -36,6 +37,7 @@ export interface EvalRecord {
   id: string
   mode: OutputMode
   run: string
+  models?: EvalModels
   metrics: GenuiTurnLine | null
   items: StreamItem[]
   message: { content: string; parts: Part[] }

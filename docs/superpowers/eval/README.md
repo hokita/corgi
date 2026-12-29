@@ -18,13 +18,15 @@ npm run mode-eval -- --prompts P03,P04 --modes openui
 - Spend: one line per run (`<ISO time>\t<USD>\t<run folder>`) in `~/.corgi-eval/spend.tsv`, shared by every worktree; `EVAL_SPEND_LOG` overrides the path. Spend from before the log existed goes in as one carry line, for example the $20.27 for December 2026: `2026-12-26T00:00:00.000Z\t20.2700\tcarry: earlier comparison runs`.
 - `.env` needs only `GEMINI_API_KEY`. The runner drops every `LANGFUSE_*` variable before the turns start.
 - `--modes tools,openui`, `--out DIR` and `--grid FILE` narrow a run.
+- `--chat-model ID` and `--suggestion-model ID` run another model than `backend/src/providers/gemini/config.ts` (defaults: `gemini-3.6-flash`, `gemini-2.5-flash-lite`). `--chat-model` also sets the model `--prompt-sizes` counts with. Each record and `summary.json` keep the models. The estimate and caps stay priced at $1.50 / $7.50 per 1M tokens whatever the model.
+- `--summarize` refuses a folder whose records ran on different models.
 - `--summarize DIR` rebuilds `summary.json` from the records in DIR.
 - `GENUI_OPENUI_LIBRARY=chat` runs OpenUI with its own component library (one `openui` part per program) instead of corgi's five components.
 - `--prompt-sizes` prints `{mode, chars, tokens}` for each mode's UI prompt (Tools: the render tool specs).
 
 A run writes:
 - `backend/eval-out/<stamp>/<id>.<mode>.<run>.json`, one record per turn: items, when each item arrived (`timing`, ms from the turn start, so reasoning durations survive a rebuild), the `genui.turn` line and the stored message.
-- `backend/eval-out/<stamp>/summary.json`, per mode.
+- `backend/eval-out/<stamp>/summary.json`: `{ models, modes }`, with one entry per mode in `modes`. Folders from before 2026-12-29 have no `models`.
 - `frontend/eval-data/<stamp>.json`, for the grid.
 
 `eval-out/` and `eval-data/` hold reply text and are gitignored. Commit only summaries.

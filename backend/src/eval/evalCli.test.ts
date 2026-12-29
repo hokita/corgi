@@ -20,7 +20,44 @@ describe('parseEvalArgs', () => {
       promptIds: ['P01'],
       outDir: 'eval-out/20261223-150405',
       gridFile: '../frontend/eval-data/20261223-150405.json',
+      models: { chat: 'gemini-3.6-flash', suggestions: 'gemini-2.5-flash-lite' },
     })
+  })
+
+  it('runs the chat and suggestion models given by flag', () => {
+    expect(
+      parseEvalArgs(
+        [
+          '--full-grid',
+          '--chat-model',
+          'gemini-helium',
+          '--suggestion-model',
+          'gemini-3.5-flash-lite',
+        ],
+        ['tools'],
+        now
+      )
+    ).toMatchObject({
+      models: { chat: 'gemini-helium', suggestions: 'gemini-3.5-flash-lite' },
+    })
+  })
+
+  it('counts prompt sizes with the chat model given by flag', () => {
+    expect(
+      parseEvalArgs(['--prompt-sizes', '--chat-model', 'gemini-helium'], ['tools'], now)
+    ).toMatchObject({ kind: 'prompt-sizes', models: { chat: 'gemini-helium' } })
+  })
+
+  it('refuses --title-model on a chat run, which generates no titles', () => {
+    expect(() =>
+      parseEvalArgs(['--full-grid', '--title-model', 'gemini-3.5-flash-lite'], ['tools'], now)
+    ).toThrow('--title-model applies to --replay only')
+  })
+
+  it.each(['--chat-model', '--suggestion-model'])('refuses an empty %s', (flag) => {
+    expect(() => parseEvalArgs(['--full-grid', flag, ''], ['tools'], now)).toThrow(
+      `${flag} needs a model ID`
+    )
   })
 
   it('requires named prompts unless the full grid is asked for', () => {
@@ -100,6 +137,7 @@ describe('parseEvalArgs', () => {
     expect(parseEvalArgs(['--prompt-sizes'], ['tools', 'openui'], now)).toEqual({
       kind: 'prompt-sizes',
       modes: ['tools', 'openui'],
+      models: { chat: 'gemini-3.6-flash', suggestions: 'gemini-2.5-flash-lite' },
     })
   })
 

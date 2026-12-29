@@ -59,6 +59,16 @@ describe('evalTurn', () => {
     expect(record.error).toBeUndefined()
   })
 
+  it('stamps the models the turn ran on, so --summarize can report them later', async () => {
+    const capture = new TurnLineCapture()
+    const models = { chat: 'gemini-helium', suggestions: 'gemini-3.5-flash-lite' }
+    const loop = loopFor([[text('Hi'), stepEnd()]])
+    const record = await withCapture(capture, () =>
+      evalTurn(loop, prompt, 'tools', 'r1', capture, models)
+    )
+    expect(record.models).toEqual(models)
+  })
+
   it('keeps the decode errors of a fallback, counts a failed component as partial, and none for a clean turn', async () => {
     const capture = new TurnLineCapture()
     const block = [

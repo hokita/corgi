@@ -12,7 +12,7 @@ import { gridEntries, parseEvalArgs, promptTexts, unrunnableModes } from './eval
 import type { EvalCommand } from './evalCli'
 import { TurnLineCapture, evalTurn, storedMessage } from './evalTurn'
 import type { ModePrompt } from './evalTurn'
-import { summarize } from './summarize'
+import { evalSummary } from './runModels'
 import type { EvalRecord, SummarizeOptions } from './summarize'
 import { estimateLines, refusal } from './approval'
 import { estimateUsd, turnCostUsd } from './cost'
@@ -50,7 +50,7 @@ function readRecords(outDir: string): EvalRecord[] {
 }
 
 function report(records: EvalRecord[], outDir: string, options: SummarizeOptions = {}): void {
-  const summary = summarize(records, options)
+  const summary = evalSummary(records, options)
   writeJson(join(outDir, SUMMARY_FILE), summary)
   console.log(JSON.stringify(summary, null, 1))
 }
@@ -82,7 +82,7 @@ async function main(): Promise<void> {
       options.formats ?? {}
     )) {
       const counted = await ai.models.countTokens({
-        model: DEFAULT_GEMINI_MODELS.chat,
+        model: command.models.chat,
         contents: text,
       })
       console.log(JSON.stringify({ mode, chars: text.length, tokens: counted.totalTokens }))
@@ -134,7 +134,9 @@ function promptBatches(
   return runs.flatMap((run) =>
     prompts.map(
       (prompt) => () =>
-        Promise.all(command.modes.map((mode) => evalTurn(loop, prompt, mode, run, capture)))
+        Promise.all(
+          command.modes.map((mode) => evalTurn(loop, prompt, mode, run, capture, command.models))
+        )
     )
   )
 }
@@ -157,7 +159,10 @@ async function runEval(command: RunCommand, options: AgentLoopOptions): Promise<
     process.exitCode = REFUSED_EXIT
     return
   }
-  const loop = new AgentLoop(new GeminiAdapter(apiKey()), options)
+  const loop = new AgentLoop(
+    new GeminiAdapter(apiKey(), { ...DEFAULT_GEMINI_MODELS, ...command.models }),
+    options
+  )
   const unrunnable = unrunnableModes(command.modes, loop)
   if (unrunnable.length > 0) {
     throw new Error(
