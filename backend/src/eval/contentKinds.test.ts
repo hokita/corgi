@@ -6,6 +6,7 @@ import {
   OPENUI_LIBRARY_COMPONENTS,
 } from '../ui/formats/openuiLibraryDefinition'
 import type { UiItem } from '../providers/AIProvider'
+import type { UnknownUiItem } from './summarize'
 import type { TableProps } from '../ui/shared/catalog'
 import {
   COMPONENT_ROLES,
@@ -156,13 +157,11 @@ describe('every component of every mode has a role', () => {
   })
 
   it('never counts a component it does not know, and reports it', () => {
-    const video = {
-      type: 'ui',
+    const video: UnknownUiItem = {
+      type: 'unknown_ui',
       component: 'video',
-      version: 1,
       props: { url: 'https://example.com' },
-      fallbackText: '',
-    } as unknown as UiItem
+    }
     const content = answerContent([RENT_TABLE, video])
     expect(content).toMatchObject({ kinds: ['table'], unclassified: ['video'] })
   })

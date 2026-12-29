@@ -33,13 +33,21 @@ export interface GenuiTurnLine {
   nearMissFences: number
 }
 
+export interface UnknownUiItem {
+  type: 'unknown_ui'
+  component: string
+  props: unknown
+}
+
+export type EvalItem = StreamItem | UnknownUiItem
+
 export interface EvalRecord {
   id: string
   mode: OutputMode
   run: string
   models?: EvalModels
   metrics: GenuiTurnLine | null
-  items: StreamItem[]
+  items: EvalItem[]
   message: { content: string; parts: Part[] }
   timing?: TurnTiming
   error?: string
@@ -131,13 +139,16 @@ interface Analysis {
 
 const analyses = new WeakMap<EvalRecord, Analysis>()
 
-function uiItems(record: EvalRecord): UiItem[] {
+function uiItems(record: EvalRecord): (UiItem | UnknownUiItem)[] {
   return record.items.filter(
-    (item): item is UiItem => typeof item !== 'string' && item.type === 'ui'
+    (item): item is UiItem | UnknownUiItem =>
+      typeof item !== 'string' && (item.type === 'ui' || item.type === 'unknown_ui')
   )
 }
 
-function itemNames(item: UiItem): { blockNames: string[]; allNames: string[] } {
+function itemNames(item: UiItem | UnknownUiItem): { blockNames: string[]; allNames: string[] } {
+  if (item.type === 'unknown_ui')
+    return { blockNames: [item.component], allNames: [item.component] }
   if (item.component === 'openui') {
     const allNames = itemContent(item).uses.map((use) => use.name)
     return { blockNames: allNames.filter(isOpenUIBlockComponent), allNames }

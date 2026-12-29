@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 import type { ModelAdapter } from '../core/model'
 import { estimateLines, refusal } from './approval'
 import { monthOf, monthSpentUsd, readSpendLog } from './spendLog'
+import { parseEvalRecord } from './evalRecord'
 import type { EvalRecord } from './summarize'
 
 export const SUMMARY_FILE = 'summary.json'
@@ -23,7 +24,7 @@ export function writeJson(path: string, value: unknown): void {
 export function readRecords(outDir: string): EvalRecord[] {
   return readdirSync(outDir)
     .filter((file) => file.endsWith('.json') && file !== SUMMARY_FILE)
-    .map((file) => JSON.parse(readFileSync(join(outDir, file), 'utf8')) as EvalRecord)
+    .map((file) => parseEvalRecord(JSON.parse(readFileSync(join(outDir, file), 'utf8')), file))
 }
 
 export interface PaidRun {

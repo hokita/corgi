@@ -1,5 +1,6 @@
 import type { ElementNode } from '@openuidev/lang-core'
-import type { StreamItem, UiItem } from '../providers/AIProvider'
+import type { UiItem } from '../providers/AIProvider'
+import type { EvalItem, UnknownUiItem } from './summarize'
 import type { OutputMode } from '../ui/outputMode'
 import { isAst, isElement, parseOpenUI } from '../ui/formats/openuiProgram'
 import { MAX_DYNAMIC_CHILD_LIST_SIZE } from '@a2ui/web_core/resolution'
@@ -353,7 +354,13 @@ function a2uiContent(messages: unknown[]): ItemContent {
   return { uses, staleArguments: false }
 }
 
-export function itemContent(item: UiItem): ItemContent {
+export function itemContent(item: UiItem | UnknownUiItem): ItemContent {
+  if (item.type === 'unknown_ui') {
+    return {
+      uses: [{ name: item.component, role: { role: 'unclassified' } }],
+      staleArguments: false,
+    }
+  }
   if (item.component === 'openui') return openUIContent(item.props.source)
   if (item.component === 'a2ui') return a2uiContent(item.props.messages)
   return toolsContent(item)
@@ -462,9 +469,10 @@ function chartRepeatsTable(chart: Point[], grid: Grid): boolean {
   return SCALES.some((scale) => rowWise(chart, grid, scale) || columnWise(chart, grid, scale))
 }
 
-export function answerContent(items: StreamItem[]): AnswerContent {
+export function answerContent(items: EvalItem[]): AnswerContent {
   const uiItems = items.filter(
-    (item): item is UiItem => typeof item !== 'string' && item.type === 'ui'
+    (item): item is UiItem | UnknownUiItem =>
+      typeof item !== 'string' && (item.type === 'ui' || item.type === 'unknown_ui')
   )
   const perItem = uiItems.map(itemContent)
   const uses = perItem.flatMap((item) => item.uses)

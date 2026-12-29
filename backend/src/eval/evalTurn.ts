@@ -3,7 +3,7 @@ import { PartAssembler } from '../core/parts'
 import { partEvents } from '../core/streamParts'
 import type { PartFeatures } from '../core/streamParts'
 import type { OutputMode } from '../ui/outputMode'
-import type { EvalRecord, GenuiTurnLine, TurnTiming } from './summarize'
+import type { EvalItem, EvalRecord, GenuiTurnLine, TurnTiming } from './summarize'
 import type { EvalModels } from './runModels'
 
 export interface ModePrompt {
@@ -69,7 +69,7 @@ export function quotaStop(records: EvalRecord[]): EvalRecord | undefined {
 }
 
 export function storedMessage(
-  items: StreamItem[],
+  items: EvalItem[],
   error?: string,
   timing?: TurnTiming
 ): EvalRecord['message'] {
@@ -77,7 +77,9 @@ export function storedMessage(
   const parts = new PartAssembler(() => clock)
   items.forEach((item, i) => {
     clock = timing?.arrivedAtMs[i] ?? 0
-    if (typeof item !== 'string' && item.type === 'suggestions') return
+    if (typeof item !== 'string' && (item.type === 'suggestions' || item.type === 'unknown_ui')) {
+      return
+    }
     partEvents(parts, item, ALL_FEATURES, UI_PART_COMPONENTS)
   })
   clock = timing?.endedAtMs ?? 0
