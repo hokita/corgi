@@ -332,6 +332,22 @@ async function withSSEErrorHandling(
   }
 }
 
+type TurnRequest = Pick<
+  SendMessageRequest,
+  'protocol' | 'components' | 'outputMode' | 'clientMessageId'
+>
+
+async function ownedConversationId(
+  req: Request<{ id: string }>,
+  res: Response
+): Promise<string | undefined> {
+  const uid = requireUid(req)
+  const { id } = req.params
+  if (await db.getConversation(id, uid)) return id
+  res.status(404).json({ error: 'Conversation not found' })
+  return undefined
+}
+
 function jsonHandler<P>(
   fn: (req: Request<P>, res: Response) => Promise<void>
 ): (req: Request<P>, res: Response) => Promise<void> {
@@ -363,22 +379,30 @@ export function createConversationsRouter(
     sources: options.sources ?? false,
     ui: options.ui ?? false,
   }
+  const openTurn = (res: Response, body: TurnRequest) => {
+    const clientId = parseClientMessageId(body.clientMessageId)
+    if (!clientId.ok) {
+      res.status(400).json({ error: 'invalid clientMessageId' } as ErrorResponse)
+      return undefined
+    }
+    const sse = openSSE(res, wantsV2(body.protocol), features, body.components)
+    return {
+      sse,
+      clientMessageId: sse.v2 ? clientId.id : undefined,
+      outputMode: turnModeOf(sse, body.outputMode),
+    }
+  }
 
   router.post<Record<string, never>, unknown, CreateConversationRequest>('/', async (req, res) => {
     const disconnected = clientDisconnectSignal(res)
-    const { message, protocol, components } = req.body
+    const { message } = req.body
     if (!message?.trim()) {
       res.status(400).json({ error: 'message is required' } as ErrorResponse)
       return
     }
-    const clientId = parseClientMessageId(req.body.clientMessageId)
-    if (!clientId.ok) {
-      res.status(400).json({ error: 'invalid clientMessageId' } as ErrorResponse)
-      return
-    }
-    const sse = openSSE(res, wantsV2(protocol), features, components)
-    const clientMessageId = sse.v2 ? clientId.id : undefined
-    const outputMode = turnModeOf(sse, req.body.outputMode)
+    const turn = openTurn(res, req.body)
+    if (!turn) return
+    const { sse, clientMessageId, outputMode } = turn
     await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
       const { conversationId, title, history } = await openNewConversation({
@@ -417,7 +441,6 @@ export function createConversationsRouter(
 
   router.post<{ id: string }, unknown, SendMessageRequest>('/:id/messages', async (req, res) => {
     const disconnected = clientDisconnectSignal(res)
-    const { protocol, components } = req.body
     const { id } = req.params
     const turnMessage = userTurnMessage(req.body)
     if ('error' in turnMessage) {
@@ -425,14 +448,9 @@ export function createConversationsRouter(
       return
     }
     const { message } = turnMessage
-    const clientId = parseClientMessageId(req.body.clientMessageId)
-    if (!clientId.ok) {
-      res.status(400).json({ error: 'invalid clientMessageId' } as ErrorResponse)
-      return
-    }
-    const sse = openSSE(res, wantsV2(protocol), features, components)
-    const clientMessageId = sse.v2 ? clientId.id : undefined
-    const outputMode = turnModeOf(sse, req.body.outputMode)
+    const turn = openTurn(res, req.body)
+    if (!turn) return
+    const { sse, clientMessageId, outputMode } = turn
     await withSSEErrorHandling(res, sse, async () => {
       const uid = requireUid(req)
       const conversation = await db.getConversation(id, uid)
@@ -496,13 +514,8 @@ export function createConversationsRouter(
   router.get(
     '/:id/messages',
     jsonHandler<{ id: string }>(async (req, res) => {
-      const uid = requireUid(req)
-      const { id } = req.params
-      const conversation = await db.getConversation(id, uid)
-      if (!conversation) {
-        res.status(404).json({ error: 'Conversation not found' })
-        return
-      }
+      const id = await ownedConversationId(req, res)
+      if (!id) return
       const components = declaredComponents(req.query.components)
       const messages: MessageResponse[] = (await db.getMessages(id)).map((message) =>
         message.parts ? { ...message, parts: withUiFallbacks(message.parts, components) } : message
@@ -514,13 +527,8 @@ export function createConversationsRouter(
   router.delete(
     '/:id',
     jsonHandler<{ id: string }>(async (req, res) => {
-      const uid = requireUid(req)
-      const { id } = req.params
-      const conversation = await db.getConversation(id, uid)
-      if (!conversation) {
-        res.status(404).json({ error: 'Conversation not found' })
-        return
-      }
+      const id = await ownedConversationId(req, res)
+      if (!id) return
       await db.deleteConversation(id)
       res.status(204).send()
     })
