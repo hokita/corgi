@@ -30,6 +30,9 @@ export async function runReplay(
   { logPath, adapter: buildAdapter }: PaidRun
 ): Promise<void> {
   const calls = replayCalls(readRecords(command.inDir), modePrompts as ModePrompt[], command.modes)
+  if (calls.length === 0) {
+    throw new Error(`No turns to replay in ${command.inDir} for modes ${command.modes.join(',')}`)
+  }
   const estimate = replayEstimateUsd(calls, command.models)
   const approved = approvedSpend(
     logPath,

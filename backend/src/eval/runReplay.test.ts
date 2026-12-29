@@ -6,6 +6,7 @@ import { ScriptedAdapter } from '../core/testing/ScriptedAdapter'
 import { readSpendLog } from './spendLog'
 import { runReplay } from './runReplay'
 import type { EvalRecord } from './summarize'
+import type { OutputMode } from '../ui/outputMode'
 
 const models = { title: 'gemini-3.5-flash-lite', suggestions: 'gemini-2.5-flash-lite' }
 
@@ -33,12 +34,12 @@ function answering(): () => ScriptedAdapter {
   }
 }
 
-function command(overrides: { outDir?: string; approveUsd?: number } = {}) {
+function command(overrides: { outDir?: string; approveUsd?: number; modes?: OutputMode[] } = {}) {
   return {
     kind: 'replay' as const,
     inDir,
     outDir: overrides.outDir ?? join(root, 'out'),
-    modes: ['tools' as const],
+    modes: overrides.modes ?? ['tools'],
     models,
     ...(overrides.approveUsd !== undefined && { approveUsd: overrides.approveUsd }),
   }
@@ -70,6 +71,18 @@ describe('runReplay', () => {
     expect(adaptersBuilt).toBe(0)
     expect(spendLines()).toEqual([])
     expect(process.exitCode).toBe(2)
+  })
+
+  it('stops before the gate when no stored turn matches --modes', async () => {
+    await expect(
+      runReplay(command({ modes: ['openui', 'a2ui'], approveUsd: 1 }), {
+        logPath,
+        adapter: answering(),
+      })
+    ).rejects.toThrow(`No turns to replay in ${inDir} for modes openui,a2ui`)
+    expect(console.log).not.toHaveBeenCalled()
+    expect(adaptersBuilt).toBe(0)
+    expect(spendLines()).toEqual([])
   })
 
   it('appends one spend line for an approved run, priced from the reported usage', async () => {
