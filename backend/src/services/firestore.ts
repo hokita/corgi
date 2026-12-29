@@ -1,17 +1,22 @@
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
+import type { DocumentData } from 'firebase-admin/firestore'
+import type { z } from 'zod'
 import type { EnglishMistakeData, EnglishMistakeDoc, GetMistakesParams } from '../models/api'
 import type { AssistantMessageData, MessageStatus, Part } from '../core/parts'
-import { OUTPUT_MODES } from '../ui/outputMode'
 import { isAlreadyExists } from './firestoreErrors'
 import type { OutputMode } from '../ui/outputMode'
+import { conversationDocument, englishMistakeDocument, messageDocument } from './firestoreSchemas'
+import type { firestoreTimestamp } from './firestoreTimestamp'
+
+type StoredTimestamp = z.infer<typeof firestoreTimestamp>
 
 export interface ConversationDoc {
   id: string
   uid: string
   title: string
   lastMessage: string
-  createdAt: Timestamp
-  updatedAt: Timestamp
+  createdAt: StoredTimestamp
+  updatedAt: StoredTimestamp
   outputMode?: OutputMode
 }
 
@@ -28,16 +33,6 @@ export interface FirestoreMessage {
 }
 
 export type { AssistantMessageData } from '../core/parts'
-
-const MESSAGE_STATUSES: readonly string[] = ['complete', 'interrupted', 'error']
-
-function isOutputMode(value: unknown): value is OutputMode {
-  return OUTPUT_MODES.some((mode) => mode === value)
-}
-
-function isMessageStatus(value: unknown): value is MessageStatus {
-  return typeof value === 'string' && MESSAGE_STATUSES.includes(value)
-}
 
 const ACTIVITY_STATUSES: readonly unknown[] = ['running', 'done', 'error']
 const NOTICE_KINDS: readonly unknown[] = [
@@ -194,8 +189,9 @@ export async function getConversation(
 ): Promise<ConversationDoc | null> {
   const db = getFirestore()
   const doc = await db.collection('conversations').doc(conversationId).get()
-  if (!doc.exists || doc.data()?.uid !== uid) return null
-  return { id: doc.id, ...doc.data() } as ConversationDoc
+  if (!doc.exists) return null
+  const conversation = parseConversation(doc.id, doc.data())
+  return conversation?.uid === uid ? conversation : null
 }
 
 export async function listConversations(uid: string): Promise<ConversationDoc[]> {
@@ -205,7 +201,23 @@ export async function listConversations(uid: string): Promise<ConversationDoc[]>
     .where('uid', '==', uid)
     .orderBy('updatedAt', 'desc')
     .get()
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ConversationDoc)
+  return snap.docs.flatMap((d) => {
+    const conversation = parseConversation(d.id, d.data())
+    return conversation ? [conversation] : []
+  })
+}
+
+function parseConversation(
+  id: string,
+  data: DocumentData | undefined
+): ConversationDoc | undefined {
+  const parsed = conversationDocument.safeParse(data)
+  if (!parsed.success) {
+    console.warn('firestore.conversation.invalid', { conversationId: id })
+    return undefined
+  }
+  const { outputMode, ...fields } = parsed.data
+  return { id, ...fields, ...(outputMode && { outputMode }) }
 }
 
 export async function addMessage(
@@ -255,34 +267,38 @@ export async function addAssistantMessage(
 
 export async function getMessages(conversationId: string): Promise<FirestoreMessage[]> {
   const snap = await messagesRef(conversationId).orderBy('createdAt', 'asc').get()
-  return snap.docs.map((d) => {
-    const data = d.data() as Omit<
-      FirestoreMessage,
-      'id' | 'createdAt' | 'suggestions' | 'parts' | 'status'
-    > & {
-      createdAt: Timestamp
-      suggestions?: unknown
-      schemaVersion?: unknown
-      parts?: unknown
-      status?: unknown
-      replyId?: unknown
-      outputMode?: unknown
-    }
-    const msg: FirestoreMessage = {
-      id: d.id,
-      role: data.role,
-      content: data.content,
-      createdAt: data.createdAt.toDate().toISOString(),
-    }
-    if (Array.isArray(data.suggestions)) msg.suggestions = data.suggestions as string[]
-    if (data.role === 'user' && typeof data.replyId === 'string') msg.replyId = data.replyId
-    if (data.role === 'assistant') {
-      msg.parts = (data.schemaVersion === 2 && storedParts(data.parts)) || legacyParts(data.content)
-      if (isMessageStatus(data.status)) msg.status = data.status
-      if (isOutputMode(data.outputMode)) msg.outputMode = data.outputMode
-    }
-    return msg
+  return snap.docs.flatMap((d) => {
+    const message = parseMessage(conversationId, d.id, d.data())
+    return message ? [message] : []
   })
+}
+
+function parseMessage(
+  conversationId: string,
+  id: string,
+  data: DocumentData
+): FirestoreMessage | undefined {
+  const parsed = messageDocument.safeParse(data)
+  if (!parsed.success) {
+    console.warn('firestore.message.invalid', { conversationId, messageId: id })
+    return undefined
+  }
+  const stored = parsed.data
+  const msg: FirestoreMessage = {
+    id,
+    role: stored.role,
+    content: stored.content,
+    createdAt: stored.createdAt.toDate().toISOString(),
+  }
+  if (stored.suggestions) msg.suggestions = stored.suggestions
+  if (stored.role === 'user' && stored.replyId) msg.replyId = stored.replyId
+  if (stored.role === 'assistant') {
+    msg.parts =
+      (stored.schemaVersion === 2 && storedParts(stored.parts)) || legacyParts(stored.content)
+    if (stored.status) msg.status = stored.status
+    if (stored.outputMode) msg.outputMode = stored.outputMode
+  }
+  return msg
 }
 
 export async function updateConversationLastMessage(
@@ -340,10 +356,10 @@ export async function listEnglishMistakes(
   params: GetMistakesParams
 ): Promise<EnglishMistakeDoc[]> {
   const db = getFirestore()
-  let query = db
+  let query: FirebaseFirestore.Query = db
     .collection('english_mistakes')
     .where('uid', '==', uid)
-    .orderBy('createdAt', 'desc') as FirebaseFirestore.Query
+    .orderBy('createdAt', 'desc')
 
   if (params.startDate) {
     query = query.where('createdAt', '>=', Timestamp.fromDate(new Date(params.startDate)))
@@ -355,22 +371,13 @@ export async function listEnglishMistakes(
   }
 
   const snap = await query.limit(params.limit ?? 50).get()
-  let docs = snap.docs.map((d): EnglishMistakeDoc => {
-    const data = d.data() as Omit<EnglishMistakeDoc, 'id' | 'createdAt'> & {
-      createdAt: Timestamp
+  let docs = snap.docs.flatMap((d): EnglishMistakeDoc[] => {
+    const parsed = englishMistakeDocument.safeParse(d.data())
+    if (!parsed.success) {
+      console.warn('firestore.english_mistake.invalid', { mistakeId: d.id })
+      return []
     }
-    return {
-      id: d.id,
-      uid: data.uid,
-      conversationId: data.conversationId,
-      originalText: data.originalText,
-      correctedText: data.correctedText,
-      category: data.category,
-      severity: data.severity,
-      patternKey: data.patternKey,
-      type: data.type,
-      createdAt: data.createdAt.toDate().toISOString(),
-    }
+    return [{ id: d.id, ...parsed.data, createdAt: parsed.data.createdAt.toDate().toISOString() }]
   })
 
   if (params.category) {

@@ -53,6 +53,17 @@ describe('createApp', () => {
     expect(mockCreateConversationsRouter).toHaveBeenCalledOnce()
   })
 
+  it('refuses to start without GEMINI_API_KEY', () => {
+    delete process.env.GEMINI_API_KEY
+    expect(() => createApp()).toThrow('GEMINI_API_KEY is required')
+    expect(mockGeminiAdapter).not.toHaveBeenCalled()
+  })
+
+  it('refuses to start with an empty GEMINI_API_KEY', () => {
+    process.env.GEMINI_API_KEY = ''
+    expect(() => createApp()).toThrow('GEMINI_API_KEY is required')
+  })
+
   it('keeps protocol v2 off unless GENUI_PROTOCOL_V2 is "true"', () => {
     delete process.env.GENUI_PROTOCOL_V2
     createApp()
