@@ -79,7 +79,7 @@ function solidPie(pie: View): View {
 }
 
 function build(): Library {
-  const base = openuiChatLibrary as unknown as Required<Library>
+  const base = openuiChatLibrary
   const original = (name: string) => base.components[name] as DefinedComponent<z.ZodObject>
   const listItem = original('ListItem')
   const pieChart = original('PieChart')

@@ -6,11 +6,10 @@ import {
   validateTable,
 } from '../../shared/catalog'
 import type { Validation } from '../../shared/catalog'
-import catalogDocument from '../../shared/a2ui-agent-catalog.json'
+import { agentCatalog } from '../../shared/agentCatalog'
 import { CORGI_A2UI_COMPONENTS } from '../a2uiAgentCatalog'
 import type { CorgiA2uiComponent } from '../a2uiAgentCatalog'
 import { fillNulls } from '../../shared/jsonSchema'
-import type { JsonSchema } from '../../shared/jsonSchema'
 import type { DecodeIssue } from '../types'
 
 type Json = Record<string, unknown>
@@ -23,8 +22,7 @@ export const A2UI_ENVELOPE_KEYS: ReadonlySet<string> = new Set([
   '@catalogId',
 ])
 
-const components = (catalogDocument as unknown as { components: Record<string, JsonSchema> })
-  .components
+const components = agentCatalog.components
 
 const CORGI: Record<CorgiA2uiComponent, (value: unknown) => Validation<unknown>> = {
   Table: validateTable,

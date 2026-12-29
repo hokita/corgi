@@ -1,6 +1,6 @@
 import { render, screen, waitFor, fireEvent, act, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import type { User } from 'firebase/auth'
+import type { Account } from '../account'
 import type { StreamCallbacks } from '../api'
 
 vi.mock('../api', () => ({
@@ -31,11 +31,11 @@ const mockApi = api as {
   cancelTurn: ReturnType<typeof vi.fn>
 }
 
-const fakeUser = {
+const fakeUser: Account = {
   displayName: 'User',
   photoURL: null,
   email: 'test@example.com',
-} as unknown as User
+}
 
 function sidebar() {
   return within(screen.getByRole('navigation', { name: 'Conversations' }))

@@ -124,13 +124,13 @@ describe('evalTurn', () => {
       props: { source: 'root = Card([TextContent("Hi")])' },
       fallbackText: 'Hi as text',
     } as UiItem
-    const a2ui = {
+    const a2ui: UiItem = {
       type: 'ui',
       component: 'a2ui',
       version: 1,
       props: { messages: [] },
       fallbackText: 'Surface as text',
-    } as unknown as UiItem
+    }
     const message = storedMessage(['Here:', openui, a2ui])
     expect(message.parts.map((p) => p.type)).toEqual(['text', 'ui', 'ui'])
   })

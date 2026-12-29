@@ -1,6 +1,6 @@
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import type { User } from 'firebase/auth'
+import type { Account } from '../account'
 import type { Message } from '../types'
 
 vi.mock('../api', () => ({
@@ -55,7 +55,7 @@ import ChatPage from './ChatPage'
 
 const mockApi = vi.mocked(api)
 
-const fakeUser = { displayName: 'User', photoURL: null, email: 'u@example.com' } as unknown as User
+const fakeUser: Account = { displayName: 'User', photoURL: null, email: 'u@example.com' }
 
 const history: Message[] = [
   { id: 'u1', role: 'user', content: 'Plan Kyoto', createdAt: '' },

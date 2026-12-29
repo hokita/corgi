@@ -139,7 +139,7 @@ function compileFailureCode(err: A2uiError): DecodeErrorCode {
 function compile(source: string): { messages: unknown[] } | Decoded {
   try {
     const compiler = new ExpressCompiler([loadedCompilerCatalog()], VERSION)
-    return { messages: compiler.compile(source, SURFACE_ID, true, VERSION) as unknown[] }
+    return { messages: compiler.compile(source, SURFACE_ID, true, VERSION) }
   } catch (err) {
     if (err instanceof A2uiError) {
       return failure(

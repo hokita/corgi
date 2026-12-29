@@ -2047,14 +2047,24 @@ describe('output modes (GENUI_OUTPUT_MODES)', () => {
     appModes = await serve(appModesHandler)
   })
 
-  const storedConversation = (outputMode?: string) =>
-    vi.mocked(firestoreService.getConversation).mockResolvedValueOnce({
-      id: 'conv123',
-      uid: 'u1',
-      title: 'Hello world',
-      lastMessage: '',
-      ...(outputMode && { outputMode }),
-    } as unknown as firestoreService.ConversationDoc)
+  const storedAt = { toDate: () => new Date('2024-01-01') }
+  const conversationDoc = (
+    fields: Pick<firestoreService.ConversationDoc, 'id'> & Partial<firestoreService.ConversationDoc>
+  ): firestoreService.ConversationDoc => ({
+    uid: 'u1',
+    title: 'T',
+    lastMessage: '',
+    createdAt: storedAt,
+    updatedAt: storedAt,
+    ...fields,
+  })
+
+  const storedConversation = (outputMode?: OutputMode) =>
+    vi
+      .mocked(firestoreService.getConversation)
+      .mockResolvedValueOnce(
+        conversationDoc({ id: 'conv123', title: 'Hello world', ...(outputMode && { outputMode }) })
+      )
 
   it('stores an enabled mode on a new conversation and passes it to the model turn', async () => {
     await request(appModes)
@@ -2209,17 +2219,11 @@ describe('output modes (GENUI_OUTPUT_MODES)', () => {
   })
 
   it('lists conversations with their mode, resolving missing and disabled modes to tools', async () => {
-    vi.mocked(firestoreService.listConversations).mockResolvedValueOnce(
-      [{ id: 'a', outputMode: 'openui' }, { id: 'b' }, { id: 'c', outputMode: 'a2ui' }].map(
-        (c) => ({
-          uid: 'u1',
-          title: 'T',
-          lastMessage: '',
-          updatedAt: { toDate: () => new Date('2024-01-01') },
-          ...c,
-        })
-      ) as unknown as firestoreService.ConversationDoc[]
-    )
+    vi.mocked(firestoreService.listConversations).mockResolvedValueOnce([
+      conversationDoc({ id: 'a', outputMode: 'openui' }),
+      conversationDoc({ id: 'b' }),
+      conversationDoc({ id: 'c', outputMode: 'a2ui' }),
+    ])
     const res = await request(appModes).get('/api/conversations')
     expect(res.body.map((c: { outputMode: string }) => c.outputMode)).toEqual([
       'openui',

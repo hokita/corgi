@@ -1,6 +1,6 @@
 import { MAX_DYNAMIC_CHILD_LIST_SIZE } from '@a2ui/web_core/resolution'
 import { MAX_REPORTED_ERRORS } from '../../shared/catalog'
-import catalogDocument from '../../shared/a2ui-agent-catalog.json'
+import { agentCatalog as catalog } from '../../shared/agentCatalog'
 import { A2UI_COMMON_TYPES_URL, CORGI_A2UI_AGENT_CATALOG_ID } from '../a2uiAgentCatalog'
 import type { A2uiCommonType } from '../a2uiAgentCatalog'
 import type { JsonSchema } from '../../shared/jsonSchema'
@@ -61,12 +61,6 @@ interface Walk {
   children: string[]
   templates: Template[]
   componentFailures: DecodeIssue[]
-}
-
-const catalog = catalogDocument as unknown as {
-  components: Record<string, JsonSchema>
-  functions: Record<string, JsonSchema>
-  $defs: Record<string, JsonSchema>
 }
 
 const MESSAGE_KINDS = new Set(['createSurface', 'updateComponents', 'updateDataModel'])

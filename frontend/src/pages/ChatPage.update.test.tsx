@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import type { User } from 'firebase/auth'
+import type { Account } from '../account'
 import type { UpdateHandlers } from '../update/swClient'
 
 const handlers: { current?: UpdateHandlers } = {}
@@ -35,7 +35,7 @@ import { api } from '../api'
 import type { StreamCallbacks } from '../api'
 import type { Message } from '../types'
 
-const fakeUser = { displayName: 'User', photoURL: null, email: 't@example.com' } as unknown as User
+const fakeUser: Account = { displayName: 'User', photoURL: null, email: 't@example.com' }
 const updateReady = () => act(() => handlers.current!.onUpdateReady())
 const controllerChanged = () => act(() => handlers.current!.onControllerChange())
 

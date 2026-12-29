@@ -217,7 +217,7 @@ describe('oneLine', () => {
       columns: [{ label: ' '.repeat(65535) + 'x', align: null, format: null }],
       rows: [],
       caption: null,
-    } as unknown as TableProps)
+    })
     expect(text).toContain('x')
     expect(performance.now() - started).toBeLessThan(50)
   })

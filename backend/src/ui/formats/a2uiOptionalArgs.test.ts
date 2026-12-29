@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import catalogDocument from '../shared/a2ui-agent-catalog.json'
+import { agentCatalog } from '../shared/agentCatalog'
 import { a2uiAgentFormat } from './a2uiAgent'
 
 type Json = Record<string, unknown>
@@ -65,7 +65,7 @@ function requiredOf(schema: Json, out = new Set<string>()): Set<string> {
   return out
 }
 
-const components = (catalogDocument as unknown as { components: Record<string, Json> }).components
+const components = agentCatalog.components
 const SIGNATURES = signatures()
 
 function call(name: string, params: Param[], override: Record<string, string>): string {
