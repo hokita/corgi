@@ -40,6 +40,7 @@
 | D11 | Test casts for a component outside `UiItem` (`summarize.test.ts`, `contentKinds.test.ts`), found in C4 (decided 2026-12-29) | Parse `EvalRecord` with zod where it is read (`eval/evalIo.ts:26`) and widen the eval item types, in its own PR C4b right after C4 | Root cause over reported exceptions: records on disk can name a component the type does not allow | C4 ships with those 2 casts; C4b is larger than ~60 lines |
 | D12 | Backend tests are not typechecked (`backend/tsconfig.json` excludes `**/*.test.ts`; 33 errors on `d33d48e`), found in C4 (decided 2026-12-29) | Extra core PR C12 at the end: typecheck backend tests in CI, fix the errors, failing CI check first | Casts and wrong fakes in tests otherwise go unseen | One more CI step |
 | D13 | C8 scope: the plan's clone list against main `783680c` (decided 2026-12-29) | The 6 rows below plus 3 clones not listed before (`parts.ts:308` and `:332` ≈ `:255`, `a2ui/views/Layout.tsx:44` ≈ `:32`); the check counts source only, without tests and fixtures | jscpd as first written counts 99 clones, mostly tests and JSON fixtures; source has 9 | Duplication inside tests stays |
+| D17 | C11 image scope: the plan counted 32 unreferenced images in 5 folders; main has 102 in 11, and the D7 deletions leave every image under `docs/` unreferenced (122, 9.8 MB) (decided 2026-12-30) | Delete all 122 and the two 2026-12-13 specs about the deleted 2026-12-12 spec; keep the check as a `node --test` in `.github/scripts` run by the existing CI step | Merged PRs embed these images through `raw.githubusercontent.com` URLs pinned to commit SHAs (checked #102, #104, #106, #112), so they keep working; the repo keeps its CI checks in `.github/scripts` | The images and specs are only in git history |
 
 ## Review Focus
 
@@ -273,10 +274,11 @@ Closes D-stale-html, D-done-plans, D-orphans.
 **Files:**
 - Delete: `docs/backend.html`, `docs/frontend.html`, `docs/agentic-loop-explainer.html`, `docs/thought-signature-explainer.html` (D7)
 - Delete: the 4 implemented plans in `docs/superpowers/plans/` and spec `2026-12-12` (D7)
-- Delete: 32 unreferenced PNGs (1.9 MB) in `genui-o3`, `genui-a2`, `genui-bff`, `genui-fu`, `genui-t3`
-- Create: `scripts/check-orphan-docs.sh` and a CI step that fails on an image under `docs/` no Markdown or HTML file references
+- Delete: every image under `docs/` no Markdown or HTML file references (D17): 102 in the 11 folders of `docs/superpowers/plans/images/` on main, and the 20 `docs/superpowers/screenshots/mode-expressiveness/` images that only the deleted plan used, 122 in all (9.8 MB)
+- Delete: `docs/superpowers/specs/2026-12-13-generative-ui-design.html` and `2026-12-13-generative-ui-vendor-neutral-review.md`, which only describe and review the deleted spec `2026-12-12` (D17)
+- Create: `.github/scripts/docs-images.mjs` and `docs-images.test.mjs`; the existing "Test Node scripts" CI step fails on an image under `docs/` no Markdown or HTML file references (D17)
 
-- [ ] **Step 1:** Run the new check; expected: lists the 32 images.
+- [ ] **Step 1:** Run the new check; expected: fails, listing the unreferenced images.
 - [ ] **Step 2:** Delete; rerun; expected: no output, exit 0.
 - [ ] **Step 3:** Commit `docs: remove stale explainers, finished plans and orphan images`.
 
