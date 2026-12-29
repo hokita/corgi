@@ -39,6 +39,7 @@
 | D10 | firebase-tools version (C1) | Pin e2e to deploy's `15.22.1` | No change to the deploy path | e2e misses v16 emulator changes until a planned upgrade |
 | D11 | Test casts for a component outside `UiItem` (`summarize.test.ts`, `contentKinds.test.ts`), found in C4 (decided 2026-12-29) | Parse `EvalRecord` with zod where it is read (`eval/evalIo.ts:26`) and widen the eval item types, in its own PR C4b right after C4 | Root cause over reported exceptions: records on disk can name a component the type does not allow | C4 ships with those 2 casts; C4b is larger than ~60 lines |
 | D12 | Backend tests are not typechecked (`backend/tsconfig.json` excludes `**/*.test.ts`; 33 errors on `d33d48e`), found in C4 (decided 2026-12-29) | Extra core PR C12 at the end: typecheck backend tests in CI, fix the errors, failing CI check first | Casts and wrong fakes in tests otherwise go unseen | One more CI step |
+| D13 | C8 scope: the plan's clone list against main `783680c` (decided 2026-12-29) | The 6 rows below plus 3 clones not listed before (`parts.ts:308` and `:332` ≈ `:255`, `a2ui/views/Layout.tsx:44` ≈ `:32`); the check counts source only, without tests and fixtures | jscpd as first written counts 99 clones, mostly tests and JSON fixtures; source has 9 | Duplication inside tests stays |
 
 ## Review Focus
 
@@ -228,9 +229,11 @@ Closes K-dup (jscpd 14 clones).
 | `frontend/src/types.ts:26-47` ≈ `backend/src/core/parts.ts:20-41` | Frontend imports the generated part schema from `backend/src/ui/shared` (same path the catalogs use) |
 | `conversations.ts:374-384` ≈ `428-438`, `497-506` ≈ `515-524` | Local helpers in `conversations.ts` |
 | `openui.ts:289-305` ≈ `openuiLibrary.ts:125-148`, `a2uiAgent.ts:116-127` ≈ `openuiLibrary.ts:67-78` | `backend/src/formats/promptSections.ts` |
+| `parts.ts:308-316` ≈ `:332-340` ≈ `:255-263` (D13) | A local helper in `parts.ts` |
+| `genui/a2ui/views/Layout.tsx:44-58` ≈ `:32-44` (D13) | A local helper in `Layout.tsx` |
 
 - [ ] **Step 1:** Move each clone behind its existing tests first (no new behaviour, existing tests are the safety net); add one unit test per new module through its public API.
-- [ ] **Step 2:** Verify: `npx jscpd backend/src frontend/src --min-lines 8` reports 0 clones; all tests pass.
+- [ ] **Step 2:** Verify: `npx jscpd backend/src frontend/src --min-lines 8 --format typescript,tsx,javascript --ignore "**/*.test.*,**/fixtures/**,**/*.json"` reports 0 clones (D13); all tests pass. Rows that touch UI (focus trap, `Layout.tsx`) get as-is/to-be screenshots.
 - [ ] **Step 3:** One commit per row.
 
 Size: M (net negative, ~−150 lines).
