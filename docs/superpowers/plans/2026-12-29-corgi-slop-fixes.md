@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status: Approved 2026-12-29: core PRs, decisions as recommended; optional not approved.** Each task is one PR. Core PRs (C1–C11) change no visible behaviour. Optional PRs (O1–O10) change copy, layout or behaviour; they are kept here for reference and are not to be built.
+> **Status: Approved 2026-12-29: core PRs, decisions as recommended; optional not approved.** Each task is one PR. Core PRs (C1–C11, plus C4b and C12 added on 2026-12-29 by D11 and D12) change no visible behaviour. Optional PRs (O1–O10) change copy, layout or behaviour; they are kept here for reference and are not to be built.
 
 **Goal:** Close the findings of the 2026-12-29 slop audit (unslop-ui, unslop-code, unslop-docs) on corgi main `739b014`.
 
@@ -37,6 +37,8 @@
 | D8 | Text separator between agent steps (O4) | `"\n\n"` (new paragraph) | Steps are separate thoughts; Markdown renders a paragraph break | Two short sentences from consecutive steps read as two paragraphs |
 | D9 | Notice copy (O9) | Text only, plain sentences | Fixes the jargon without new UI | No "Continue" for truncated replies |
 | D10 | firebase-tools version (C1) | Pin e2e to deploy's `15.22.1` | No change to the deploy path | e2e misses v16 emulator changes until a planned upgrade |
+| D11 | Test casts for a component outside `UiItem` (`summarize.test.ts`, `contentKinds.test.ts`), found in C4 (decided 2026-12-29) | Parse `EvalRecord` with zod where it is read (`eval/evalIo.ts:26`) and widen the eval item types, in its own PR C4b right after C4 | Root cause over reported exceptions: records on disk can name a component the type does not allow | C4 ships with those 2 casts; C4b is larger than ~60 lines |
+| D12 | Backend tests are not typechecked (`backend/tsconfig.json` excludes `**/*.test.ts`; 33 errors on `d33d48e`), found in C4 (decided 2026-12-29) | Extra core PR C12 at the end: typecheck backend tests in CI, fix the errors, failing CI check first | Casts and wrong fakes in tests otherwise go unseen | One more CI step |
 
 ## Review Focus
 
@@ -152,14 +154,14 @@ Size: M (~300 lines).
 Closes K-as-unknown (prod: `a2ui/corgiValidator.ts:66`, `a2ui/corgiComponents.ts:26`, `genui/a2ui/views/Corgi.tsx:32`, `eval/contentKinds.ts:205`, `formats/a2uiAgent.ts:142`, `formats/openuiProgram.ts:233`, `genui/openui/library.ts:82`; tests: 13 sites listed in the audit). Excluded: `a2ui/nullableEnums.ts:32` (reported as an upstream A2UI type exception).
 
 **Files:**
-- Create: `backend/src/ui/shared/loadCatalog.ts`, `frontend/src/components/genui/a2ui/loadCatalog.ts` (zod-validated JSON import)
-- Create: `backend/src/test/builders.ts`, `frontend/src/test/builders.ts` (typed fakes for `Firestore` refs, `Response`, `GenerateContentResponse`)
+- Create: `backend/src/ui/shared/agentCatalog.ts` (zod-validated JSON import; the frontend imports it through `@shared-ui`, so one loader serves both)
+- Test builders stay in the test files that use them (`tableItem`, `rentChart`, `conversationDoc`); `ChatPage` takes the existing `Account` type, so its tests need no `User` fake. The casts left on main are on `User`, `ConversationDoc`, `UiItem` and `TableProps`, not the `Firestore`, `Response` and `GenerateContentResponse` fakes first listed here
 - Modify: the 7 prod and 13 test sites
 
 - [ ] **Step 1:** Write `loadCatalog` tests: a catalog JSON missing `components` throws `invalid catalog`; the shipped catalog parses.
 - [ ] **Step 2:** Run. Expected: FAIL (module missing).
 - [ ] **Step 3:** Implement loaders; switch prod sites. Replace test casts with builders.
-- [ ] **Step 4:** Verify: `rg -n 'as unknown' backend/src frontend/src` prints only `nullableEnums.ts:32`. All tests pass.
+- [ ] **Step 4:** Verify: `rg -n 'as unknown' backend/src frontend/src` prints only `nullableEnums.ts:32` and the 2 `video` test items left for C4b (D11). All tests pass.
 - [ ] **Step 5:** Commit `refactor: load catalogs through schemas and use typed test builders`.
 
 Size: M (~250 lines).
@@ -276,6 +278,22 @@ Closes D-stale-html, D-done-plans, D-orphans.
 - [ ] **Step 3:** Commit `docs: remove stale explainers, finished plans and orphan images`.
 
 Size: S (deletions, ~30 lines of script).
+
+### Task C4b: Parse eval records where they are read (D11)
+
+**Files:** create `backend/src/eval/evalRecord.ts` (zod schema); modify `backend/src/eval/evalIo.ts:26`, `summarize.ts`, `contentKinds.ts` and their tests.
+
+- [ ] **Step 1:** Test: `readRecords` on a directory holding a record whose ui item has component `video` returns it, and `summarize` reports `unclassified: ['video']`; a file that is not a record throws with its file name.
+- [ ] **Step 2–4:** Fail, implement, pass. Verify `rg -n 'as unknown' backend/src frontend/src` prints only `nullableEnums.ts:32`.
+- [ ] **Step 5:** Commit `refactor: parse eval records where they are read`.
+
+### Task C12: Typecheck backend tests (D12)
+
+**Files:** `backend/package.json` (`typecheck` script over a config that includes tests), `.github/workflows/ci.yml` (backend job step), the test files with errors.
+
+- [ ] **Step 1:** Add the CI step and script; run; expected: fails with the current errors.
+- [ ] **Step 2:** Fix each error in the tests (no casts, no suppressions); rerun; expected: exit 0.
+- [ ] **Step 3:** Commit `test: typecheck backend tests in CI`.
 
 ---
 
@@ -481,6 +499,7 @@ Size: S (~60 lines).
 - C1 first (Node security fix and format check guard every later PR).
 - C3 before C5 (logger is used by the skip-and-warn path; if C5 lands first, C3 uses it directly).
 - C4 before C8 row 4 (shared part schema uses the catalog loading pattern).
+- C4b right after C4; C12 last (it touches many test files).
 - C9 before O-tasks that add e2e checks (O1, O3, O4, O10).
 - O7 before O1 and O5 if both are approved (they use the new `Button` variants); otherwise O1/O5 use the existing `secondary` variant.
 - Everything else is independent.

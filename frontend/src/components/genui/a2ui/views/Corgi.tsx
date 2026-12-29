@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react'
-import catalogDocument from '@shared-ui/a2ui-agent-catalog.json'
+import { agentCatalog } from '@shared-ui/agentCatalog'
 import {
   UI_COMPONENT_VERSION,
   validateDiagram,
@@ -8,7 +8,6 @@ import {
 } from '@shared-ui/catalog'
 import type { CorgiBlockName, Validation } from '@shared-ui/catalog'
 import { fillNulls } from '@shared-ui/jsonSchema'
-import type { JsonSchema } from '@shared-ui/jsonSchema'
 import type { UiPart } from '../../../../types'
 import { isCorgiA2uiComponent } from '../catalog'
 import type { CorgiA2uiComponent } from '../catalog'
@@ -29,8 +28,7 @@ function degradesAlone(name: string): name is CorgiBlockName {
   return DEGRADABLE_NAMES.has(name)
 }
 
-const schemas = (catalogDocument as unknown as { components: Record<string, JsonSchema> })
-  .components
+const schemas = agentCatalog.components
 
 const KINDS: Record<string, string> = {
   bar: 'bar_chart',

@@ -202,11 +202,10 @@ function resolved(mode: OutputMode, name: string, byAction: () => ResolvedRole):
 }
 
 function toolsContent(item: UiItem): ItemContent {
-  const props = item.props as unknown as Record<string, unknown>
   const use: Use = { name: item.component, role: resolved('tools', item.component, () => LAYOUT) }
-  if (item.component === 'table') use.table = corgiTable(props)
+  if (item.component === 'table') use.table = corgiTable(item.props)
   if (item.component === 'bar_chart' || item.component === 'line_chart') {
-    use.chart = corgiChart(props)
+    use.chart = corgiChart(item.props)
   }
   return { uses: [use], staleArguments: false }
 }

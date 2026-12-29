@@ -48,13 +48,13 @@ const linkedTable: UiItem = {
   props: { ...table.props, rows: [{ cells: ['https://example.com/gloves'] }] },
 } as UiItem
 
-const flashcards = {
+const flashcards: UiItem = {
   type: 'ui',
   component: 'flashcards',
   version: 1,
   props: { title: 'get', cards: [] },
   fallbackText: 'get',
-} as unknown as UiItem
+}
 
 function program(source: string): UiItem {
   return { type: 'ui', component: 'openui', version: 1, props: { source }, fallbackText: '' }
@@ -354,7 +354,7 @@ describe('summarize', () => {
       ],
     },
     fallbackText: 'Kyoto',
-  } as unknown as UiItem
+  }
 
   it('counts content kinds per UI answer: the form once, no layout, text or icons, and a Button whose event binds no value as a follow-up', () => {
     const [summary] = summarize([
@@ -401,7 +401,7 @@ describe('summarize', () => {
   })
 
   it('counts a chart that repeats its table as the table, and reports those turns', () => {
-    const chart = {
+    const chart: UiItem = {
       type: 'ui',
       component: 'bar_chart',
       version: 1,
@@ -415,7 +415,7 @@ describe('summarize', () => {
         stacked: null,
       },
       fallbackText: '',
-    } as unknown as UiItem
+    }
     const rent = {
       ...table,
       props: { ...table.props, rows: [{ cells: ['Tokyo', 152000] }] },

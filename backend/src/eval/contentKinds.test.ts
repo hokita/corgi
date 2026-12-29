@@ -6,6 +6,7 @@ import {
   OPENUI_LIBRARY_COMPONENTS,
 } from '../ui/formats/openuiLibraryDefinition'
 import type { UiItem } from '../providers/AIProvider'
+import type { TableProps } from '../ui/shared/catalog'
 import {
   COMPONENT_ROLES,
   TOOLS_COMPONENTS,
@@ -71,13 +72,28 @@ function surface(...components: Record<string, unknown>[]): UiItem {
   }
 }
 
-function tool(component: string, props: Record<string, unknown>): UiItem {
-  return { type: 'ui', component, version: 1, props, fallbackText: '' } as unknown as UiItem
+type TableColumn = TableProps['columns'][number]
+
+interface TableInput extends Omit<TableProps, 'columns'> {
+  columns: (Pick<TableColumn, 'label'> & Partial<TableColumn>)[]
+}
+
+function tableItem({ columns, ...props }: TableInput): UiItem {
+  return {
+    type: 'ui',
+    component: 'table',
+    version: 1,
+    props: {
+      ...props,
+      columns: columns.map((column) => ({ align: null, format: null, ...column })),
+    },
+    fallbackText: '',
+  }
 }
 
 const kinds = (...items: UiItem[]) => answerContent(items).kinds
 
-const RENT_TABLE = tool('table', {
+const RENT_TABLE = tableItem({
   title: 'Rent',
   columns: [
     { label: 'City', align: null, format: null },
@@ -87,16 +103,22 @@ const RENT_TABLE = tool('table', {
   caption: null,
 })
 
-function rentChart(labels: unknown[], values: unknown[], series = '1LDK'): UiItem {
-  return tool('bar_chart', {
-    kind: 'bar',
-    title: 'Rent',
-    x: { label: 'City', type: 'category', values: labels },
-    series: [{ label: series, values }],
-    yLabel: null,
-    unit: null,
-    stacked: null,
-  })
+function rentChart(labels: string[], values: (number | null)[], series = '1LDK'): UiItem {
+  return {
+    type: 'ui',
+    component: 'bar_chart',
+    version: 1,
+    props: {
+      kind: 'bar',
+      title: 'Rent',
+      x: { label: 'City', type: 'category', values: labels },
+      series: [{ label: series, values }],
+      yLabel: null,
+      unit: null,
+      stacked: null,
+    },
+    fallbackText: '',
+  }
 }
 
 const submit = {
@@ -134,7 +156,14 @@ describe('every component of every mode has a role', () => {
   })
 
   it('never counts a component it does not know, and reports it', () => {
-    const content = answerContent([RENT_TABLE, tool('video', { url: 'https://example.com' })])
+    const video = {
+      type: 'ui',
+      component: 'video',
+      version: 1,
+      props: { url: 'https://example.com' },
+      fallbackText: '',
+    } as unknown as UiItem
+    const content = answerContent([RENT_TABLE, video])
     expect(content).toMatchObject({ kinds: ['table'], unclassified: ['video'] })
   })
 })
@@ -369,7 +398,7 @@ describe('a chart that only repeats a table counts as the table', () => {
   })
 
   it('matches a short chart label to a longer row label', () => {
-    const table = tool('table', {
+    const table = tableItem({
       title: 'Rent',
       columns: [{ label: 'City' }, { label: '1LDK' }],
       rows: [{ cells: ['Tokyo (23 Wards)', 152000] }, { cells: ['Osaka City', 98000] }],
@@ -379,7 +408,7 @@ describe('a chart that only repeats a table counts as the table', () => {
   })
 
   it('matches a chart in millions to the table in units, with one scale for the chart', () => {
-    const table = tool('table', {
+    const table = tableItem({
       title: 'Visitors',
       columns: [{ label: 'Year' }, { label: 'Visitors' }],
       rows: [{ cells: ['2018', '31,191,856'] }, { cells: ['2019', '31,882,049'] }],
@@ -395,7 +424,7 @@ describe('a chart that only repeats a table counts as the table', () => {
   })
 
   it('allows the rounding a chart value shows, and no more', () => {
-    const table = tool('table', {
+    const table = tableItem({
       title: 'Visitors',
       columns: [{ label: 'Year' }, { label: 'Visitors' }],
       rows: [{ cells: ['2019', '31,882,049'] }, { cells: ['2021', '245,862'] }],
@@ -411,7 +440,7 @@ describe('a chart that only repeats a table counts as the table', () => {
   })
 
   it('matches a chart value inside a range the table gives', () => {
-    const table = tool('table', {
+    const table = tableItem({
       title: 'Rent',
       columns: [{ label: 'City' }, { label: '1LDK' }],
       rows: [
@@ -428,7 +457,7 @@ describe('a chart that only repeats a table counts as the table', () => {
   })
 
   it('matches a series to one row of a transposed table, whatever the series is called', () => {
-    const specs = tool('table', {
+    const specs = tableItem({
       title: 'Phones',
       columns: [{ label: 'Feature' }, { label: 'iPhone 17' }, { label: 'Pixel 10' }],
       rows: [
@@ -447,14 +476,14 @@ describe('a chart that only repeats a table counts as the table', () => {
   })
 
   it('takes the precision of a value in scientific notation from its exponent too', () => {
-    const table = tool('table', {
+    const table = tableItem({
       title: 'T',
       columns: [{ label: 'Item' }, { label: 'Value' }],
       rows: [{ cells: ['A', 123] }, { cells: ['B', 98765] }],
       caption: null,
     })
     expect(kinds(table, rentChart(['A', 'B'], [1e-7, 2e-7], 'Value'))).toEqual(['chart', 'table'])
-    const tiny = tool('table', {
+    const tiny = tableItem({
       title: 'T',
       columns: [{ label: 'Item' }, { label: 'Value' }],
       rows: [{ cells: ['A', '0.00000015'] }, { cells: ['B', '0.00000025'] }],
@@ -558,7 +587,7 @@ describe('cellRange', () => {
   )
 
   it('takes a negative chart value inside a negative range as the same number', () => {
-    const table = tool('table', {
+    const table = tableItem({
       title: 'Temperature',
       columns: [{ label: 'City' }, { label: 'January' }],
       rows: [{ cells: ['Sapporo', '-10 – -5'] }, { cells: ['Tokyo', '2 to 10'] }],

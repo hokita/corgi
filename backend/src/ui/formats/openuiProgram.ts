@@ -229,8 +229,8 @@ function cellOf(value: unknown): string | number | null {
 
 function tableText(props: Record<string, unknown>): string | undefined {
   const columns = (Array.isArray(props.columns) ? props.columns : []).filter(isElement)
-  const data = columns.map((column) =>
-    Array.isArray(column.props.data) ? (column.props.data as unknown[]) : []
+  const data = columns.map((column): unknown[] =>
+    Array.isArray(column.props.data) ? column.props.data : []
   )
   const rowCount = Math.max(0, ...data.map((cells) => cells.length))
   const table = validateTable({

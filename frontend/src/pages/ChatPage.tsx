@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import type { User } from 'firebase/auth'
+import type { Account } from '../account'
 import { api } from '../api'
 import type { Message } from '../types'
 import MessageList from '../components/MessageList'
@@ -38,7 +38,7 @@ import UpdateBar from '../update/UpdateBar'
 import { AppUpdateContext } from '../update/AppUpdateContext'
 
 interface Props {
-  user: User
+  user: Account
 }
 
 type HistoryLoad = 'loaded' | 'failed' | 'superseded'
