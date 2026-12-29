@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { CORGI_A2UI_AGENT_CATALOG_ID } from '../ui/formats/a2uiAgentCatalog'
 import { UnparsedRecordsError, summarize } from './summarize'
-import type { EvalRecord, GenuiTurnLine } from './summarize'
-import type { StreamItem, UiItem } from '../providers/AIProvider'
+import type { EvalItem, EvalRecord, GenuiTurnLine, UnknownUiItem } from './summarize'
+import type { UiItem } from '../providers/AIProvider'
 import type { OutputMode } from '../ui/outputMode'
 
 function line(overrides: Partial<GenuiTurnLine> = {}): GenuiTurnLine {
@@ -76,7 +76,7 @@ const linkedCard = program(
 
 function record(
   id: string,
-  items: StreamItem[],
+  items: EvalItem[],
   metrics: GenuiTurnLine | null,
   mode: OutputMode = 'openui',
   run = 'r1'
@@ -431,13 +431,11 @@ describe('summarize', () => {
   })
 
   it('reports components it cannot classify and never counts them', () => {
-    const video = {
-      type: 'ui',
+    const video: UnknownUiItem = {
+      type: 'unknown_ui',
       component: 'video',
-      version: 1,
       props: { url: 'https://example.com' },
-      fallbackText: '',
-    } as unknown as UiItem
+    }
     const [summary] = summarize([
       record('P01', [video, video], line({ mode: 'tools', effectiveMode: 'tools' }), 'tools'),
     ])
