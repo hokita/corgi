@@ -230,6 +230,17 @@ describe('parseEvalArgs --replay', () => {
     ).toThrow('Mode html does not exist')
   })
 
+  it.each([
+    [['--prompts', 'P03'], '--prompts'],
+    [['--runs', '2'], '--runs'],
+    [['--full-grid'], '--full-grid'],
+    [['--grid', 'grid.json'], '--grid'],
+  ])('refuses %j, which would not narrow what a replay sends', (extra, flag) => {
+    expect(() => parseEvalArgs(['--replay', 'eval-out/a', ...extra], ['tools'], now)).toThrow(
+      `${flag} does not apply to --replay; it replays every stored turn of --modes`
+    )
+  })
+
   it('refuses --chat-model, which a replay never calls', () => {
     expect(() =>
       parseEvalArgs(['--replay', 'eval-out/a', '--chat-model', 'gemini-helium'], ['tools'], now)

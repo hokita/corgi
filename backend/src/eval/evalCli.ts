@@ -95,7 +95,7 @@ export function parseEvalArgs(argv: string[], enabled: OutputMode[], now: Date):
     }
   }
   const replayDir = values.get('--replay')
-  if (replayDir !== undefined) return replayCommand(replayDir, values, now)
+  if (replayDir !== undefined) return replayCommand(replayDir, values, flags, now)
   const requested = values.has('--modes') ? list(values.get('--modes')) : enabled
   const unknown = requested.filter((mode) => !enabled.includes(mode as OutputMode))
   if (unknown.length > 0) {
@@ -145,8 +145,21 @@ function existingModes(requested: string[]): OutputMode[] {
   return requested.filter(isOutputMode)
 }
 
-function replayCommand(inDir: string, values: Map<string, string>, now: Date): EvalCommand {
+const RUN_SIZE_FLAGS = ['--prompts', '--runs', '--full-grid', '--grid']
+
+function replayCommand(
+  inDir: string,
+  values: Map<string, string>,
+  flags: Set<string>,
+  now: Date
+): EvalCommand {
   if (values.has('--chat-model')) throw new Error('--chat-model does not apply to --replay')
+  const sizeFlag = RUN_SIZE_FLAGS.find((flag) => values.has(flag) || flags.has(flag))
+  if (sizeFlag !== undefined) {
+    throw new Error(
+      `${sizeFlag} does not apply to --replay; it replays every stored turn of --modes`
+    )
+  }
   return {
     kind: 'replay',
     inDir,
