@@ -58,6 +58,7 @@ interface WholeFixture {
 }
 
 const TEXT_VERSION = "Couldn't show this as UI, so here is a text version."
+const NO_TEXT_VERSION = "Couldn't show this as UI."
 
 const WHOLE: WholeFixture[] = [
   {
@@ -225,12 +226,12 @@ describe('one corgi component breaks a rule: the rest of the block still shows (
 
 describe('the whole block is unusable: a notice and a text version, never the raw code (B)', () => {
   it.each(WHOLE)(
-    '$name: the notice carries the text summary when there is one, never the code',
+    '$name: the notice promises a text version only when it carries one, never the code',
     async (fixture) => {
       const items = await run([[text(fixture.reply), stepEnd()]], { outputMode: fixture.mode })
       const display = shown(items)
       expect(display.ui).toBe(0)
-      expect(display.notices).toEqual([TEXT_VERSION])
+      expect(display.notices).toEqual([fixture.summary ? TEXT_VERSION : NO_TEXT_VERSION])
       expect(display.text).toBe('Here it is.\n')
       const [notice] = notices(items)
       expect(notice.fallbackText ?? '').not.toContain('```')

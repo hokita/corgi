@@ -3,8 +3,22 @@ import { signIn } from '../fixtures/auth'
 import { clearFirestore, removeStoredOutputModes } from '../fixtures/firestore'
 
 const TEXT_MODES = [
-  { label: 'OpenUI Lang', rent: '152000', change: '4.5', rentAlign: 'start' },
-  { label: 'A2UI', rent: '152,000', change: '4.5%', rentAlign: 'right' },
+  {
+    label: 'OpenUI Lang',
+    rent: '152000',
+    change: '4.5',
+    rentAlign: 'start',
+    brokenText: 'City',
+    unclosedText: 'Average monthly rent, one-bedroom',
+  },
+  {
+    label: 'A2UI',
+    rent: '152,000',
+    change: '4.5%',
+    rentAlign: 'right',
+    brokenText: 'Rents for six cities.',
+    unclosedText: 'Rents for six cities.',
+  },
 ]
 const TEXT_VERSION_NOTICE = "Couldn't show this as UI, so here is a text version."
 
@@ -139,7 +153,7 @@ test.describe('output modes', () => {
     }
   })
 
-  for (const { label, rent, change, rentAlign } of TEXT_MODES) {
+  for (const { label, rent, change, rentAlign, brokenText, unclosedText } of TEXT_MODES) {
     test.describe(`${label} mode`, () => {
       async function sendInOpenUI(page: import('@playwright/test').Page, message: string) {
         await chip(page).click()
@@ -181,22 +195,24 @@ test.describe('output modes', () => {
         await expect(page.getByTestId('mode-badge')).toHaveText(label)
       })
 
-      test('a broken block shows the text-version notice instead of UI and keeps the reply', async ({
+      test('a broken block shows the notice and its text version instead of UI, and keeps the reply', async ({
         page,
       }) => {
         await sendInOpenUI(page, '/table-broken')
         const bubble = page.getByTestId('message-balloon-assistant')
         await expect(bubble.getByTestId('notice')).toHaveText(TEXT_VERSION_NOTICE)
+        await expect(bubble.getByText(brokenText, { exact: true })).toBeVisible()
         await expect(bubble.getByText('Built UI', { exact: true })).toHaveCount(0)
         await expect(bubble.getByText('Tokyo is the most expensive.')).toBeVisible()
       })
 
-      test('an unclosed block shows the text-version notice instead of UI and keeps the reply', async ({
+      test('an unclosed block shows the notice and its text version instead of UI, and keeps the reply', async ({
         page,
       }) => {
         await sendInOpenUI(page, '/table-unclosed')
         const bubble = page.getByTestId('message-balloon-assistant')
         await expect(bubble.getByTestId('notice')).toHaveText(TEXT_VERSION_NOTICE)
+        await expect(bubble.getByText(unclosedText, { exact: true })).toBeVisible()
         await expect(bubble.getByText('Here are the rents.')).toBeVisible()
         await expect(bubble.getByText('Built UI', { exact: true })).toHaveCount(0)
       })

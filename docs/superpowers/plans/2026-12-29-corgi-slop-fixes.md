@@ -306,6 +306,20 @@ Size: S (deletions, ~30 lines of script).
 - [ ] **Step 2:** Fix each error in the tests (no casts, no suppressions); rerun; expected: exit 0.
 - [ ] **Step 3:** Commit `test: typecheck backend tests in CI`.
 
+### Task C13: A2UI broken and cut-off blocks show the text version they promise (added 2026-12-30, found during C9, approved)
+
+In production, an A2UI block that does not compile showed "Couldn't show this as UI, so here is a text version." with no text after it. `a2uiAgent.ts` gave a failed compile no text version.
+
+**Files:** `backend/src/ui/formats/a2uiAgent.ts`, `backend/src/core/blockRenderer.ts`, `backend/src/providers/stubTextModeTables.ts`, `backend/src/providers/StubModelAdapter.ts`; tests `ui/formats/a2uiAgent.textVersion.test.ts`, `core/blockRenderer.textVersion.test.ts`, `AgentLoop.invalidBlocks.test.ts`, `blockRenderer.test.ts`, `StubModelAdapter.test.ts`, `e2e/tests/output-modes.spec.ts`.
+
+- [ ] **Step 1:** Failing tests: a cut-off or broken multi-statement block keeps the text of its complete statements; a notice without a text version does not promise one; e2e, both modes show the text version after the notice.
+- [ ] **Step 2:** The text version of a failed compile comes from the SDK's non-final compile (`isFinal = false`), which keeps complete statements. With no text, the notice is "Couldn't show this as UI." The stub's A2UI broken and cut-off replies get an intro statement, as model replies have.
+- [ ] **Step 3:** Commit `fix: show the text version a failed A2UI block promises`.
+
+### Task C14: OpenUI library tables format and align numbers like tools and A2UI (added 2026-12-30, found during C9, approved)
+
+The library `Table` shows `152000` and `4.5`, aligned to the start, where tools and A2UI show `152,000` and `4.5%`, aligned right. Thousands separators, percent, and end-aligned numeric columns, with before/after screenshots.
+
 ---
 
 ## Optional PRs (visible change; approve each on its own)

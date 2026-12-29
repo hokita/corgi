@@ -126,10 +126,22 @@ function compileFailureCode(err: A2uiError): DecodeErrorCode {
   return 'invalid'
 }
 
+function compiler(): ExpressCompiler {
+  return new ExpressCompiler([loadedCompilerCatalog()], VERSION)
+}
+
+function streamedSoFar(source: string): unknown[] {
+  try {
+    return compiler().compile(source, SURFACE_ID, false, VERSION)
+  } catch (err) {
+    if (err instanceof A2uiError) return []
+    throw err
+  }
+}
+
 function compile(source: string): { messages: unknown[] } | Decoded {
   try {
-    const compiler = new ExpressCompiler([loadedCompilerCatalog()], VERSION)
-    return { messages: compiler.compile(source, SURFACE_ID, true, VERSION) }
+    return { messages: compiler().compile(source, SURFACE_ID, true, VERSION) }
   } catch (err) {
     if (err instanceof A2uiError) {
       return decodeFailure(
@@ -148,7 +160,9 @@ function decodeSurface(source: string): Decoded {
   }
   if (!source.trim()) return decodeFailure('empty', ['The block is empty.'])
   const compiled = compile(source)
-  if (!('messages' in compiled)) return compiled
+  if (!('messages' in compiled)) {
+    return { ...compiled, textVersion: () => a2uiSummary(streamedSoFar(source)) }
+  }
   const bound = bindQuotedNames(compiled.messages)
   const normalized = bound.ok ? bound.messages : compiled.messages
   const textVersion = () => a2uiSummary(normalized)

@@ -563,7 +563,9 @@ export class StubModelAdapter implements ModelAdapter {
         ? tables.broken
         : variant === '/table-html'
           ? tables.html
-          : tables.table
+          : variant === '/table-unclosed'
+            ? (tables.unclosed ?? tables.table)
+            : tables.table
     const half = Math.floor(source.length / 2)
     yield { type: 'text.delta', text: `Here are the rents.\n${tables.open.slice(0, 5)}` }
     yield { type: 'text.delta', text: `${tables.open.slice(5)}\n${source.slice(0, half)}` }
