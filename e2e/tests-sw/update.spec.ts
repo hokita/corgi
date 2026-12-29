@@ -147,11 +147,15 @@ test.describe('service worker updates', () => {
     await activateWaitingWorker(page)
 
     let stalledAt: number | undefined
+    let releaseNavigation: () => void = () => undefined
+    const navigationReleased = new Promise<void>((resolve) => {
+      releaseNavigation = resolve
+    })
     await context.route(
       (url) => url.pathname === '/',
       async (route) => {
         stalledAt ??= Date.now()
-        await new Promise((resolve) => setTimeout(resolve, 8_000))
+        await navigationReleased
         await route.continue().catch(() => {})
       }
     )
@@ -170,6 +174,7 @@ test.describe('service worker updates', () => {
     expect(shellMs).toBeGreaterThan(2_500)
     expect(shellMs).toBeLessThan(3_500)
     expect(await runningBuild(fresh)).toBe('sw-b')
+    releaseNavigation()
     await context.unrouteAll({ behavior: 'ignoreErrors' })
   })
 })

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Request } from '@playwright/test'
 import { signIn } from '../fixtures/auth'
 import { assistantMessages, clearFirestore } from '../fixtures/firestore'
 
@@ -14,7 +14,14 @@ test.describe('stop', () => {
 
     const answer = page.getByTestId('message-balloon-assistant')
     await expect(answer).toContainText('Slow reply started.')
+    const isStream = (request: Request) =>
+      request.method() === 'POST' && new URL(request.url()).pathname === '/api/conversations'
+    const streamEnded = Promise.race([
+      page.waitForEvent('requestfailed', isStream),
+      page.waitForEvent('requestfinished', isStream),
+    ])
     await page.getByRole('button', { name: 'Stop response' }).click()
+    await streamEnded
 
     await expect
       .poll(async () => (await assistantMessages()).map((m) => m.status), { timeout: 3_000 })
@@ -25,9 +32,7 @@ test.describe('stop', () => {
 
     await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible()
     await expect(page.getByPlaceholder('Message corgi')).toBeEnabled()
-    const shown = await answer.textContent()
-    await page.waitForTimeout(600)
-    await expect(answer).toHaveText(shown ?? '')
+    await expect(answer).toHaveText(stored.content)
 
     await page.reload()
     await page.locator('[data-testid^="conversation-row-"]').first().click()

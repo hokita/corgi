@@ -1065,8 +1065,30 @@ describe('retrying a turn with a client message id', () => {
   })
 })
 
+function connectionWatch() {
+  const seen = { arrived: false, closed: false }
+  const watch = (_req: Request, res: Response, next: NextFunction) => {
+    seen.arrived = true
+    res.on('close', () => {
+      seen.closed = true
+    })
+    next()
+  }
+  return { seen, watch }
+}
+
 describe('protocol v2 early disconnect', () => {
   it('treats a client that disconnects during title generation as an interrupted turn', async () => {
+    const { seen: connection, watch } = connectionWatch()
+    const watchedApp = express()
+    watchedApp.use(express.json())
+    watchedApp.use(
+      '/api/conversations',
+      watch,
+      mockAuth,
+      createConversationsRouter(mockAI, mockTitleGen, { protocolV2: true })
+    )
+    const watched = await serve(watchedApp)
     let releaseTitle: (() => void) | undefined
     vi.mocked(mockTitleGen.generateTitle).mockImplementationOnce(
       () =>
@@ -1082,7 +1104,7 @@ describe('protocol v2 early disconnect', () => {
       })()
     })
     const client = new AbortController()
-    const pending = fetch(`${appV2}/api/conversations`, {
+    const pending = fetch(`${watched}/api/conversations`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: 'Hi', protocol: 2 }),
@@ -1091,7 +1113,7 @@ describe('protocol v2 early disconnect', () => {
     await vi.waitFor(() => expect(mockTitleGen.generateTitle).toHaveBeenCalled())
     client.abort()
     await pending
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await vi.waitFor(() => expect(connection.closed).toBe(true))
     releaseTitle?.()
     await vi.waitFor(() => expect(firestoreService.addAssistantMessage).toHaveBeenCalledTimes(1))
     expect(seen?.aborted).toBe(true)
@@ -1110,10 +1132,12 @@ describe('protocol v2 disconnect before the handler runs', () => {
     const authGate = new Promise<void>((resolve) => {
       releaseAuth = resolve
     })
+    const { seen: connection, watch } = connectionWatch()
     const slowAuthApp = express()
     slowAuthApp.use(express.json())
     slowAuthApp.use(
       '/api/conversations',
+      watch,
       async (req: Request, _res: Response, next: NextFunction) => {
         await authGate
         req.uid = 'u1'
@@ -1136,10 +1160,10 @@ describe('protocol v2 disconnect before the handler runs', () => {
       body: JSON.stringify({ message: 'Hi', protocol: 2 }),
       signal: client.signal,
     }).catch(() => undefined)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await vi.waitFor(() => expect(connection.arrived).toBe(true))
     client.abort()
     await pending
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await vi.waitFor(() => expect(connection.closed).toBe(true))
     releaseAuth?.()
     await vi.waitFor(() => expect(firestoreService.addAssistantMessage).toHaveBeenCalledTimes(1))
     expect(seen?.aborted).toBe(true)

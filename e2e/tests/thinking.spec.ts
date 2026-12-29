@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { signIn } from '../fixtures/auth'
-import { clearFirestore } from '../fixtures/firestore'
+import { clearFirestore, englishMistakeCount } from '../fixtures/firestore'
 
 test.describe('thinking indicator', () => {
   test.beforeEach(async ({ page }) => {
@@ -17,7 +17,7 @@ test.describe('thinking indicator', () => {
     const thinking = page.getByRole('status').filter({ hasText: 'Thinking…' })
     await expect(thinking).toBeVisible()
     await expect(page.getByRole('button', { name: 'Stop response' })).toBeVisible()
-    await page.waitForTimeout(2000)
+    await expect.poll(englishMistakeCount).toBe(1)
     await expect(thinking).toBeVisible()
     const balloon = page.getByTestId('message-balloon-assistant')
     await expect(balloon).toHaveCount(1)
