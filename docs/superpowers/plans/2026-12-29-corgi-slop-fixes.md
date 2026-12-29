@@ -228,7 +228,7 @@ Closes K-dup (jscpd 14 clones).
 | `genui/openuiActions.ts:12,89` ≈ `genui/a2ui/views/actions.ts:9,23` | `frontend/src/components/genui/uiAction.ts` |
 | `frontend/src/types.ts:26-47` ≈ `backend/src/core/parts.ts:20-41` | Frontend imports the generated part schema from `backend/src/ui/shared` (same path the catalogs use) |
 | `conversations.ts:374-384` ≈ `428-438`, `497-506` ≈ `515-524` | Local helpers in `conversations.ts` |
-| `openui.ts:289-305` ≈ `openuiLibrary.ts:125-148`, `a2uiAgent.ts:116-127` ≈ `openuiLibrary.ts:67-78` | `backend/src/formats/promptSections.ts` |
+| `openui.ts:289-305` ≈ `openuiLibrary.ts:125-148`, `a2uiAgent.ts:116-127` ≈ `openuiLibrary.ts:67-78` | `decodeFailure` in `ui/formats/types.ts`; `blockingParseErrors`, `parseProblems`, `unknownComponentFailure` in `ui/formats/openuiProgram.ts` (the clones are decode-failure code, not prompt sections) |
 | `parts.ts:308-316` ≈ `:332-340` ≈ `:255-263` (D13) | A local helper in `parts.ts` |
 | `genui/a2ui/views/Layout.tsx:44-58` ≈ `:32-44` (D13) | A local helper in `Layout.tsx` |
 

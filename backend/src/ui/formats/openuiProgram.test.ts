@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { openUIBlockNames, openUIComponentNames, openUISummary } from './openuiProgram'
+import {
+  openUIBlockNames,
+  openUIComponentNames,
+  openUISummary,
+  blockingParseErrors,
+  parseOpenUI,
+  parseProblems,
+  unknownComponentFailure,
+} from './openuiProgram'
 import {
   diagramFallbackText,
   flashcardsFallbackText,
@@ -14,6 +22,47 @@ import {
 function fixture(name: string): string {
   return readFileSync(resolve(__dirname, 'fixtures/openui-library', name), 'utf8')
 }
+
+describe('parseProblems', () => {
+  function problemsOf(source: string): string[] {
+    const result = parseOpenUI(source)
+    if (!result) throw new Error('the source did not parse')
+    return parseProblems(result)
+  }
+
+  it('names a reference that is never defined and a definition that is never used', () => {
+    const problems = problemsOf('root = Card([title])\nspare = TextContent("x")')
+    expect(problems).toContain('title is used but never defined.')
+    expect(problems).toContain('spare is defined but never used.')
+  })
+
+  it('reports nothing for a complete program', () => {
+    expect(problemsOf('root = Card([TextContent("Hi")])')).toEqual([])
+  })
+})
+
+describe('unknownComponentFailure', () => {
+  function errorsOf(source: string) {
+    const result = parseOpenUI(source)
+    if (!result) throw new Error('the source did not parse')
+    return blockingParseErrors(result)
+  }
+
+  it('fails with the parser messages when a component is unknown', () => {
+    const errors = errorsOf('root = Card([Video("x")])')
+    const issues = [{ rule: 'openui.unknown-component' }]
+    expect(unknownComponentFailure(errors, issues)).toEqual({
+      ok: false,
+      code: 'unknown_component',
+      errors: errors.map((error) => error.message),
+      issues,
+    })
+  })
+
+  it('returns nothing when every component is known', () => {
+    expect(unknownComponentFailure(errorsOf('root = Card([TextContent("Hi")])'))).toBeUndefined()
+  })
+})
 
 describe('openUISummary', () => {
   it('lists the visible text of the program, not its ids or syntax', () => {

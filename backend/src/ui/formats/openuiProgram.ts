@@ -21,6 +21,8 @@ import { corgiFailureNotice, corgiOutline } from '../shared/catalog'
 import type { CorgiBlockName, Validation } from '../shared/catalog'
 import { fillNulls } from '../shared/jsonSchema'
 import type { JsonSchema } from '../shared/jsonSchema'
+import { decodeFailure } from './types'
+import type { Decoded, DecodeIssue } from './types'
 
 export const OPENUI_LIBRARY_ROOT = 'Card'
 export const MAX_OPENUI_SUMMARY_CHARS = 2000
@@ -66,6 +68,31 @@ export function parseOpenUI(source: string): ParseResult | undefined {
   } catch {
     return undefined
   }
+}
+
+export function blockingParseErrors(result: ParseResult): ParseResult['meta']['errors'] {
+  return result.meta.errors.filter((error) => error.severity !== 'warning')
+}
+
+export function unknownComponentFailure(
+  errors: ParseResult['meta']['errors'],
+  issues?: DecodeIssue[]
+): Decoded | undefined {
+  if (!errors.some((error) => error.code === 'unknown-component')) return undefined
+  return decodeFailure(
+    'unknown_component',
+    errors.map((error) => error.message),
+    issues
+  )
+}
+
+export function parseProblems(result: ParseResult): string[] {
+  return [
+    ...blockingParseErrors(result).map((error) => error.message),
+    ...result.meta.unresolved.map((name) => `${name} is used but never defined.`),
+    ...result.meta.orphaned.map((name) => `${name} is defined but never used.`),
+    ...(result.meta.incomplete ? ['The block is incomplete.'] : []),
+  ]
 }
 
 export function isElement(value: unknown): value is ElementNode {
