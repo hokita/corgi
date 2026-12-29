@@ -82,4 +82,24 @@ describe('fetchAnthropicNews', () => {
     mockFetch.mockResolvedValueOnce({ ok: false, status: 500 })
     await expect(fetchAnthropicNews()).rejects.toThrow('Anthropic news RSS feed responded with 500')
   })
+
+  it('keeps a title that looks like a number as text', async () => {
+    const xml = makeFeed(
+      '<item><title>2026</title><link>https://www.anthropic.com/news/2026</link><pubDate>Fri, 24 Jul 2026 04:00:00 GMT</pubDate></item>'
+    )
+    mockFetch.mockResolvedValueOnce({ ok: true, text: async () => xml })
+    expect(await fetchAnthropicNews()).toEqual([
+      {
+        title: '2026',
+        url: 'https://www.anthropic.com/news/2026',
+        publishedAt: '2026-07-24T04:00:00.000Z',
+      },
+    ])
+  })
+
+  it('throws a clear error when the channel is not an RSS channel', async () => {
+    const xml = '<?xml version="1.0"?><rss version="2.0"><channel>just text</channel></rss>'
+    mockFetch.mockResolvedValueOnce({ ok: true, text: async () => xml })
+    await expect(fetchAnthropicNews()).rejects.toThrow('unexpected Anthropic news feed')
+  })
 })

@@ -122,4 +122,19 @@ describe('fetchTopStories', () => {
     mockFetch.mockResolvedValueOnce({ ok: false, status: 500 })
     await expect(fetchTopStories()).rejects.toThrow('Algolia HN API responded with 500')
   })
+
+  it('throws a clear error when the response has no hits array', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ message: 'rate limited' }) })
+    await expect(fetchTopStories()).rejects.toThrow('unexpected Algolia HN response')
+  })
+
+  it('drops a hit whose fields have the wrong type and keeps the rest', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        hits: [makeHit({ objectID: '1', points: '150' }), makeHit({ objectID: '2' })],
+      }),
+    })
+    expect((await fetchTopStories()).map((story) => story.id)).toEqual(['2'])
+  })
 })

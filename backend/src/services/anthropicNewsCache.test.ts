@@ -16,7 +16,8 @@ vi.mock('firebase-admin/firestore', () => ({
 }))
 
 const { mockFetchAnthropicNews } = vi.hoisted(() => ({ mockFetchAnthropicNews: vi.fn() }))
-vi.mock('../tools/anthropicNews', () => ({
+vi.mock('../tools/anthropicNews', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../tools/anthropicNews')>()),
   fetchAnthropicNews: mockFetchAnthropicNews,
 }))
 
@@ -31,6 +32,22 @@ beforeEach(() => {
 })
 
 describe('getCachedPosts', () => {
+  it('treats a cached post with a numeric title as a miss', async () => {
+    mockGet.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({
+        posts: [{ ...samplePosts[0], title: 2026 }],
+        fetchedAt: { toDate: () => new Date() },
+      }),
+    })
+    expect(await getCachedPosts()).toBeNull()
+  })
+
+  it('treats a cache document without fetchedAt as a miss', async () => {
+    mockGet.mockResolvedValueOnce({ exists: true, data: () => ({ posts: samplePosts }) })
+    expect(await getCachedPosts()).toBeNull()
+  })
+
   it('returns null when no cache document exists', async () => {
     mockGet.mockResolvedValueOnce({ exists: false })
     expect(await getCachedPosts()).toBeNull()

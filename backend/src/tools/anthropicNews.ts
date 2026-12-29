@@ -1,24 +1,29 @@
 import { XMLParser } from 'fast-xml-parser'
+import { z } from 'zod'
 
-export interface AnthropicNewsPost {
-  title: string
-  url: string
-  publishedAt: string
-}
+export const anthropicNewsPostSchema = z.object({
+  title: z.string(),
+  url: z.string(),
+  publishedAt: z.string(),
+})
 
-interface RssItem {
-  title?: string
-  link?: string
-  pubDate?: string
-}
+export type AnthropicNewsPost = z.infer<typeof anthropicNewsPostSchema>
 
-interface RssFeed {
-  rss?: {
-    channel?: {
-      item?: RssItem | RssItem[]
-    }
-  }
-}
+const rssItem = z.object({
+  title: z.string().optional(),
+  link: z.string().optional(),
+  pubDate: z.string().optional(),
+})
+
+type RssItem = z.infer<typeof rssItem>
+
+const rssFeed = z.object({
+  rss: z
+    .object({
+      channel: z.object({ item: z.unknown().optional() }).optional(),
+    })
+    .optional(),
+})
 
 const ANTHROPIC_NEWS_RSS_URL = 'https://openrss.org/feed/www.anthropic.com/news'
 
@@ -27,18 +32,24 @@ function parsePublishedAt(pubDate: string): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString()
 }
 
+function parseItems(xml: string): RssItem[] {
+  const feed = rssFeed.safeParse(new XMLParser({ parseTagValue: false }).parse(xml))
+  if (!feed.success) throw new Error('unexpected Anthropic news feed')
+  const rawItems = feed.data.rss?.channel?.item
+  const items = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : []
+  return items.flatMap((raw) => {
+    const item = rssItem.safeParse(raw)
+    return item.success ? [item.data] : []
+  })
+}
+
 export async function fetchAnthropicNews(): Promise<AnthropicNewsPost[]> {
   const res = await fetch(ANTHROPIC_NEWS_RSS_URL)
   if (!res.ok) {
     throw new Error(`Anthropic news RSS feed responded with ${res.status}`)
   }
-  const xml = await res.text()
-  const parser = new XMLParser()
-  const feed = parser.parse(xml) as RssFeed
-  const rawItems = feed.rss?.channel?.item
-  const items = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : []
   const posts: AnthropicNewsPost[] = []
-  for (const item of items) {
+  for (const item of parseItems(await res.text())) {
     if (!item.title || !item.link || !item.pubDate) continue
     const publishedAt = parsePublishedAt(item.pubDate)
     if (!publishedAt) continue
