@@ -9,6 +9,7 @@ import type { EvalRecord } from './summarize'
 import type { EvalModels } from './runModels'
 import { DEFAULT_GEMINI_MODELS } from '../providers/gemini/config'
 import type { GeminiModels } from '../providers/gemini/config'
+import { hasPrice } from './cost'
 
 const DEFAULT_RUNS = 1
 const FULL_GRID_RUNS = 3
@@ -163,6 +164,11 @@ function modelFlag(values: Map<string, string>, flag: string, fallback: string):
   const model = values.get(flag)
   if (model === undefined) return fallback
   if (model.trim() === '') throw new Error(`${flag} needs a model ID`)
+  if (!hasPrice(model)) {
+    throw new Error(
+      `${flag} ${model} has no price in MODEL_PRICES (backend/src/eval/cost.ts); add its USD per 1M input and output tokens first`
+    )
+  }
   return model
 }
 

@@ -22,7 +22,7 @@ import {
   readRecords,
   writeJson,
 } from './evalIo'
-import { estimateUsd, turnCostUsd } from './cost'
+import { estimateUsd, turnBasis, turnCostUsd } from './cost'
 import { runBatches } from './runBatches'
 import { runReplay } from './runReplay'
 import { appendSpend, spendLogPath } from './spendLog'
@@ -87,11 +87,12 @@ async function main(): Promise<void> {
 
 function approved(command: RunCommand, prompts: ModePrompt[], logPath: string): boolean {
   const turnsPerMode = prompts.length * command.runs
-  const estimate = estimateUsd(command.modes, turnsPerMode)
+  const estimate = estimateUsd(command.models, command.modes, turnsPerMode)
   return approvedSpend(
     logPath,
     {
       count: turnsPerMode * command.modes.length,
+      basis: turnBasis(command.models),
       expectedUsd: estimate.expected,
       highUsd: estimate.high,
     },
@@ -169,7 +170,7 @@ async function runEval(command: RunCommand, options: AgentLoopOptions): Promise<
     }
   } finally {
     const spent = done.reduce(
-      (sum, r) => sum + turnCostUsd(r.mode, r.metrics, r.suggestionUsage),
+      (sum, r) => sum + turnCostUsd(command.models, r.mode, r.metrics, r.suggestionUsage),
       0
     )
     appendSpend(logPath, new Date(), spent, command.outDir)

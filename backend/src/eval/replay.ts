@@ -3,7 +3,7 @@ import { titleOf, titleRequest } from '../core/ModelTitleGenerator'
 import { parseSuggestions, suggestionDeadline, suggestionRequest } from '../core/suggestions'
 import type { GeminiModels } from '../providers/gemini/config'
 import type { OutputMode } from '../ui/outputMode'
-import { tokensUsd } from './cost'
+import { priceText, tokensUsd, usageUsd } from './cost'
 import { QUOTA_STATUSES, errorClass, errorStatus } from './evalTurn'
 import type { ModePrompt } from './evalTurn'
 import type { EvalRecord } from './summarize'
@@ -155,21 +155,33 @@ export function replaySummary(results: ReplayResult[]): ReplaySummaryRow[] {
   return [...rows.values()]
 }
 
-export function replayEstimateUsd(calls: number): { expected: number; high: number } {
-  return {
-    expected: calls * tokensUsd(EXPECTED_CALL.input, EXPECTED_CALL.output),
-    high: calls * tokensUsd(HIGH_CALL.input, HIGH_CALL.output),
-  }
+export function replayEstimateUsd(
+  calls: ReplayCall[],
+  models: ReplayModels
+): { expected: number; high: number } {
+  return calls.reduce(
+    (sum, call) => {
+      const model = models[call.purpose]
+      return {
+        expected: sum.expected + tokensUsd(model, EXPECTED_CALL.input, EXPECTED_CALL.output),
+        high: sum.high + tokensUsd(model, HIGH_CALL.input, HIGH_CALL.output),
+      }
+    },
+    { expected: 0, high: 0 }
+  )
+}
+
+export function replayBasis(models: ReplayModels): string {
+  return `1,500 / 100 tokens per call expected, 2,000 / 1,000 high; title ${priceText(models.title)}, suggestions ${priceText(models.suggestions)}`
 }
 
 export function replaySpentUsd(results: ReplayResult[]): number {
-  const high = tokensUsd(HIGH_CALL.input, HIGH_CALL.output)
   return results.reduce(
     (sum, r) =>
       sum +
       (r.usage
-        ? tokensUsd(r.usage.input ?? 0, (r.usage.output ?? 0) + (r.usage.reasoning ?? 0))
-        : high),
+        ? usageUsd(r.model, r.usage)
+        : tokensUsd(r.model, HIGH_CALL.input, HIGH_CALL.output)),
     0
   )
 }

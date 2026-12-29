@@ -5,7 +5,14 @@ import type { StructuredRequest } from '../core/model'
 import type { OutputMode } from '../ui/outputMode'
 import type { ModePrompt } from './evalTurn'
 import type { EvalRecord } from './summarize'
-import { replayAll, replayCalls, replayEstimateUsd, replaySpentUsd, replaySummary } from './replay'
+import {
+  replayAll,
+  replayBasis,
+  replayCalls,
+  replayEstimateUsd,
+  replaySpentUsd,
+  replaySummary,
+} from './replay'
 import type { ReplayResult } from './replay'
 
 const prompts: ModePrompt[] = [
@@ -13,7 +20,7 @@ const prompts: ModePrompt[] = [
   { id: 'P02', category: 'chat', text: 'Say hi', uiSuited: false },
 ]
 
-const models = { title: 'title-model', suggestions: 'suggestion-model' }
+const models = { title: 'gemini-3.5-flash-lite', suggestions: 'gemini-2.5-flash-lite' }
 
 function record(id: string, mode: OutputMode, extra: Partial<EvalRecord> = {}): EvalRecord {
   return {
@@ -37,7 +44,7 @@ function result(overrides: Partial<ReplayResult>): ReplayResult {
     mode: 'tools',
     run: 'r1',
     purpose: 'title',
-    model: 'title-model',
+    model: 'gemini-3.5-flash-lite',
     valid: true,
     output: 'T',
     ...overrides,
@@ -89,7 +96,7 @@ describe('replayAll', () => {
       result({ output: 'Rents', usage: { input: 1500, output: 20 } }),
       result({
         purpose: 'suggestions',
-        model: 'suggestion-model',
+        model: 'gemini-2.5-flash-lite',
         output: ['More'],
         usage: { input: 1500, output: 20 },
       }),
@@ -152,35 +159,50 @@ describe('replaySummary', () => {
       replaySummary([
         result({}),
         result({ valid: false, output: '' }),
-        result({ purpose: 'suggestions', model: 'suggestion-model', output: ['A'] }),
+        result({ purpose: 'suggestions', model: 'gemini-2.5-flash-lite', output: ['A'] }),
         result({
           purpose: 'suggestions',
-          model: 'suggestion-model',
+          model: 'gemini-2.5-flash-lite',
           valid: false,
           output: null,
           error: 'SyntaxError',
         }),
       ])
     ).toEqual([
-      { purpose: 'title', model: 'title-model', calls: 2, valid: 1, errors: 0 },
-      { purpose: 'suggestions', model: 'suggestion-model', calls: 2, valid: 1, errors: 1 },
+      { purpose: 'title', model: 'gemini-3.5-flash-lite', calls: 2, valid: 1, errors: 0 },
+      { purpose: 'suggestions', model: 'gemini-2.5-flash-lite', calls: 2, valid: 1, errors: 1 },
     ])
   })
 })
 
 describe('replay cost', () => {
-  it('estimates each call at 1,500 / 100 tokens expected and 2,000 / 1,000 high, at $1.50 / $7.50', () => {
-    const estimate = replayEstimateUsd(100)
-    expect(estimate.expected).toBeCloseTo(0.3)
-    expect(estimate.high).toBeCloseTo(1.05)
+  const calls = replayCalls([record('P01', 'tools')], prompts, ['tools'])
+
+  it('estimates each call at 1,500 / 100 tokens expected and 2,000 / 1,000 high, at the rate of its model', () => {
+    const estimate = replayEstimateUsd(calls, models)
+    expect(estimate.expected).toBeCloseTo(0.0007 + 0.00019)
+    expect(estimate.high).toBeCloseTo(0.0031 + 0.0006)
   })
 
-  it('prices real usage, and a call without usage at the high rate', () => {
+  it('names the per-call tokens and each model rate in the estimate basis', () => {
+    expect(replayBasis(models)).toBe(
+      '1,500 / 100 tokens per call expected, 2,000 / 1,000 high; title gemini-3.5-flash-lite at $0.30 / $2.50 per 1M tokens, suggestions gemini-2.5-flash-lite at $0.10 / $0.40 per 1M tokens'
+    )
+  })
+
+  it('prices real usage, and a call without usage at the high rate, at the model that answered', () => {
     expect(
       replaySpentUsd([
         result({ usage: { input: 1000, output: 100, reasoning: 100 } }),
         result({ valid: false, output: null, error: 'SyntaxError' }),
+        result({
+          purpose: 'suggestions',
+          model: 'gemini-2.5-flash-lite',
+          valid: false,
+          output: null,
+          error: 'SyntaxError',
+        }),
       ])
-    ).toBeCloseTo(0.0015 + 0.0015 + 0.0105)
+    ).toBeCloseTo(0.0008 + 0.0031 + 0.0006)
   })
 })

@@ -60,6 +60,20 @@ describe('parseEvalArgs', () => {
     )
   })
 
+  it.each([
+    [['--full-grid', '--chat-model', 'gemini-3.1-pro-preview'], '--chat-model'],
+    [['--full-grid', '--suggestion-model', 'gemini-3.1-pro-preview'], '--suggestion-model'],
+    [['--replay', 'eval-out/a', '--title-model', 'gemini-3.1-pro-preview'], '--title-model'],
+    [
+      ['--replay', 'eval-out/a', '--suggestion-model', 'gemini-3.1-pro-preview'],
+      '--suggestion-model',
+    ],
+  ])('refuses a model with no price: %j', (argv, flag) => {
+    expect(() => parseEvalArgs(argv, ['tools'], now)).toThrow(
+      `${flag} gemini-3.1-pro-preview has no price in MODEL_PRICES (backend/src/eval/cost.ts); add its USD per 1M input and output tokens first`
+    )
+  })
+
   it('requires named prompts unless the full grid is asked for', () => {
     expect(() => parseEvalArgs([], ['tools'], now)).toThrow(
       'Pass --prompts P01,P02 for a targeted run, or --full-grid for all prompts × 3 runs'

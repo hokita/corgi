@@ -5,14 +5,19 @@ import { GeminiAdapter } from '../providers/gemini/GeminiAdapter'
 import type { EvalCommand } from './evalCli'
 import { REFUSED_EXIT, STOPPED_EXIT, apiKey, approvedSpend, readRecords, writeJson } from './evalIo'
 import type { ModePrompt } from './evalTurn'
-import { replayAll, replayCalls, replayEstimateUsd, replaySpentUsd, replaySummary } from './replay'
+import {
+  replayAll,
+  replayBasis,
+  replayCalls,
+  replayEstimateUsd,
+  replaySpentUsd,
+  replaySummary,
+} from './replay'
 import type { ReplayResult } from './replay'
 import { appendSpend, spendLogPath } from './spendLog'
 import modePrompts from './modePrompts.json'
 
 type ReplayCommand = Extract<EvalCommand, { kind: 'replay' }>
-
-const REPLAY_BASIS = '1,500 / 100 tokens per call expected, 2,000 / 1,000 high'
 
 function reportStop(stoppedBy: ReplayResult, done: number, total: number): void {
   const { id, mode, run, purpose, errorStatus } = stoppedBy
@@ -24,14 +29,14 @@ function reportStop(stoppedBy: ReplayResult, done: number, total: number): void 
 
 export async function runReplay(command: ReplayCommand): Promise<void> {
   const calls = replayCalls(readRecords(command.inDir), modePrompts as ModePrompt[], command.modes)
-  const estimate = replayEstimateUsd(calls.length)
+  const estimate = replayEstimateUsd(calls, command.models)
   const logPath = spendLogPath(process.env, homedir())
   const approved = approvedSpend(
     logPath,
     {
       count: calls.length,
       unit: 'call',
-      basis: REPLAY_BASIS,
+      basis: replayBasis(command.models),
       expectedUsd: estimate.expected,
       highUsd: estimate.high,
     },
