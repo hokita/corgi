@@ -1,27 +1,22 @@
 import type { ActionEvent, ElementNode } from '@openuidev/react-lang'
-import { MAX_ACTION_NAME_CHARS, parseUiAction } from '@shared-ui/actions'
-import type { UiAction, UiActionValue } from '@shared-ui/actions'
+import { parseUiAction } from '@shared-ui/actions'
+import type { UiActionValue } from '@shared-ui/actions'
 import { safeHttpsUrl } from '@shared-ui/links'
-
-export type OpenUiIntent = { kind: 'message'; action: UiAction } | { kind: 'link'; url: string }
+import { actionName, actionValue } from './uiAction'
+import type { UiIntent } from './uiAction'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function fieldValue(value: unknown): UiActionValue | undefined {
-  if (typeof value === 'string' || typeof value === 'boolean') return value
-  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined
-  if (Array.isArray(value)) {
-    if (value.length === 1 && typeof value[0] === 'number') return fieldValue(value[0])
-    return value.every((item) => typeof item === 'string' || typeof item === 'number')
-      ? value.map(String)
-      : undefined
+  if (Array.isArray(value) && value.length === 1 && typeof value[0] === 'number') {
+    return actionValue(value[0])
   }
   if (isRecord(value) && Object.values(value).every((item) => typeof item === 'boolean')) {
     return Object.keys(value).filter((key) => value[key])
   }
-  return undefined
+  return actionValue(value)
 }
 
 function isElement(value: unknown): value is ElementNode {
@@ -84,15 +79,7 @@ function formValues(
   return values
 }
 
-function messageName(text: string): string {
-  const name = text.trim()
-  return name.length > MAX_ACTION_NAME_CHARS ? `${name.slice(0, MAX_ACTION_NAME_CHARS - 1)}…` : name
-}
-
-export function intentOf(
-  event: ActionEvent,
-  program?: ElementNode | null
-): OpenUiIntent | undefined {
+export function intentOf(event: ActionEvent, program?: ElementNode | null): UiIntent | undefined {
   if (event.type === 'open_url') {
     const url = safeHttpsUrl(event.params.url)
     return url ? { kind: 'link', url } : undefined
@@ -100,7 +87,7 @@ export function intentOf(
   if (event.type !== 'continue_conversation') return undefined
   const parsed = parseUiAction({
     source: 'openui',
-    name: messageName(event.humanFriendlyMessage),
+    name: actionName(event.humanFriendlyMessage),
     values: formValues(event, program),
   })
   return parsed.ok ? { kind: 'message', action: parsed.action } : undefined

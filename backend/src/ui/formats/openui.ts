@@ -1,9 +1,15 @@
 import { createParser } from '@openuidev/lang-core'
-import type { ElementNode, LibraryJSONSchema, ParseResult } from '@openuidev/lang-core'
+import type { LibraryJSONSchema, ParseResult } from '@openuidev/lang-core'
 import type { UiComponent } from '../../providers/AIProvider'
 import { componentGuides } from '../../core/renderTools'
 import { MAX_BLOCK_BYTES } from '../../core/blockExtractor'
-import { MAX_REPORTED_ERRORS } from '../shared/catalog'
+import {
+  blockingParseErrors,
+  isElement,
+  parseProblems,
+  unknownComponentFailure,
+} from './openuiProgram'
+import { decodeFailure } from './types'
 import type { Decoded, DecodedItem, OutputFormat } from './types'
 import { fillNulls, nonNull, optionalNullables } from '../shared/jsonSchema'
 import type { JsonSchema } from '../shared/jsonSchema'
@@ -174,10 +180,6 @@ function parserSchema(): LibraryJSONSchema {
   } as LibraryJSONSchema
 }
 
-function failure(code: Exclude<Decoded, { ok: true }>['code'], errors: string[]): Decoded {
-  return { ok: false, code, errors: errors.slice(0, MAX_REPORTED_ERRORS) }
-}
-
 interface Scan {
   statements: number
   definitions: Map<string, Set<string>>
@@ -212,7 +214,7 @@ function scan(source: string, maxStatements: number): Scan | Decoded {
     if (char === '(' || char === '[' || char === '{') {
       depth++
       if (depth > MAX_OPENUI_DEPTH) {
-        return failure('too_deep', [`Nesting is deeper than ${MAX_OPENUI_DEPTH} levels.`])
+        return decodeFailure('too_deep', [`Nesting is deeper than ${MAX_OPENUI_DEPTH} levels.`])
       }
     } else if (char === ')' || char === ']' || char === '}') {
       depth--
@@ -222,7 +224,7 @@ function scan(source: string, maxStatements: number): Scan | Decoded {
       if (lineStart && depth === 0 && /^[ \t]*=(?!=)/.test(rest)) {
         statements++
         if (statements > maxStatements) {
-          return failure('too_many', [`More than ${maxStatements} statements.`])
+          return decodeFailure('too_many', [`More than ${maxStatements} statements.`])
         }
         current = new Set<string>()
         definitions.set(name, current)
@@ -264,9 +266,9 @@ export function preScanOpenUI(
   maxStatements = MAX_OPENUI_STATEMENTS
 ): Decoded | undefined {
   if (Buffer.byteLength(source) > MAX_BLOCK_BYTES) {
-    return failure('too_large', [`The block is larger than ${MAX_BLOCK_BYTES} bytes.`])
+    return decodeFailure('too_large', [`The block is larger than ${MAX_BLOCK_BYTES} bytes.`])
   }
-  if (!source.trim()) return failure('empty', ['The block is empty.'])
+  if (!source.trim()) return decodeFailure('empty', ['The block is empty.'])
   const scanned = scan(source, maxStatements)
   if ('ok' in scanned) return scanned
   const { definitions } = scanned
@@ -274,47 +276,34 @@ export function preScanOpenUI(
     (name) => !definitions.has(name)
   )
   if (missing.length > 0) {
-    return failure(
+    return decodeFailure(
       'unresolved',
       missing.map((name) => `${name} is used but never defined.`)
     )
   }
   const loop = cyclic(definitions)
-  if (loop) return failure('unresolved', [`${loop} refers to itself through other statements.`])
+  if (loop)
+    return decodeFailure('unresolved', [`${loop} refers to itself through other statements.`])
   return undefined
 }
 
-function isElement(value: unknown): value is ElementNode {
-  return typeof value === 'object' && value !== null && (value as ElementNode).type === 'element'
-}
-
 function decodeResult(result: ParseResult): Decoded {
-  const errors = result.meta.errors.filter((error) => error.severity !== 'warning')
-  if (errors.some((error) => error.code === 'unknown-component')) {
-    return failure(
-      'unknown_component',
-      errors.map((error) => error.message)
-    )
-  }
-  const problems = [
-    ...errors.map((error) => error.message),
-    ...result.meta.unresolved.map((name) => `${name} is used but never defined.`),
-    ...result.meta.orphaned.map((name) => `${name} is defined but never used.`),
-    ...(result.meta.incomplete ? ['The block is incomplete.'] : []),
-  ]
-  if (problems.length > 0) return failure('syntax', problems)
+  const unknown = unknownComponentFailure(blockingParseErrors(result))
+  if (unknown) return unknown
+  const problems = parseProblems(result)
+  if (problems.length > 0) return decodeFailure('syntax', problems)
   if (!result.root || result.root.typeName !== ROOT) {
-    return failure('syntax', [`The block must define root = ${ROOT}([...]).`])
+    return decodeFailure('syntax', [`The block must define root = ${ROOT}([...]).`])
   }
   const children = result.root.props.children
   if (!Array.isArray(children) || children.length === 0) {
-    return failure('empty', ['The Stack has no components.'])
+    return decodeFailure('empty', ['The Stack has no components.'])
   }
   const items: DecodedItem[] = []
   for (const child of children) {
     const component = isElement(child) ? componentOf(child.typeName) : undefined
     if (!isElement(child) || !component) {
-      return failure('unknown_component', [
+      return decodeFailure('unknown_component', [
         `Unknown component ${isElement(child) ? child.typeName : String(child)}.`,
       ])
     }
@@ -337,7 +326,7 @@ export function createOpenUIFormat(
       try {
         return decodeResult(parser.parse(source))
       } catch (err) {
-        return failure('syntax', [err instanceof Error ? err.message : String(err)])
+        return decodeFailure('syntax', [err instanceof Error ? err.message : String(err)])
       }
     },
   }

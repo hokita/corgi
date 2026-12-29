@@ -8,6 +8,17 @@ import {
 } from '../ui/shared/catalog'
 import type { Attribution, Citation } from './model'
 import type { NoticeKind } from './notices'
+import type {
+  ActivityPart,
+  MessageStatus,
+  NoticePart,
+  Part,
+  PartEvent,
+  ReasoningPart,
+  SourcesPart,
+  TextPart,
+  UiPart,
+} from '../ui/shared/parts'
 import type { OutputMode } from '../ui/outputMode'
 import { MAX_DEGRADED_TEXT_BYTES, MAX_HIDDEN_SOURCE_MESSAGE_BYTES } from './limits'
 
@@ -17,61 +28,14 @@ export function uiFallbackText(fallbackText: string): string {
   return `\n\n${fallbackText}\n\n`
 }
 
-export interface TextPart {
-  id: string
-  index: number
-  type: 'text'
-  text: string
-}
-
-export interface ActivityPart {
-  id: string
-  index: number
-  type: 'activity'
-  tool: string
-  label: string
-  status: 'running' | 'done' | 'error'
-  durationMs?: number
-}
-
-interface NoticePart {
-  id: string
-  index: number
-  type: 'notice'
-  kind: NoticeKind
-  text: string
-  source?: string
-  fallbackText?: string
-}
-
-interface ReasoningPart {
-  id: string
-  index: number
-  type: 'reasoning'
-  summary: string
-  durationMs?: number
-}
-
-interface SourcesPart {
-  id: string
-  index: number
-  type: 'sources'
-  queries?: string[]
-  sources: Citation[]
-  attribution?: Attribution
-}
-
-interface UiPart {
-  id: string
-  index: number
-  type: 'ui'
-  component: string
-  version: number
-  props: unknown
-  fallbackText: string
-}
-
-export type Part = TextPart | ActivityPart | NoticePart | ReasoningPart | SourcesPart | UiPart
+export type {
+  ActivityPart,
+  EndReason,
+  MessageStatus,
+  Part,
+  PartEvent,
+  TextPart,
+} from '../ui/shared/parts'
 
 function uiSummary(part: UiPart): string | undefined {
   if (part.component === 'openui') return 'OpenUI card'
@@ -193,21 +157,6 @@ interface OpenReasoning {
   truncated: boolean
 }
 
-export type MessageStatus = 'complete' | 'interrupted' | 'error'
-
-export type EndReason =
-  | 'max_tokens'
-  | 'step_limit'
-  | 'deadline'
-  | 'cancelled'
-  | 'content_filter'
-  | 'error'
-
-export type PartEvent =
-  | { type: 'part.start'; index: number; part: Part }
-  | { type: 'part.delta'; index: number; delta: { text: string } }
-  | { type: 'part.end'; index: number; part: Part }
-
 export interface NoticeExtra {
   source?: string
   fallbackText?: string
@@ -254,6 +203,10 @@ export class PartAssembler {
       sources: input.sources,
       ...(input.attribution && { attribution: input.attribution }),
     }
+    return this.completed(events, part)
+  }
+
+  private completed(events: PartEvent[], part: Part): PartEvent[] {
     this.assembled.push(part)
     events.push({ type: 'part.start', index: part.index, part: { ...part } })
     events.push({ type: 'part.end', index: part.index, part: { ...part } })
@@ -307,10 +260,7 @@ export class PartAssembler {
       props: item.props,
       fallbackText: item.fallbackText,
     }
-    this.assembled.push(part)
-    events.push({ type: 'part.start', index: part.index, part: { ...part } })
-    events.push({ type: 'part.end', index: part.index, part: { ...part } })
-    return events
+    return this.completed(events, part)
   }
 
   private keepSource(source: string): string | undefined {
@@ -331,10 +281,7 @@ export class PartAssembler {
       ...(kept !== undefined && { source: kept }),
       ...(extra.fallbackText && { fallbackText: extra.fallbackText }),
     }
-    this.assembled.push(part)
-    events.push({ type: 'part.start', index: part.index, part: { ...part } })
-    events.push({ type: 'part.end', index: part.index, part: { ...part } })
-    return events
+    return this.completed(events, part)
   }
 
   close(unfinishedActivity: 'done' | 'error' = 'done'): PartEvent[] {

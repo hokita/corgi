@@ -1,29 +1,12 @@
 import type { DataContext } from '@a2ui/web_core/v1_0'
-import { MAX_ACTION_NAME_CHARS, parseUiAction } from '@shared-ui/actions'
-import type { UiAction, UiActionValue } from '@shared-ui/actions'
+import { parseUiAction } from '@shared-ui/actions'
+import type { UiActionValue } from '@shared-ui/actions'
 import { safeHttpsUrl } from '@shared-ui/links'
+import { actionName, actionValue } from '../../uiAction'
+import type { UiIntent } from '../../uiAction'
 import { isRecord, resolved, resolvedText } from './values'
 
-export type A2uiIntent = { kind: 'message'; action: UiAction } | { kind: 'link'; url: string }
-
-function actionValue(value: unknown): UiActionValue | undefined {
-  if (typeof value === 'string' || typeof value === 'boolean') return value
-  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined
-  if (
-    Array.isArray(value) &&
-    value.every((item) => typeof item === 'string' || typeof item === 'number')
-  ) {
-    return value.map(String)
-  }
-  return undefined
-}
-
-function actionName(text: string): string {
-  const name = text.trim()
-  return name.length > MAX_ACTION_NAME_CHARS ? `${name.slice(0, MAX_ACTION_NAME_CHARS - 1)}…` : name
-}
-
-function eventIntent(event: Record<string, unknown>, data: DataContext): A2uiIntent | undefined {
+function eventIntent(event: Record<string, unknown>, data: DataContext): UiIntent | undefined {
   const context = isRecord(event.context) ? event.context : {}
   const values: Record<string, UiActionValue> = {}
   for (const [key, value] of Object.entries(context)) {
@@ -35,13 +18,13 @@ function eventIntent(event: Record<string, unknown>, data: DataContext): A2uiInt
   return parsed.ok ? { kind: 'message', action: parsed.action } : undefined
 }
 
-function callIntent(call: Record<string, unknown>, data: DataContext): A2uiIntent | undefined {
+function callIntent(call: Record<string, unknown>, data: DataContext): UiIntent | undefined {
   if (call['@call'] !== 'openUrl' || !isRecord(call.args)) return undefined
   const url = safeHttpsUrl(resolved(call.args.url, data))
   return url ? { kind: 'link', url } : undefined
 }
 
-export function a2uiIntent(action: unknown, data: DataContext): A2uiIntent | undefined {
+export function a2uiIntent(action: unknown, data: DataContext): UiIntent | undefined {
   if (!isRecord(action)) return undefined
   if (isRecord(action.event)) return eventIntent(action.event, data)
   if (isRecord(action.functionCall)) return callIntent(action.functionCall, data)

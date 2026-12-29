@@ -4,11 +4,11 @@ import { componentGuides } from '../../core/renderTools'
 import type { ComponentGuide } from '../../core/renderTools'
 import { MAX_BLOCK_BYTES } from '../../core/blockExtractor'
 import { MAX_UI_PARTS } from '../../core/limits'
-import { MAX_REPORTED_ERRORS } from '../shared/catalog'
 import { fillNulls, optionalNullables } from '../shared/jsonSchema'
 import type { JsonSchema } from '../shared/jsonSchema'
 import { blockGuidance } from './guidance'
-import type { Decoded, DecodeErrorCode, DecodedItem, OutputFormat } from './types'
+import { decodeFailure } from './types'
+import type { Decoded, DecodedItem, OutputFormat } from './types'
 
 export const CORGI_A2UI_CATALOG_ID = 'https://corgi-8732c.web.app/a2ui/catalog/v1.json'
 const MAX_A2UI_MESSAGES = 8
@@ -189,10 +189,6 @@ function prompt(components: UiComponent[]): string {
   ].join('\n')
 }
 
-function failure(code: DecodeErrorCode, errors: string[]): Decoded {
-  return { ok: false, code, errors: errors.slice(0, MAX_REPORTED_ERRORS) }
-}
-
 function deeperThan(value: unknown, maxDepth: number): boolean {
   const pending: [unknown, number][] = [[value, 1]]
   for (let next = pending.pop(); next; next = pending.pop()) {
@@ -238,64 +234,69 @@ function decodeMessages(messages: z.infer<typeof a2uiEnvelope>): Decoded {
     .map(messageKind)
     .filter((kind) => kind !== 'createSurface' && kind !== 'updateComponents')
   if (unsupported.length > 0) {
-    return failure(
+    return decodeFailure(
       'unsupported_message',
       unsupported.map((kind) => `${kind} is not supported.`)
     )
   }
   const creates = messages.flatMap((m) => ('createSurface' in m ? [m.createSurface] : []))
-  if (creates.length > 1) return failure('too_many', ['Only one surface is allowed.'])
+  if (creates.length > 1) return decodeFailure('too_many', ['Only one surface is allowed.'])
   const [create] = creates
-  if (!create) return failure('unresolved', ['createSurface is missing.'])
+  if (!create) return decodeFailure('unresolved', ['createSurface is missing.'])
   if (create.catalogId !== CORGI_A2UI_CATALOG_ID) {
-    return failure('unknown_component', [`The catalogId must be ${CORGI_A2UI_CATALOG_ID}.`])
+    return decodeFailure('unknown_component', [`The catalogId must be ${CORGI_A2UI_CATALOG_ID}.`])
   }
   const updates = messages.flatMap((m) => ('updateComponents' in m ? [m.updateComponents] : []))
   if (updates.some((update) => update.surfaceId !== create.surfaceId)) {
-    return failure('unresolved', ['updateComponents names a surface that was not created.'])
+    return decodeFailure('unresolved', ['updateComponents names a surface that was not created.'])
   }
   const components = [...(create.components ?? []), ...updates.flatMap((u) => u.components)]
   if (components.length > MAX_A2UI_COMPONENTS) {
-    return failure('too_many', [`More than ${MAX_A2UI_COMPONENTS} components.`])
+    return decodeFailure('too_many', [`More than ${MAX_A2UI_COMPONENTS} components.`])
   }
   if (isDynamic(components)) {
-    return failure('binding_unsupported', ['Data bindings and function calls are not supported.'])
+    return decodeFailure('binding_unsupported', [
+      'Data bindings and function calls are not supported.',
+    ])
   }
   const unknownKeys = unknownEnvelopeKeys(components)
   if (unknownKeys.length > 0) {
-    return failure(
+    return decodeFailure(
       'syntax',
       unknownKeys.map((key) => `${key} is not a component property.`)
     )
   }
   const byId = new Map(components.map((component) => [component.id, component]))
   const root = byId.get(ROOT_ID)
-  if (!root) return failure('unresolved', [`No component has the id "${ROOT_ID}".`])
+  if (!root) return decodeFailure('unresolved', [`No component has the id "${ROOT_ID}".`])
   if (root.component !== ROOT_COMPONENT) {
-    return failure('unknown_component', [`The root component must be a ${ROOT_COMPONENT}.`])
+    return decodeFailure('unknown_component', [`The root component must be a ${ROOT_COMPONENT}.`])
   }
   const children = root.children
   if (typeof children === 'object' && children !== null && !Array.isArray(children)) {
-    return failure('binding_unsupported', ['Template children are not supported.'])
+    return decodeFailure('binding_unsupported', ['Template children are not supported.'])
   }
   if (!Array.isArray(children) || !children.every((id) => typeof id === 'string')) {
-    return failure('syntax', [`${ROOT_COMPONENT}.children must be a list of ids.`])
+    return decodeFailure('syntax', [`${ROOT_COMPONENT}.children must be a list of ids.`])
   }
-  if (children.length === 0) return failure('empty', [`The ${ROOT_COMPONENT} has no children.`])
+  if (children.length === 0)
+    return decodeFailure('empty', [`The ${ROOT_COMPONENT} has no children.`])
   if (children.length > MAX_UI_PARTS) {
-    return failure('too_many', [`The ${ROOT_COMPONENT} lists more than ${MAX_UI_PARTS} children.`])
+    return decodeFailure('too_many', [
+      `The ${ROOT_COMPONENT} lists more than ${MAX_UI_PARTS} children.`,
+    ])
   }
   if (new Set(children).size !== children.length) {
-    return failure('syntax', [`The ${ROOT_COMPONENT} lists a child id more than once.`])
+    return decodeFailure('syntax', [`The ${ROOT_COMPONENT} lists a child id more than once.`])
   }
   const items: DecodedItem[] = []
   for (const id of children) {
     const child = byId.get(id)
-    if (!child) return failure('unresolved', [`No component has the id "${id}".`])
+    if (!child) return decodeFailure('unresolved', [`No component has the id "${id}".`])
     const component = componentOf(child.component)
     const catalogId = child['@catalogId']
     if (!component || (catalogId !== undefined && catalogId !== CORGI_A2UI_CATALOG_ID)) {
-      return failure('unknown_component', [`Unknown component ${String(child.component)}.`])
+      return decodeFailure('unknown_component', [`Unknown component ${String(child.component)}.`])
     }
     items.push({ component, args: fillNulls(componentGuides([component])[0].schema, props(child)) })
   }
@@ -304,26 +305,26 @@ function decodeMessages(messages: z.infer<typeof a2uiEnvelope>): Decoded {
 
 function decode(source: string): Decoded {
   if (Buffer.byteLength(source) > MAX_BLOCK_BYTES) {
-    return failure('too_large', [`The block is larger than ${MAX_BLOCK_BYTES} bytes.`])
+    return decodeFailure('too_large', [`The block is larger than ${MAX_BLOCK_BYTES} bytes.`])
   }
-  if (!source.trim()) return failure('empty', ['The block is empty.'])
+  if (!source.trim()) return decodeFailure('empty', ['The block is empty.'])
   let value: unknown
   try {
     value = JSON.parse(source)
   } catch (err) {
-    return failure('syntax', [err instanceof Error ? err.message : String(err)])
+    return decodeFailure('syntax', [err instanceof Error ? err.message : String(err)])
   }
   if (deeperThan(value, MAX_A2UI_DEPTH)) {
-    return failure('too_deep', [`Nesting is deeper than ${MAX_A2UI_DEPTH} levels.`])
+    return decodeFailure('too_deep', [`Nesting is deeper than ${MAX_A2UI_DEPTH} levels.`])
   }
   if (!Array.isArray(value))
-    return failure('syntax', ['The block must be a JSON array of messages.'])
+    return decodeFailure('syntax', ['The block must be a JSON array of messages.'])
   if (value.length > MAX_A2UI_MESSAGES) {
-    return failure('too_many', [`More than ${MAX_A2UI_MESSAGES} messages.`])
+    return decodeFailure('too_many', [`More than ${MAX_A2UI_MESSAGES} messages.`])
   }
   const parsed = a2uiEnvelope.safeParse(value)
   if (!parsed.success) {
-    return failure(
+    return decodeFailure(
       'syntax',
       parsed.error.issues.map((issue) => `${issue.path.join('.') || 'message'}: ${issue.message}`)
     )

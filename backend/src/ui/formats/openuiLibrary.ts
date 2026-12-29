@@ -3,7 +3,6 @@ import {
   validateDiagram,
   validateFlashcards,
   validateSequence,
-  MAX_REPORTED_ERRORS,
   MAX_UI_PROPS_BYTES,
 } from '../shared/catalog'
 import type { Validation } from '../shared/catalog'
@@ -13,15 +12,18 @@ import { preScanOpenUI } from './openui'
 import { corgiComponentOf, corgiComponentSchema } from './openuiLibraryDefinition'
 import {
   OPENUI_LIBRARY_ROOT,
+  blockingParseErrors,
   isAst,
   isElement,
   openUISummaryOf,
   parseOpenUI,
+  parseProblems,
+  unknownComponentFailure,
 } from './openuiProgram'
 import type { AstNode } from './openuiProgram'
 import type { CorgiOpenUIComponent } from './openuiLibraryDefinition'
 import { fillNulls } from '../shared/jsonSchema'
-import { NO_TEXT_VERSION } from './types'
+import { NO_TEXT_VERSION, decodeFailure } from './types'
 import type { Decoded, DecodeErrorCode, DecodeIssue, OutputFormat } from './types'
 
 export const MAX_OPENUI_LIBRARY_STATEMENTS = 120
@@ -64,15 +66,6 @@ class Rejection {
     readonly errors: string[],
     readonly issues: DecodeIssue[] = []
   ) {}
-}
-
-function failure(code: DecodeErrorCode, errors: string[], issues: DecodeIssue[] = []): Decoded {
-  return {
-    ok: false,
-    code,
-    errors: errors.slice(0, MAX_REPORTED_ERRORS),
-    issues: issues.slice(0, MAX_REPORTED_ERRORS),
-  }
 }
 
 function checkStep(node: AstNode): void {
@@ -125,46 +118,37 @@ function check(value: unknown, failures: DecodeIssue[], key?: string): void {
 }
 
 function decodeResult(result: ParseResult): Decoded {
-  const errors = result.meta.errors.filter((error) => error.severity !== 'warning')
-  if (errors.some((error) => error.code === 'unknown-component')) {
-    return failure(
-      'unknown_component',
-      errors.map((error) => error.message),
-      errors.map((error) => ({ rule: `openui.${error.code}` }))
-    )
-  }
+  const errors = blockingParseErrors(result)
+  const errorRules = errors.map((error) => ({ rule: `openui.${error.code}` }))
+  const unknown = unknownComponentFailure(errors, errorRules)
+  if (unknown) return unknown
   const bindings = [
     ...Object.keys(result.stateDeclarations ?? {}).map((name) => `${name} is not supported.`),
     ...(result.queryStatements ?? []).map(() => 'Query is not supported.'),
     ...(result.mutationStatements ?? []).map(() => 'Mutation is not supported.'),
   ]
-  if (bindings.length > 0) return failure('binding_unsupported', bindings)
-  const problems = [
-    ...errors.map((error) => error.message),
-    ...result.meta.unresolved.map((name) => `${name} is used but never defined.`),
-    ...result.meta.orphaned.map((name) => `${name} is defined but never used.`),
-    ...(result.meta.incomplete ? ['The block is incomplete.'] : []),
-  ]
+  if (bindings.length > 0) return decodeFailure('binding_unsupported', bindings)
+  const problems = parseProblems(result)
   if (problems.length > 0) {
-    return failure('syntax', problems, [
-      ...errors.map((error) => ({ rule: `openui.${error.code}` })),
+    return decodeFailure('syntax', problems, [
+      ...errorRules,
       ...result.meta.unresolved.map(() => ({ rule: 'openui.unresolved' })),
       ...result.meta.orphaned.map(() => ({ rule: 'openui.orphaned' })),
       ...(result.meta.incomplete ? [{ rule: 'openui.incomplete' }] : []),
     ])
   }
   if (!result.root || result.root.typeName !== OPENUI_LIBRARY_ROOT) {
-    return failure('syntax', [`The block must define root = ${OPENUI_LIBRARY_ROOT}([...]).`])
+    return decodeFailure('syntax', [`The block must define root = ${OPENUI_LIBRARY_ROOT}([...]).`])
   }
   const children = result.root.props.children
   if (!Array.isArray(children) || children.length === 0) {
-    return failure('empty', ['The Card has no components.'])
+    return decodeFailure('empty', ['The Card has no components.'])
   }
   const componentFailures: DecodeIssue[] = []
   try {
     check(result.root, componentFailures)
   } catch (err) {
-    if (err instanceof Rejection) return failure(err.code, err.errors, err.issues)
+    if (err instanceof Rejection) return decodeFailure(err.code, err.errors, err.issues)
     throw err
   }
   return { ok: true, items: [], ...(componentFailures.length > 0 && { componentFailures }) }
@@ -174,10 +158,10 @@ function decodeProgram(source: string): Decoded {
   const rejected = preScanOpenUI(source, MAX_OPENUI_LIBRARY_STATEMENTS)
   if (rejected) return rejected
   if (new TextEncoder().encode(JSON.stringify({ source })).length > MAX_UI_PROPS_BYTES) {
-    return failure('too_large', [`The program is larger than ${MAX_UI_PROPS_BYTES} bytes.`])
+    return decodeFailure('too_large', [`The program is larger than ${MAX_UI_PROPS_BYTES} bytes.`])
   }
   const result = parseOpenUI(source)
-  if (!result) return failure('syntax', ['The block could not be parsed.'])
+  if (!result) return decodeFailure('syntax', ['The block could not be parsed.'])
   const textVersion = () => openUISummaryOf(result)
   const decoded = decodeResult(result)
   if (!decoded.ok) return { ...decoded, textVersion }

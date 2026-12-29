@@ -15,7 +15,6 @@ import {
 } from '@a2ui/agent'
 import type { CatalogApi } from '@a2ui/agent'
 import { MAX_BLOCK_BYTES } from '../../core/blockExtractor'
-import { MAX_REPORTED_ERRORS } from '../shared/catalog'
 import catalogDocument from '../shared/a2ui-agent-catalog.json'
 import { CORGI_A2UI_AGENT_CATALOG_ID } from './a2uiAgentCatalog'
 import { validateA2uiSurface } from './a2uiSurface'
@@ -23,8 +22,8 @@ import { a2uiSummary } from './a2uiSummary'
 import { withNullableOptionalEnums } from './a2ui/nullableEnums'
 import { bindQuotedNames } from './a2ui/quotedBindings'
 import { promptWithoutChecks } from './a2ui/withoutChecks'
-import { NO_TEXT_VERSION } from './types'
-import type { Decoded, DecodeErrorCode, DecodeIssue, OutputFormat } from './types'
+import { NO_TEXT_VERSION, decodeFailure } from './types'
+import type { Decoded, DecodeErrorCode, OutputFormat } from './types'
 
 const VERSION = '1.0'
 const SURFACE_ID = 'answer'
@@ -115,15 +114,6 @@ function prompt(): string {
     .trimEnd()
 }
 
-function failure(code: DecodeErrorCode, errors: string[], issues: DecodeIssue[] = []): Decoded {
-  return {
-    ok: false,
-    code,
-    errors: errors.slice(0, MAX_REPORTED_ERRORS),
-    issues: issues.slice(0, MAX_REPORTED_ERRORS),
-  }
-}
-
 function compileFailureCode(err: A2uiError): DecodeErrorCode {
   if (err instanceof ExpressParseError || err instanceof ExpressSyntaxError) return 'syntax'
   if (err instanceof ParseError) return 'syntax'
@@ -142,7 +132,7 @@ function compile(source: string): { messages: unknown[] } | Decoded {
     return { messages: compiler.compile(source, SURFACE_ID, true, VERSION) }
   } catch (err) {
     if (err instanceof A2uiError) {
-      return failure(
+      return decodeFailure(
         compileFailureCode(err),
         [err.message],
         [{ rule: `a2ui.${err.constructor.name}` }]
@@ -154,17 +144,18 @@ function compile(source: string): { messages: unknown[] } | Decoded {
 
 function decodeSurface(source: string): Decoded {
   if (Buffer.byteLength(source) > MAX_BLOCK_BYTES) {
-    return failure('too_large', [`The block is larger than ${MAX_BLOCK_BYTES} bytes.`])
+    return decodeFailure('too_large', [`The block is larger than ${MAX_BLOCK_BYTES} bytes.`])
   }
-  if (!source.trim()) return failure('empty', ['The block is empty.'])
+  if (!source.trim()) return decodeFailure('empty', ['The block is empty.'])
   const compiled = compile(source)
   if (!('messages' in compiled)) return compiled
   const bound = bindQuotedNames(compiled.messages)
   const normalized = bound.ok ? bound.messages : compiled.messages
   const textVersion = () => a2uiSummary(normalized)
   const checked = validateA2uiSurface(compiled.messages)
-  if (!checked.ok) return { ...failure(checked.code, checked.errors, checked.issues), textVersion }
-  if (!bound.ok) return { ...failure('invalid', bound.errors), textVersion }
+  if (!checked.ok)
+    return { ...decodeFailure(checked.code, checked.errors, checked.issues), textVersion }
+  if (!bound.ok) return { ...decodeFailure('invalid', bound.errors), textVersion }
   return {
     ok: true,
     items: [{ component: 'a2ui', args: { messages: bound.messages } }],

@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import type { KeyboardEvent } from 'react'
+import { useFocusTrap } from '../hooks/useFocusTrap'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faXmark } from '@fortawesome/free-solid-svg-icons'
 import Button from './Button'
@@ -13,14 +14,7 @@ export default function HistoryDrawer({
   const dialogRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
 
-  useEffect(() => {
-    closeRef.current?.focus()
-    function keepFocusInside(e: FocusEvent) {
-      if (!dialogRef.current?.contains(e.target as Node)) closeRef.current?.focus()
-    }
-    document.addEventListener('focusin', keepFocusInside)
-    return () => document.removeEventListener('focusin', keepFocusInside)
-  }, [])
+  useFocusTrap(dialogRef, closeRef)
 
   function handleKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === 'Escape') onClose()

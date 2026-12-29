@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef } from 'react'
+import { useId, useRef } from 'react'
 import type { KeyboardEvent } from 'react'
+import { useFocusTrap } from '../hooks/useFocusTrap'
 
 interface Props {
   title: string
@@ -22,14 +23,7 @@ export default function ConfirmDialog({
   const confirmRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    cancelRef.current?.focus()
-    function keepFocusInside(e: FocusEvent) {
-      if (!dialogRef.current?.contains(e.target as Node)) cancelRef.current?.focus()
-    }
-    document.addEventListener('focusin', keepFocusInside)
-    return () => document.removeEventListener('focusin', keepFocusInside)
-  }, [])
+  useFocusTrap(dialogRef, cancelRef)
 
   function handleKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === 'Escape') {

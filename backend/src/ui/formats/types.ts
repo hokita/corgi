@@ -1,5 +1,6 @@
 import type { BlockDelimiter } from '../../core/blockExtractor'
 import type { UiComponent } from '../../providers/AIProvider'
+import { MAX_REPORTED_ERRORS } from '../shared/catalog'
 
 export type DecodeErrorCode =
   | 'syntax'
@@ -43,6 +44,19 @@ export type Decoded =
     }
 
 export const NO_TEXT_VERSION: TextVersion = () => ''
+
+export function decodeFailure(
+  code: DecodeErrorCode,
+  errors: string[],
+  issues?: DecodeIssue[]
+): Decoded {
+  return {
+    ok: false,
+    code,
+    errors: errors.slice(0, MAX_REPORTED_ERRORS),
+    ...(issues && { issues: issues.slice(0, MAX_REPORTED_ERRORS) }),
+  }
+}
 
 export interface OutputFormat {
   mode: 'openui' | 'a2ui'
