@@ -52,6 +52,10 @@ export async function assistantMessages(): Promise<StoredAssistantMessage[]> {
   )
 }
 
+export async function englishMistakeCount(): Promise<number> {
+  return (await documentNames('english_mistakes', false)).length
+}
+
 async function documentNames(collectionId: string, allDescendants: boolean): Promise<string[]> {
   const res = await fetch(
     `${FIRESTORE_EMULATOR_URL}/v1/projects/${PROJECT_ID}/databases/(default)/documents:runQuery`,

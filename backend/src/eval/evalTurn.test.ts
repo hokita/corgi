@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { AgentLoop } from '../core/AgentLoop'
 import type { AgentLoopOptions } from '../core/AgentLoop'
 import { ScriptedAdapter, stepEnd, text, toolCall } from '../core/testing/ScriptedAdapter'
@@ -148,28 +148,36 @@ describe('evalTurn', () => {
   })
 
   it('times reasoning by when the items arrived during the stream, also when rebuilt', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     const capture = new TurnLineCapture()
     const thinking: AIProvider = {
       effectiveMode: (mode) => mode,
       async *chatStream() {
         yield { type: 'reasoning', text: 'thinking' }
-        await new Promise((resolve) => setTimeout(resolve, 40))
+        vi.advanceTimersByTime(40)
         yield 'Hi'
       },
     }
     const record = await evalTurn(thinking, prompt, 'tools', 'r1', capture)
     const reasoning = record.message.parts.find((p) => p.type === 'reasoning')
-    expect(reasoning?.durationMs).toBeGreaterThanOrEqual(35)
+    expect(reasoning?.durationMs).toBe(40)
     expect(record.timing?.arrivedAtMs).toHaveLength(2)
     expect(storedMessage(record.items, record.error, record.timing)).toEqual(record.message)
   })
 
   it('keeps the metrics of concurrent turns apart by requested mode', async () => {
     const capture = new TurnLineCapture()
+    let fastLogged: () => void = () => undefined
+    const afterFast = new Promise<void>((resolve) => {
+      fastLogged = resolve
+    })
     const slow: AIProvider = {
       effectiveMode: (mode) => mode,
       async *chatStream(_h, _m, _e, _s, turn) {
-        await new Promise((resolve) => setTimeout(resolve, 20))
+        await afterFast
         console.info(
           JSON.stringify({ event: 'genui.turn', requestedMode: turn?.outputMode, steps: 7 })
         )
@@ -182,6 +190,7 @@ describe('evalTurn', () => {
         console.info(
           JSON.stringify({ event: 'genui.turn', requestedMode: turn?.outputMode, steps: 1 })
         )
+        fastLogged()
         yield 'fast'
       },
     }

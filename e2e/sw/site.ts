@@ -23,6 +23,7 @@ export async function waitForControlledPage(page: Page) {
 }
 
 export async function openControlled(page: Page) {
+  await page.clock.install()
   await signIn(page)
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.reload()
@@ -35,7 +36,7 @@ export async function becomeVisible(page: Page) {
 }
 
 export async function outlastStartupWindow(page: Page) {
-  await page.waitForTimeout(5_500)
+  await page.clock.fastForward(5_500)
 }
 
 export function countNavigations(page: Page): () => number {
@@ -49,8 +50,17 @@ export function countNavigations(page: Page): () => number {
 export async function installUpdate(page: Page) {
   await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.getRegistration()
-    await registration!.update()
-    while (!registration!.waiting) await new Promise((resolve) => setTimeout(resolve, 50))
+    if (!registration) throw new Error('no service worker registration')
+    const installed = new Promise<void>((resolve) => {
+      const awaitInstalled = (worker: ServiceWorker | null) =>
+        worker?.addEventListener('statechange', () => {
+          if (worker.state === 'installed') resolve()
+        })
+      awaitInstalled(registration.installing)
+      registration.addEventListener('updatefound', () => awaitInstalled(registration.installing))
+    })
+    if (!registration.waiting) await registration.update()
+    if (!registration.waiting) await installed
   })
 }
 

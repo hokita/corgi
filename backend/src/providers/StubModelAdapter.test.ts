@@ -169,8 +169,7 @@ describe('StubModelAdapter multi-step scripts', () => {
         events.push(e)
       }
     })()
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(events).toEqual([{ type: 'text.delta', text: 'Working on it' }])
+    await vi.waitFor(() => expect(events).toEqual([{ type: 'text.delta', text: 'Working on it' }]))
     controller.abort()
     await done
     expect(events).toHaveLength(1)

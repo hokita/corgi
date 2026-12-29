@@ -4,7 +4,7 @@ import { deploy, openControlled, outlastStartupWindow } from '../sw/site'
 
 const PROMPT_MARKER = 'corgi-sw-prompt-v1'
 const NEVER_TOOK_OVER_MS = 20_000
-const WAITING_SETTLE_MS = 1_000
+const NO_SELF_TAKEOVER_WINDOW_MS = 1_000
 
 function updateAndAwaitTakeover(page: Page): Promise<string> {
   return page.evaluate(async (failAfterMs) => {
@@ -34,7 +34,7 @@ function updateAndAwaitTakeover(page: Page): Promise<string> {
 }
 
 function updateAndObserveWaiting(page: Page) {
-  return page.evaluate(async (settleMs) => {
+  return page.evaluate(async (noSelfTakeoverWindowMs) => {
     const registration = (await navigator.serviceWorker.getRegistration())!
     let controllerChanged = false
     navigator.serviceWorker.addEventListener('controllerchange', () => (controllerChanged = true))
@@ -51,18 +51,18 @@ function updateAndObserveWaiting(page: Page) {
       )
     }
     const afterInstall = worker.state
-    await new Promise((resolve) => setTimeout(resolve, settleMs))
-    const settled = { afterInstall, state: worker.state, controllerChanged }
+    await new Promise((resolve) => setTimeout(resolve, noSelfTakeoverWindowMs))
+    const afterWindow = { afterInstall, state: worker.state, controllerChanged }
     if (worker.state !== 'installed' || controllerChanged) {
-      return { ...settled, takesOverOnSkipWaiting: false }
+      return { ...afterWindow, takesOverOnSkipWaiting: false }
     }
     const released = new Promise((resolve) =>
       navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true })
     )
     worker.postMessage({ type: 'SKIP_WAITING' })
     await released
-    return { ...settled, takesOverOnSkipWaiting: true }
-  }, WAITING_SETTLE_MS)
+    return { ...afterWindow, takesOverOnSkipWaiting: true }
+  }, NO_SELF_TAKEOVER_WINDOW_MS)
 }
 
 test.beforeEach(async () => {
