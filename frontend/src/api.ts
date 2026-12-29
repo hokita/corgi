@@ -1,6 +1,8 @@
 import { auth } from './firebase'
 import { BUILD_ID } from './buildId'
 import type { Conversation, Message, MessageEnd, PartEvent } from './types'
+import { parseStreamEvent } from './streamEvent'
+import type { StreamEvent } from './streamEvent'
 import type { OutputMode } from './outputMode'
 import type { UiAction } from '@shared-ui/actions'
 import { openUiLibraryEnabled } from './components/genui/openuiFlag'
@@ -55,17 +57,6 @@ export interface StreamCallbacks {
   onDone: () => void
   onError: (message: string) => void
 }
-
-type StreamEvent =
-  | { type: 'chunk'; text: string }
-  | { type: 'meta'; conversationId: string; title: string }
-  | { type: 'suggestions'; items: string[] }
-  | { type: 'progress'; message: string }
-  | { type: 'done' }
-  | { type: 'error'; message: string }
-  | { type: 'message.start'; messageId: string }
-  | PartEvent
-  | ({ type: 'message.end' } & MessageEnd)
 
 async function streamRequest(
   path: string,
@@ -143,7 +134,8 @@ async function readStream(
   if (!res.ok) throw new Error(`API error: ${res.status}`)
   callbacks.onAccepted?.()
 
-  const reader = res.body!.getReader()
+  if (!res.body) throw new Error('empty response body')
+  const reader = res.body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
   let terminated = false
@@ -153,11 +145,11 @@ async function readStream(
     if (done) break
     buffer += decoder.decode(value, { stream: true })
     const lines = buffer.split('\n')
-    buffer = lines.pop()!
+    buffer = lines.pop() ?? ''
     for (const line of lines) {
       if (!line.startsWith('data: ')) continue
-      const event = JSON.parse(line.slice(6)) as StreamEvent
-      if (dispatch(event, callbacks)) terminated = true
+      const event = parseStreamEvent(line.slice(6))
+      if (event && dispatch(event, callbacks)) terminated = true
     }
   }
 

@@ -64,6 +64,12 @@ export function agentLoopOptions(webSearch: boolean): AgentLoopOptions {
   }
 }
 
+function requireEnv(name: string): string {
+  const value = process.env[name]
+  if (!value) throw new Error(`${name} is required`)
+  return value
+}
+
 export function createApp(options: CreateAppOptions = {}) {
   const app = express()
   app.use(cors({ origin: process.env.FRONTEND_URL }))
@@ -71,7 +77,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.get('/health', (_req, res) => res.json({ ok: true }))
   app.use('/api', clientBuildLogger)
   let adapter: GeminiAdapter | undefined
-  const model = () => (adapter ??= new GeminiAdapter(process.env.GEMINI_API_KEY!))
+  const model = () => (adapter ??= new GeminiAdapter(requireEnv('GEMINI_API_KEY')))
   const ai = options.ai ?? new AgentLoop(model(), agentLoopOptions(true))
   const titleGen = options.titleGen ?? new ModelTitleGenerator(model())
   app.use(

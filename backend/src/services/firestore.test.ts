@@ -22,6 +22,8 @@ vi.mock('firebase-admin/firestore', () => ({
 }))
 
 import {
+  getConversation,
+  listConversations,
   listEnglishMistakes,
   newMessageId,
   addAssistantMessage,
@@ -246,6 +248,58 @@ describe('getMessages', () => {
     })
     const messages = await getMessages('conv1')
     expect(messages.map((m) => m.id)).toEqual(['m1', 'm2'])
+  })
+
+  it('skips a message without a createdAt timestamp, warns, and keeps the rest', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [
+          { id: 'm1', ...storedDoc({ role: 'user', content: 'Hi' }) },
+          { id: 'm2', data: () => ({ role: 'assistant', content: 'Broken' }) },
+          { id: 'm3', ...storedDoc({ role: 'assistant', content: 'Hello' }) },
+        ],
+      }),
+    })
+    const messages = await getMessages('conv1')
+    expect(messages.map((m) => m.id)).toEqual(['m1', 'm3'])
+    expect(warn).toHaveBeenCalledWith('firestore.message.invalid', {
+      conversationId: 'conv1',
+      messageId: 'm2',
+    })
+    warn.mockRestore()
+  })
+
+  it('skips a message whose role is neither user nor assistant', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [{ id: 'm1', ...storedDoc({ role: 'system', content: 'Hidden' }) }],
+      }),
+    })
+    expect(await getMessages('conv1')).toEqual([])
+    warn.mockRestore()
+  })
+
+  it('skips a message whose content is not text', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [{ id: 'm1', ...storedDoc({ role: 'user', content: 42 }) }],
+      }),
+    })
+    expect(await getMessages('conv1')).toEqual([])
+    warn.mockRestore()
+  })
+
+  it('drops suggestions that are not all text', async () => {
+    messagesCollection({
+      get: vi.fn().mockResolvedValue({
+        docs: [storedDoc({ role: 'assistant', content: 'Hi', suggestions: ['Ask more', 3] })],
+      }),
+    })
+    const [msg] = await getMessages('conv1')
+    expect(msg.suggestions).toBeUndefined()
   })
 
   it('returns no parts for an empty legacy assistant message', async () => {
@@ -774,5 +828,85 @@ describe('output mode', () => {
     })
     const [msg] = await getMessages('conv1')
     expect(msg).not.toHaveProperty('outputMode')
+  })
+})
+
+describe('reading conversations', () => {
+  const timestamp = { toDate: () => new Date('2026-12-29T00:00:00Z') }
+  const stored = {
+    uid: 'u1',
+    title: 'Rents',
+    lastMessage: 'Tokyo rose the most.',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  }
+
+  function conversationGet(doc: Record<string, unknown>) {
+    mockDb.collection.mockReturnValueOnce({
+      doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue(doc) })),
+    })
+  }
+
+  it('returns a stored conversation owned by the user', async () => {
+    conversationGet({ id: 'c1', exists: true, data: () => stored })
+    expect(await getConversation('c1', 'u1')).toEqual({ id: 'c1', ...stored })
+  })
+
+  it('returns null for a conversation document without timestamps', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    conversationGet({ id: 'c1', exists: true, data: () => ({ uid: 'u1', title: 'Rents' }) })
+    expect(await getConversation('c1', 'u1')).toBeNull()
+    expect(warn).toHaveBeenCalledWith('firestore.conversation.invalid', { conversationId: 'c1' })
+    warn.mockRestore()
+  })
+
+  it('reads a missing title or last message as empty text', async () => {
+    conversationGet({
+      id: 'c1',
+      exists: true,
+      data: () => ({ uid: 'u1', createdAt: timestamp, updatedAt: timestamp }),
+    })
+    expect(await getConversation('c1', 'u1')).toEqual({
+      id: 'c1',
+      uid: 'u1',
+      title: '',
+      lastMessage: '',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    })
+  })
+
+  it('drops an unknown output mode from a stored conversation', async () => {
+    conversationGet({ id: 'c1', exists: true, data: () => ({ ...stored, outputMode: 'html' }) })
+    expect(await getConversation('c1', 'u1')).toEqual({ id: 'c1', ...stored })
+  })
+
+  it('lists conversations, skipping and warning about a malformed one', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    mockGet.mockResolvedValueOnce({
+      docs: [
+        { id: 'c1', data: () => stored },
+        { id: 'c2', data: () => ({ ...stored, updatedAt: 'yesterday' }) },
+      ],
+    })
+    expect((await listConversations('u1')).map((c) => c.id)).toEqual(['c1'])
+    expect(warn).toHaveBeenCalledWith('firestore.conversation.invalid', { conversationId: 'c2' })
+    warn.mockRestore()
+  })
+})
+
+describe('reading english mistakes', () => {
+  it('skips and warns about a mistake document with an unknown type', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const broken = makeDoc('m2', 'grammar')
+    mockGet.mockResolvedValueOnce({
+      docs: [
+        makeDoc('m1', 'grammar'),
+        { id: 'm2', data: () => ({ ...broken.data(), type: 'typo' }) },
+      ],
+    })
+    expect((await listEnglishMistakes('u1', {})).map((m) => m.id)).toEqual(['m1'])
+    expect(warn).toHaveBeenCalledWith('firestore.english_mistake.invalid', { mistakeId: 'm2' })
+    warn.mockRestore()
   })
 })

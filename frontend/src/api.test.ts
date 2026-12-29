@@ -216,6 +216,50 @@ describe('api.sendMessage', () => {
     expect(onError).toHaveBeenCalledWith(expect.any(String))
   })
 
+  it('ignores an event that misses its fields', async () => {
+    mockStreamResponse([{ type: 'chunk' }, { type: 'chunk', text: 'Hi' }, { type: 'done' }])
+    const onChunk = vi.fn()
+    const onDone = vi.fn()
+    await api.sendMessage('c1', 'hi', 'tools', { onChunk, onDone, onError: vi.fn() })
+    expect(onChunk.mock.calls).toEqual([['Hi']])
+    expect(onDone).toHaveBeenCalledOnce()
+  })
+
+  it('ignores a part event without a part', async () => {
+    mockStreamResponse([{ type: 'part.start', index: 0 }, { type: 'done' }])
+    const onPart = vi.fn()
+    await api.sendMessage('c1', 'hi', 'tools', {
+      onPart,
+      onChunk: vi.fn(),
+      onDone: vi.fn(),
+      onError: vi.fn(),
+    })
+    expect(onPart).not.toHaveBeenCalled()
+  })
+
+  it('ignores a data line that is not JSON', async () => {
+    const encoder = new TextEncoder()
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode('data: {not json\n\ndata: {"type":"done"}\n\n'))
+        controller.close()
+      },
+    })
+    mockFetch.mockResolvedValue({ ok: true, status: 200, body: stream })
+    const onDone = vi.fn()
+    const onError = vi.fn()
+    await api.sendMessage('c1', 'hi', 'tools', { onChunk: vi.fn(), onDone, onError })
+    expect(onDone).toHaveBeenCalledOnce()
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('rejects with a clear error when the response has no body', async () => {
+    mockFetch.mockResolvedValue({ ok: true, status: 200, body: null })
+    await expect(
+      api.sendMessage('c1', 'hi', 'tools', { onChunk: vi.fn(), onDone: vi.fn(), onError: vi.fn() })
+    ).rejects.toThrow('empty response body')
+  })
+
   it('calls onAccepted once the server accepts the stream', async () => {
     mockStreamResponse([{ type: 'done' }])
     const onAccepted = vi.fn()
