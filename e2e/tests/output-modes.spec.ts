@@ -5,9 +5,9 @@ import { clearFirestore, removeStoredOutputModes } from '../fixtures/firestore'
 const TEXT_MODES = [
   {
     label: 'OpenUI Lang',
-    rent: '152000',
+    rent: '152,000',
     change: '4.5',
-    rentAlign: 'start',
+    rentAlign: 'right',
     brokenText: 'City',
     unclosedText: 'Average monthly rent, one-bedroom',
   },

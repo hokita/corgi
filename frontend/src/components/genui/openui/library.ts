@@ -14,6 +14,7 @@ import {
   StepsView,
   TextContentView,
 } from './views'
+import { TableView } from './TableView'
 
 const OPENUI_ROOT = 'Card'
 
@@ -89,6 +90,7 @@ function build(): Library {
       override: [
         redefined('ListItem', listItem.props.omit({ image: true }), listItem.component as View),
         redefined('PieChart', pieChart.props, solidPie(pieChart.component as View)),
+        redefined('Table', original('Table').props, TableView),
         ...['RadioItem', 'CheckBoxItem'].map((name) =>
           redefined(
             name,

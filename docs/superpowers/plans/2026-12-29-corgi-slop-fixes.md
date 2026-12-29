@@ -320,6 +320,20 @@ In production, an A2UI block that does not compile showed "Couldn't show this as
 
 The library `Table` shows `152000` and `4.5`, aligned to the start, where tools and A2UI show `152,000` and `4.5%`, aligned right. Thousands separators, percent, and end-aligned numeric columns, with before/after screenshots.
 
+**Decision (t16, 2026-12-30): A.** The library's `Col(label, data, type?)` has no format, so the frontend cannot tell a percent column from a number column.
+
+| Option | Result | Why not |
+|---|---|---|
+| **A (chosen)** | Corgi view for the library `Table`. Number columns get thousands separators and end alignment, and percent stays as the model wrote it (`4.5`) | — |
+| B | Add `format` to corgi's `Col`: full parity, including `4.5%` | Changes the model prompt and shifts the eval baseline |
+| C | Infer percent from a `%` in the column label | Wrong whenever the label doesn't say |
+
+**Files:** `frontend/src/components/genui/openui/TableView.tsx` (new; reuses `formatCell` and `columnAlign` from `@shared-ui/catalog` and the library's table parts), `library.ts` (overrides `Table`), test `tableView.test.tsx`, `e2e/tests/output-modes.spec.ts` (OpenUI: `152,000`, `4.5`, right).
+
+- [ ] **Step 1:** Failing tests: separators in number columns, `4.5` unchanged, number columns and their headers end-aligned, text columns start-aligned, paging by 10 kept; e2e OpenUI rent cell is `152,000`, right-aligned.
+- [ ] **Step 2:** Override `Table` with `TableView`; the pager uses corgi's FontAwesome chevrons.
+- [ ] **Step 3:** Commit `fix: format and align numbers in OpenUI library tables like tools and A2UI`.
+
 ---
 
 ## Optional PRs (visible change; approve each on its own)
