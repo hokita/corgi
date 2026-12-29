@@ -12,6 +12,15 @@ import { openUIFormat } from '../ui/formats/openui'
 import { a2uiFormat } from '../ui/formats/a2ui'
 import { openUILibraryFormat } from '../ui/formats/openuiLibrary'
 import { a2uiAgentFormat } from '../ui/formats/a2uiAgent'
+import { isElement, parseOpenUI } from '../ui/formats/openuiProgram'
+import type { ElementNode } from '@openuidev/lang-core'
+
+function elementsNamed(value: unknown, typeName: string): ElementNode[] {
+  if (Array.isArray(value)) return value.flatMap((item) => elementsNamed(item, typeName))
+  if (typeof value !== 'object' || value === null) return []
+  const own = isElement(value) && value.typeName === typeName ? [value] : []
+  return [...own, ...Object.values(value).flatMap((child) => elementsNamed(child, typeName))]
+}
 
 const STUB_TABLE_FOR_TEST = {
   title: 'Average monthly rent, one-bedroom',
@@ -785,6 +794,17 @@ describe('StubModelAdapter OpenUI library commands', () => {
     expect(source).toContain('@ToAssistant(')
   })
 
+  it('/openui-form gives every radio option a value and a description', async () => {
+    const source = block(await reply('/openui-form'))
+    const items = elementsNamed(parseOpenUI(source ?? ''), 'RadioItem')
+    expect(items.map((item) => item.props)).toEqual([
+      { label: 'Low', value: 'low', description: 'Hostels and street food' },
+      { label: 'Moderate', value: 'moderate', description: 'Hotels and local dining' },
+      { label: 'Relaxed', value: 'relaxed', description: '2-3 sights a day' },
+      { label: 'Packed', value: 'packed', description: 'As much as possible' },
+    ])
+  })
+
   it('/openui-image writes an Image the library rejects', async () => {
     const source = block(await reply('/openui-image'))!
     expect(openUILibraryFormat.decode(source)).toMatchObject({
@@ -797,6 +817,108 @@ describe('StubModelAdapter OpenUI library commands', () => {
     const text = await reply('/openui-card', 'Rules')
     expect(text).not.toContain('```')
     expect(text).toContain('OpenUI library')
+  })
+})
+
+async function tableReply(
+  system: string,
+  userMessage: string
+): Promise<{ deltas: string[]; text: string }> {
+  const deltas: string[] = []
+  for await (const e of new StubModelAdapter().streamStep({ ...request, system, userMessage })) {
+    if (e.type === 'text.delta') deltas.push(e.text)
+  }
+  return { deltas, text: deltas.join('') }
+}
+
+describe('StubModelAdapter /table with the OpenUI library', () => {
+  const system = openUILibraryFormat.prompt([])
+  const reply = (userMessage: string) => tableReply(system, userMessage)
+
+  function block(text: string): string {
+    return /\n```openui-lang\n([\s\S]*?)\n```\n/.exec(text)?.[1] ?? ''
+  }
+
+  it('writes the stub table as library columns between two sentences, split across deltas', async () => {
+    const { deltas, text } = await reply('/table')
+    expect(deltas.length).toBeGreaterThan(2)
+    expect(text.startsWith('Here are the rents.\n```openui-lang\n')).toBe(true)
+    expect(text.endsWith('\n```\nTokyo is the most expensive.')).toBe(true)
+    expect(openUILibraryFormat.decode(block(text))).toMatchObject({ ok: true })
+    const columns = elementsNamed(parseOpenUI(block(text)), 'Col').map((col) => col.props)
+    expect(columns).toEqual([
+      {
+        label: 'City',
+        data: ['Tokyo', 'Yokohama', 'Osaka', 'Nagoya', 'Fukuoka', 'Sapporo'],
+        type: 'string',
+      },
+      {
+        label: 'Rent (JPY)',
+        data: [152000, 118000, 98000, 86000, 79000, 68000],
+        type: 'number',
+      },
+      { label: 'Change (%)', data: [4.5, 3.1, 2.8, 1.9, 3.6, null], type: 'number' },
+    ])
+  })
+
+  it('writes a block the library rejects for /table-broken', async () => {
+    const { text } = await reply('/table-broken')
+    expect(openUILibraryFormat.decode(block(text)).ok).toBe(false)
+  })
+
+  it('puts an HTML payload in a column for /table-html', async () => {
+    const { text } = await reply('/table-html')
+    expect(openUILibraryFormat.decode(block(text))).toMatchObject({ ok: true })
+    expect(elementsNamed(parseOpenUI(block(text)), 'Col')[0]?.props.data).toEqual([
+      '<img src=x onerror=alert(1)>',
+    ])
+  })
+
+  it('never closes the block for /table-unclosed', async () => {
+    const { text } = await reply('/table-unclosed')
+    expect(text).toContain('```openui-lang\n')
+    expect(text.trimEnd().endsWith('```')).toBe(false)
+  })
+})
+
+describe('StubModelAdapter /table with the A2UI agent catalog', () => {
+  const system = a2uiAgentFormat.prompt([])
+  const reply = (userMessage: string) => tableReply(system, userMessage)
+
+  function block(text: string): string {
+    return /\n<a2ui>\n([\s\S]*?)\n<\/a2ui>\n/.exec(text)?.[1] ?? ''
+  }
+
+  it('writes the stub table as a tag block between two sentences, split across deltas', async () => {
+    const { deltas, text } = await reply('/table')
+    expect(deltas.length).toBeGreaterThan(2)
+    expect(text.startsWith('Here are the rents.\n<a2ui>\n')).toBe(true)
+    expect(text.endsWith('\n</a2ui>\nTokyo is the most expensive.')).toBe(true)
+    const decoded = a2uiAgentFormat.decode(block(text))
+    expect(decoded).toMatchObject({ ok: true })
+    const messages = JSON.stringify(decoded.ok && decoded.items[0].args)
+    expect(messages).toContain(JSON.stringify(STUB_TABLE_FOR_TEST.rows))
+    expect(messages).toContain(STUB_TABLE_FOR_TEST.caption)
+  })
+
+  it('writes a block that does not decode for /table-broken', async () => {
+    const { text } = await reply('/table-broken')
+    expect(a2uiAgentFormat.decode(block(text)).ok).toBe(false)
+  })
+
+  it('puts an HTML payload in a cell for /table-html', async () => {
+    const { text } = await reply('/table-html')
+    const decoded = a2uiAgentFormat.decode(block(text))
+    expect(decoded).toMatchObject({ ok: true })
+    expect(JSON.stringify(decoded.ok && decoded.items[0].args)).toContain(
+      JSON.stringify(['<img src=x onerror=alert(1)>', 1])
+    )
+  })
+
+  it('never closes the block for /table-unclosed', async () => {
+    const { text } = await reply('/table-unclosed')
+    expect(text).toContain('<a2ui>\n')
+    expect(text).not.toContain('</a2ui>')
   })
 })
 

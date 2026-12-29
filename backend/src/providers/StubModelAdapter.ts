@@ -1,6 +1,12 @@
 import type { ModelAdapter, StepEvent, StepRequest } from '../core/model'
 import { STUB_WIDE_TABLE, WIDE_TABLE_PREFIX } from './stubWideTable'
-import { CORGI_A2UI_CATALOG_ID } from '../ui/formats/a2ui'
+import {
+  A2UI_AGENT_MARK,
+  OPENUI_LIBRARY_MARK,
+  STUB_TABLE,
+  textModeTablesFor,
+} from './stubTextModeTables'
+import type { TextModeTables } from './stubTextModeTables'
 import {
   chartFallbackText,
   diagramFallbackText,
@@ -8,13 +14,7 @@ import {
   sequenceFallbackText,
   tableFallbackText,
 } from '../ui/shared/catalog'
-import type {
-  ChartProps,
-  DiagramProps,
-  FlashcardsProps,
-  SequenceProps,
-  TableProps,
-} from '../ui/shared/catalog'
+import type { ChartProps, DiagramProps, FlashcardsProps, SequenceProps } from '../ui/shared/catalog'
 
 const SLOW_PREFIX = '/slow'
 const SEARCH_PREFIX = '/search'
@@ -35,9 +35,7 @@ const SEQUENCE_PREFIX = '/sequence'
 const QUIZ_PREFIX = '/quiz'
 const FLASHCARDS_PREFIX = '/flashcards'
 const OPENUI_LIBRARY_PREFIX = '/openui-'
-const OPENUI_LIBRARY_MARK = 'root = Card('
 const A2UI_AGENT_PREFIX = '/a2ui-'
-const A2UI_AGENT_MARK = '# A2UI Express DSL Output Contract'
 const A2UI_AGENT_BLOCKS: Record<string, string> = {
   '/a2ui-form': [
     'surface("answer")',
@@ -75,8 +73,8 @@ const OPENUI_LIBRARY_BLOCKS: Record<string, string> = {
     'root = Card([header, form])',
     'header = CardHeader("A few questions first")',
     'form = Form("trip", buttons, [budget, pace])',
-    'budget = FormControl("Budget", RadioGroup("budget", [RadioItem("Low", "Hostels and street food", "low"), RadioItem("Moderate", "Hotels and local dining", "moderate")]))',
-    'pace = FormControl("Pace", RadioGroup("pace", [RadioItem("Relaxed", "2-3 sights a day", "relaxed"), RadioItem("Packed", "As much as possible", "packed")]))',
+    'budget = FormControl("Budget", RadioGroup("budget", [RadioItem("Low", "low", "Hostels and street food"), RadioItem("Moderate", "moderate", "Hotels and local dining")]))',
+    'pace = FormControl("Pace", RadioGroup("pace", [RadioItem("Relaxed", "relaxed", "2-3 sights a day"), RadioItem("Packed", "packed", "As much as possible")]))',
     'buttons = Buttons([Button("Plan my trip", @ToAssistant("Plan my trip"), "primary")])',
   ].join('\n'),
   '/openui-image': 'root = Card([Image("Kyoto", "https://example.com/kyoto.png")])',
@@ -94,60 +92,6 @@ const STUB_CHART: ChartProps = {
   yLabel: 'Monthly rent',
   unit: 'JPY',
   stacked: null,
-}
-const STUB_TABLE: TableProps = {
-  title: 'Average monthly rent, one-bedroom',
-  columns: [
-    { label: 'City', align: null, format: null },
-    { label: 'Rent (JPY)', align: null, format: 'currency' },
-    { label: 'Change', align: null, format: 'percent' },
-  ],
-  rows: [
-    { cells: ['Tokyo', 152000, 4.5] },
-    { cells: ['Yokohama', 118000, 3.1] },
-    { cells: ['Osaka', 98000, 2.8] },
-    { cells: ['Nagoya', 86000, 1.9] },
-    { cells: ['Fukuoka', 79000, 3.6] },
-    { cells: ['Sapporo', 68000, null] },
-  ],
-  caption: 'Year-on-year change; Sapporo has no data for last year.',
-}
-const OPENUI_FENCE = '```openui-lang'
-const A2UI_FENCE = '```a2ui'
-const OPENUI_TABLE =
-  'root = Stack([Table("Average monthly rent, one-bedroom", [{label: "City"}, {label: "Rent (JPY)", format: "currency"}, {label: "Change", format: "percent"}], ' +
-  '[{cells: ["Tokyo", 152000, 4.5]}, {cells: ["Yokohama", 118000, 3.1]}, {cells: ["Osaka", 98000, 2.8]}, {cells: ["Nagoya", 86000, 1.9]}, {cells: ["Fukuoka", 79000, 3.6]}, {cells: ["Sapporo", 68000, null]}], ' +
-  '"Year-on-year change; Sapporo has no data for last year.")])'
-const OPENUI_BROKEN_TABLE =
-  'root = Stack([Table("Average monthly rent", [{label: "City"}], [{cells: ["Tokyo"]}]'
-const OPENUI_HTML_TABLE =
-  'root = Stack([Table("Payload", [{label: "Text"}, {label: "N", format: "number"}], [{cells: ["<img src=x onerror=alert(1)>", 1]}])])'
-interface TextModeTables {
-  tag: string
-  table: string
-  broken: string
-  html: string
-}
-const OPENUI_TABLES: TextModeTables = {
-  tag: 'openui-lang',
-  table: OPENUI_TABLE,
-  broken: OPENUI_BROKEN_TABLE,
-  html: OPENUI_HTML_TABLE,
-}
-function a2uiSurface(table: Record<string, unknown>): string {
-  return JSON.stringify([
-    { version: '1.0', createSurface: { surfaceId: 'answer', catalogId: CORGI_A2UI_CATALOG_ID } },
-    {
-      version: '1.0',
-      updateComponents: {
-        surfaceId: 'answer',
-        components: [
-          { id: 'root', component: 'Column', children: ['rent'] },
-          { id: 'rent', component: 'Table', ...table },
-        ],
-      },
-    },
-  ])
 }
 const STUB_FLOWCHART: DiagramProps = {
   kind: 'flowchart',
@@ -262,21 +206,6 @@ const SLOW_CHUNK_DELAY_MS = 200
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-const A2UI_TABLES: TextModeTables = {
-  tag: 'a2ui',
-  table: a2uiSurface({ ...STUB_TABLE }),
-  broken: a2uiSurface({ ...STUB_TABLE }).slice(0, -3),
-  html: a2uiSurface({
-    title: 'Payload',
-    columns: [
-      { label: 'Text', align: null, format: null },
-      { label: 'N', align: null, format: 'number' },
-    ],
-    rows: [{ cells: ['<img src=x onerror=alert(1)>', 1] }],
-    caption: null,
-  }),
 }
 
 export class StubModelAdapter implements ModelAdapter {
@@ -559,12 +488,9 @@ export class StubModelAdapter implements ModelAdapter {
 
   private async *tableReply(req: StepRequest): AsyncIterable<StepEvent> {
     yield* this.stepThought(req)
-    if (req.system.includes(OPENUI_FENCE)) {
-      yield* this.textModeTableReply(req.userMessage, OPENUI_TABLES)
-      return
-    }
-    if (req.system.includes(A2UI_FENCE)) {
-      yield* this.textModeTableReply(req.userMessage, A2UI_TABLES)
+    const tables = textModeTablesFor(req.system)
+    if (tables) {
+      yield* this.textModeTableReply(req.userMessage, tables)
       return
     }
     if (!req.tools.some((tool) => tool.name === 'render_table')) {
@@ -639,15 +565,15 @@ export class StubModelAdapter implements ModelAdapter {
           ? tables.html
           : tables.table
     const half = Math.floor(source.length / 2)
-    yield { type: 'text.delta', text: 'Here are the rents.\n```' + tables.tag.slice(0, 2) }
-    yield { type: 'text.delta', text: `${tables.tag.slice(2)}\n${source.slice(0, half)}` }
+    yield { type: 'text.delta', text: `Here are the rents.\n${tables.open.slice(0, 5)}` }
+    yield { type: 'text.delta', text: `${tables.open.slice(5)}\n${source.slice(0, half)}` }
     if (variant === '/table-unclosed') {
       yield { type: 'text.delta', text: source.slice(half, half + 20) }
       yield this.end()
       return
     }
-    yield { type: 'text.delta', text: `${source.slice(half)}\n\`\`` }
-    yield { type: 'text.delta', text: '`\nTokyo is the most expensive.' }
+    yield { type: 'text.delta', text: `${source.slice(half)}\n${tables.close.slice(0, -1)}` }
+    yield { type: 'text.delta', text: `${tables.close.slice(-1)}\nTokyo is the most expensive.` }
     yield this.end()
   }
 
