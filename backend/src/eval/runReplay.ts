@@ -1,9 +1,7 @@
-import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { DEFAULT_GEMINI_MODELS } from '../providers/gemini/config'
-import { GeminiAdapter } from '../providers/gemini/GeminiAdapter'
 import type { EvalCommand } from './evalCli'
-import { REFUSED_EXIT, STOPPED_EXIT, apiKey, approvedSpend, readRecords, writeJson } from './evalIo'
+import { REFUSED_EXIT, STOPPED_EXIT, approvedSpend, readRecords, writeJson } from './evalIo'
+import type { PaidRun } from './evalIo'
 import type { ModePrompt } from './evalTurn'
 import {
   replayAll,
@@ -14,7 +12,7 @@ import {
   replaySummary,
 } from './replay'
 import type { ReplayResult } from './replay'
-import { appendSpend, spendLogPath } from './spendLog'
+import { appendSpend } from './spendLog'
 import modePrompts from './modePrompts.json'
 
 type ReplayCommand = Extract<EvalCommand, { kind: 'replay' }>
@@ -27,10 +25,12 @@ function reportStop(stoppedBy: ReplayResult, done: number, total: number): void 
   process.exitCode = STOPPED_EXIT
 }
 
-export async function runReplay(command: ReplayCommand): Promise<void> {
+export async function runReplay(
+  command: ReplayCommand,
+  { logPath, adapter: buildAdapter }: PaidRun
+): Promise<void> {
   const calls = replayCalls(readRecords(command.inDir), modePrompts as ModePrompt[], command.modes)
   const estimate = replayEstimateUsd(calls, command.models)
-  const logPath = spendLogPath(process.env, homedir())
   const approved = approvedSpend(
     logPath,
     {
@@ -46,7 +46,7 @@ export async function runReplay(command: ReplayCommand): Promise<void> {
     process.exitCode = REFUSED_EXIT
     return
   }
-  const adapter = new GeminiAdapter(apiKey(), { ...DEFAULT_GEMINI_MODELS, ...command.models })
+  const adapter = buildAdapter()
   let results: ReplayResult[] = []
   try {
     const outcome = await replayAll(adapter, calls, command.models)
