@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeAll, afterAll } from 'vitest'
+import type { MockInstance } from 'vitest'
 import request from 'supertest'
 import express from 'express'
 import { localServers } from '../testing/serveLocally'
@@ -12,7 +13,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function loggedLines(spy: ReturnType<typeof vi.spyOn>) {
+function loggedLines(spy: MockInstance<typeof console.log>) {
   return spy.mock.calls.map((call) => JSON.parse(String(call[0])))
 }
 

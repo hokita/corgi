@@ -131,7 +131,7 @@ describe('listEnglishMistakes', () => {
   })
 })
 
-function messagesCollection(overrides: Record<string, unknown>) {
+function messagesCollection<T extends object>(overrides: T) {
   const messages = { orderBy: vi.fn().mockReturnThis(), ...overrides }
   const conversation = { collection: vi.fn(() => messages) }
   mockDb.collection.mockReturnValueOnce({ doc: vi.fn(() => conversation) })
