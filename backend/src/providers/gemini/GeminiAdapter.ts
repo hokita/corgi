@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai'
+import type { GoogleGenAI } from '@google/genai'
 import type {
   Content,
   GenerateContentResponse,
@@ -20,12 +20,8 @@ import type {
   Usage,
 } from '../../core/model'
 import { errorMessage, toTraceValue, toUsageDetails } from '../../config/langfuse'
-import {
-  GEMINI_API_VERSION,
-  GEMINI_CHAT_MODEL,
-  GEMINI_SUGGESTION_MODEL,
-  GEMINI_TITLE_MODEL,
-} from './config'
+import { GEMINI_CHAT_MODEL, GEMINI_SUGGESTION_MODEL, GEMINI_TITLE_MODEL } from './config'
+import { createGeminiClient } from './client'
 import { isBlockedFinishReason, mapFinishReason, mapUsage } from './mapping'
 
 const ADAPTER_NAME = 'gemini'
@@ -166,7 +162,7 @@ export class GeminiAdapter implements ModelAdapter {
   private readonly client: GoogleGenAI
 
   constructor(apiKey: string) {
-    this.client = new GoogleGenAI({ apiKey, apiVersion: GEMINI_API_VERSION })
+    this.client = createGeminiClient(apiKey)
   }
 
   async *streamStep(req: StepRequest): AsyncIterable<StepEvent> {

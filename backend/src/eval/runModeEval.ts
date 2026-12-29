@@ -1,10 +1,10 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { GoogleGenAI } from '@google/genai'
 import { AgentLoop } from '../core/AgentLoop'
 import type { AgentLoopOptions } from '../core/AgentLoop'
 import { GeminiAdapter } from '../providers/gemini/GeminiAdapter'
+import { createGeminiClient } from '../providers/gemini/client'
 import { GEMINI_CHAT_MODEL } from '../providers/gemini/config'
 import { agentLoopOptions } from '../app'
 import { enabledOutputModes } from '../ui/outputMode'
@@ -75,7 +75,7 @@ async function main(): Promise<void> {
   }
 
   if (command.kind === 'prompt-sizes') {
-    const ai = new GoogleGenAI({ apiKey: apiKey() })
+    const ai = createGeminiClient(apiKey())
     for (const { mode, text } of promptTexts(
       command.modes,
       options.uiComponents ?? [],
