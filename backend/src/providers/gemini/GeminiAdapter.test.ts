@@ -392,6 +392,17 @@ describe('GeminiAdapter.generateStructured', () => {
     expect(mockGenerateContent.mock.calls[0][0]).toMatchObject({ model: 'gemini-2.5-flash-lite' })
   })
 
+  it('uses the models it was built with for chat, titles and suggestions', async () => {
+    const adapter = new GeminiAdapter('k', { chat: 'c', title: 't', suggestions: 's' })
+    mockGenerateContentStream.mockResolvedValueOnce(streamOf(chunk([{ text: 'ok' }])))
+    mockGenerateContent.mockResolvedValue({ text: '{}' })
+    await events(adapter, request())
+    await adapter.generateStructured({ purpose: 'title', prompt: 'P', schema: {} })
+    await adapter.generateStructured({ purpose: 'suggestions', prompt: 'P', schema: {} })
+    expect(streamCall().model).toBe('c')
+    expect(mockGenerateContent.mock.calls.map(([call]) => call.model)).toEqual(['t', 's'])
+  })
+
   it('throws when the model returns invalid JSON', async () => {
     mockGenerateContent.mockResolvedValueOnce({ text: 'not json' })
     await expect(

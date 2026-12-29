@@ -4,6 +4,7 @@ import { partEvents } from '../core/streamParts'
 import type { PartFeatures } from '../core/streamParts'
 import type { OutputMode } from '../ui/outputMode'
 import type { EvalRecord, GenuiTurnLine, TurnTiming } from './summarize'
+import type { EvalModels } from './runModels'
 
 export interface ModePrompt {
   id: string
@@ -48,16 +49,16 @@ export async function evalExecutor(name: string): Promise<Record<string, unknown
   return { ok: true }
 }
 
-function errorClass(err: unknown): string {
+export function errorClass(err: unknown): string {
   return err instanceof Error ? err.constructor.name : typeof err
 }
 
-function errorStatus(err: unknown): number | undefined {
+export function errorStatus(err: unknown): number | undefined {
   if (typeof err !== 'object' || err === null || !('status' in err)) return undefined
   return typeof err.status === 'number' ? err.status : undefined
 }
 
-const QUOTA_STATUSES = [402, 429]
+export const QUOTA_STATUSES = [402, 429]
 
 export function quotaStop(records: EvalRecord[]): EvalRecord | undefined {
   return records.find((record) =>
@@ -89,7 +90,8 @@ export async function evalTurn(
   prompt: ModePrompt,
   mode: OutputMode,
   run: string,
-  capture: TurnLineCapture
+  capture: TurnLineCapture,
+  models?: EvalModels
 ): Promise<EvalRecord> {
   const items: StreamItem[] = []
   const arrivedAtMs: number[] = []
@@ -123,6 +125,7 @@ export async function evalTurn(
     id: prompt.id,
     mode,
     run,
+    ...(models && { models }),
     metrics: capture.take(mode),
     items,
     message: storedMessage(items, error, timing),

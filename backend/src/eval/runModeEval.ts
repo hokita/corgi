@@ -1,36 +1,34 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { GoogleGenAI } from '@google/genai'
+import { join } from 'node:path'
 import { AgentLoop } from '../core/AgentLoop'
 import type { AgentLoopOptions } from '../core/AgentLoop'
 import { GeminiAdapter } from '../providers/gemini/GeminiAdapter'
-import { GEMINI_CHAT_MODEL } from '../providers/gemini/config'
+import { createGeminiClient } from '../providers/gemini/client'
+import { DEFAULT_GEMINI_MODELS } from '../providers/gemini/config'
 import { agentLoopOptions } from '../app'
 import { enabledOutputModes } from '../ui/outputMode'
 import { gridEntries, parseEvalArgs, promptTexts, unrunnableModes } from './evalCli'
 import type { EvalCommand } from './evalCli'
 import { TurnLineCapture, evalTurn, storedMessage } from './evalTurn'
 import type { ModePrompt } from './evalTurn'
-import { summarize } from './summarize'
+import { evalSummary } from './runModels'
 import type { EvalRecord, SummarizeOptions } from './summarize'
-import { estimateLines, refusal } from './approval'
+import {
+  REFUSED_EXIT,
+  STOPPED_EXIT,
+  SUMMARY_FILE,
+  apiKey,
+  approvedSpend,
+  readRecords,
+  writeJson,
+} from './evalIo'
 import { estimateUsd, turnCostUsd } from './cost'
 import { runBatches } from './runBatches'
-import { appendSpend, monthOf, monthSpentUsd, readSpendLog, spendLogPath } from './spendLog'
+import { runReplay } from './runReplay'
+import { appendSpend, spendLogPath } from './spendLog'
 import modePrompts from './modePrompts.json'
 
-const SUMMARY_FILE = 'summary.json'
-const REFUSED_EXIT = 2
-const STOPPED_EXIT = 3
-
 type RunCommand = Extract<EvalCommand, { kind: 'run' }>
-
-function apiKey(): string {
-  const key = process.env.GEMINI_API_KEY
-  if (!key) throw new Error('GEMINI_API_KEY is not set')
-  return key
-}
 
 function dropLangfuseKeys(): void {
   for (const name of Object.keys(process.env)) {
@@ -38,19 +36,8 @@ function dropLangfuseKeys(): void {
   }
 }
 
-function writeJson(path: string, value: unknown): void {
-  mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, JSON.stringify(value, null, 1) + '\n')
-}
-
-function readRecords(outDir: string): EvalRecord[] {
-  return readdirSync(outDir)
-    .filter((file) => file.endsWith('.json') && file !== SUMMARY_FILE)
-    .map((file) => JSON.parse(readFileSync(join(outDir, file), 'utf8')) as EvalRecord)
-}
-
 function report(records: EvalRecord[], outDir: string, options: SummarizeOptions = {}): void {
-  const summary = summarize(records, options)
+  const summary = evalSummary(records, options)
   writeJson(join(outDir, SUMMARY_FILE), summary)
   console.log(JSON.stringify(summary, null, 1))
 }
@@ -74,14 +61,22 @@ async function main(): Promise<void> {
     return
   }
 
+  if (command.kind === 'replay') {
+    await runReplay(command)
+    return
+  }
+
   if (command.kind === 'prompt-sizes') {
-    const ai = new GoogleGenAI({ apiKey: apiKey() })
+    const ai = createGeminiClient(apiKey())
     for (const { mode, text } of promptTexts(
       command.modes,
       options.uiComponents ?? [],
       options.formats ?? {}
     )) {
-      const counted = await ai.models.countTokens({ model: GEMINI_CHAT_MODEL, contents: text })
+      const counted = await ai.models.countTokens({
+        model: command.models.chat,
+        contents: text,
+      })
       console.log(JSON.stringify({ mode, chars: text.length, tokens: counted.totalTokens }))
     }
     return
@@ -93,24 +88,15 @@ async function main(): Promise<void> {
 function approved(command: RunCommand, prompts: ModePrompt[], logPath: string): boolean {
   const turnsPerMode = prompts.length * command.runs
   const estimate = estimateUsd(command.modes, turnsPerMode)
-  const month = monthOf(new Date())
-  const monthSoFar = {
-    month,
-    monthSpentUsd: monthSpentUsd(readSpendLog(logPath), month),
-    highUsd: estimate.high,
-  }
-  const lines = estimateLines({
-    ...monthSoFar,
-    turns: turnsPerMode * command.modes.length,
-    expectedUsd: estimate.expected,
-  })
-  for (const line of lines) console.log(line)
-  const refused = refusal({
-    ...monthSoFar,
-    ...(command.approveUsd !== undefined && { approveUsd: command.approveUsd }),
-  })
-  if (refused) console.error(refused)
-  return refused === undefined
+  return approvedSpend(
+    logPath,
+    {
+      count: turnsPerMode * command.modes.length,
+      expectedUsd: estimate.expected,
+      highUsd: estimate.high,
+    },
+    command.approveUsd
+  )
 }
 
 function writeTurn(outDir: string, record: EvalRecord, log: typeof console.log): void {
@@ -131,7 +117,9 @@ function promptBatches(
   return runs.flatMap((run) =>
     prompts.map(
       (prompt) => () =>
-        Promise.all(command.modes.map((mode) => evalTurn(loop, prompt, mode, run, capture)))
+        Promise.all(
+          command.modes.map((mode) => evalTurn(loop, prompt, mode, run, capture, command.models))
+        )
     )
   )
 }
@@ -154,7 +142,10 @@ async function runEval(command: RunCommand, options: AgentLoopOptions): Promise<
     process.exitCode = REFUSED_EXIT
     return
   }
-  const loop = new AgentLoop(new GeminiAdapter(apiKey()), options)
+  const loop = new AgentLoop(
+    new GeminiAdapter(apiKey(), { ...DEFAULT_GEMINI_MODELS, ...command.models }),
+    options
+  )
   const unrunnable = unrunnableModes(command.modes, loop)
   if (unrunnable.length > 0) {
     throw new Error(

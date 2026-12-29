@@ -2,9 +2,13 @@ import type { AIProvider, UiComponent } from '../providers/AIProvider'
 import { RenderSession } from '../core/renderTools'
 import type { Part } from '../core/parts'
 import type { OutputFormat } from '../ui/formats/types'
+import { OUTPUT_MODES } from '../ui/outputMode'
 import type { OutputMode } from '../ui/outputMode'
 import type { ModePrompt } from './evalTurn'
 import type { EvalRecord } from './summarize'
+import type { EvalModels } from './runModels'
+import { DEFAULT_GEMINI_MODELS } from '../providers/gemini/config'
+import type { GeminiModels } from '../providers/gemini/config'
 
 const DEFAULT_RUNS = 1
 const FULL_GRID_RUNS = 3
@@ -17,10 +21,19 @@ export type EvalCommand =
       promptIds: string[]
       outDir: string
       gridFile: string
+      models: EvalModels
       approveUsd?: number
     }
-  | { kind: 'prompt-sizes'; modes: OutputMode[] }
+  | { kind: 'prompt-sizes'; modes: OutputMode[]; models: EvalModels }
   | { kind: 'summarize'; outDir: string; gridFile?: string; allowUnparsed?: boolean }
+  | {
+      kind: 'replay'
+      inDir: string
+      outDir: string
+      modes: OutputMode[]
+      models: Pick<GeminiModels, 'title' | 'suggestions'>
+      approveUsd?: number
+    }
 
 export interface PromptText {
   mode: OutputMode
@@ -61,6 +74,10 @@ export function parseEvalArgs(argv: string[], enabled: OutputMode[], now: Date):
         '--grid',
         '--summarize',
         '--approve-usd',
+        '--chat-model',
+        '--suggestion-model',
+        '--title-model',
+        '--replay',
       ].includes(arg)
     ) {
       values.set(arg, argv[++i] ?? '')
@@ -76,13 +93,17 @@ export function parseEvalArgs(argv: string[], enabled: OutputMode[], now: Date):
       ...(flags.has('--allow-unparsed') && { allowUnparsed: true }),
     }
   }
+  const replayDir = values.get('--replay')
+  if (replayDir !== undefined) return replayCommand(replayDir, values, now)
   const requested = values.has('--modes') ? list(values.get('--modes')) : enabled
   const unknown = requested.filter((mode) => !enabled.includes(mode as OutputMode))
   if (unknown.length > 0) {
     throw new Error(`Mode ${unknown.join(',')} is not enabled (GENUI_OUTPUT_MODES)`)
   }
   const modes = requested as OutputMode[]
-  if (flags.has('--prompt-sizes')) return { kind: 'prompt-sizes', modes }
+  if (values.has('--title-model')) throw new Error('--title-model applies to --replay only')
+  const models = evalModels(values)
+  if (flags.has('--prompt-sizes')) return { kind: 'prompt-sizes', modes, models }
   const fullGrid = flags.has('--full-grid')
   if (fullGrid && (values.has('--prompts') || values.has('--runs'))) {
     throw new Error('--full-grid runs all prompts 3 times; drop --prompts and --runs')
@@ -96,7 +117,6 @@ export function parseEvalArgs(argv: string[], enabled: OutputMode[], now: Date):
     )
   }
   const tag = stamp(now)
-  const approved = values.get('--approve-usd')
   return {
     kind: 'run',
     modes,
@@ -104,7 +124,52 @@ export function parseEvalArgs(argv: string[], enabled: OutputMode[], now: Date):
     promptIds,
     outDir: values.get('--out') ?? `eval-out/${tag}`,
     gridFile: values.get('--grid') ?? `../frontend/eval-data/${tag}.json`,
-    ...(approved !== undefined && { approveUsd: positiveUsd(approved) }),
+    models,
+    ...approval(values),
+  }
+}
+
+function approval(values: Map<string, string>): { approveUsd?: number } {
+  const approved = values.get('--approve-usd')
+  return approved === undefined ? {} : { approveUsd: positiveUsd(approved) }
+}
+
+function isOutputMode(mode: string): mode is OutputMode {
+  return OUTPUT_MODES.some((known) => known === mode)
+}
+
+function existingModes(requested: string[]): OutputMode[] {
+  const unknown = requested.filter((mode) => !isOutputMode(mode))
+  if (unknown.length > 0) throw new Error(`Mode ${unknown.join(',')} does not exist`)
+  return requested.filter(isOutputMode)
+}
+
+function replayCommand(inDir: string, values: Map<string, string>, now: Date): EvalCommand {
+  if (values.has('--chat-model')) throw new Error('--chat-model does not apply to --replay')
+  return {
+    kind: 'replay',
+    inDir,
+    outDir: values.get('--out') ?? `eval-out/replay-${stamp(now)}`,
+    modes: values.has('--modes') ? existingModes(list(values.get('--modes'))) : [...OUTPUT_MODES],
+    models: {
+      title: modelFlag(values, '--title-model', DEFAULT_GEMINI_MODELS.title),
+      suggestions: modelFlag(values, '--suggestion-model', DEFAULT_GEMINI_MODELS.suggestions),
+    },
+    ...approval(values),
+  }
+}
+
+function modelFlag(values: Map<string, string>, flag: string, fallback: string): string {
+  const model = values.get(flag)
+  if (model === undefined) return fallback
+  if (model.trim() === '') throw new Error(`${flag} needs a model ID`)
+  return model
+}
+
+function evalModels(values: Map<string, string>): EvalModels {
+  return {
+    chat: modelFlag(values, '--chat-model', DEFAULT_GEMINI_MODELS.chat),
+    suggestions: modelFlag(values, '--suggestion-model', DEFAULT_GEMINI_MODELS.suggestions),
   }
 }
 

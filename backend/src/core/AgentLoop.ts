@@ -9,7 +9,6 @@ import type {
 } from '../providers/AIProvider'
 import { errorMessage, toTraceValue } from '../config/langfuse'
 import { CHAT_SYSTEM_PROMPT } from '../prompts/chat'
-import { SUGGESTION_SYSTEM_PROMPT, buildSuggestionPrompt } from '../prompts/suggestions'
 import { chatToolSpecs, isDataTool } from '../tools/registry'
 import { ModelBlockedError } from './model'
 import type { CompletedStep, ModelAdapter, StepRequest, ToolCall, ToolResult } from './model'
@@ -30,12 +29,7 @@ import { uiFallbackText } from './parts'
 import { inlineText } from './streamParts'
 import { NOTICE_TEXT, deadlineNotice, inlineNotice, stepLimitNotice } from './notices'
 import type { NoticeKind } from './notices'
-import {
-  SUGGESTION_MAX_OUTPUT_TOKENS,
-  SUGGESTION_SCHEMA,
-  SUGGESTION_TIMEOUT_MS,
-  parseSuggestions,
-} from './suggestions'
+import { parseSuggestions, suggestionDeadline, suggestionRequest } from './suggestions'
 
 const MAX_OUTPUT_TOKENS = 15000
 
@@ -588,18 +582,11 @@ export class AgentLoop implements AIProvider {
     requestSignal: AbortSignal,
     turn: TurnOptions | undefined
   ): Promise<string[]> {
-    const abort = new AbortController()
-    const abortSuggestion = () => abort.abort()
-    requestSignal.addEventListener('abort', abortSuggestion, { once: true })
-    const timeout = setTimeout(abortSuggestion, SUGGESTION_TIMEOUT_MS)
+    const deadline = suggestionDeadline(requestSignal)
     try {
       const value = await this.adapter.generateStructured({
-        purpose: 'suggestions',
-        system: SUGGESTION_SYSTEM_PROMPT,
-        prompt: buildSuggestionPrompt(history, newMessage, reply),
-        schema: SUGGESTION_SCHEMA,
-        maxOutputTokens: SUGGESTION_MAX_OUTPUT_TOKENS,
-        signal: abort.signal,
+        ...suggestionRequest(history, newMessage, reply),
+        signal: deadline.signal,
         ...(turn?.onSuggestionUsage && { onUsage: turn.onSuggestionUsage }),
       })
       return parseSuggestions(value)
@@ -608,8 +595,7 @@ export class AgentLoop implements AIProvider {
       turn?.onSuggestionError?.(err)
       return []
     } finally {
-      clearTimeout(timeout)
-      requestSignal.removeEventListener('abort', abortSuggestion)
+      deadline.release()
     }
   }
 }

@@ -18,16 +18,39 @@ npm run mode-eval -- --prompts P03,P04 --modes openui
 - Spend: one line per run (`<ISO time>\t<USD>\t<run folder>`) in `~/.corgi-eval/spend.tsv`, shared by every worktree; `EVAL_SPEND_LOG` overrides the path. Spend from before the log existed goes in as one carry line, for example the $20.27 for December 2026: `2026-12-26T00:00:00.000Z\t20.2700\tcarry: earlier comparison runs`.
 - `.env` needs only `GEMINI_API_KEY`. The runner drops every `LANGFUSE_*` variable before the turns start.
 - `--modes tools,openui`, `--out DIR` and `--grid FILE` narrow a run.
-- `--summarize DIR` rebuilds `summary.json` from the records in DIR.
+- `--chat-model ID` and `--suggestion-model ID` run another model than `backend/src/providers/gemini/config.ts` (defaults: `gemini-3.6-flash`, `gemini-2.5-flash-lite`). `--chat-model` also sets the model `--prompt-sizes` counts with. Each record and `summary.json` keep the models. The estimate and caps stay priced at $1.50 / $7.50 per 1M tokens whatever the model.
+- `--summarize DIR` rebuilds `summary.json` from the records in DIR. It refuses a folder whose records ran on different models.
 - `GENUI_OPENUI_LIBRARY=chat` runs OpenUI with its own component library (one `openui` part per program) instead of corgi's five components.
 - `--prompt-sizes` prints `{mode, chars, tokens}` for each mode's UI prompt (Tools: the render tool specs).
 
 A run writes:
 - `backend/eval-out/<stamp>/<id>.<mode>.<run>.json`, one record per turn: items, when each item arrived (`timing`, ms from the turn start, so reasoning durations survive a rebuild), the `genui.turn` line and the stored message.
-- `backend/eval-out/<stamp>/summary.json`, per mode.
+- `backend/eval-out/<stamp>/summary.json`: `{ models, modes }`, with one entry per mode in `modes`. Folders from before 2026-12-29 have no `models`.
 - `frontend/eval-data/<stamp>.json`, for the grid.
 
 `eval-out/` and `eval-data/` hold reply text and are gitignored. Commit only summaries.
+
+## Title and suggestion replay
+
+Sends the final turns stored in a run folder to a title model and a suggestion model, with the requests production builds (`titleRequest`, `suggestionRequest`). Run it once per model arm:
+
+```bash
+cd backend
+npm run mode-eval -- --replay eval-out/<stamp> --modes tools \
+  --title-model gemini-3.5-flash-lite --suggestion-model gemini-3.5-flash-lite
+```
+
+| | |
+|---|---|
+| Calls | 1 title (from the prompt) + 1 suggestion set (prompt + stored reply) per turn of `--modes` (default: every mode). Turns with an `error` or an empty reply are skipped. A full grid in one mode is 11 prompts × 3 runs = 66 calls. |
+| Defaults | the production title and suggestion models in `config.ts` (`gemini-2.5-flash-lite`). `--chat-model` is refused. |
+| Gate | the same $6 run cap, $30 month cap, `--approve-usd` and spend log as a run. The estimate is 1,500 / 100 tokens per call expected and 2,000 / 1,000 high, at $1.50 / $7.50 per 1M tokens, which overstates Flash-Lite. Spend is logged from the usage each call reports, at the same rate, and a call with no usage at the high rate. |
+| Stops | at the first 402 or 429 (exit 3). |
+| Timeout | a suggestion call is aborted at production's `SUGGESTION_TIMEOUT_MS` (5 s), through the same `suggestionDeadline`, and recorded as invalid with error `SuggestionTimeout`; production shows no suggestions then. Title calls have no timeout, as in production. |
+| Writes | `eval-out/replay-<stamp>/replay.json`: every call, with `valid`, the title or suggestions as the UI would show them, usage and error class. `replay-summary.json`: `calls`, `valid` and `errors` per purpose and model. `--out DIR` overrides the folder. |
+| Valid | a title is a non-empty `title` string; suggestions are a `suggestions` array of strings (an empty list is valid, as the prompt allows it). |
+
+Language and preference are read by hand from `replay.json`, side by side across the two arms.
 
 ## Grid and rubric
 
