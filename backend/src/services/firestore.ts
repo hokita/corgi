@@ -1,3 +1,4 @@
+import { log } from '../log'
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import type { DocumentData } from 'firebase-admin/firestore'
 import type { z } from 'zod'
@@ -213,7 +214,7 @@ function parseConversation(
 ): ConversationDoc | undefined {
   const parsed = conversationDocument.safeParse(data)
   if (!parsed.success) {
-    console.warn('firestore.conversation.invalid', { conversationId: id })
+    log.warn('firestore.conversation.invalid', { conversationId: id })
     return undefined
   }
   const { outputMode, ...fields } = parsed.data
@@ -280,7 +281,7 @@ function parseMessage(
 ): FirestoreMessage | undefined {
   const parsed = messageDocument.safeParse(data)
   if (!parsed.success) {
-    console.warn('firestore.message.invalid', { conversationId, messageId: id })
+    log.warn('firestore.message.invalid', { conversationId, messageId: id })
     return undefined
   }
   const stored = parsed.data
@@ -334,7 +335,7 @@ export function watchTurnCancel(
         cancelled = true
         onCancel()
       },
-      (err) => console.error('[conversations] watching for a turn cancel failed', err)
+      (err) => log.error('firestore.cancel_watch_failed', { conversationId, error: err })
     )
 }
 
@@ -350,7 +351,7 @@ export function watchLastMessage(
         const [last] = snap.docs
         onChange(last && parseMessage(conversationId, last.id, last.data()))
       },
-      (err) => console.error('[conversations] watching for a pending reply failed', err)
+      (err) => log.error('firestore.reply_watch_failed', { conversationId, error: err })
     )
 }
 
@@ -390,7 +391,7 @@ export async function listEnglishMistakes(
   let docs = snap.docs.flatMap((d): EnglishMistakeDoc[] => {
     const parsed = englishMistakeDocument.safeParse(d.data())
     if (!parsed.success) {
-      console.warn('firestore.english_mistake.invalid', { mistakeId: d.id })
+      log.warn('firestore.english_mistake.invalid', { mistakeId: d.id })
       return []
     }
     return [{ id: d.id, ...parsed.data, createdAt: parsed.data.createdAt.toDate().toISOString() }]

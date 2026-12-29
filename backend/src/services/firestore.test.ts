@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { log } from '../log'
 
 const { mockGet, mockQuery, mockDb, mockTimestampFromDate } = vi.hoisted(() => {
   const mockGet = vi.fn()
@@ -252,7 +253,7 @@ describe('getMessages', () => {
   })
 
   it('skips a message without a createdAt timestamp, warns, and keeps the rest', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
     messagesCollection({
       get: vi.fn().mockResolvedValue({
         docs: [
@@ -272,7 +273,7 @@ describe('getMessages', () => {
   })
 
   it('skips a message whose role is neither user nor assistant', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
     messagesCollection({
       get: vi.fn().mockResolvedValue({
         docs: [{ id: 'm1', ...storedDoc({ role: 'system', content: 'Hidden' }) }],
@@ -283,7 +284,7 @@ describe('getMessages', () => {
   })
 
   it('skips a message whose content is not text', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
     messagesCollection({
       get: vi.fn().mockResolvedValue({
         docs: [{ id: 'm1', ...storedDoc({ role: 'user', content: 42 }) }],
@@ -918,7 +919,7 @@ describe('reading conversations', () => {
   })
 
   it('returns null for a conversation document without timestamps', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
     conversationGet({ id: 'c1', exists: true, data: () => ({ uid: 'u1', title: 'Rents' }) })
     expect(await getConversation('c1', 'u1')).toBeNull()
     expect(warn).toHaveBeenCalledWith('firestore.conversation.invalid', { conversationId: 'c1' })
@@ -947,7 +948,7 @@ describe('reading conversations', () => {
   })
 
   it('lists conversations, skipping and warning about a malformed one', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
     mockGet.mockResolvedValueOnce({
       docs: [
         { id: 'c1', data: () => stored },
@@ -962,7 +963,7 @@ describe('reading conversations', () => {
 
 describe('reading english mistakes', () => {
   it('skips and warns about a mistake document with an unknown type', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
     const broken = makeDoc('m2', 'grammar')
     mockGet.mockResolvedValueOnce({
       docs: [

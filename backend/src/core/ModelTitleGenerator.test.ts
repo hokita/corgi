@@ -1,4 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest'
+import { log } from '../log'
 import {
   NodeTracerProvider,
   SimpleSpanProcessor,
@@ -48,13 +49,14 @@ describe('ModelTitleGenerator', () => {
   })
 
   it('falls back to the first 40 characters when the model fails', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const error = vi.spyOn(log, 'error').mockImplementation(() => {})
     const adapter = new ScriptedAdapter([], async () => {
       throw new Error('API error')
     })
     expect(await new ModelTitleGenerator(adapter).generateTitle('A'.repeat(60))).toBe(
       'A'.repeat(40)
     )
+    expect(error).toHaveBeenCalledWith('title.generation_failed', { error: expect.any(Error) })
   })
 
   it('falls back to the first 40 characters when the title is empty or missing', async () => {
@@ -84,7 +86,7 @@ describe('ModelTitleGenerator', () => {
   })
 
   it('marks the generate-title span as ERROR with the fallback on failure', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(log, 'error').mockImplementation(() => {})
     const adapter = new ScriptedAdapter([], async () => {
       throw new Error('API error')
     })

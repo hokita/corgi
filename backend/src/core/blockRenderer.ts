@@ -1,3 +1,4 @@
+import { log } from '../log'
 import type { RenderComponent, StreamItem } from '../providers/AIProvider'
 import type {
   DecodeErrorCode,
@@ -212,13 +213,7 @@ function guarded(source: string, format: OutputFormat, work: () => BlockResult):
   try {
     return work()
   } catch (err) {
-    console.warn(
-      JSON.stringify({
-        event: 'genui.block_exception',
-        mode: format.mode,
-        error: exceptionClass(err),
-      })
-    )
+    log.warn('genui.block_exception', { mode: format.mode, error: exceptionClass(err) })
     return failedResult(source, format, 'syntax', [exceptionClass(err)])
   }
 }

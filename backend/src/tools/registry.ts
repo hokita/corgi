@@ -1,3 +1,4 @@
+import { log } from '../log'
 import { z } from 'zod'
 import type { ToolSpec } from '../core/model'
 import type { FunctionExecutor } from '../providers/AIProvider'
@@ -229,7 +230,7 @@ export function createFunctionExecutor(ctx: ToolContext): FunctionExecutor {
     try {
       return await tool.execute(ctx, args)
     } catch (err) {
-      console.error(`[tools] ${name} failed:`, err)
+      log.error('tools.failed', { tool: name, error: err })
       return { error: err instanceof Error ? err.message : 'tool execution failed' }
     }
   }

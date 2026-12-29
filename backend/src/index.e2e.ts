@@ -1,3 +1,4 @@
+import { log } from './log'
 import { initFirebase } from './config/firebase'
 import { agentLoopOptions, createApp } from './app'
 import { AgentLoop } from './core/AgentLoop'
@@ -11,5 +12,5 @@ createApp({
   ai: new AgentLoop(new StubModelAdapter(), agentLoopOptions(false)),
   titleGen: new StubTitleGenerator(),
 }).listen(port, () => {
-  console.log(`[e2e] Listening on port ${port}`)
+  log.info('server.listening', { port, stub: true })
 })

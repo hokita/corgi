@@ -30,6 +30,7 @@ import { inlineText } from './streamParts'
 import { NOTICE_TEXT, deadlineNotice, inlineNotice, stepLimitNotice } from './notices'
 import type { NoticeKind } from './notices'
 import { parseSuggestions, suggestionDeadline, suggestionRequest } from './suggestions'
+import { log } from '../log'
 import { logMetrics } from './metrics'
 import type { MetricsSink } from './metrics'
 
@@ -455,7 +456,7 @@ export class AgentLoop implements AIProvider {
             throw new ModelBlockedError(event.raw?.stopReason ?? 'content_filter')
           }
           if (event.reason === 'max_tokens') {
-            console.warn('[agent] response hit maxOutputTokens and was truncated')
+            log.warn('agent.truncated')
             if (state.hasText) yield notice('truncated')
           }
           return {
@@ -523,7 +524,7 @@ export class AgentLoop implements AIProvider {
       if (event.type === 'text') {
         state.hasText = true
         if (stream.guard.append(event.text)) {
-          console.warn('[agent] repetition loop detected; aborting the request')
+          log.warn('agent.repetition_loop')
           state.stopped = true
           stream.abort.abort()
           yield this.notice(state, 'repetition', NOTICE_TEXT.repetition)
@@ -594,7 +595,7 @@ export class AgentLoop implements AIProvider {
       })
       return parseSuggestions(value)
     } catch (err) {
-      console.error('[agent] failed to generate suggestions:', err)
+      log.error('agent.suggestions_failed', { error: err })
       turn?.onSuggestionError?.(err)
       return []
     } finally {

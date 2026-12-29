@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { log } from '../log'
 import type { StreamItem, TurnOptions } from '../providers/AIProvider'
 import { AgentLoop } from './AgentLoop'
 import type { AgentLoopOptions } from './AgentLoop'
@@ -409,12 +410,11 @@ describe('AgentLoop text output mode', () => {
 
     it('logs a surface that fails validation as an invalid block, not an exception', async () => {
       const block = '<a2ui>\nroot = Column([a])\na = Slider("Pace", max="ten", value=3)\n</a2ui>\n'
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
       const items = await run(reply([text(block), stepEnd()]), a2ui, sdk)
       expect(kinds(items)).toContain('notice:ui_fallback')
       expect(logged('genui.turn')[0]).toMatchObject({ fallbacks: 1, failureCodes: ['invalid'] })
-      const warnings = warn.mock.calls.map(([arg]) => String(arg))
-      expect(warnings.some((line) => line.includes('genui.block_exception'))).toBe(false)
+      expect(warn).not.toHaveBeenCalledWith('genui.block_exception', expect.anything())
     })
   })
 

@@ -1,3 +1,4 @@
+import { log } from '../log'
 import { startActiveObservation } from '@langfuse/tracing'
 import type { TitleGenerator } from '../providers/AIProvider'
 import { errorMessage, toTraceValue } from '../config/langfuse'
@@ -39,7 +40,7 @@ export class ModelTitleGenerator implements TitleGenerator {
         span.update({ output: toTraceValue(title) })
         return title
       } catch (err) {
-        console.error('[ModelTitleGenerator] failed to generate title:', err)
+        log.error('title.generation_failed', { error: err })
         const fallback = fallbackTitle(message)
         span.update({
           output: toTraceValue(fallback),
