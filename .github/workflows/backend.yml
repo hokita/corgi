@@ -1,12 +1,7 @@
 name: Deploy Backend
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'backend/**'
-      - '.github/workflows/backend.yml'
+  workflow_call:
 
 env:
   OPENUI_TELEMETRY_DISABLED: '1'
