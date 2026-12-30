@@ -55,7 +55,7 @@ Both packages run Vitest; CI runs lint, typecheck, and tests on every PR.
 
 ## Deploy
 
-Pushing to `main` deploys. [`backend.yml`](.github/workflows/backend.yml) builds the image and deploys Cloud Run service `corgi-backend` when `backend/**` changes. [`frontend.yml`](.github/workflows/frontend.yml) deploys Firebase Hosting when `frontend/**`, `backend/src/ui/shared/**` or the Firebase config changes. Production env values are in those workflows; backend secrets (`ALLOWED_EMAIL`, `GEMINI_API_KEY`, the Langfuse keys) come from Secret Manager.
+Pushing to `main` runs [`ci.yml`](.github/workflows/ci.yml); once every CI job passes it calls the deploys for what changed. [`backend.yml`](.github/workflows/backend.yml) builds the image and deploys Cloud Run service `corgi-backend` when `backend/**` changes. [`frontend.yml`](.github/workflows/frontend.yml) deploys Firebase Hosting when `frontend/**`, `backend/src/ui/shared/**` or the Firebase config changes. Production env values are in those workflows; backend secrets (`ALLOWED_EMAIL`, `GEMINI_API_KEY`, the Langfuse keys) come from Secret Manager.
 
 Backend changes must stay compatible with the previous frontend for one release, and clients pick up new frontends through the service worker. See [`docs/deploy-compat.md`](docs/deploy-compat.md).
 

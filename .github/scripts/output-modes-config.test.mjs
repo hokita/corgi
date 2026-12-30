@@ -67,13 +67,16 @@ test("production keeps the settings the output modes depend on", () => {
   assert.equal(env.GENUI_REASONING, "true");
 });
 
-function pushPaths(workflow) {
-  const on = read(`.github/workflows/${workflow}`).split("\njobs:")[0];
-  const paths = on.slice(on.indexOf("paths:"));
-  return [...paths.matchAll(/^ {6}- '([^']+)'$/gm)].map((match) => match[1]);
+function deployPaths(target) {
+  const ci = read(".github/workflows/ci.yml");
+  for (const match of ci.matchAll(/git diff --quiet "\$BASE" HEAD -- ([^;]+); then\n\s+echo "(\w+)=false"/g)) {
+    if (match[2] === target) return match[1].trim().split(/\s+/);
+  }
+  throw new Error(`ci.yml has no changed-paths check for ${target}`);
 }
 
 test("changing a deploy workflow redeploys what it configures", () => {
-  assert.ok(pushPaths("backend.yml").includes(".github/workflows/backend.yml"));
-  assert.ok(pushPaths("frontend.yml").includes(".github/workflows/frontend.yml"));
+  assert.ok(deployPaths("backend").includes(".github/workflows/backend.yml"));
+  assert.ok(deployPaths("frontend").includes(".github/workflows/frontend.yml"));
+  assert.ok(deployPaths("firestore").includes(".github/workflows/firestore-rules.yml"));
 });
