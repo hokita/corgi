@@ -41,4 +41,4 @@ jobs:
           export_environment_variables: true
 
       - name: Deploy Firestore Rules and Indexes
-        run: npx firebase-tools@15.22.1 deploy --only firestore --project corgi-8732c --non-interactive
+        run: npx firebase-tools@15.40.0 deploy --only firestore --project corgi-8732c --non-interactive
