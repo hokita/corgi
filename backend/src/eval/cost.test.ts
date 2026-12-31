@@ -117,7 +117,7 @@ describe('estimateUsd', () => {
 
 describe('turnBasis', () => {
   it('names the rate the R1d medians are priced at', () => {
-    expect(turnBasis(defaults)).toBe(
+    expect(turnBasis({ chat: 'gemini-3.6-flash', suggestions: 'gemini-2.5-flash-lite' })).toBe(
       'R1d per-turn median and p95, gemini-3.6-flash at $1.50 / $7.50 per 1M tokens'
     )
   })

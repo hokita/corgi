@@ -29,7 +29,7 @@ npm run mode-eval -- --prompts P03,P04 --modes openui
 - Spend: one line per run (`<ISO time>\t<USD>\t<run folder>`) in `~/.corgi-eval/spend.tsv`, shared by every worktree; `EVAL_SPEND_LOG` overrides the path. Spend from before the log existed goes in as one carry line, for example the $20.27 for December 2026: `2026-12-26T00:00:00.000Z\t20.2700\tcarry: earlier comparison runs`.
 - `.env` needs only `GEMINI_API_KEY`. The runner drops every `LANGFUSE_*` variable before the turns start.
 - `--modes tools,openui`, `--out DIR` and `--grid FILE` narrow a run.
-- `--chat-model ID` and `--suggestion-model ID` run another model than `backend/src/providers/gemini/config.ts` (defaults: `gemini-3.6-flash`, `gemini-2.5-flash-lite`). `--chat-model` also sets the model `--prompt-sizes` counts with. Each record and `summary.json` keep the models.
+- `--chat-model ID` and `--suggestion-model ID` run another model than `backend/src/providers/gemini/config.ts` (defaults: `gemini-helium`, `gemini-3.5-flash-lite`). `--chat-model` also sets the model `--prompt-sizes` counts with. Each record and `summary.json` keep the models.
 - `--summarize DIR` rebuilds `summary.json` from the records in DIR. It refuses a folder whose records ran on different models.
 - `GENUI_OPENUI_LIBRARY=chat` runs OpenUI with its own component library (one `openui` part per program) instead of corgi's five components.
 - `--prompt-sizes` prints `{mode, chars, tokens}` for each mode's UI prompt (Tools: the render tool specs).
@@ -54,7 +54,7 @@ npm run mode-eval -- --replay eval-out/<stamp> --modes tools \
 | | |
 |---|---|
 | Calls | 1 title (from the prompt) + 1 suggestion set (prompt + stored reply) per turn of `--modes` (default: every mode). Turns with an `error` or an empty reply are skipped. A full grid in one mode is 11 prompts × 3 runs = 66 calls. No matching turn stops with "No turns to replay in DIR for modes X" (exit 1) before the estimate. |
-| Defaults | the production title and suggestion models in `config.ts` (`gemini-2.5-flash-lite`). `--chat-model`, `--prompts`, `--runs`, `--full-grid` and `--grid` are refused: a replay sends every stored turn of `--modes`. |
+| Defaults | the production title and suggestion models in `config.ts` (`gemini-3.5-flash-lite`). `--chat-model`, `--prompts`, `--runs`, `--full-grid` and `--grid` are refused: a replay sends every stored turn of `--modes`. |
 | Gate | the same $6 run cap, $30 month cap, `--approve-usd` and spend log as a run. The estimate is 1,500 / 100 tokens per call expected and 2,000 / 1,000 high, each call at its own model's price from `MODEL_PRICES`. Spend is logged from the usage each call reports at that model's price, and a call with no usage at its high rate. |
 | Stops | at the first 402 or 429 (exit 3). |
 | Timeout | a suggestion call is aborted at production's `SUGGESTION_TIMEOUT_MS` (5 s), through the same `suggestionDeadline`, and recorded as invalid with error `SuggestionTimeout`; production shows no suggestions then. Title calls have no timeout, as in production. |

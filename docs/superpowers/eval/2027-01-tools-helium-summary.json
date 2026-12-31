@@ -1,0 +1,187 @@
+{
+ "date": "2027-01-01",
+ "base": "origin/main 4ace9ca",
+ "runs": 3,
+ "command": "npm run mode-eval -- --full-grid --modes tools",
+ "flags": {
+  "AGENT_MAX_STEPS": "5",
+  "GENUI_REASONING": "true",
+  "GENUI_SOURCES": "true",
+  "GENUI_ACTIVITY": "true",
+  "GENUI_PROTOCOL_V2": "true",
+  "GENUI_UI_COMPONENTS": "table,chart,diagram,sequence,flashcards",
+  "GENUI_OUTPUT_MODES": "openui,a2ui",
+  "GENUI_OPENUI_LIBRARY": "chat",
+  "GENUI_A2UI_CATALOG": "basic"
+ },
+ "spentUsd": 2.1292,
+ "models": {
+  "chat": "gemini-helium",
+  "suggestions": "gemini-2.5-flash-lite"
+ },
+ "modes": [
+  {
+   "mode": "tools",
+   "turns": 33,
+   "errors": 0,
+   "uiTurns": 22,
+   "linkTurns": 0,
+   "interactiveTurns": 0,
+   "inputTurns": 0,
+   "componentsPerTurn": 1,
+   "distinctKinds": [
+    "bar_chart",
+    "flowchart",
+    "line_chart",
+    "sequence_diagram",
+    "table"
+   ],
+   "tableShare": 0.48484848484848486,
+   "medianContentKinds": 1,
+   "contentTableShare": 0.7575757575757576,
+   "followUpTurns": 0,
+   "chartRepeatsTableTurns": 9,
+   "staleArgumentTurns": 0,
+   "unparsedUiTurns": 0,
+   "unclassifiedComponents": {},
+   "fallbacks": 0,
+   "partialFailures": 0,
+   "blocks": 0,
+   "fallbackRate": 0,
+   "failureCodes": {},
+   "invalidCalls": 0,
+   "mismatchedTurns": 0,
+   "overflow": 0,
+   "nearMissFences": 0,
+   "medianSteps": 2,
+   "medianInputTokens": 11277,
+   "medianInputTokensPerStep": 5638.5,
+   "medianOutputTokens": 919,
+   "medianFirstUiMs": 24487,
+   "medianTotalMs": 30072,
+   "missingMetrics": 0,
+   "byPrompt": {
+    "P01": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "bar_chart",
+      "table"
+     ]
+    },
+    "P02": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "bar_chart",
+      "line_chart",
+      "table"
+     ]
+    },
+    "P03": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "table"
+     ]
+    },
+    "P04": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 0,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": []
+    },
+    "P05": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "bar_chart",
+      "table"
+     ]
+    },
+    "P06": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "sequence_diagram"
+     ]
+    },
+    "P07": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 1,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "table"
+     ]
+    },
+    "P08": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 0,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": []
+    },
+    "P09": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "bar_chart",
+      "table"
+     ]
+    },
+    "P10": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 0,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": []
+    },
+    "P11": {
+     "turns": 3,
+     "errors": 0,
+     "uiTurns": 3,
+     "linkTurns": 0,
+     "interactiveTurns": 0,
+     "inputTurns": 0,
+     "kinds": [
+      "flowchart"
+     ]
+    }
+   }
+  }
+ ]
+}

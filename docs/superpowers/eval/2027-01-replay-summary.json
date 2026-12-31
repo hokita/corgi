@@ -1,0 +1,53 @@
+{
+ "date": "2027-01-01",
+ "base": "origin/main 4ace9ca",
+ "inDir": "the 3.6 Flash tools run above",
+ "arms": [
+  {
+   "models": {
+    "title": "gemini-2.5-flash-lite",
+    "suggestions": "gemini-2.5-flash-lite"
+   },
+   "purposes": [
+    {
+     "purpose": "title",
+     "model": "gemini-2.5-flash-lite",
+     "calls": 33,
+     "valid": 33,
+     "errors": 0
+    },
+    {
+     "purpose": "suggestions",
+     "model": "gemini-2.5-flash-lite",
+     "calls": 33,
+     "valid": 33,
+     "errors": 0
+    }
+   ],
+   "spentUsd": 0.0033
+  },
+  {
+   "models": {
+    "title": "gemini-3.5-flash-lite",
+    "suggestions": "gemini-3.5-flash-lite"
+   },
+   "purposes": [
+    {
+     "purpose": "title",
+     "model": "gemini-3.5-flash-lite",
+     "calls": 33,
+     "valid": 33,
+     "errors": 0
+    },
+    {
+     "purpose": "suggestions",
+     "model": "gemini-3.5-flash-lite",
+     "calls": 33,
+     "valid": 33,
+     "errors": 0
+    }
+   ],
+   "spentUsd": 0.0122
+  }
+ ]
+}

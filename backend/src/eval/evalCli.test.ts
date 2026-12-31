@@ -20,7 +20,7 @@ describe('parseEvalArgs', () => {
       promptIds: ['P01'],
       outDir: 'eval-out/20261223-150405',
       gridFile: '../frontend/eval-data/20261223-150405.json',
-      models: { chat: 'gemini-3.6-flash', suggestions: 'gemini-2.5-flash-lite' },
+      models: { chat: 'gemini-helium', suggestions: 'gemini-3.5-flash-lite' },
     })
   })
 
@@ -151,7 +151,7 @@ describe('parseEvalArgs', () => {
     expect(parseEvalArgs(['--prompt-sizes'], ['tools', 'openui'], now)).toEqual({
       kind: 'prompt-sizes',
       modes: ['tools', 'openui'],
-      models: { chat: 'gemini-3.6-flash', suggestions: 'gemini-2.5-flash-lite' },
+      models: { chat: 'gemini-helium', suggestions: 'gemini-3.5-flash-lite' },
     })
   })
 
@@ -186,7 +186,7 @@ describe('parseEvalArgs --replay', () => {
       inDir: 'eval-out/a',
       outDir: 'eval-out/replay-20261223-150405',
       modes: ['tools', 'openui', 'a2ui'],
-      models: { title: 'gemini-2.5-flash-lite', suggestions: 'gemini-2.5-flash-lite' },
+      models: { title: 'gemini-3.5-flash-lite', suggestions: 'gemini-3.5-flash-lite' },
     })
   })
 

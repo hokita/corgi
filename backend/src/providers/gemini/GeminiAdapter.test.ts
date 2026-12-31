@@ -99,7 +99,7 @@ describe('GeminiAdapter.streamStep request', () => {
     const signal = new AbortController().signal
     await events(new GeminiAdapter('k'), request({ signal }))
     const call = streamCall()
-    expect(call.model).toBe('gemini-3.6-flash')
+    expect(call.model).toBe('gemini-helium')
     expect(call.config.systemInstruction).toBe('SYSTEM')
     expect(call.config.maxOutputTokens).toBe(15000)
     expect(call.config.abortSignal).toBe(signal)
@@ -354,7 +354,7 @@ describe('GeminiAdapter.generateStructured', () => {
     })
     expect(value).toEqual({ suggestions: ['Yes'] })
     expect(mockGenerateContent).toHaveBeenCalledWith({
-      model: 'gemini-2.5-flash-lite',
+      model: 'gemini-3.5-flash-lite',
       contents: 'PROMPT',
       config: {
         systemInstruction: 'SYS',
@@ -389,7 +389,7 @@ describe('GeminiAdapter.generateStructured', () => {
       prompt: 'P',
       schema: { type: 'object' },
     })
-    expect(mockGenerateContent.mock.calls[0][0]).toMatchObject({ model: 'gemini-2.5-flash-lite' })
+    expect(mockGenerateContent.mock.calls[0][0]).toMatchObject({ model: 'gemini-3.5-flash-lite' })
   })
 
   it('uses the models it was built with for chat, titles and suggestions', async () => {

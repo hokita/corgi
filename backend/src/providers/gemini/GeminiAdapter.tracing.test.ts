@@ -80,7 +80,7 @@ describe('GeminiAdapter tracing', () => {
     const gen = finishedSpan('model-step')
     expect(gen).toBeDefined()
     expect(gen!.attributes['langfuse.observation.type']).toBe('generation')
-    expect(gen!.attributes['langfuse.observation.model.name']).toBe('gemini-3.6-flash')
+    expect(gen!.attributes['langfuse.observation.model.name']).toBe('gemini-helium')
     expect(gen!.attributes['langfuse.observation.metadata.provider']).toBe('gemini')
     expect(JSON.parse(String(gen!.attributes['langfuse.observation.output']))).toBe('Hello world')
     expect(JSON.parse(String(gen!.attributes['langfuse.observation.usage_details']))).toEqual({
@@ -134,7 +134,7 @@ describe('GeminiAdapter tracing', () => {
       schema: { type: 'object' },
     })
     const gen = finishedSpan('suggestions')!
-    expect(gen.attributes['langfuse.observation.model.name']).toBe('gemini-2.5-flash-lite')
+    expect(gen.attributes['langfuse.observation.model.name']).toBe('gemini-3.5-flash-lite')
     expect(JSON.parse(String(gen.attributes['langfuse.observation.usage_details']))).toEqual({
       input: 3,
       total: 3,

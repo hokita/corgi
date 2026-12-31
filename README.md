@@ -8,7 +8,7 @@ Personal AI chat app backed by Gemini, built on GCP and Firebase.
 |---|---|
 | Frontend | React 18, Vite, TypeScript, Tailwind CSS v4, Firebase Auth |
 | Backend | Node.js 26, Express, TypeScript |
-| AI | Gemini via `@google/genai` (API `v1beta`) — `gemini-3.6-flash` for chat, `gemini-2.5-flash-lite` for titles and suggestions (see `backend/src/providers/gemini/config.ts`) |
+| AI | Gemini via `@google/genai` (API `v1beta`) — `gemini-helium` for chat, `gemini-3.5-flash-lite` for titles and suggestions (see `backend/src/providers/gemini/config.ts`) |
 | Storage | Firestore (conversation history) |
 | Hosting | Firebase Hosting (frontend) + Cloud Run (backend) |
 
